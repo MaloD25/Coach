@@ -3,6 +3,7 @@ package com.malo.coach.player;
 import java.util.List;
 
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -17,7 +18,12 @@ public class PlayerController {
     }
 
     @GetMapping
-    public List<Player> getAllPlayers() {
+    public List<PlayerResponse> getAllPlayers() {
         return playerService.getAllPlayers();
+    }
+
+    @GetMapping("/{id}")
+    public PlayerResponse getPlayerById(@PathVariable Long id) {
+        return playerService.getPlayerById(id);
     }
 }
