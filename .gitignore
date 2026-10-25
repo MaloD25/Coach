@@ -1,0 +1,27 @@
+# Java / Maven : fichiers générés par la compilation
+target/
+*.class
+
+# Angular / Node.js : dépendances et fichiers générés
+node_modules/
+dist/
+.angular/
+out-tsc/
+coverage/
+
+# Configuration locale et secrets
+.env
+.env.*
+!.env.example
+
+# Configuration locale IntelliJ
+.idea/
+*.iml
+
+# Journaux d'exécution
+*.log
+
+# Fichiers du système d'exploitation
+.DS_Store
+Thumbs.db
+Desktop.ini
