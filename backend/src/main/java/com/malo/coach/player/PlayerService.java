@@ -1,0 +1,68 @@
+package com.malo.coach.player;
+
+import java.util.List;
+import java.util.Set;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class PlayerService {
+
+    private final PlayerRepository playerRepository;
+
+    public PlayerService(PlayerRepository playerRepository) {
+        this.playerRepository = playerRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<PlayerResponse> getAllPlayers() {
+        return playerRepository.findAll()
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PlayerResponse getPlayerById(Long id) {
+        Player player = playerRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Joueur introuvable avec l'id : " + id
+            ));
+
+        return toResponse(player);
+    }
+
+    private PlayerResponse toResponse(Player player) {
+
+        RealClub club = player.getRealClub();
+
+        String clubName = club != null
+                ? club.getName()
+                : null;
+
+        String leagueName = club != null && club.getLeague() != null
+                ? club.getLeague().getName()
+                : null;
+
+        return new PlayerResponse(
+                player.getId(),
+                player.getName(),
+                player.getPosition(),
+                Set.copyOf(player.getSecondaryPositions()),
+                player.getOverallRating(),
+                player.getCardTier(),
+                player.getNationality(),
+                clubName,
+                leagueName,
+                player.getShooting(),
+                player.getDribbling(),
+                player.getDefending(),
+                player.getPace(),
+                player.getPassing(),
+                player.getPhysical()
+        );
+    }
+}
