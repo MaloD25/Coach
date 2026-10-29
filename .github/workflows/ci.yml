@@ -1,0 +1,86 @@
+name: Coach CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feature/**"
+
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  frontend:
+    name: Tests et build Angular
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Installer les dependances
+        run: npm ci --ignore-scripts
+
+      - name: Executer les tests
+        run: npm test -- --watch=false
+
+      - name: Compiler Angular
+        run: npm run build
+
+  backend:
+    name: Tests et build Spring Boot
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: coach
+          POSTGRES_USER: coach
+          POSTGRES_PASSWORD: coach_ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U coach -d coach"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/coach
+      SPRING_DATASOURCE_USERNAME: coach
+      SPRING_DATASOURCE_PASSWORD: coach_ci_test
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Autoriser Maven Wrapper
+        run: chmod +x mvnw
+
+      - name: Executer les tests et compiler
+        run: ./mvnw --batch-mode clean verify      
