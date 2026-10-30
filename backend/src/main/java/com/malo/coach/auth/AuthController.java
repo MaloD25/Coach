@@ -12,6 +12,8 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import jakarta.servlet.http.HttpServletResponse;
 
 @RestController
@@ -47,7 +49,8 @@ public class AuthController {
             HttpServletResponse httpResponse) {
 
         User user = authService.login(request);
-
+        httpRequest.getSession(true);
+        httpRequest.changeSessionId();
         var authentication = new UsernamePasswordAuthenticationToken(
                 user.getEmail(),
                 null,
@@ -59,7 +62,10 @@ public class AuthController {
 
         new HttpSessionSecurityContextRepository()
                 .saveContext(context, httpRequest, httpResponse);
-
+        // Invalider l'ancien jeton CSRF après authentification
+        new CsrfAuthenticationStrategy(
+                CookieCsrfTokenRepository.withHttpOnlyFalse())
+                .onAuthentication(authentication, httpRequest, httpResponse);
         RegisterResponse response = new RegisterResponse(
                 user.getId(),
                 user.getUsername(),
