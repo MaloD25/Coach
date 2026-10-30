@@ -12,6 +12,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
+import jakarta.servlet.http.HttpServletResponse;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -42,7 +43,8 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<RegisterResponse> login(
             @Valid @RequestBody LoginRequest request,
-            HttpServletRequest httpRequest) {
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) {
 
         User user = authService.login(request);
 
@@ -56,8 +58,7 @@ public class AuthController {
         SecurityContextHolder.setContext(context);
 
         new HttpSessionSecurityContextRepository()
-                .saveContext(context, httpRequest,
-                        (jakarta.servlet.http.HttpServletResponse) null);
+                .saveContext(context, httpRequest, httpResponse);
 
         RegisterResponse response = new RegisterResponse(
                 user.getId(),

@@ -13,6 +13,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 
+import org.springframework.http.HttpStatus;
+
 @Configuration
 public class SecurityConfig {
 
@@ -40,6 +42,13 @@ public class SecurityConfig {
                                 "/api/auth/login")
                         .permitAll()
                         .anyRequest().authenticated())
+                .logout(logout -> logout
+                        .logoutUrl("/api/auth/logout")
+                        .invalidateHttpSession(true)
+                        .clearAuthentication(true)
+                        .deleteCookies("JSESSIONID")
+                        .logoutSuccessHandler((request, response, authentication) -> response
+                                .setStatus(HttpStatus.NO_CONTENT.value())))
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable());
 

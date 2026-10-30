@@ -7,6 +7,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.security.core.context.SecurityContextHolder;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -29,6 +31,11 @@ class AuthControllerTest {
                 .build();
     }
 
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+    }
+
     // ========================================
     // TESTS D'INSCRIPTION
     // ========================================
@@ -38,8 +45,7 @@ class AuthControllerTest {
         User user = new User(
                 "CoachTest",
                 "coachtest@example.com",
-                "hashedPassword"
-        );
+                "hashedPassword");
 
         when(authService.register(any(RegisterRequest.class)))
                 .thenReturn(user);
@@ -47,12 +53,12 @@ class AuthControllerTest {
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {
-                        "username": "CoachTest",
-                        "email": "coachtest@example.com",
-                        "password": "TestCoach123!"
-                    }
-                    """))
+                        {
+                            "username": "CoachTest",
+                            "email": "coachtest@example.com",
+                            "password": "TestCoach123!"
+                        }
+                        """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.username").value("CoachTest"))
                 .andExpect(jsonPath("$.email").value("coachtest@example.com"))
@@ -63,18 +69,17 @@ class AuthControllerTest {
     void shouldReturn409WhenEmailAlreadyExists() throws Exception {
         when(authService.register(any(RegisterRequest.class)))
                 .thenThrow(new IllegalArgumentException(
-                        "Cette adresse email est déjà utilisée"
-                ));
+                        "Cette adresse email est déjà utilisée"));
 
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {
-                        "username": "CoachTest",
-                        "email": "coachtest@example.com",
-                        "password": "TestCoach123!"
-                    }
-                    """))
+                        {
+                            "username": "CoachTest",
+                            "email": "coachtest@example.com",
+                            "password": "TestCoach123!"
+                        }
+                        """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error")
                         .value("Cette adresse email est déjà utilisée"));
@@ -85,12 +90,12 @@ class AuthControllerTest {
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {
-                        "username": "CoachTest",
-                        "email": "coachtest@example.com",
-                        "password": "123"
-                    }
-                    """))
+                        {
+                            "username": "CoachTest",
+                            "email": "coachtest@example.com",
+                            "password": "123"
+                        }
+                        """))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(authService);
@@ -105,8 +110,7 @@ class AuthControllerTest {
         User user = new User(
                 "CoachTest",
                 "coachtest@example.com",
-                "hashedPassword"
-        );
+                "hashedPassword");
 
         when(authService.login(any(LoginRequest.class)))
                 .thenReturn(user);
@@ -114,11 +118,11 @@ class AuthControllerTest {
         mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {
-                        "email": "coachtest@example.com",
-                        "password": "TestCoach123!"
-                    }
-                    """))
+                        {
+                            "email": "coachtest@example.com",
+                            "password": "TestCoach123!"
+                        }
+                        """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("CoachTest"))
                 .andExpect(jsonPath("$.email").value("coachtest@example.com"))
@@ -133,11 +137,11 @@ class AuthControllerTest {
         mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {
-                        "email": "coachtest@example.com",
-                        "password": "MauvaisMotDePasse"
-                    }
-                    """))
+                        {
+                            "email": "coachtest@example.com",
+                            "password": "MauvaisMotDePasse"
+                        }
+                        """))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error")
                         .value("Email ou mot de passe incorrect"));
@@ -148,11 +152,11 @@ class AuthControllerTest {
         mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {
-                        "email": "email-invalide",
-                        "password": "TestCoach123!"
-                    }
-                    """))
+                        {
+                            "email": "email-invalide",
+                            "password": "TestCoach123!"
+                        }
+                        """))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(authService);
