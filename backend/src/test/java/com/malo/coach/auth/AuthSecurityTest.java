@@ -1,6 +1,5 @@
 package com.malo.coach.auth;
 
-
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -32,6 +31,7 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.junit.jupiter.api.AfterEach;
 
 @WebMvcTest(AuthController.class)
 @Import(SecurityConfig.class)
@@ -160,6 +160,11 @@ class AuthSecurityTest {
 
     @BeforeEach
     void setUpSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @AfterEach
+    void tearDownSecurityContext() {
         SecurityContextHolder.clearContext();
     }
 
