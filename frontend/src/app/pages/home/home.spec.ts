@@ -50,12 +50,18 @@ describe('Home', () => {
     expect(loginLink).not.toBeNull();
     expect(loginLink?.textContent).toContain('Se connecter');
 
-    // Vérifier le bouton de création de club
-    const boutons = Array.from(element.querySelectorAll('button'));
+    // Vérifier les liens de création de club
+    const registerLinks = Array.from(
+      element.querySelectorAll<HTMLAnchorElement>(
+        'a[routerLink="/register"]'
+      )
+    );
+
+    expect(registerLinks.length).toBe(2);
 
     expect(
-      boutons.some(bouton =>
-        bouton.textContent?.includes('Créer mon club')
+      registerLinks.every(link =>
+        link.textContent?.includes('Créer mon club')
       )
     ).toBe(true);
   });
