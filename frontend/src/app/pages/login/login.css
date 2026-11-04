@@ -1,0 +1,172 @@
+:host {
+  display: block;
+  min-height: 100vh;
+}
+
+.login-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+  background: #f3f7f2;
+  font-family: inherit;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 40px;
+  background: white;
+  border: 1px solid #e1e9df;
+  border-radius: 20px;
+  box-shadow: 0 14px 45px rgba(24, 57, 34, 0.06);
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 36px;
+  color: #55715c;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.login-brand {
+  display: block;
+  margin-bottom: 14px;
+  color: #1d7545;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 3px;
+}
+
+h1 {
+  margin: 0 0 12px;
+  font-size: 30px;
+  line-height: 1.15;
+  color: #15291c;
+}
+
+.login-card > p {
+  color: #697b6e;
+  line-height: 1.6;
+}
+
+form {
+  margin-top: 32px;
+}
+
+.form-field {
+  margin-bottom: 20px;
+}
+
+label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #273d2d;
+}
+
+input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px 15px;
+  border: 1px solid #d5dfd5;
+  border-radius: 10px;
+  font: inherit;
+  outline: none;
+}
+
+input:focus {
+  border-color: #25834f;
+  box-shadow: 0 0 0 3px rgba(37, 131, 79, 0.12);
+}
+
+.error {
+  display: block;
+  margin-top: 7px;
+  color: #b42318;
+  font-size: 12px;
+}
+
+.submit-button {
+  width: 100%;
+  padding: 15px;
+  border: none;
+  border-radius: 10px;
+  background: #187842;
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.submit-button:hover:not(:disabled) {
+  background: #116234;
+}
+
+.submit-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.register-link {
+  margin-top: 28px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.register-link a {
+  color: #187842;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@media (max-width: 480px) {
+  .login-card {
+    padding: 26px;
+  }
+
+  h1 {
+    font-size: 26px;
+  }
+}
+.server-error,
+.server-success {
+  padding: 12px 14px;
+  border-radius: 10px;
+  margin-bottom: 18px;
+  font-size: 14px;
+}
+
+.server-error {
+  color: #a42121;
+  background: #fff0f0;
+}
+
+.server-success {
+  color: #17633a;
+  background: #e8f6eb;
+}
+
+.logout-button {
+  width: 100%;
+  padding: 14px;
+  margin-bottom: 18px;
+  border: 1px solid #187842;
+  border-radius: 10px;
+  background: white;
+  color: #187842;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.logout-button:hover:not(:disabled) {
+  background: #e8f6eb;
+}
+
+.logout-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

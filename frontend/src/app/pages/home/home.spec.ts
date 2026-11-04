@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Home } from './home';
+import { provideRouter } from '@angular/router';
 
 describe('Home', () => {
   let component: Home;
@@ -7,12 +8,13 @@ describe('Home', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [Home]
+      imports: [Home],
+      providers: [provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Home);
     component = fixture.componentInstance;
-    await fixture.whenStable();
+    fixture.detectChanges();
   });
 
   it('doit créer le composant Home', () => {
@@ -39,14 +41,28 @@ describe('Home', () => {
 
   it('doit afficher les boutons de connexion et de création de club', () => {
     const element: HTMLElement = fixture.nativeElement;
-    const boutons = Array.from(element.querySelectorAll('button'));
+
+    // Vérifier le lien de connexion
+    const loginLink = element.querySelector<HTMLAnchorElement>(
+      'a[routerLink="/login"]'
+    );
+
+    expect(loginLink).not.toBeNull();
+    expect(loginLink?.textContent).toContain('Se connecter');
+
+    // Vérifier les liens de création de club
+    const registerLinks = Array.from(
+      element.querySelectorAll<HTMLAnchorElement>(
+        'a[routerLink="/register"]'
+      )
+    );
+
+    expect(registerLinks.length).toBe(2);
 
     expect(
-      boutons.some(bouton => bouton.textContent?.includes('Se connecter'))
-    ).toBe(true);
-
-    expect(
-      boutons.some(bouton => bouton.textContent?.includes('Créer mon club'))
+      registerLinks.every(link =>
+        link.textContent?.includes('Créer mon club')
+      )
     ).toBe(true);
   });
 });

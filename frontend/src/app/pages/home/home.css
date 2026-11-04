@@ -15,7 +15,7 @@
 .app-container {
   min-height: 100vh;
   overflow: hidden;
-  background: #073e2c;
+  background: #061b16;
   font-family: Arial, Helvetica, sans-serif;
 }
 
@@ -38,8 +38,14 @@ button:disabled {
 .masthead {
   position: relative;
   isolation: isolate;
-  background-color: #073e2c;
   overflow: hidden;
+
+  background-color: #061b16;
+  background-image: url('/images/background-coach-continu.png');
+
+  background-size: 100% auto;
+  background-position: center top;
+  background-repeat: no-repeat;
 }
 
 /*
@@ -50,39 +56,26 @@ button:disabled {
   le fond vert situé derrière.
 */
 
-.masthead::before {
+/* Transition entre le stade et la section suivante */
+
+.masthead::after {
   content: "";
 
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
 
-  z-index: -1;
+  height: 260px;
 
-  background-image: url('/images/background-coach.png');
+  background: linear-gradient(to bottom,
+      transparent 0%,
+      rgba(7, 62, 44, 0.25) 30%,
+      rgba(7, 62, 44, 0.65) 65%,
+      #061b16 100%);
 
-  background-size: 100% auto;
-  background-position: center top;
-  background-repeat: no-repeat;
-
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    #000 0%,
-    #000 47%,
-    rgba(0, 0, 0, 0.95) 58%,
-    rgba(0, 0, 0, 0.65) 73%,
-    rgba(0, 0, 0, 0.25) 88%,
-    transparent 100%
-  );
-
-  mask-image: linear-gradient(
-    to bottom,
-    #000 0%,
-    #000 47%,
-    rgba(0, 0, 0, 0.95) 58%,
-    rgba(0, 0, 0, 0.65) 73%,
-    rgba(0, 0, 0, 0.25) 88%,
-    transparent 100%
-  );
+  pointer-events: none;
+  z-index: 1;
 }
 
 /* ==========================================
@@ -114,7 +107,7 @@ button:disabled {
 
   flex-shrink: 0;
 
-  color: #063e2b;
+  color: #ffffff;
 }
 
 .brand-icon {
@@ -163,7 +156,7 @@ button:disabled {
 
 .nav-links a,
 .nav-login {
-  color: #163c2e;
+  color: #ffffff;
 
   font-size: 15px;
   font-weight: 600;
@@ -179,12 +172,12 @@ button:disabled {
 }
 
 .nav-links a:hover {
-  color: #078755;
+  color: #c6eed5;
 }
 
 .nav-links a.active {
-  color: #064c32;
-  border-bottom: 2px solid #064c32;
+  color: #ffffff;
+  border-bottom: 2px solid #ffffff;
 }
 
 .nav-login:disabled {
@@ -233,11 +226,11 @@ button:disabled {
 }
 
 .btn-outline {
-  color: #073e2c;
+  color: #061b16;
 
   background: rgba(255, 255, 255, 0.48);
 
-  border: 1px solid #073e2c;
+  border: 1px solid #061b16;
 }
 
 .btn-outline:hover {
@@ -274,7 +267,7 @@ button:disabled {
 .eyebrow {
   margin: 0 0 25px;
 
-  color: #14533d;
+  color: #ffffff;
 
   font-size: 12px;
   font-weight: 800;
@@ -287,8 +280,8 @@ button:disabled {
 .hero h1 {
   margin: 0;
 
-  color: #043d2a;
-
+  color: #ffffff;
+  text-shadow: 0 3px 18px rgba(0, 0, 0, 0.45);
   font-family: Georgia, 'Times New Roman', serif;
 
   font-size: clamp(58px, 5.4vw, 86px);
@@ -420,7 +413,7 @@ button:disabled {
 .features-section {
   position: relative;
 
-  background: #073e2c;
+  background: #061b16;
 
   padding: 115px 6% 130px;
 
@@ -467,7 +460,7 @@ button:disabled {
   letter-spacing: -1px;
 }
 
-.section-header > p:last-child {
+.section-header>p:last-child {
   max-width: 650px;
 
   margin: 0 auto;
@@ -731,21 +724,17 @@ button:disabled {
   .masthead::before {
     background-position: 60% top;
 
-    -webkit-mask-image: linear-gradient(
-      to bottom,
-      #000 0%,
-      #000 48%,
-      rgba(0, 0, 0, 0.7) 70%,
-      transparent 100%
-    );
+    -webkit-mask-image: linear-gradient(to bottom,
+        #000 0%,
+        #000 48%,
+        rgba(0, 0, 0, 0.7) 70%,
+        transparent 100%);
 
-    mask-image: linear-gradient(
-      to bottom,
-      #000 0%,
-      #000 48%,
-      rgba(0, 0, 0, 0.7) 70%,
-      transparent 100%
-    );
+    mask-image: linear-gradient(to bottom,
+        #000 0%,
+        #000 48%,
+        rgba(0, 0, 0, 0.7) 70%,
+        transparent 100%);
   }
 
   .hero-content {
