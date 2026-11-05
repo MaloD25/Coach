@@ -1,0 +1,568 @@
+:host {
+    display: block;
+    min-height: 100vh;
+    background: #f6f4ed;
+    color: #073e2c;
+    font-family: Arial, Helvetica, sans-serif;
+    box-sizing: border-box;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+/* =====================================
+   STRUCTURE DU DASHBOARD
+===================================== */
+
+.dashboard-content {
+    height: calc(100dvh - 64px);
+
+    padding: 12px 16px 14px;
+
+    display: grid;
+    grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr);
+
+    gap: 12px;
+    min-height: 0;
+}
+
+.dashboard-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1.95fr) minmax(0, 1fr);
+    gap: 12px;
+    min-height: 0;
+}
+
+.dashboard-bottom {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    min-height: 0;
+}
+
+/* =====================================
+   STYLES COMMUNS
+===================================== */
+
+.next-match-card,
+.next-pack-card,
+.dashboard-panel {
+    border-radius: 20px;
+    overflow: hidden;
+    min-width: 0;
+    min-height: 0;
+
+    border: 1px solid #d0d6cd;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+}
+
+/* =====================================
+   PROCHAIN MATCH
+===================================== */
+
+.next-match-card {
+    position: relative;
+
+    background-image:
+        linear-gradient(to bottom,
+            rgba(0, 15, 18, 0.28),
+            rgba(0, 15, 18, 0.2)),
+        url('/images/background-match.png');
+
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+
+    color: white;
+}
+
+.match-overlay {
+    height: 100%;
+
+    padding: 10px 18px;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+
+    text-align: center;
+}
+
+.next-match-card h2,
+.next-pack-card h2 {
+    margin: 0;
+    text-align: center;
+    font-size: clamp(19px, 2.2vw, 32px);
+    font-style: italic;
+    font-weight: 900;
+    letter-spacing: 2px;
+}
+
+.next-match-card h2 {
+    text-shadow: 0 3px 8px rgba(0, 0, 0, 0.7);
+}
+
+.match-teams {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(18px, 4vw, 70px);
+    width: 100%;
+}
+
+.team {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.team-emblem {
+    width: clamp(38px, 5vw, 70px);
+    aspect-ratio: 1;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: #075132;
+    border: 3px solid #f7e9c9;
+    border-radius: 22%;
+
+    font-family: Georgia, serif;
+    font-size: clamp(19px, 2.5vw, 34px);
+    font-weight: 900;
+}
+
+.opponent-emblem {
+    background: #183b54;
+}
+
+.team h3 {
+    margin: 0;
+    font-size: clamp(13px, 1.6vw, 23px);
+    font-weight: 900;
+    white-space: nowrap;
+    text-shadow: 0 2px 6px black;
+}
+
+.match-versus {
+    font-size: clamp(18px, 2.3vw, 32px);
+    font-style: italic;
+    font-weight: 900;
+}
+
+.match-details p {
+    margin: 4px 0;
+    font-size: clamp(11px, 1vw, 15px);
+    letter-spacing: 1px;
+    text-shadow: 0 2px 5px black;
+}
+
+.match-button {
+    padding: 10px 28px;
+    border: 1px solid #d6cba9;
+    border-radius: 12px;
+
+    background: #f7efda;
+    color: #073e2c;
+
+    font-size: clamp(12px, 1.3vw, 18px);
+    font-weight: 900;
+}
+
+.match-button:disabled,
+.pack-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.8;
+}
+
+/* =====================================
+   PROCHAIN PACK
+===================================== */
+
+.next-pack-card {
+    position: relative;
+    padding: 16px;
+
+    background-image: url('/images/pack-coach.png');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+
+    display: flex;
+    flex-direction: column;
+}
+
+.next-pack-card h2 {
+    color: #073e2c;
+}
+
+.pack-layout {
+    flex: 1;
+    min-height: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.pack-information {
+    width: 48%;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    text-align: center;
+}
+
+.pack-timer {
+    padding: 8px 14px;
+    border-radius: 12px;
+
+    background: #cbd9b9;
+    color: #073e2c;
+
+    font-size: clamp(22px, 3vw, 42px);
+    font-weight: 900;
+}
+
+.pack-information p {
+    margin: 0;
+    font-size: clamp(11px, 1vw, 15px);
+}
+
+.pack-demo {
+    opacity: 0.65;
+    font-size: 11px !important;
+}
+
+.pack-button {
+    padding: 12px 15px;
+    border: 0;
+    border-radius: 10px;
+
+    background: #005331;
+    color: white;
+
+    font-weight: 800;
+    font-size: clamp(10px, 1vw, 14px);
+}
+
+/* =====================================
+   PANNEAUX INFÉRIEURS
+===================================== */
+
+.dashboard-panel {
+    background: #fbf9f3;
+    padding: 14px 16px;
+
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.dashboard-panel h2 {
+    margin: 0;
+    padding-bottom: 6px;
+
+    border-bottom: 1px solid #89aa99;
+    color: #073e2c;
+
+    font-size: clamp(15px, 1.5vw, 23px);
+    font-weight: 900;
+}
+
+.panel-action {
+    display: block;
+    margin-top: auto;
+    text-align: right;
+
+    color: #006037;
+    font-weight: 900;
+    font-size: clamp(11px, 1.1vw, 15px);
+}
+
+/* EFFECTIF */
+
+.squad-content {
+    flex: 1;
+    min-height: 0;
+
+    display: grid;
+    grid-template-columns: 1.2fr 0.9fr;
+    gap: 12px;
+}
+
+.mini-pitch {
+    position: relative;
+    min-height: 0;
+    overflow: hidden;
+
+    border: 3px solid #e0d7b7;
+    border-radius: 8px;
+
+    background: repeating-linear-gradient(0deg,
+            #075b27 0%,
+            #075b27 20%,
+            #096d30 20%,
+            #096d30 40%);
+}
+
+.mini-pitch::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.8);
+}
+
+.pitch-center {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    border-top: 1px solid white;
+}
+
+.player {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    background: #f9ecd0;
+    border: 1px solid #173d24;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.p1 {
+    left: 50%;
+    top: 90%;
+}
+
+.p2 {
+    left: 15%;
+    top: 72%;
+}
+
+.p3 {
+    left: 38%;
+    top: 72%;
+}
+
+.p4 {
+    left: 62%;
+    top: 72%;
+}
+
+.p5 {
+    left: 85%;
+    top: 72%;
+}
+
+.p6 {
+    left: 25%;
+    top: 48%;
+}
+
+.p7 {
+    left: 50%;
+    top: 48%;
+}
+
+.p8 {
+    left: 75%;
+    top: 48%;
+}
+
+.p9 {
+    left: 20%;
+    top: 20%;
+}
+
+.p10 {
+    left: 50%;
+    top: 20%;
+}
+
+.p11 {
+    left: 80%;
+    top: 20%;
+}
+
+.squad-information {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 8px;
+}
+
+.formation {
+    padding: 7px 14px;
+    background: #dbe5ca;
+    border-radius: 10px;
+    font-size: 21px;
+}
+
+.squad-information p {
+    margin: 0;
+    font-size: 15px;
+}
+
+.demo-label {
+    font-size: 10px;
+    color: #6e8072;
+}
+
+/* CALENDRIER */
+
+.calendar-content {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.calendar-event {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    padding: 12px;
+    border: 1px solid #deded4;
+    border-radius: 12px;
+    background: #f7f5ec;
+}
+
+.calendar-event p {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+/* VIE DU CLUB */
+
+.club-content {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+}
+
+.club-banner {
+    min-height: 55px;
+    padding: 10px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 10px;
+    background: linear-gradient(135deg, #073e2c, #25825c);
+    color: white;
+
+    font-family: Georgia, serif;
+    font-size: 13px;
+    font-weight: 900;
+}
+
+.news-category {
+    align-self: flex-start;
+    padding: 3px 10px;
+    border-radius: 20px;
+    background: #dce6cc;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.club-content p {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+/* =====================================
+   RESPONSIVE
+===================================== */
+
+@media (max-width: 1000px) {
+    .dashboard-content {
+        height: auto;
+        min-height: calc(100dvh - 64px);
+        grid-template-rows: auto auto;
+    }
+
+    .dashboard-top {
+        min-height: 340px;
+    }
+
+    .dashboard-bottom {
+        min-height: 230px;
+    }
+}
+
+@media (max-width: 750px) {
+
+    .dashboard-top,
+    .dashboard-bottom {
+        grid-template-columns: 1fr;
+    }
+
+    .next-match-card,
+    .next-pack-card {
+        min-height: 330px;
+    }
+
+    .dashboard-panel {
+        min-height: 220px;
+    }
+}
+
+@media (min-width: 1001px) and (max-height: 750px) {
+    .dashboard-content {
+        grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr);
+        gap: 10px;
+        padding: 10px 14px;
+    }
+
+    .dashboard-top,
+    .dashboard-bottom {
+        gap: 10px;
+    }
+
+    .dashboard-panel {
+        padding: 8px 12px;
+        gap: 5px;
+    }
+
+    .dashboard-panel h2 {
+        font-size: 16px;
+        padding-bottom: 3px;
+    }
+
+    .match-overlay {
+        padding: 8px 14px;
+    }
+
+    .team-emblem {
+        width: 48px;
+    }
+
+    .pack-information {
+        gap: 4px;
+    }
+
+    .calendar-event {
+        padding: 6px 8px;
+    }
+
+    .club-banner {
+        min-height: 40px;
+    }
+}

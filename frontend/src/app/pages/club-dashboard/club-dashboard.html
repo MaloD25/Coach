@@ -1,1 +1,136 @@
-<p>club-dashboard works!</p>
+<app-private-navbar />
+
+<main class="dashboard-content">
+
+    <!-- LIGNE SUPÉRIEURE -->
+    <section class="dashboard-top">
+
+        <!-- PROCHAIN MATCH -->
+        <article class="next-match-card">
+            <div class="match-overlay">
+
+                <h2>PROCHAIN MATCH</h2>
+
+                <div class="match-teams">
+                    <div class="team">
+                        <div class="team-emblem">C</div>
+                        <h3>MON CLUB</h3>
+                    </div>
+
+                    <span class="match-versus">VS</span>
+
+                    <div class="team">
+                        <div class="team-emblem opponent-emblem">FC</div>
+                        <h3>ADVERSAIRE</h3>
+                    </div>
+                </div>
+
+                <div class="match-details">
+                    <p>LIGUE · JOURNÉE 1</p>
+                    <p>Prochain match à programmer</p>
+                </div>
+
+                <button type="button" class="match-button" disabled>
+                    JOUER LE MATCH →
+                </button>
+
+            </div>
+        </article>
+
+        <!-- PROCHAIN PACK -->
+        <article class="next-pack-card">
+
+            <h2>PROCHAIN PACK</h2>
+
+            <div class="pack-layout">
+
+                <div class="pack-layout">
+
+                    <div class="pack-information">
+                        <div class="pack-timer">08:42</div>
+
+                        <p>Un pack toutes les 20 min</p>
+                        <p class="pack-demo">Aperçu de démonstration</p>
+
+                        <button type="button" class="pack-button" disabled>
+                            OUVRIR MES PACKS
+                        </button>
+                    </div>
+
+                </div>
+
+            </div>
+        </article>
+
+    </section>
+
+    <!-- LIGNE INFÉRIEURE -->
+    <section class="dashboard-bottom">
+
+        <!-- EFFECTIF -->
+        <article class="dashboard-panel">
+            <h2>MON EFFECTIF</h2>
+
+            <div class="squad-content">
+                <div class="mini-pitch" aria-label="Illustration d'une formation 4-3-3">
+                    <div class="pitch-center"></div>
+                    <span class="player p1"></span>
+                    <span class="player p2"></span>
+                    <span class="player p3"></span>
+                    <span class="player p4"></span>
+                    <span class="player p5"></span>
+                    <span class="player p6"></span>
+                    <span class="player p7"></span>
+                    <span class="player p8"></span>
+                    <span class="player p9"></span>
+                    <span class="player p10"></span>
+                    <span class="player p11"></span>
+                </div>
+
+                <div class="squad-information">
+                    <strong class="formation">4-3-3</strong>
+                    <p>22 / 30 joueurs</p>
+                    <span class="demo-label">Effectif fictif</span>
+                    <span class="panel-action">GÉRER L'ÉQUIPE →</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- CALENDRIER -->
+        <article class="dashboard-panel">
+            <h2>CALENDRIER</h2>
+
+            <div class="calendar-content">
+                <div class="calendar-event">
+                    <span>⚽</span>
+                    <p>Prochain match de ligue</p>
+                </div>
+
+                <div class="calendar-event">
+                    <span>🏆</span>
+                    <p>Prochaine rencontre de coupe</p>
+                </div>
+            </div>
+
+            <span class="panel-action">VOIR LE CALENDRIER →</span>
+        </article>
+
+        <!-- VIE DU CLUB -->
+        <article class="dashboard-panel">
+            <h2>VIE DU CLUB</h2>
+
+            <div class="club-content">
+                <div class="club-banner">
+                    <span>COACH FOOTBALL CLUB</span>
+                </div>
+
+                <span class="news-category">ACTUALITÉS</span>
+                <p>Bienvenue dans ton aventure de manager !</p>
+            </div>
+
+            <span class="panel-action">GÉRER LE CLUB →</span>
+        </article>
+
+    </section>
+
+</main>

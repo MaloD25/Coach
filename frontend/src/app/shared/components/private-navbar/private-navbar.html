@@ -1,0 +1,67 @@
+
+<header class="private-navbar">
+
+    <!-- LOGO COACH -->
+    <a class="navbar-brand" routerLink="/club" aria-label="Accueil Coach">
+        <img src="/images/logo-coach.png" alt="Coach" class="coach-logo" />
+    </a>
+
+    <!-- NAVIGATION PRINCIPALE -->
+    <nav class="navbar-menu" aria-label="Navigation du jeu">
+
+        <!-- ACCUEIL -->
+        <a class="nav-item"
+           routerLink="/club"
+           routerLinkActive="active"
+           [routerLinkActiveOptions]="{ exact: true }">
+
+            <lucide-icon [img]="House" [size]="25" [strokeWidth]="2" aria-hidden="true" />
+            <span>Accueil</span>
+        </a>
+
+        <!-- EFFECTIF -->
+        <span class="nav-item nav-placeholder">
+            <lucide-icon [img]="UsersRound" [size]="25" [strokeWidth]="2" aria-hidden="true" />
+            <span>Effectif</span>
+        </span>
+
+        <!-- PACKS -->
+        <span class="nav-item nav-placeholder">
+            <lucide-icon [img]="Layers3" [size]="25" [strokeWidth]="2" aria-hidden="true" />
+            <span>Packs</span>
+        </span>
+
+        <!-- CALENDRIER -->
+        <span class="nav-item nav-placeholder">
+            <lucide-icon [img]="CalendarDays" [size]="25" [strokeWidth]="2" aria-hidden="true" />
+            <span>Calendrier</span>
+        </span>
+
+        <!-- CLUB -->
+        <span class="nav-item nav-placeholder">
+            <lucide-icon [img]="Shield" [size]="25" [strokeWidth]="2" aria-hidden="true" />
+            <span>Club</span>
+        </span>
+
+    </nav>
+
+    <!-- INFORMATIONS UTILISATEUR -->
+    <div class="navbar-actions">
+
+        <!-- SOLDE FICTIF -->
+        <div class="wallet" aria-label="Solde fictif de démonstration">
+            <lucide-icon [img]="Coins" [size]="25" [strokeWidth]="2" aria-hidden="true" />
+            <span>12 450 €</span>
+        </div>
+
+        <!-- PROFIL -->
+        <lucide-icon
+            [img]="CircleUserRound"
+            [size]="32"
+            [strokeWidth]="2"
+            aria-hidden="true"
+        />
+
+    </div>
+
+</header>
