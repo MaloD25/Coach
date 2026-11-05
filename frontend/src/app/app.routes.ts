@@ -1,8 +1,9 @@
 import { Routes } from '@angular/router';
-
+import { ClubDashboard } from './pages/club-dashboard/club-dashboard';
 import { Home } from './pages/home/home';
 import { Login } from './pages/login/login';
 import { Register } from './pages/register/register';
+import { authGuard } from './core/auth/auth-guard';
 
 export const routes: Routes = [
   {
@@ -16,5 +17,10 @@ export const routes: Routes = [
   {
     path: 'register',
     component: Register,
+  },
+  {
+    path: 'club',
+    component: ClubDashboard,
+    canActivate: [authGuard],
   },
 ];

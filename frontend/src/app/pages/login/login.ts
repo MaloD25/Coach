@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { switchMap, finalize } from 'rxjs';
 
@@ -15,6 +15,7 @@ import { Auth } from '../../core/auth/auth';
 export class Login {
   private readonly formBuilder = inject(FormBuilder);
   private readonly auth = inject(Auth);
+  private readonly router = inject(Router);
 
   readonly loading = signal(false);
   readonly errorMessage = signal('');
@@ -57,12 +58,9 @@ export class Login {
         finalize(() => this.loading.set(false))
       )
       .subscribe({
-        next: (user) => {
-          this.successMessage.set(
-            `Bienvenue ${user.username} ! Tu es connecté à Coach.`
-          );
-
+        next: () => {
           this.loginForm.controls.password.reset();
+          void this.router.navigate(['/club']);
         },
         error: (error: HttpErrorResponse) => {
           if (error.status === 401) {

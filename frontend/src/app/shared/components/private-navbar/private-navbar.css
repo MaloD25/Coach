@@ -1,0 +1,274 @@
+:host {
+    display: block;
+}
+
+/* BARRE PRINCIPALE */
+
+.private-navbar {
+    min-height: 80px;
+    padding: 0 16px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    background: #f6f4ed;
+    border-bottom: 1px solid #c7d1c9;
+
+    color: #101a17;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+/* LOGO */
+
+.navbar-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 175px;
+    height: 80px;
+
+    flex-shrink: 0;
+    text-decoration: none;
+}
+
+.coach-logo {
+    display: block;
+    width: 175px;
+    height: 70px;
+    object-fit: contain;
+}
+
+/* NAVIGATION */
+
+.navbar-menu {
+    display: flex;
+    align-items: stretch;
+    justify-content: flex-start;
+
+    flex: 1;
+    min-height: 80px;
+    min-width: 0;
+}
+
+.nav-item {
+    position: relative;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+
+    min-width: 0;
+    padding: 0 20px;
+    flex: 0 0 auto;
+
+    color: #101a17;
+    text-decoration: none;
+    font-size: 17px;
+    font-weight: 600;
+
+    transition: color 0.2s ease;
+}
+
+.nav-item:hover {
+    color: #005c35;
+}
+
+.nav-item.active {
+    color: #004b2a;
+}
+
+.nav-item.active::after {
+    content: "";
+
+    position: absolute;
+    bottom: 0;
+    left: 12%;
+    right: 12%;
+
+    height: 5px;
+    border-radius: 5px 5px 0 0;
+
+    background: #005c35;
+}
+
+.nav-icon {
+    font-size: 28px;
+    line-height: 1;
+}
+
+.nav-placeholder {
+    opacity: 0.75;
+    cursor: default;
+}
+
+.nav-placeholder:hover {
+    color: #101a17;
+}
+
+/* SOLDE ET PROFIL */
+
+.navbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+.wallet {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    padding: 9px 16px;
+
+    border: 1px solid #c7d1c9;
+    border-radius: 30px;
+
+    background: #f1f0e8;
+
+    font-size: 17px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.wallet-icon {
+    color: #00653d;
+    font-size: 24px;
+}
+
+.profile-placeholder {
+    width: 44px;
+    height: 44px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border: 2px solid #101a17;
+    border-radius: 50%;
+
+    font-size: 27px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1250px) {
+    .private-navbar {
+        flex-wrap: wrap;
+        padding-top: 12px;
+    }
+
+    .navbar-menu {
+        order: 3;
+        flex-basis: 100%;
+        min-height: 60px;
+    }
+
+    .nav-item {
+        min-width: auto;
+        flex: 1;
+        padding: 12px;
+    }
+}
+
+@media (max-width: 650px) {
+    .navbar-brand span {
+        font-size: 26px;
+    }
+
+    .navbar-brand img {
+        width: 42px;
+        height: 42px;
+    }
+
+    .wallet {
+        font-size: 13px;
+        padding: 8px;
+    }
+
+    .navbar-actions {
+        gap: 10px;
+    }
+
+    .navbar-menu {
+        overflow-x: auto;
+        justify-content: flex-start;
+    }
+
+    .nav-item {
+        flex-shrink: 0;
+        font-size: 13px;
+        gap: 5px;
+    }
+
+    .nav-icon {
+        font-size: 20px;
+    }
+}
+
+.nav-item:not(:last-child)::before {
+    content: "";
+    position: absolute;
+
+    right: 0;
+    top: 25%;
+
+    width: 1px;
+    height: 50%;
+
+    background: #b8c6bd;
+}
+
+/* =====================================
+   NAVBAR COMPACTE
+===================================== */
+
+.private-navbar {
+  height: 64px;
+  min-height: 64px;
+  padding: 0 14px;
+  gap: 10px;
+}
+
+.navbar-brand {
+  height: 64px;
+  width: 145px;
+}
+
+.coach-logo {
+  width: 140px;
+  height: 58px;
+}
+
+.navbar-menu {
+  min-height: 64px;
+}
+
+.nav-item {
+  font-size: 15px;
+  gap: 9px;
+  padding: 0 12px;
+}
+
+.nav-item lucide-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.navbar-actions {
+  gap: 10px;
+}
+
+.wallet {
+  padding: 6px 12px;
+  font-size: 15px;
+}
+
+.nav-item.active::after {
+  height: 4px;
+}
