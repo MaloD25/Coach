@@ -1,0 +1,14 @@
+
+<canvas
+  #kitCanvas
+  width="1024"
+  height="1024"
+  role="img"
+  aria-label="Aperçu du maillot personnalisé"
+></canvas>
+
+@if (error()) {
+  <p class="kit-error" role="alert">
+    {{ error() }}
+  </p>
+}

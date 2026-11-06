@@ -1,0 +1,745 @@
+:host {
+    display: block;
+    min-height: 100dvh;
+    font-family: Arial, Helvetica, sans-serif;
+    color: #113b29;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+/* Barre supérieure */
+
+.creation-navbar {
+    height: 64px;
+    padding: 0 30px;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    background: linear-gradient(110deg, #bac0be, #bac0be, #bac0be);
+    color: white;
+    box-shadow: 0 3px 10px #003d2630;
+}
+
+.creation-navbar img {
+    width: 165px;
+    height: 55px;
+    object-fit: contain;
+}
+
+.navbar-divider {
+    height: 34px;
+    border-left: 2px solid #ffffffaa;
+}
+
+.creation-navbar strong {
+    font-size: 23px;
+    font-style: italic;
+}
+
+/* Cadre principal */
+
+.creation-page {
+    min-height: calc(100dvh - 64px);
+    padding: 22px;
+    background: #deebd9;
+}
+
+.creation-frame {
+    width: 100%;
+    max-width: 1700px;
+    margin: auto;
+    display: grid;
+    grid-template-columns: minmax(300px, 0.95fr) minmax(0, 1.75fr);
+    gap: 28px;
+    padding: 20px;
+    border: 5px double #c5d9c3;
+    border-radius: 34px;
+    background: #f8f5ea;
+    box-shadow: 0 8px 20px #123d262a;
+}
+
+/* Aperçu de gauche */
+
+.preview-panel {
+    position: relative;
+    min-height: 710px;
+    overflow: hidden;
+    padding: 20px;
+    border-radius: 28px;
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    justify-content: space-between;
+    background:
+        linear-gradient(#003a2870, #002d2095),
+        url('/images/background-match.png') center / cover;
+    color: #fff;
+}
+
+.preview-pill {
+    position: relative;
+    z-index: 1;
+    padding: 11px 28px;
+    border-radius: 30px;
+    background: #f8f5e9;
+    color: #0a3828;
+    font-size: 15px;
+    font-weight: 900;
+    font-style: italic;
+    text-align: center;
+}
+
+.preview-identity {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.preview-star {
+    color: var(--club-accent);
+    font-size: 52px;
+    line-height: 1;
+}
+
+.preview-crest {
+    width: min(240px, 100%);
+    min-height: 220px;
+    padding: 30px 20px 45px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    background: var(--club-primary);
+    border: 7px solid var(--club-accent);
+    border-radius: 35% 35% 45% 45%;
+    box-shadow: 0 5px 20px #0007;
+    text-align: center;
+}
+
+.crest-symbol {
+    color: var(--club-secondary);
+    font-size: 60px;
+}
+
+.preview-crest strong {
+    color: var(--club-secondary);
+    font-size: 21px;
+    overflow-wrap: anywhere;
+}
+
+.preview-shirt,
+.mini-shirt {
+    display: block;
+    background: var(--club-primary);
+    clip-path: polygon(25% 0%, 40% 0%, 50% 8%, 60% 0%, 75% 0%,
+            98% 17%, 84% 35%, 74% 28%, 74% 100%,
+            26% 100%, 26% 28%, 16% 35%, 2% 17%);
+}
+
+.preview-shirt {
+    position: relative;
+    width: 225px;
+    height: 255px;
+    display: flex;
+    justify-content: center;
+}
+
+.shirt-badge {
+    position: relative;
+    top: 65px;
+    left: 37px;
+    font-size: 24px;
+    color: var(--club-accent);
+}
+
+.classic {
+    background: linear-gradient(90deg,
+            var(--club-primary) 0 43%,
+            var(--club-secondary) 43% 49%,
+            var(--club-accent) 49% 51%,
+            var(--club-primary) 51%);
+}
+
+.stripes {
+    background: repeating-linear-gradient(90deg,
+            var(--club-primary) 0 20%,
+            var(--club-secondary) 20% 35%);
+}
+
+.diagonal {
+    background: linear-gradient(130deg,
+            var(--club-secondary) 0 42%,
+            var(--club-primary) 42% 58%,
+            var(--club-secondary) 58%);
+}
+
+.solid {
+    background: var(--club-primary);
+}
+
+/* Panneau de droite */
+
+.identity-panel {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.identity-heading {
+    margin: 4px auto 18px;
+    width: 70%;
+    padding: 13px 20px;
+    border-radius: 35px;
+    background: linear-gradient(#00734b, #00442c);
+    box-shadow: 0 4px 7px #0002;
+    color: white;
+    text-align: center;
+    font-size: clamp(20px, 2.1vw, 32px);
+    font-style: italic;
+    font-weight: 900;
+}
+
+.identity-form {
+    padding: 12px 16px;
+    border: 1px solid #cbd4c7;
+    border-radius: 22px;
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: minmax(160px, 30%) minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+    padding: 11px 5px;
+    border-bottom: 1px solid #dddcd1;
+}
+
+.form-row label,
+.row-label {
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.form-row>input,
+.form-row>select {
+    width: 100%;
+    min-width: 0;
+    padding: 12px 15px;
+    border: 1px solid #aeb8ab;
+    border-radius: 12px;
+    background: #fdfbf3;
+    color: #142b20;
+    font: inherit;
+    font-weight: 600;
+}
+
+.form-row>input:focus,
+.form-row>select:focus {
+    outline: 2px solid #007347;
+    outline-offset: 1px;
+}
+
+/* Logos et maillots provisoires */
+
+.choice-list {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.logo-choice,
+.kit-choice {
+    min-width: 70px;
+    min-height: 75px;
+    border: 2px solid #d1d2c6;
+    border-radius: 13px;
+    background: #f4f1e6;
+    color: #075032;
+    cursor: pointer;
+}
+
+.logo-choice {
+    flex: 1;
+    font-size: 34px;
+}
+
+.kit-choice {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 7px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.logo-choice.selected,
+.kit-choice.selected {
+    border: 3px solid #00643d;
+    box-shadow: 0 0 0 2px #00643d22;
+}
+
+.mini-shirt {
+    width: 42px;
+    height: 42px;
+}
+
+/* Couleurs */
+
+.color-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.color-list label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+    border: 1px solid #d0d1c6;
+    border-radius: 12px;
+    background: #f9f6ed;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.color-list input {
+    width: 40px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.competition-info {
+    font-size: 13px;
+    color: #687f70;
+    font-style: italic;
+}
+
+/* Continuer */
+
+.continue-button {
+    display: block;
+    width: min(430px, 85%);
+    margin: 22px auto 8px;
+    padding: 15px;
+    border: 0;
+    border-radius: 18px;
+    background: linear-gradient(#008054, #005234);
+    color: white;
+    font-size: 24px;
+    font-weight: 900;
+    font-style: italic;
+    cursor: pointer;
+}
+
+.continue-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.form-message {
+    text-align: center;
+    font-size: 13px;
+    color: #00643d;
+}
+
+/* Adaptation aux petits écrans */
+
+@media (max-width: 1100px) {
+    .creation-frame {
+        grid-template-columns: 1fr;
+    }
+
+    .preview-panel {
+        min-height: 480px;
+    }
+
+    .identity-panel {
+        width: 100%;
+    }
+}
+
+@media (max-width: 650px) {
+    .creation-navbar {
+        padding: 0 12px;
+        gap: 12px;
+    }
+
+    .creation-navbar img {
+        width: 120px;
+    }
+
+    .creation-navbar strong {
+        font-size: 17px;
+    }
+
+    .creation-page {
+        padding: 10px;
+    }
+
+    .creation-frame {
+        padding: 10px;
+        gap: 16px;
+        border-radius: 20px;
+    }
+
+    .form-row {
+        grid-template-columns: 1fr;
+        gap: 9px;
+    }
+
+    .identity-form {
+        padding: 10px;
+    }
+
+    .identity-heading {
+        width: 100%;
+    }
+
+    .logo-choice {
+        min-width: 55px;
+    }
+}
+
+
+/* Aperçu du maillot Angular */
+
+app-kit-preview {
+    display: block;
+    width: min(370px, 100%);
+    margin: 0 auto;
+}
+
+/* Logos dans les boutons de sélection */
+
+.logo-choice img {
+    width: 65px;
+    height: 65px;
+    object-fit: contain;
+}
+
+
+/* =========================================
+   NOUVELLE NAVBAR — COACH
+========================================= */
+
+.creation-navbar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+
+    height: 72px;
+    padding: 0 32px;
+
+    background: #f8f5ec;
+    color: #073d2b;
+
+    border-bottom: 1px solid #d4dace;
+    box-shadow: 0 3px 12px rgba(4, 48, 29, 0.10);
+}
+
+.creation-navbar::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+
+    background: linear-gradient(90deg,
+            #b98b35,
+            #e8cb79,
+            #b98b35);
+}
+
+/* Marque Coach */
+
+.creation-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.creation-brand-symbol {
+    width: 45px;
+    height: 45px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 13px;
+    background: #075438;
+    color: #f3d487;
+
+    font-family: Georgia, serif;
+    font-size: 31px;
+    font-weight: 900;
+    font-style: italic;
+
+    box-shadow: 0 3px 8px #003b2625;
+}
+
+.creation-brand-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.creation-brand-text strong {
+    font-size: 25px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: -1px;
+    line-height: 1;
+    color: #07432e;
+}
+
+.creation-brand-text small {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 1.7px;
+    color: #a88340;
+}
+
+/* Séparation */
+
+.creation-navbar-separator {
+    height: 36px;
+    width: 1px;
+    background: #c4cbbb;
+}
+
+/* Titre */
+
+.creation-navbar-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.creation-navbar-heading strong {
+    font-size: 18px;
+    font-weight: 800;
+    font-style: normal;
+    color: #073d2b;
+}
+
+.creation-navbar-heading small {
+    font-size: 12px;
+    color: #718275;
+}
+
+/* Profil à droite */
+
+.creation-navbar-user {
+    width: 44px;
+    height: 44px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    margin-left: auto;
+    flex-shrink: 0;
+
+    border: 1px solid #c9d7c9;
+    border-radius: 50%;
+
+    background: #ffffff;
+    color: #075438;
+}
+
+/* =========================================
+   APERÇU DU CLUB
+========================================= */
+
+.creation-page {
+    min-height: calc(100dvh - 72px);
+}
+
+.preview-panel {
+    position: sticky;
+    top: 16px;
+    align-self: start;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+
+    gap: 8px;
+    height: clamp(570px, calc(100dvh - 130px), 780px);
+    min-height: 570px;
+
+    padding: 18px 16px;
+}
+
+/* Blason au-dessus du nom */
+
+.preview-identity {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    width: 100%;
+    margin: 0;
+}
+
+.preview-panel .preview-logo-image {
+    display: block;
+
+    width: clamp(80px, 11vh, 110px);
+    height: clamp(80px, 11vh, 110px);
+
+    object-fit: contain;
+
+    filter: drop-shadow(0 5px 9px rgba(0, 0, 0, 0.35));
+}
+
+.preview-panel .preview-club-name {
+    margin: 0;
+    max-width: 100%;
+
+    text-align: center;
+    overflow-wrap: anywhere;
+
+    font-size: clamp(16px, 2vw, 23px);
+    font-weight: 900;
+    color: #fff8e7;
+
+    text-shadow: 0 3px 8px #000a;
+}
+
+/* Position du maillot */
+
+.preview-maillot {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+
+    overflow: hidden;
+}
+
+.preview-maillot app-kit-preview {
+    display: block;
+    width: min(100%, 43vh, 350px);
+    margin: 0;
+}
+
+/* Le label reste en bas, sans repousser le maillot */
+
+.preview-pill-bottom {
+    flex-shrink: 0;
+    margin-top: auto;
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 1100px) {
+    .preview-panel {
+        position: static;
+        height: auto;
+        min-height: 530px;
+    }
+
+    .preview-maillot {
+        flex: 0 0 auto;
+        min-height: 300px;
+    }
+
+    .preview-maillot app-kit-preview {
+        width: min(350px, 100%);
+    }
+}
+
+@media (max-width: 650px) {
+    .creation-navbar {
+        height: 68px;
+        padding: 0 14px;
+        gap: 12px;
+    }
+
+    .creation-brand-symbol {
+        width: 38px;
+        height: 38px;
+        font-size: 26px;
+    }
+
+    .creation-brand-text strong {
+        font-size: 18px;
+    }
+
+    .creation-brand-text small {
+        display: none;
+    }
+
+    .creation-navbar-heading strong {
+        font-size: 14px;
+    }
+
+    .creation-navbar-heading small {
+        display: none;
+    }
+
+    .creation-navbar-separator {
+        height: 28px;
+    }
+
+    .creation-navbar-user {
+        width: 38px;
+        height: 38px;
+    }
+
+    .preview-panel {
+        min-height: 480px;
+    }
+}
+
+
+/* Logo Coach dans la navbar */
+
+.creation-navbar .creation-coach-logo {
+  width: 150px;
+  height: 58px;
+  object-fit: contain;
+}
+
+/* Sous-titre jaune doré */
+
+.creation-navbar-heading small {
+  color: #b78719;
+}
+
+
+.form-error {
+  margin: 14px 0 0;
+  padding: 12px 16px;
+  border: 1px solid #e6aaaa;
+  border-radius: 10px;
+  background: #fff0f0;
+  color: #9a2424;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}

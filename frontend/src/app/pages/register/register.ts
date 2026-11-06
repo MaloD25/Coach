@@ -4,9 +4,9 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { finalize, switchMap } from 'rxjs';
+import { finalize, switchMap, tap } from 'rxjs';
 
 import { Auth } from '../../core/auth/auth';
 
@@ -19,7 +19,7 @@ import { Auth } from '../../core/auth/auth';
 export class Register {
   private readonly formBuilder = inject(FormBuilder);
   private readonly auth = inject(Auth);
-
+  private readonly router = inject(Router);
   readonly loading = signal(false);
   readonly errorMessage = signal('');
   readonly successMessage = signal('');
@@ -71,6 +71,7 @@ export class Register {
     );
   }
 
+
   onSubmit(): void {
     if (this.loading()) {
       return;
@@ -88,39 +89,56 @@ export class Register {
     const { username, email, password } =
       this.registerForm.getRawValue();
 
-    const registrationData = {
-      username,
-      email,
-      password,
-    };
+    let accountCreated = false;
 
-        this.auth.initializeCsrf()
+    this.auth.initializeCsrf()
       .pipe(
-        switchMap(() => this.auth.register(registrationData)),
+        // Enregistrer le compte en base de données.
+        switchMap(() =>
+          this.auth.register({ username, email, password })
+        ),
+
+        tap(() => {
+          accountCreated = true;
+        }),
+
+        // Ouvrir une session avec les mêmes identifiants.
+        switchMap(() =>
+          this.auth.login({ email, password })
+        ),
+
         finalize(() => this.loading.set(false))
       )
       .subscribe({
-        next: (user) => {
-          this.successMessage.set(
-            `Bienvenue ${user.username} ! Ton compte Coach a été créé.`
-          );
-
+        next: () => {
           this.registerForm.reset();
+          void this.router.navigate(['/create-club']);
         },
 
         error: (error: HttpErrorResponse) => {
-          if (error.status === 400 || error.status === 409) {
-            const message = error.error?.error;
+          if (accountCreated) {
+            this.successMessage.set(
+              'Ton compte a bien été créé.'
+            );
 
             this.errorMessage.set(
-              typeof message === 'string' && message.length > 0
-                ? message
+              'La connexion automatique a échoué. ' +
+              'Connecte-toi avec tes identifiants pour continuer.'
+            );
+
+            return;
+          }
+
+          if (error.status === 400 || error.status === 409) {
+            this.errorMessage.set(
+              typeof error.error?.error === 'string'
+                ? error.error.error
                 : 'Les informations saisies sont invalides.'
             );
 
           } else if (error.status === 403) {
             this.errorMessage.set(
-              'La vérification de sécurité a échoué. Réessaie.'
+              'La vérification de sécurité a échoué.'
             );
 
           } else if (error.status === 0) {
@@ -130,10 +148,11 @@ export class Register {
 
           } else {
             this.errorMessage.set(
-              'Une erreur est survenue. Réessaie plus tard.'
+              'Une erreur est survenue pendant l’inscription.'
             );
           }
         },
       });
   }
+
 }
