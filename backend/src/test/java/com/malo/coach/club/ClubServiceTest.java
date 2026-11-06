@@ -16,8 +16,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-import java.util.Optional;
-
 @ExtendWith(MockitoExtension.class)
 class ClubServiceTest {
 
@@ -35,7 +33,13 @@ class ClubServiceTest {
                 "Coach FC",
                 "Coach Arena",
                 "Montpellier",
-                "France");
+                "France",
+                "Les Coachois",
+                "lion",
+                "classique",
+                "#006341",
+                "#F6F0DC",
+                "#F4BB36");
     }
 
     @Test
@@ -58,6 +62,13 @@ class ClubServiceTest {
         assertEquals("Coach FC", club.getName());
         assertEquals("Coach Arena", club.getStadiumName());
         assertSame(owner, club.getOwner());
+
+        assertEquals("Les Coachois", club.getSupportersName());
+        assertEquals("lion", club.getLogoId());
+        assertEquals("classique", club.getHomeKitId());
+        assertEquals("#006341", club.getPrimaryColor());
+        assertEquals("#F6F0DC", club.getSecondaryColor());
+        assertEquals("#F4BB36", club.getDetailColor());
 
         verify(clubRepository).existsByOwner_Id(10L);
         verify(clubRepository).save(any(Club.class));

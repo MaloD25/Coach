@@ -2,21 +2,36 @@
 package com.malo.coach.club;
 
 public record ClubResponse(
+
         Long id,
         String name,
         String stadiumName,
         String city,
         String country,
+        String supportersName,
+        String logoId,
+        String homeKitId,
+        String primaryColor,
+        String secondaryColor,
+        String detailColor,
         long balance
+
 ) {
 
     public static ClubResponse from(Club club) {
+
         return new ClubResponse(
                 club.getId(),
                 club.getName(),
                 club.getStadiumName(),
                 club.getCity(),
                 club.getCountry(),
+                club.getSupportersName(),
+                club.getLogoId(),
+                club.getHomeKitId(),
+                club.getPrimaryColor(),
+                club.getSecondaryColor(),
+                club.getDetailColor(),
                 club.getBalance()
         );
     }

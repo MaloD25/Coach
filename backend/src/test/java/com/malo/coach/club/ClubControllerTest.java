@@ -36,7 +36,13 @@ class ClubControllerTest {
                 "name": "Coach FC",
                 "stadiumName": "Coach Arena",
                 "city": "Montpellier",
-                "country": "France"
+                "country": "France",
+                "supportersName": "Les Coachois",
+                "logoId": "lion",
+                "homeKitId": "classique",
+                "primaryColor": "#006341",
+                "secondaryColor": "#F6F0DC",
+                "detailColor": "#F4BB36"
             }
             """;
 
@@ -172,6 +178,40 @@ class ClubControllerTest {
 
         mockMvc.perform(get("/api/clubs/me"))
                 .andExpect(status().isForbidden());
+
+        verifyNoInteractions(clubService);
+    }
+
+    @Test
+    @WithMockUser(username = "coach@test.fr")
+    void shouldRejectUnknownLogo() throws Exception {
+
+        String invalidJson = VALID_JSON.replace(
+                "\"logoId\": \"lion\"",
+                "\"logoId\": \"inconnu\"");
+
+        mockMvc.perform(post("/api/clubs")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(invalidJson))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(clubService);
+    }
+
+    @Test
+    @WithMockUser(username = "coach@test.fr")
+    void shouldRejectInvalidColor() throws Exception {
+
+        String invalidJson = VALID_JSON.replace(
+                "\"primaryColor\": \"#006341\"",
+                "\"primaryColor\": \"vert\"");
+
+        mockMvc.perform(post("/api/clubs")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(invalidJson))
+                .andExpect(status().isBadRequest());
 
         verifyNoInteractions(clubService);
     }

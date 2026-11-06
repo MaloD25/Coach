@@ -25,76 +25,112 @@ import static org.junit.jupiter.api.Assertions.*;
 @Testcontainers
 class ClubRepositoryTest {
 
-    @Container
-    static PostgreSQLContainer postgres =
-            new PostgreSQLContainer("postgres:17-alpine");
+        @Container
+        static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
 
-    @DynamicPropertySource
-    static void configureDatabase(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
-    }
+        @DynamicPropertySource
+        static void configureDatabase(DynamicPropertyRegistry registry) {
+                registry.add("spring.datasource.url", postgres::getJdbcUrl);
+                registry.add("spring.datasource.username", postgres::getUsername);
+                registry.add("spring.datasource.password", postgres::getPassword);
+        }
 
-    @Autowired
-    private ClubRepository clubRepository;
+        @Autowired
+        private ClubRepository clubRepository;
 
-    @Autowired
-    private UserRepository userRepository;
+        @Autowired
+        private UserRepository userRepository;
 
-    @Autowired
-    private EntityManager entityManager;
+        @Autowired
+        private EntityManager entityManager;
 
-    @Test
-    void shouldSaveClubAndFindItByOwner() {
+        @Test
+        void shouldSaveClubAndFindItByOwner() {
 
-        User owner = userRepository.saveAndFlush(
-                new User("ManagerTest", "manager@test.fr", "hashedPassword")
-        );
+                User owner = userRepository.saveAndFlush(
+                                new User("ManagerTest", "manager@test.fr", "hashedPassword"));
 
-        Club club = new Club(
-                owner,
-                "Coach FC",
-                "Coach Arena",
-                "Montpellier",
-                "France"
-        );
+                Club club = new Club(
+                                owner,
+                                "Coach FC",
+                                "Coach Arena",
+                                "Montpellier",
+                                "France");
 
-        clubRepository.saveAndFlush(club);
+                clubRepository.saveAndFlush(club);
 
-        entityManager.clear();
+                entityManager.clear();
 
-        Club savedClub = clubRepository
-                .findByOwner_Id(owner.getId())
-                .orElseThrow();
+                Club savedClub = clubRepository
+                                .findByOwner_Id(owner.getId())
+                                .orElseThrow();
 
-        assertEquals("Coach FC", savedClub.getName());
-        assertEquals("Coach Arena", savedClub.getStadiumName());
-        assertEquals(owner.getId(), savedClub.getOwner().getId());
+                assertEquals("Coach FC", savedClub.getName());
+                assertEquals("Coach Arena", savedClub.getStadiumName());
+                assertEquals(owner.getId(), savedClub.getOwner().getId());
 
-        assertTrue(clubRepository.existsByOwner_Id(owner.getId()));
-    }
+                assertTrue(clubRepository.existsByOwner_Id(owner.getId()));
+        }
 
-    @Test
-    void shouldRejectTwoClubsForSameUser() {
+        @Test
+        void shouldRejectTwoClubsForSameUser() {
 
-        User owner = userRepository.saveAndFlush(
-                new User("ManagerTest2", "manager2@test.fr", "hashedPassword")
-        );
+                User owner = userRepository.saveAndFlush(
+                                new User("ManagerTest2", "manager2@test.fr", "hashedPassword"));
 
-        Club firstClub = new Club(
-                owner, "Coach FC", "Arena 1", "Montpellier", "France"
-        );
+                Club firstClub = new Club(
+                                owner, "Coach FC", "Arena 1", "Montpellier", "France");
 
-        clubRepository.saveAndFlush(firstClub);
+                clubRepository.saveAndFlush(firstClub);
 
-        Club secondClub = new Club(
-                owner, "Second FC", "Arena 2", "Lyon", "France"
-        );
+                Club secondClub = new Club(
+                                owner, "Second FC", "Arena 2", "Lyon", "France");
 
-        assertThrows(
-                DataIntegrityViolationException.class,
-                () -> clubRepository.saveAndFlush(secondClub)
-        );
-    }
+                assertThrows(
+                                DataIntegrityViolationException.class,
+                                () -> clubRepository.saveAndFlush(secondClub));
+        }
+
+        @Test
+        void shouldPersistClubCustomization() {
+
+                User owner = userRepository.saveAndFlush(
+                                new User(
+                                                "CustomManager",
+                                                "custom@test.fr",
+                                                "hashedPassword"));
+
+                Club club = new Club(
+                                owner,
+                                "FC Riviere",
+                                "Stade de la Riviere",
+                                "Montpellier",
+                                "France");
+
+                club.customize(
+                                "Les Riverains",
+                                "lion",
+                                "classique",
+                                "#006341",
+                                "#F6F0DC",
+                                "#F4BB36");
+
+                clubRepository.saveAndFlush(club);
+
+                // Vider le cache JPA pour relire les données en base.
+                entityManager.clear();
+
+                Club savedClub = clubRepository
+                                .findByOwner_Id(owner.getId())
+                                .orElseThrow();
+
+                assertEquals("Les Riverains", savedClub.getSupportersName());
+                assertEquals("lion", savedClub.getLogoId());
+                assertEquals("classique", savedClub.getHomeKitId());
+
+                assertEquals("#006341", savedClub.getPrimaryColor());
+                assertEquals("#F6F0DC", savedClub.getSecondaryColor());
+                assertEquals("#F4BB36", savedClub.getDetailColor());
+        }
+
 }

@@ -39,12 +39,31 @@ public class ClubService {
         }
 
         // 3. Construire le nouveau club
+
         Club club = new Club(
                 owner,
                 request.name().trim(),
                 request.stadiumName().trim(),
                 request.city().trim(),
                 request.country().trim());
+
+        String supportersName = request.supportersName();
+
+        if (supportersName != null) {
+            supportersName = supportersName.trim();
+
+            if (supportersName.isEmpty()) {
+                supportersName = null;
+            }
+        }
+
+        club.customize(
+                supportersName,
+                request.logoId(),
+                request.homeKitId(),
+                request.primaryColor().toUpperCase(),
+                request.secondaryColor().toUpperCase(),
+                request.detailColor().toUpperCase());
 
         // 4. Enregistrer le club
         return clubRepository.save(club);

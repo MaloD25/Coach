@@ -47,11 +47,19 @@ public class Club {
     @Column(name = "away_kit_id", length = 100)
     private String awayKitId;
 
+    @Column(name = "primary_color", nullable = false, length = 7)
+    private String primaryColor = "#006341";
+
+    @Column(name = "secondary_color", nullable = false, length = 7)
+    private String secondaryColor = "#F6F0DC";
+
+    @Column(name = "detail_color", nullable = false, length = 7)
+    private String detailColor = "#F4BB36";
+
     @Column(nullable = false)
     private long balance = 0L;
 
-    @Column(name = "created_at", nullable = false,
-            insertable = false, updatable = false)
+    @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 
     protected Club() {
@@ -123,4 +131,33 @@ public class Club {
     public OffsetDateTime getCreatedAt() {
         return createdAt;
     }
+
+    public String getPrimaryColor() {
+        return primaryColor;
+    }
+
+    public String getSecondaryColor() {
+        return secondaryColor;
+    }
+
+    public String getDetailColor() {
+        return detailColor;
+    }
+
+    public void customize(
+            String supportersName,
+            String logoId,
+            String homeKitId,
+            String primaryColor,
+            String secondaryColor,
+            String detailColor) {
+
+        this.supportersName = supportersName;
+        this.logoId = logoId;
+        this.homeKitId = homeKitId;
+        this.primaryColor = primaryColor;
+        this.secondaryColor = secondaryColor;
+        this.detailColor = detailColor;
+    }
+
 }
