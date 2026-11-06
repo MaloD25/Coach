@@ -1,0 +1,187 @@
+<header class="creation-navbar">
+
+
+    <div class="creation-brand">
+        <img src="/images/logo-coach.png" alt="Coach" class="creation-coach-logo" />
+    </div>
+
+
+    <span class="creation-navbar-separator" aria-hidden="true"></span>
+
+    <div class="creation-navbar-heading">
+        <strong>Création du club</strong>
+        <small>Personnalise ton équipe</small>
+    </div>
+
+    <div class="creation-navbar-user" aria-label="Profil — bientôt disponible" title="Profil — bientôt disponible">
+        <lucide-icon [img]="CircleUserRound" [size]="27" [strokeWidth]="1.8" aria-hidden="true" />
+    </div>
+
+</header>
+
+
+<main class="creation-page" [style.--club-primary]="primaryColor" [style.--club-secondary]="secondaryColor"
+    [style.--club-accent]="accentColor">
+    <div class="creation-frame">
+
+
+
+        <section class="preview-panel" aria-label="Aperçu du club">
+
+            <div class="preview-pill">
+                APERÇU DU CLUB
+            </div>
+
+            <!-- Logo du club sélectionné -->
+            <div class="preview-identity">
+
+                <img class="preview-logo-image" [src]="selectedLogoImage" alt="Blason du club sélectionné" />
+
+                <strong class="preview-club-name">
+                    {{ clubName || 'MON CLUB' }}
+                </strong>
+
+            </div>
+
+            <!-- Véritable maillot personnalisable -->
+            <div class="preview-maillot">
+
+                <app-kit-preview [primary]="primaryColor" [secondary]="secondaryColor" [details]="accentColor"
+                    [logoId]="selectedLogo" />
+
+            </div>
+
+            <div class="preview-pill preview-pill-bottom">
+                MAILLOT DOMICILE
+            </div>
+
+        </section>
+
+
+
+        <section class="identity-panel">
+            <h1 class="identity-heading">IDENTITÉ DU CLUB</h1>
+
+            <form #clubForm="ngForm" (ngSubmit)="continue()" class="identity-form">
+                <div class="form-row">
+                    <label for="clubName">Nom du club *</label>
+                    <input id="clubName" name="clubName" [(ngModel)]="clubName" placeholder="Ex. FC Rivière"
+                        maxlength="100" required />
+                </div>
+
+                <div class="form-row">
+                    <div class="row-label">Logo *</div>
+
+                    <div class="choice-list">
+
+                        @for (logo of logos; track logo.id) {
+                        <button type="button" class="logo-choice" [class.selected]="selectedLogo === logo.id"
+                            [attr.aria-label]="'Choisir ' + logo.label" [attr.aria-pressed]="selectedLogo === logo.id"
+                            (click)="selectedLogo = logo.id">
+                            <img [src]="logo.image" [alt]="logo.label" />
+                        </button>
+                        }
+
+                    </div>
+
+                </div>
+
+                <div class="form-row">
+                    <div class="row-label">Couleurs du club *</div>
+                    <div class="color-list">
+                        <label>
+                            <input type="color" name="primaryColor" [(ngModel)]="primaryColor"
+                                aria-label="Couleur principale" />
+                            Principale
+                        </label>
+
+                        <label>
+                            <input type="color" name="secondaryColor" [(ngModel)]="secondaryColor"
+                                aria-label="Couleur secondaire" />
+                            Secondaire
+                        </label>
+
+                        <label>
+                            <input type="color" name="accentColor" [(ngModel)]="accentColor"
+                                aria-label="Couleur de détail" />
+                            Détail
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="row-label">Maillot *</div>
+                    <div class="choice-list">
+
+                        <div class="choice-list">
+                            <div class="kit-choice selected">
+                                <span>Classique</span>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <label for="stadiumName">Nom du stade *</label>
+                    <input id="stadiumName" name="stadiumName" [(ngModel)]="stadiumName" maxlength="100"
+                        placeholder="Ex. Stade de la Rivière" required />
+                </div>
+
+                <div class="form-row">
+                    <label for="country">Pays *</label>
+                    <select id="country" name="country" [(ngModel)]="country" required>
+                        <option value="France">France</option>
+                        <option value="Espagne">Espagne</option>
+                        <option value="Angleterre">Angleterre</option>
+                        <option value="Allemagne">Allemagne</option>
+                        <option value="Italie">Italie</option>
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <label for="city">Ville *</label>
+                    <input id="city" name="city" [(ngModel)]="city" maxlength="100" placeholder="Ex. Montpellier"
+                        required />
+                </div>
+
+                <div class="form-row">
+                    <label for="supportersName">Nom des supporters</label>
+                    <input id="supportersName" name="supportersName" [(ngModel)]="supportersName" maxlength="100"
+                        placeholder="Ex. Les Riviérois" />
+                </div>
+
+                <div class="form-row">
+                    <div class="row-label">Compétition européenne</div>
+                    <div class="competition-info">
+                        À débloquer avec les résultats du club
+                    </div>
+                </div>
+
+
+                <button class="continue-button" type="submit" [disabled]="clubForm.invalid || loading()">
+                    @if (loading()) {
+                    Création du club...
+                    } @else {
+                    Continuer →
+                    }
+                </button>
+
+                @if (errorMessage()) {
+                <p class="form-error" role="alert">
+                    {{ errorMessage() }}
+                </p>
+                }
+
+
+                @if (previewConfirmed()) {
+                <p class="form-message" role="status">
+                    Aperçu validé localement. Aucune donnée n'a encore été envoyée
+                    au serveur.
+                </p>
+                }
+            </form>
+        </section>
+
+    </div>
+</main>
