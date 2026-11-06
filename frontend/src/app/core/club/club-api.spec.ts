@@ -1,0 +1,128 @@
+
+import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting
+} from '@angular/common/http/testing';
+
+import {
+  ClubApi,
+  ClubResponse,
+  CreateClubRequest
+} from './club-api';
+
+describe('ClubApi', () => {
+  let service: ClubApi;
+  let httpMock: HttpTestingController;
+
+  const clubData: CreateClubRequest = {
+    name: 'FC Rivière',
+    stadiumName: 'Stade de la Rivière',
+    city: 'Montpellier',
+    country: 'France',
+    supportersName: 'Les Riviérois',
+    logoId: 'lion',
+    homeKitId: 'classique',
+    primaryColor: '#006341',
+    secondaryColor: '#F6F0DC',
+    detailColor: '#F4BB36'
+  };
+
+  const savedClub: ClubResponse = {
+    ...clubData,
+    id: 1,
+    balance: 0
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting()
+      ]
+    });
+
+    service = TestBed.inject(ClubApi);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  it('envoie les informations de création au backend', () => {
+    let response: ClubResponse | undefined;
+
+    service.createClub(clubData).subscribe(club => {
+      response = club;
+    });
+
+    const request = httpMock.expectOne('/api/clubs');
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(clubData);
+
+    request.flush(savedClub, {
+      status: 201,
+      statusText: 'Created'
+    });
+
+    expect(response).toEqual(savedClub);
+  });
+
+  it('récupère le club de l’utilisateur connecté', () => {
+    let response: ClubResponse | null | undefined;
+
+    service.getMyClub().subscribe(club => {
+      response = club;
+    });
+
+    const request = httpMock.expectOne('/api/clubs/me');
+
+    expect(request.request.method).toBe('GET');
+
+    request.flush(savedClub);
+
+    expect(response).toEqual(savedClub);
+  });
+
+  it('renvoie null si aucun club n’existe', () => {
+    let response: ClubResponse | null | undefined;
+
+    service.getMyClub().subscribe(club => {
+      response = club;
+    });
+
+    const request = httpMock.expectOne('/api/clubs/me');
+
+    request.flush(null, {
+      status: 204,
+      statusText: 'No Content'
+    });
+
+    expect(response).toBeNull();
+  });
+
+  it('transmet les erreurs serveur sans les transformer en absence de club', () => {
+    let receivedError: HttpErrorResponse | undefined;
+
+    service.getMyClub().subscribe({
+      error: (error: HttpErrorResponse) => {
+        receivedError = error;
+      }
+    });
+
+    const request = httpMock.expectOne('/api/clubs/me');
+
+    request.flush(
+      { error: 'Erreur serveur' },
+      {
+        status: 500,
+        statusText: 'Internal Server Error'
+      }
+    );
+
+    expect(receivedError?.status).toBe(500);
+  });
+});

@@ -1,4 +1,6 @@
+
 import { inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { CanActivateFn, Router } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 
@@ -10,6 +12,18 @@ export const authGuard: CanActivateFn = () => {
 
   return auth.getCurrentUser().pipe(
     map(() => true),
-    catchError(() => of(router.createUrlTree(['/login'])))
+
+    catchError((error: HttpErrorResponse) => {
+
+      // Utilisateur non authentifié.
+      if (error.status === 401 || error.status === 403) {
+        return of(router.createUrlTree(['/login']));
+      }
+
+      // Erreur réseau ou problème du serveur.
+      return of(
+        router.createUrlTree(['/service-unavailable'])
+      );
+    })
   );
 };

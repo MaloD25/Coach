@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { vi } from 'vitest';
 import { Register } from './register';
 
 describe('Register', () => {
@@ -78,7 +79,15 @@ describe('Register', () => {
     expect(component.passwordsMatch).toBe(true);
     expect(component.canSubmit).toBe(true);
   });
-  it('should register a user successfully', () => {
+
+  it('should register, login and redirect to club creation', () => {
+
+    const router = TestBed.inject(Router);
+
+    const navigateSpy = vi.spyOn(router, 'navigate')
+      .mockResolvedValue(true);
+
+    // 1. Remplir le formulaire
     component.registerForm.patchValue({
       username: 'CoachTest',
       email: 'coach@example.com',
@@ -88,7 +97,7 @@ describe('Register', () => {
 
     component.onSubmit();
 
-    // 1. Vérifier l'initialisation CSRF
+    // 2. Vérifier l'initialisation CSRF
     const csrfRequest = httpMock.expectOne('/api/auth/csrf');
 
     expect(csrfRequest.request.method).toBe('GET');
@@ -98,8 +107,9 @@ describe('Register', () => {
       statusText: 'No Content',
     });
 
-    // 2. Vérifier la requête d'inscription
-    const registerRequest = httpMock.expectOne('/api/auth/register');
+    // 3. Vérifier l'inscription
+    const registerRequest =
+      httpMock.expectOne('/api/auth/register');
 
     expect(registerRequest.request.method).toBe('POST');
 
@@ -109,7 +119,7 @@ describe('Register', () => {
       password: 'TestCoach2026!',
     });
 
-    // 3. Simuler la réponse de Spring Boot
+    // Simuler la création du compte
     registerRequest.flush({
       id: 1,
       username: 'CoachTest',
@@ -119,12 +129,34 @@ describe('Register', () => {
       statusText: 'Created',
     });
 
-    // 4. Vérifier le résultat
-    expect(component.successMessage()).toContain('Bienvenue CoachTest');
+    // 4. Vérifier la connexion automatique
+    const loginRequest =
+      httpMock.expectOne('/api/auth/login');
+
+    expect(loginRequest.request.method).toBe('POST');
+
+    expect(loginRequest.request.body).toEqual({
+      email: 'coach@example.com',
+      password: 'TestCoach2026!',
+    });
+
+    // Simuler une connexion réussie
+    loginRequest.flush({
+      id: 1,
+      username: 'CoachTest',
+      email: 'coach@example.com',
+    });
+
+    // 5. Vérifier la redirection
+    expect(navigateSpy).toHaveBeenCalledWith(['/create-club']);
+
+    // 6. Vérifier l'état final
     expect(component.loading()).toBe(false);
+    expect(component.errorMessage()).toBe('');
 
     httpMock.verify();
   });
+
   it('should display an error when username already exists', () => {
     component.registerForm.patchValue({
       username: 'CoachTest',

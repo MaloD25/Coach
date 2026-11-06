@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 
 import { Auth } from './auth';
 import { authGuard } from './auth-guard';
+import { HttpErrorResponse } from '@angular/common/http';
 
 describe('authGuard', () => {
   let router: Router;
@@ -37,7 +38,7 @@ describe('authGuard', () => {
 
   it('redirige un utilisateur non connecté vers /login', async () => {
     auth.getCurrentUser.mockReturnValue(
-      throwError(() => new Error('401 Unauthorized'))
+      throwError(() => new HttpErrorResponse({ status: 401 }))
     );
 
     const result = TestBed.runInInjectionContext(
@@ -48,4 +49,44 @@ describe('authGuard', () => {
 
     expect(router.serializeUrl(urlTree)).toBe('/login');
   });
+
+
+  it('redirige vers la page erreur si le serveur ne répond pas', async () => {
+    auth.getCurrentUser.mockReturnValue(
+      throwError(() => new HttpErrorResponse({
+        status: 0
+      }))
+    );
+
+    const result = TestBed.runInInjectionContext(
+      () => authGuard({} as any, {} as any)
+    );
+
+    const urlTree = await firstValueFrom(
+      result as Observable<UrlTree>
+    );
+
+    expect(router.serializeUrl(urlTree))
+      .toBe('/service-unavailable');
+  });
+
+  it('redirige vers la page erreur si le serveur renvoie 500', async () => {
+    auth.getCurrentUser.mockReturnValue(
+      throwError(() => new HttpErrorResponse({
+        status: 500
+      }))
+    );
+
+    const result = TestBed.runInInjectionContext(
+      () => authGuard({} as any, {} as any)
+    );
+
+    const urlTree = await firstValueFrom(
+      result as Observable<UrlTree>
+    );
+
+    expect(router.serializeUrl(urlTree))
+      .toBe('/service-unavailable');
+  });
+
 });

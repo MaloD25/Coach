@@ -70,17 +70,7 @@ export class ClubCreation {
   selectedLogo = 'lion';
 
 
-  readonly kits = [
-    { id: 'classic', label: 'Classique' },
-    { id: 'stripes', label: 'Rayures' },
-    { id: 'diagonal', label: 'Diagonale' },
-    { id: 'solid', label: 'Uni' },
-  ];
 
-
-  selectedKit = 'classic';
-
-  previewConfirmed = signal(false);
 
 
 

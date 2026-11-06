@@ -152,13 +152,27 @@ class ClubControllerTest {
         when(club.getCity()).thenReturn("Montpellier");
         when(club.getCountry()).thenReturn("France");
 
+        when(club.getSupportersName()).thenReturn("Les Coachois");
+        when(club.getLogoId()).thenReturn("lion");
+        when(club.getHomeKitId()).thenReturn("classique");
+        when(club.getPrimaryColor()).thenReturn("#006341");
+        when(club.getSecondaryColor()).thenReturn("#F6F0DC");
+        when(club.getDetailColor()).thenReturn("#F4BB36");
+
         when(clubService.getMyClub("coach@test.fr"))
                 .thenReturn(Optional.of(club));
 
         mockMvc.perform(get("/api/clubs/me"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.name").value("Coach FC"));
+                .andExpect(jsonPath("$.name").value("Coach FC"))
+                .andExpect(jsonPath("$.supportersName").value("Les Coachois"))
+                .andExpect(jsonPath("$.logoId").value("lion"))
+                .andExpect(jsonPath("$.homeKitId").value("classique"))
+                .andExpect(jsonPath("$.primaryColor").value("#006341"))
+                .andExpect(jsonPath("$.secondaryColor").value("#F6F0DC"))
+                .andExpect(jsonPath("$.detailColor").value("#F4BB36"));
+
     }
 
     @Test
@@ -206,6 +220,23 @@ class ClubControllerTest {
         String invalidJson = VALID_JSON.replace(
                 "\"primaryColor\": \"#006341\"",
                 "\"primaryColor\": \"vert\"");
+
+        mockMvc.perform(post("/api/clubs")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(invalidJson))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(clubService);
+    }
+
+    @Test
+    @WithMockUser(username = "coach@test.fr")
+    void shouldRejectUnsupportedKit() throws Exception {
+
+        String invalidJson = VALID_JSON.replace(
+                "\"homeKitId\": \"classique\"",
+                "\"homeKitId\": \"stripes\"");
 
         mockMvc.perform(post("/api/clubs")
                 .with(csrf())
