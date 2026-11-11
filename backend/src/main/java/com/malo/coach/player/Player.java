@@ -27,15 +27,18 @@ public class Player {
     private Short physical;
     private String nationality;
 
+    @Column(name = "source", length = 40)
+    private String source;
+
+    @Column(name = "source_player_id", length = 120)
+    private String sourcePlayerId;
+
     @ManyToOne
     @JoinColumn(name = "real_club_id")
     private RealClub realClub;
 
     @ElementCollection
-    @CollectionTable(
-        name = "player_secondary_positions",
-        joinColumns = @JoinColumn(name = "player_id")
-    )
+    @CollectionTable(name = "player_secondary_positions", joinColumns = @JoinColumn(name = "player_id"))
     @Column(name = "position")
     private Set<String> secondaryPositions = new HashSet<>();
     @Id
@@ -58,6 +61,25 @@ public class Player {
         this.name = name;
         this.position = position;
         this.overallRating = overallRating;
+    }
+
+    public Player(
+            String name,
+            String position,
+            short overallRating,
+            String source,
+            String sourcePlayerId) {
+
+        this(name, position, overallRating);
+
+        if (source == null || source.isBlank()
+                || sourcePlayerId == null || sourcePlayerId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "La source et l'identifiant externe sont obligatoires.");
+        }
+
+        this.source = source.trim();
+        this.sourcePlayerId = sourcePlayerId.trim();
     }
 
     public Long getId() {
@@ -114,5 +136,13 @@ public class Player {
 
     public Set<String> getSecondaryPositions() {
         return secondaryPositions;
+    }
+
+    public String getSource() {
+        return source;
+    }
+
+    public String getSourcePlayerId() {
+        return sourcePlayerId;
     }
 }
