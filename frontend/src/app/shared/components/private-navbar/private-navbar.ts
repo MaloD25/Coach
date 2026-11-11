@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import {
@@ -26,4 +26,6 @@ export class PrivateNavbar {
   readonly Shield = Shield;
   readonly Coins = Coins;
   readonly CircleUserRound = CircleUserRound;
+  readonly clubLogoUrl = input<string | null>(null);
+  readonly clubName = input<string>('Mon club');
 }

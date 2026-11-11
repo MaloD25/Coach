@@ -1,4 +1,15 @@
-<app-private-navbar />
+<app-private-navbar
+  [clubLogoUrl]="clubLogoUrl()"
+  [clubName]="club()?.name ?? 'Mon club'"
+/>
+
+
+@if (errorMessage()) {
+<p class="dashboard-error" role="alert">
+    {{ errorMessage() }}
+</p>
+}
+
 
 <main class="dashboard-content">
 
@@ -12,10 +23,25 @@
                 <h2>PROCHAIN MATCH</h2>
 
                 <div class="match-teams">
+
                     <div class="team">
-                        <div class="team-emblem">C</div>
-                        <h3>MON CLUB</h3>
+                        <div class="team-emblem club-team-emblem">
+                            @if (club(); as currentClub) {
+                            @if (logoImages[currentClub.logoId]; as logoUrl) {
+                            <img class="dashboard-club-logo" [src]="logoUrl" [alt]="'Blason de ' + currentClub.name" />
+                            } @else {
+                            C
+                            }
+                            } @else {
+                            —
+                            }
+                        </div>
+
+                        <h3>
+                            {{ club()?.name ?? (loading() ? 'Chargement...' : 'Club indisponible') }}
+                        </h3>
                     </div>
+
 
                     <span class="match-versus">VS</span>
 
@@ -121,7 +147,9 @@
 
             <div class="club-content">
                 <div class="club-banner">
-                    <span>COACH FOOTBALL CLUB</span>
+                    <span>
+                        {{ club()?.name ?? (loading() ? 'Chargement...' : 'Club indisponible') }}
+                    </span>
                 </div>
 
                 <span class="news-category">ACTUALITÉS</span>
