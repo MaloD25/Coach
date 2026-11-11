@@ -1,6 +1,6 @@
-source	source_player_id	name	position	overall_rating
-wikidata	Q73360	Thibaut Courtois	G	88
-wikidata	Q20723878	Dayot Upamecano	DC	82
-wikidata	Q66241169	Jude Bellingham	MC	90
-wikidata	Q21621995	Kylian Mbappé	BU	94
-wikidata	Q28967995	Erling Haaland	BU	91
+source	source_player_id	name	position	overall_rating	nationality	secondary_positions
+wikidata	Q73360	Thibaut Courtois	G	88	Belgique	
+wikidata	Q20723878	Dayot Upamecano	DC	82	France	
+wikidata	Q66241169	Jude Bellingham	MC	90	Angleterre	MOC
+wikidata	Q21621995	Kylian Mbappé	BU	94	France	AG
+wikidata	Q28967995	Erling Haaland	BU	91	Norvège	

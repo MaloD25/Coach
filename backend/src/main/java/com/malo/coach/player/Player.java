@@ -145,4 +145,21 @@ public class Player {
     public String getSourcePlayerId() {
         return sourcePlayerId;
     }
+
+    public void updateFromCatalog(
+            String name,
+            String position,
+            short overallRating,
+            String nationality,
+            Set<String> secondaryPositions) {
+
+        this.name = name;
+        this.position = position;
+        this.overallRating = overallRating;
+        this.nationality = nationality;
+
+        this.secondaryPositions.clear();
+        this.secondaryPositions.addAll(secondaryPositions);
+    }
+
 }

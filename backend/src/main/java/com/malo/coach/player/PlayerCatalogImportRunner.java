@@ -34,9 +34,9 @@ public class PlayerCatalogImportRunner
 
         logger.info(
                 "Import Coach terminé : {} joueur(s) importé(s), "
-                        + "{} déjà présent(s).",
+                + "{} mis à jour.",
                 result.imported(),
-                result.alreadyPresent()
+                result.updated()
         );
     }
 }
