@@ -1,5 +1,7 @@
 
-package com.malo.coach.player;
+package com.malo.coach.catalog.importer;
+import com.malo.coach.catalog.player.Player;
+import com.malo.coach.catalog.player.PlayerRepository;
 
 import java.io.BufferedReader;
 import java.io.IOException;

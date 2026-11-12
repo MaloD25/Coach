@@ -1,4 +1,4 @@
-package com.malo.coach.player;
+package com.malo.coach.catalog.player;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -8,6 +8,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.util.HashSet;
 import java.util.Set;
+
+import com.malo.coach.catalog.organization.RealClub;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;

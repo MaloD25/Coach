@@ -1,5 +1,5 @@
 
-package com.malo.coach.player;
+package com.malo.coach.catalog.organization;
 
 import java.util.Optional;
 

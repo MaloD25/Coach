@@ -1,5 +1,5 @@
 
-package com.malo.coach.player;
+package com.malo.coach.catalog.importer;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -7,6 +7,10 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import com.malo.coach.catalog.importer.PlayerCatalogImportService;
+import com.malo.coach.catalog.player.Player;
+import com.malo.coach.catalog.player.PlayerRepository;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;

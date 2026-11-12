@@ -1,7 +1,9 @@
-package com.malo.coach.player;
+package com.malo.coach.catalog.player;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+
+import com.malo.coach.catalog.player.CardTier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

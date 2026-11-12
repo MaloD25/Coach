@@ -1,5 +1,5 @@
 
-package com.malo.coach.player;
+package com.malo.coach.catalog.importer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

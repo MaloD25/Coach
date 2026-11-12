@@ -1,5 +1,5 @@
 
-package com.malo.coach.player;
+package com.malo.coach.catalog.importer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,13 +13,10 @@ import org.springframework.stereotype.Component;
         name = "coach.catalog.import.enabled",
         havingValue = "true"
 )
-public class PlayerCatalogImportRunner
-        implements ApplicationRunner {
+public class PlayerCatalogImportRunner implements ApplicationRunner {
 
     private static final Logger logger =
-            LoggerFactory.getLogger(
-                    PlayerCatalogImportRunner.class
-            );
+            LoggerFactory.getLogger(PlayerCatalogImportRunner.class);
 
     private final PlayerCatalogImportService importService;
 
@@ -34,7 +31,7 @@ public class PlayerCatalogImportRunner
 
         logger.info(
                 "Import Coach terminé : {} joueur(s) importé(s), "
-                + "{} mis à jour.",
+                        + "{} mis à jour.",
                 result.imported(),
                 result.updated()
         );

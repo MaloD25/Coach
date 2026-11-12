@@ -1,5 +1,5 @@
 
-package com.malo.coach.player;
+package com.malo.coach.catalog.importer;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -17,6 +17,11 @@ import java.util.Set;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.malo.coach.catalog.organization.League;
+import com.malo.coach.catalog.organization.LeagueRepository;
+import com.malo.coach.catalog.organization.RealClub;
+import com.malo.coach.catalog.organization.RealClubRepository;
 
 @Service
 public class FootballOrganizationImportService {

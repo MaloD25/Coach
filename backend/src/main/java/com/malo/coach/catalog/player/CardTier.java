@@ -1,4 +1,4 @@
-package com.malo.coach.player;
+package com.malo.coach.catalog.player;
 
 public enum CardTier {
     TKT,

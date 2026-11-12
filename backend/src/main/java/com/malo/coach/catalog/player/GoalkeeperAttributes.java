@@ -1,4 +1,4 @@
-package com.malo.coach.player;
+package com.malo.coach.catalog.player;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

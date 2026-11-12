@@ -2,7 +2,7 @@
 package com.malo.coach.club;
 
 import com.malo.coach.auth.User;
-import com.malo.coach.player.League;
+import com.malo.coach.catalog.organization.League;
 
 import jakarta.persistence.*;
 import java.time.OffsetDateTime;

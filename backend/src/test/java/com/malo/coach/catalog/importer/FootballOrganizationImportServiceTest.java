@@ -1,5 +1,5 @@
 
-package com.malo.coach.player;
+package com.malo.coach.catalog.importer;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,6 +12,11 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import com.malo.coach.catalog.importer.FootballOrganizationImportService;
+import com.malo.coach.catalog.organization.LeagueRepository;
+import com.malo.coach.catalog.organization.RealClub;
+import com.malo.coach.catalog.organization.RealClubRepository;
 
 import static org.junit.jupiter.api.Assertions.*;
 
