@@ -1,5 +1,8 @@
 
 package com.malo.coach.catalog.importer;
+
+import com.malo.coach.catalog.organization.RealClub;
+import com.malo.coach.catalog.organization.RealClubRepository;
 import com.malo.coach.catalog.player.Player;
 import com.malo.coach.catalog.player.PlayerRepository;
 
@@ -20,19 +23,26 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PlayerCatalogImportService {
 
-    private static final String HEADER = "source\tsource_player_id\tname\tposition\t"
-            + "overall_rating\tnationality\tsecondary_positions";
+    private static final String HEADER =
+            "source\tsource_player_id\tname\tposition\t"
+            + "overall_rating\tnationality\tsecondary_positions\t"
+            + "club_source\tclub_source_id";
 
     private static final Set<String> VALID_POSITIONS = Set.of(
             "G", "DC", "DG", "DD", "DGL", "DDL",
             "MDC", "MC", "MOC", "MG", "MD",
-            "AG", "AD", "BU");
+            "AG", "AD", "BU"
+    );
 
     private final PlayerRepository playerRepository;
+    private final RealClubRepository realClubRepository;
 
     public PlayerCatalogImportService(
-            PlayerRepository playerRepository) {
+            PlayerRepository playerRepository,
+            RealClubRepository realClubRepository) {
+
         this.playerRepository = playerRepository;
+        this.realClubRepository = realClubRepository;
     }
 
     public record ImportResult(int imported, int updated) {
@@ -41,18 +51,21 @@ public class PlayerCatalogImportService {
     @Transactional
     public ImportResult importPilot() {
         var resource = new ClassPathResource(
-                "catalog/players-pilot.tsv");
+                "catalog/players-pilot.tsv"
+        );
 
         try (InputStream input = resource.getInputStream()) {
             return importRows(input);
         } catch (IOException exception) {
             throw new IllegalStateException(
                     "Impossible de lire le catalogue.",
-                    exception);
+                    exception
+            );
         }
     }
 
     ImportResult importRows(InputStream input) {
+
         int imported = 0;
         int updated = 0;
         int lineNumber = 1;
@@ -61,14 +74,19 @@ public class PlayerCatalogImportService {
 
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(
-                        input, StandardCharsets.UTF_8))) {
+                        input,
+                        StandardCharsets.UTF_8
+                ))) {
 
             String header = reader.readLine();
 
             if (header == null
-                    || !HEADER.equals(header.replace("\uFEFF", ""))) {
+                    || !HEADER.equals(
+                            header.replace("\uFEFF", "")
+                    )) {
                 throw new IllegalArgumentException(
-                        "En-tête du catalogue invalide.");
+                        "En-tête du catalogue invalide."
+                );
             }
 
             String line;
@@ -82,9 +100,11 @@ public class PlayerCatalogImportService {
 
                 String[] columns = line.split("\t", -1);
 
-                if (columns.length != 7) {
+                if (columns.length != 9) {
                     throw new IllegalArgumentException(
-                            "Colonnes invalides, ligne " + lineNumber);
+                            "Nombre de colonnes invalide, ligne "
+                                    + lineNumber
+                    );
                 }
 
                 String source = columns[0].trim();
@@ -92,61 +112,99 @@ public class PlayerCatalogImportService {
                 String name = columns[2].trim();
                 String position = columns[3].trim();
                 String nationality = columns[5].trim();
+                String clubSource = columns[7].trim();
+                String clubExternalId = columns[8].trim();
 
+                // Validation des données obligatoires.
                 if (source.isBlank()
                         || externalId.isBlank()
                         || name.isBlank()
                         || nationality.isBlank()
+                        || clubSource.isBlank()
+                        || clubExternalId.isBlank()
                         || source.length() > 40
                         || externalId.length() > 120
                         || name.length() > 100
                         || nationality.length() > 100
+                        || clubSource.length() > 40
+                        || clubExternalId.length() > 120
                         || !VALID_POSITIONS.contains(position)) {
+
                     throw new IllegalArgumentException(
-                            "Données invalides, ligne " + lineNumber);
+                            "Données invalides, ligne " + lineNumber
+                    );
                 }
 
+                // Validation de la note Coach.
                 int rating;
 
                 try {
-                    rating = Integer.parseInt(columns[4].trim());
+                    rating = Integer.parseInt(
+                            columns[4].trim()
+                    );
                 } catch (NumberFormatException exception) {
                     throw new IllegalArgumentException(
                             "Note invalide, ligne " + lineNumber,
-                            exception);
+                            exception
+                    );
                 }
 
                 if (rating < 0 || rating > 100) {
                     throw new IllegalArgumentException(
-                            "Note hors limites, ligne " + lineNumber);
+                            "Note hors limites, ligne " + lineNumber
+                    );
                 }
 
+                // Validation des postes secondaires.
                 Set<String> secondaryPositions = new HashSet<>();
+
                 String secondaryRaw = columns[6].trim();
 
                 if (!secondaryRaw.isEmpty()) {
                     for (String value : secondaryRaw.split(";", -1)) {
+
                         String secondary = value.trim();
 
                         if (!VALID_POSITIONS.contains(secondary)
                                 || secondary.equals(position)
                                 || !secondaryPositions.add(secondary)) {
+
                             throw new IllegalArgumentException(
                                     "Poste secondaire invalide, ligne "
-                                            + lineNumber);
+                                            + lineNumber
+                            );
                         }
                     }
                 }
 
+                // Vérifier les doublons dans le fichier TSV.
                 String key = source + ":" + externalId;
 
                 if (!identifiers.add(key)) {
                     throw new IllegalArgumentException(
-                            "Identifiant répété : " + key);
+                            "Identifiant répété dans le fichier : " + key
+                    );
                 }
 
-                Optional<Player> existing = playerRepository.findBySourceAndSourcePlayerId(
-                        source, externalId);
+                // Retrouver le club réel en base.
+                RealClub realClub = realClubRepository
+                        .findBySourceAndSourceClubId(
+                                clubSource,
+                                clubExternalId
+                        )
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "Club réel introuvable : "
+                                        + clubSource
+                                        + ":"
+                                        + clubExternalId
+                        ));
+
+                // Rechercher un éventuel joueur existant.
+                Optional<Player> existing = playerRepository
+                        .findBySourceAndSourcePlayerId(
+                                source,
+                                externalId
+                        );
 
                 Player player;
 
@@ -159,17 +217,24 @@ public class PlayerCatalogImportService {
                             position,
                             (short) rating,
                             source,
-                            externalId);
+                            externalId
+                    );
                     imported++;
                 }
 
+                // Actualiser les informations du joueur.
                 player.updateFromCatalog(
                         name,
                         position,
                         (short) rating,
                         nationality,
-                        secondaryPositions);
+                        secondaryPositions
+                );
 
+                // Associer le joueur à son club réel.
+                player.assignRealClub(realClub);
+
+                // Enregistrer ou mettre à jour en base.
                 playerRepository.save(player);
             }
 
@@ -178,7 +243,8 @@ public class PlayerCatalogImportService {
         } catch (IOException exception) {
             throw new UncheckedIOException(
                     "Erreur de lecture du catalogue.",
-                    exception);
+                    exception
+            );
         }
     }
 }

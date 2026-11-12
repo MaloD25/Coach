@@ -164,4 +164,13 @@ public class Player {
         this.secondaryPositions.addAll(secondaryPositions);
     }
 
+    public void assignRealClub(RealClub realClub) {
+        if (realClub == null) {
+            throw new IllegalArgumentException(
+                    "Le club réel est obligatoire.");
+        }
+
+        this.realClub = realClub;
+    }
+
 }
