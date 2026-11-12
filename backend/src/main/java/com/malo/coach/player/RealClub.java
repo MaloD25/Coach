@@ -1,5 +1,7 @@
+
 package com.malo.coach.player;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -22,7 +24,25 @@ public class RealClub {
     @JoinColumn(name = "league_id")
     private League league;
 
+    @Column(name = "source", length = 40)
+    private String source;
+
+    @Column(name = "source_club_id", length = 120)
+    private String sourceClubId;
+
     protected RealClub() {
+    }
+
+    public RealClub(
+            String name,
+            League league,
+            String source,
+            String sourceClubId) {
+
+        this.name = name;
+        this.league = league;
+        this.source = source;
+        this.sourceClubId = sourceClubId;
     }
 
     public Long getId() {
@@ -35,5 +55,21 @@ public class RealClub {
 
     public League getLeague() {
         return league;
+    }
+
+    public String getSource() {
+        return source;
+    }
+
+    public String getSourceClubId() {
+        return sourceClubId;
+    }
+
+    public void updateFromCatalog(
+            String name,
+            League league) {
+
+        this.name = name;
+        this.league = league;
     }
 }

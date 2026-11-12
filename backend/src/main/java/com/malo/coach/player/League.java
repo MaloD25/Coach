@@ -1,3 +1,4 @@
+
 package com.malo.coach.player;
 
 import jakarta.persistence.Column;
@@ -22,7 +23,27 @@ public class League {
     @Column(name = "division_level")
     private Short divisionLevel;
 
+    @Column(name = "source", length = 40)
+    private String source;
+
+    @Column(name = "source_league_id", length = 120)
+    private String sourceLeagueId;
+
     protected League() {
+    }
+
+    public League(
+            String name,
+            String country,
+            short divisionLevel,
+            String source,
+            String sourceLeagueId) {
+
+        this.name = name;
+        this.country = country;
+        this.divisionLevel = divisionLevel;
+        this.source = source;
+        this.sourceLeagueId = sourceLeagueId;
     }
 
     public Long getId() {
@@ -39,5 +60,23 @@ public class League {
 
     public Short getDivisionLevel() {
         return divisionLevel;
+    }
+
+    public String getSource() {
+        return source;
+    }
+
+    public String getSourceLeagueId() {
+        return sourceLeagueId;
+    }
+
+    public void updateFromCatalog(
+            String name,
+            String country,
+            short divisionLevel) {
+
+        this.name = name;
+        this.country = country;
+        this.divisionLevel = divisionLevel;
     }
 }
