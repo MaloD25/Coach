@@ -1,9 +1,15 @@
-package com.malo.coach.player;
+package com.malo.coach.catalog.player;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+
+import com.malo.coach.catalog.player.CardTier;
+import com.malo.coach.catalog.player.Player;
+import com.malo.coach.catalog.player.PlayerRepository;
+import com.malo.coach.catalog.player.PlayerResponse;
+import com.malo.coach.catalog.player.PlayerService;
 
 import java.util.List;
 import java.util.Optional;

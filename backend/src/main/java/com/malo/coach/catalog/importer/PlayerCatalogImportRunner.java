@@ -1,0 +1,39 @@
+
+package com.malo.coach.catalog.importer;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
+@Component
+@ConditionalOnProperty(
+        name = "coach.catalog.import.enabled",
+        havingValue = "true"
+)
+public class PlayerCatalogImportRunner implements ApplicationRunner {
+
+    private static final Logger logger =
+            LoggerFactory.getLogger(PlayerCatalogImportRunner.class);
+
+    private final PlayerCatalogImportService importService;
+
+    public PlayerCatalogImportRunner(
+            PlayerCatalogImportService importService) {
+        this.importService = importService;
+    }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        var result = importService.importPilot();
+
+        logger.info(
+                "Import Coach terminé : {} joueur(s) importé(s), "
+                        + "{} mis à jour.",
+                result.imported(),
+                result.updated()
+        );
+    }
+}
