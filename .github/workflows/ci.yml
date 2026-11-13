@@ -83,4 +83,16 @@ jobs:
         run: chmod +x mvnw
 
       - name: Executer les tests et compiler
-        run: ./mvnw --batch-mode clean verify      
+        run: ./mvnw --batch-mode clean verify
+
+  catalog:
+    name: Tests PowerShell du catalogue
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Tester la comparaison du cache
+        shell: pwsh
+        run: ./scripts/catalog/Test-CatalogSquadCache.ps1
