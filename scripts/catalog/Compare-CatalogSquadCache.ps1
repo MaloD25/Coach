@@ -1,5 +1,4 @@
 param(
-    [Parameter(Mandatory = $true)]
     [string]$CachePath,
 
     [Parameter(Mandatory = $true)]
@@ -10,7 +9,14 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ([string]::IsNullOrWhiteSpace($CachePath)) {
+    $cacheRoot = Join-Path $env:LOCALAPPDATA 'Coach\catalog-cache'
+    $CachePath = Join-Path (Join-Path $cacheRoot 'squads') "$ApiTeamId.json"
+}
 
+if (-not (Test-Path -LiteralPath $CachePath -PathType Leaf)) {
+    throw "Cache d'effectif introuvable : $CachePath. Aucun appel API n'a ete effectue."
+}
 $cache = Get-Content -LiteralPath $CachePath -Raw -Encoding UTF8 |
     ConvertFrom-Json
 
