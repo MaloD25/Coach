@@ -7,6 +7,10 @@ import com.malo.coach.catalog.organization.League;
 import jakarta.persistence.*;
 import java.time.OffsetDateTime;
 
+import com.malo.coach.catalog.player.Player;
+import java.util.HashSet;
+import java.util.Set;
+
 @Entity
 @Table(name = "clubs")
 public class Club {
@@ -37,6 +41,10 @@ public class Club {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "league_id")
     private League league;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "club_players", joinColumns = @JoinColumn(name = "club_id"), inverseJoinColumns = @JoinColumn(name = "player_id"))
+    private Set<Player> squadPlayers = new HashSet<>();
 
     @Column(name = "logo_id", length = 100)
     private String logoId;
@@ -158,6 +166,14 @@ public class Club {
         this.primaryColor = primaryColor;
         this.secondaryColor = secondaryColor;
         this.detailColor = detailColor;
+    }
+
+    void addSquadPlayer(Player player) {
+        squadPlayers.add(player);
+    }
+
+    Set<Player> getSquadPlayers() {
+        return Set.copyOf(squadPlayers);
     }
 
 }

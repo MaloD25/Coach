@@ -18,6 +18,10 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import com.malo.coach.catalog.player.Player;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 @DataJpaTest
@@ -131,6 +135,31 @@ class ClubRepositoryTest {
                 assertEquals("#006341", savedClub.getPrimaryColor());
                 assertEquals("#F6F0DC", savedClub.getSecondaryColor());
                 assertEquals("#F4BB36", savedClub.getDetailColor());
+        }
+
+        @Test
+        void shouldPersistAndReloadSquadPlayers() {
+                User owner = userRepository.saveAndFlush(
+                                new User("SquadManager", "squad@test.fr", "hashedPassword"));
+
+                Player goalkeeper = new Player("Gardien test", "G", (short) 75);
+                Player striker = new Player("Attaquant test", "BU", (short) 80);
+                entityManager.persist(goalkeeper);
+                entityManager.persist(striker);
+
+                Club club = new Club(owner, "Coach FC", "Coach Arena", "Montpellier", "France");
+                club.addSquadPlayer(goalkeeper);
+                club.addSquadPlayer(striker);
+                clubRepository.saveAndFlush(club);
+
+                entityManager.clear();
+
+                Club reloaded = clubRepository.findByOwner_Id(owner.getId()).orElseThrow();
+                Set<Long> playerIds = reloaded.getSquadPlayers().stream()
+                                .map(Player::getId)
+                                .collect(Collectors.toSet());
+
+                assertEquals(Set.of(goalkeeper.getId(), striker.getId()), playerIds);
         }
 
 }
