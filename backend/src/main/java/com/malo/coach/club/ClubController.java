@@ -2,7 +2,7 @@
 package com.malo.coach.club;
 
 import jakarta.validation.Valid;
-
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -42,4 +42,11 @@ public class ClubController {
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
+    @GetMapping("/me/squad")
+    public ResponseEntity<List<SquadPlayerResponse>> getMySquad(
+            Authentication authentication) {
+        return clubService.getMySquad(authentication.getName())
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
 }

@@ -6,7 +6,7 @@ import com.malo.coach.catalog.player.PlayerRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -83,4 +83,14 @@ public class ClubService {
         return clubRepository.findByOwner_Email(authenticatedEmail);
     }
 
+    @Transactional(readOnly = true)
+    public Optional<List<SquadPlayerResponse>> getMySquad(String authenticatedEmail) {
+        return clubRepository.findByOwner_Email(authenticatedEmail)
+                .map(club -> club.getSquadPlayers().stream()
+                        .map(SquadPlayerResponse::from)
+                        .sorted(java.util.Comparator
+                                .comparing(SquadPlayerResponse::name)
+                                .thenComparing(SquadPlayerResponse::id))
+                        .toList());
+    }
 }
