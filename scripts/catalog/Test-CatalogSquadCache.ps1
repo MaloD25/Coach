@@ -38,7 +38,46 @@ try {
         '10009' -notin $result.CoachOnlyIds) {
         throw 'Attendu : 24 joueurs uniquement dans Coach, dont Rodrygo.'
     }
+    $previousLocalAppData = $env:LOCALAPPDATA
+    $testRoot = Join-Path ([System.IO.Path]::GetTempPath()) `
+        "coach-cache-lookup-$([guid]::NewGuid().ToString('N'))"
 
+    try {
+        $env:LOCALAPPDATA = $testRoot
+        $squadsDir = Join-Path $testRoot 'Coach/catalog-cache/squads'
+        $defaultCachePath = Join-Path $squadsDir '541.json'
+
+        New-Item -ItemType Directory -Path $squadsDir -Force | Out-Null
+        Copy-Item -LiteralPath $cachePath -Destination $defaultCachePath
+
+        $automatic = & $compareScript -ApiTeamId 541 -ClubSourceId 'Q8682'
+
+        if ($automatic.CacheCount -ne $result.CacheCount -or
+            $automatic.CoachCount -ne $result.CoachCount -or
+            $automatic.CommonCount -ne $result.CommonCount) {
+            throw 'Le chemin automatique doit retrouver le meme effectif.'
+        }
+        'OK : cache trouve sans -CachePath.'
+
+        Remove-Item -LiteralPath $defaultCachePath
+        $missingCacheError = $null
+
+        try {
+            & $compareScript -ApiTeamId 541 -ClubSourceId 'Q8682' | Out-Null
+        } catch {
+            $missingCacheError = $_.Exception.Message
+        }
+
+        if ($missingCacheError -notlike 'Cache d*effectif introuvable*541.json*') {
+            throw "Erreur de cache absent attendue. Recu : $missingCacheError"
+        }
+        'OK : cache absent signale clairement.'
+    } finally {
+        $env:LOCALAPPDATA = $previousLocalAppData
+        if (Test-Path -LiteralPath $testRoot) {
+            Remove-Item -LiteralPath $testRoot -Recurse
+        }
+    }
     'OK : le comparateur reconnait les deux types de cles et detecte les ecarts.'
 } finally {
     if (Test-Path -LiteralPath $cachePath) {
