@@ -54,6 +54,50 @@ api_football_id,overall_rating,position
         throw 'Le TSV ne contient pas exactement les trois modifications attendues.'
     }
     'OK : nationalite, note et poste modifies separement. Cles et autres champs intacts.'
+
+    # Vider les corrections fictives du cas precedent.
+    'api_football_id,overall_rating,position' |
+        Set-Content -LiteralPath $overridesPath -Encoding ascii
+
+    $preparedPath = Join-Path $PSScriptRoot 'bayern-157-prepared.csv'
+
+    & $generator -OverridesPath $overridesPath -PreviewPath $previewPath `
+        -PreparedPath $preparedPath -PreparedClubSourceId Q15789 | Out-Null
+
+    $mergedLines = @(Get-Content -LiteralPath $previewPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $previewPath -Delimiter "`t" -Encoding UTF8)
+    $bayern = @($rows | Where-Object {
+        $_.club_source -eq 'wikidata' -and $_.club_source_id -eq 'Q15789'
+    })
+
+    if ($rows.Count -ne 51 -or $bayern.Count -ne 24 -or
+        ($mergedLines[0..($base.Count - 1)] -join "`n") -cne ($base -join "`n")) {
+        throw 'Le lot Bayern doit produire 51 fiches, dont 24 au Bayern, sans modifier la base.'
+    }
+    'OK : lot Bayern fusionne, fiches existantes intactes.'
+
+    $duplicatePath = Join-Path $testDir 'duplicate.csv'
+    $rejectedPreviewPath = Join-Path $testDir 'rejected-preview.tsv'
+
+    @'
+api_football_id,name,position,overall_rating,nationality,secondary_positions
+1149,Dayot Upamecano,DC,82,France,
+'@ | Set-Content -LiteralPath $duplicatePath -Encoding ascii
+
+    $duplicateError = $null
+    try {
+        & $generator -OverridesPath $overridesPath -PreviewPath $rejectedPreviewPath `
+            -PreparedPath $duplicatePath -PreparedClubSourceId Q15789 | Out-Null
+    } catch {
+        $duplicateError = $_.Exception.Message
+    }
+
+    if ($duplicateError -notlike 'Cle historique attendue pour 1149*' -or
+        (Test-Path -LiteralPath $rejectedPreviewPath)) {
+        throw "Le doublon Upamecano devait etre refuse sans ecrire de TSV. Erreur recue : $duplicateError"
+    }
+    'OK : doublon Upamecano refuse, cle Wikidata preservee.'
+
 } finally {
     Remove-Item -LiteralPath $testDir -Recurse
 }

@@ -1,7 +1,9 @@
 param(
     [string]$OverridesPath = (Join-Path $PSScriptRoot 'player-overrides.csv'),
     [string]$FactsPath,
-    [string]$PreviewPath = (Join-Path ([System.IO.Path]::GetTempPath()) 'coach-catalog-preview.tsv')
+    [string]$PreviewPath = (Join-Path ([System.IO.Path]::GetTempPath()) 'coach-catalog-preview.tsv'),
+    [string]$PreparedPath,
+    [string]$PreparedClubSourceId
 )
 
 $ErrorActionPreference = 'Stop'
@@ -51,6 +53,60 @@ $lines = [System.IO.File]::ReadAllLines($basePath)
 $expectedHeader = "source`tsource_player_id`tname`tposition`toverall_rating`tnationality`tsecondary_positions`tclub_source`tclub_source_id"
 if ($lines.Count -lt 2 -or $lines[0] -cne $expectedHeader) {
     throw 'En-tete TSV inattendu ou base vide.'
+}
+
+if ([bool]$PreparedPath -ne [bool]$PreparedClubSourceId) {
+    throw 'Indique -PreparedPath et -PreparedClubSourceId ensemble.'
+}
+
+if ($PreparedPath) {
+    if ($PreparedClubSourceId -notmatch '^Q[1-9][0-9]*$') {
+        throw "ID Wikidata du club invalide : $PreparedClubSourceId"
+    }
+
+    $prepared = @(Import-Csv -LiteralPath $PreparedPath -Encoding UTF8)
+    if ($prepared.Count -eq 0) {
+        throw 'Le CSV de preparation ne contient aucun joueur.'
+    }
+
+    $expectedColumns = 'api_football_id,name,position,overall_rating,nationality,secondary_positions'
+    if (($prepared[0].PSObject.Properties.Name -join ',') -cne $expectedColumns) {
+        throw 'Colonnes du CSV de preparation inattendues.'
+    }
+
+    $newLines = foreach ($player in $prepared) {
+        $id = ([string]$player.api_football_id).Trim()
+        $name = ([string]$player.name).Trim()
+        $position = ([string]$player.position).Trim()
+        $rating = ([string]$player.overall_rating).Trim()
+        $nationality = ([string]$player.nationality).Trim()
+        $secondary = ([string]$player.secondary_positions).Trim()
+
+        if ($id -notmatch '^[1-9][0-9]*$' -or
+            -not $name -or $name.Length -gt 100 -or
+            -not $nationality -or $nationality.Length -gt 100 -or
+            $position -cnotin $validPositions -or
+            $rating -notmatch '^[0-9]{1,3}$' -or [int]$rating -gt 100 -or
+            "$name$nationality$secondary" -match '[\t\r\n]') {
+            throw "Fiche de preparation invalide pour l'ID API $id."
+        }
+
+        if ($secondary) {
+            $seenSecondary = @{}
+            foreach ($code in ($secondary -split ';')) {
+                if ($code -cnotin $validPositions -or $code -ceq $position -or
+                    $seenSecondary.ContainsKey($code)) {
+                    throw "Poste secondaire invalide ou en double pour l'ID API $id."
+                }
+                $seenSecondary[$code] = $true
+            }
+        }
+
+        @('api-football', $id, $name, $position, $rating, $nationality,
+          $secondary, 'wikidata', $PreparedClubSourceId) -join "`t"
+    }
+
+    $lines = $lines + @($newLines)
 }
 
 $seenKeys = @{}
