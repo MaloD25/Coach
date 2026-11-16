@@ -96,3 +96,7 @@ jobs:
       - name: Tester la comparaison du cache
         shell: pwsh
         run: ./scripts/catalog/Test-CatalogSquadCache.ps1
+
+      - name: Tester le telechargement du cache
+        shell: pwsh
+        run: ./scripts/catalog/Test-GetCatalogSquadCache.ps1
