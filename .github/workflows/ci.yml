@@ -100,3 +100,7 @@ jobs:
       - name: Tester le telechargement du cache
         shell: pwsh
         run: ./scripts/catalog/Test-GetCatalogSquadCache.ps1
+
+      - name: Tester la generation du TSV de controle
+        shell: pwsh
+        run: ./scripts/catalog/Test-PlayerCatalogPreview.ps1  
