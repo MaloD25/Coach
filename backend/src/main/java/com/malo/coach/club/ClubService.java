@@ -2,24 +2,28 @@ package com.malo.coach.club;
 
 import com.malo.coach.auth.User;
 import com.malo.coach.auth.UserRepository;
+import com.malo.coach.catalog.player.PlayerRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 public class ClubService {
-
     private final ClubRepository clubRepository;
     private final UserRepository userRepository;
+    private final PlayerRepository playerRepository;
+    private final StarterSquadDraw starterSquadDraw = new StarterSquadDraw();
 
     public ClubService(
             ClubRepository clubRepository,
-            UserRepository userRepository) {
-
+            UserRepository userRepository,
+            PlayerRepository playerRepository) {
         this.clubRepository = clubRepository;
         this.userRepository = userRepository;
+        this.playerRepository = playerRepository;
     }
 
     @Transactional
@@ -65,7 +69,11 @@ public class ClubService {
                 request.secondaryColor().toUpperCase(),
                 request.detailColor().toUpperCase());
 
-        // 4. Enregistrer le club
+        // Tirer l'effectif avant d'enregistrer le club.
+        starterSquadDraw.draw(
+                playerRepository.findAllByRealClub_League_DivisionLevel((short) 1),
+                ThreadLocalRandom.current()).forEach(club::addSquadPlayer);
+
         return clubRepository.save(club);
     }
 

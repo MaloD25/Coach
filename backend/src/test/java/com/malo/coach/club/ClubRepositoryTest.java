@@ -13,7 +13,11 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import com.malo.coach.catalog.organization.League;
+import com.malo.coach.catalog.organization.RealClub;
+import org.springframework.context.annotation.Import;
 
+import java.util.List;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -27,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers
+@Import(ClubService.class)
 class ClubRepositoryTest {
 
         @Container
@@ -162,4 +167,56 @@ class ClubRepositoryTest {
                 assertEquals(Set.of(goalkeeper.getId(), striker.getId()), playerIds);
         }
 
+        @Autowired
+        private ClubService clubService;
+
+        @Test
+        void shouldCreateClubAndReloadItsStarterSquad() {
+                String email = "starter-integration@test.fr";
+                userRepository.saveAndFlush(
+                                new User("StarterManager", email, "hashedPassword"));
+
+                League league = new League(
+                                "Ligue test effectif", "France", (short) 1,
+                                "test", "starter-integration-d1");
+                entityManager.persist(league);
+
+                RealClub realClub = new RealClub(
+                                "Club réel test", league, "test", "starter-integration-club");
+                entityManager.persist(realClub);
+
+                for (String position : List.of(
+                                "G", "DG", "DC", "DD", "MDC", "MC", "MOC", "AG", "BU", "AD")) {
+                        for (int i = 0; i < 5; i++) {
+                                Player player = new Player(
+                                                "Joueur " + position + " " + i, position, (short) 75);
+                                player.assignRealClub(realClub);
+                                entityManager.persist(player);
+                        }
+                }
+                entityManager.flush();
+
+                CreateClubRequest request = new CreateClubRequest(
+                                "Coach FC", "Coach Arena", "Montpellier", "France",
+                                "Les Coachois", "lion", "classique",
+                                "#006341", "#F6F0DC", "#F4BB36");
+
+                Club created = clubService.createClub(email, request);
+                Set<Long> drawnIds = created.getSquadPlayers().stream()
+                                .map(Player::getId)
+                                .collect(Collectors.toSet());
+
+                assertEquals(22, drawnIds.size());
+
+                entityManager.flush();
+                entityManager.clear();
+
+                Club reloaded = clubService.getMyClub(email).orElseThrow();
+                Set<Long> reloadedIds = reloaded.getSquadPlayers().stream()
+                                .map(Player::getId)
+                                .collect(Collectors.toSet());
+
+                assertEquals(created.getId(), reloaded.getId());
+                assertEquals(drawnIds, reloadedIds);
+        }
 }
