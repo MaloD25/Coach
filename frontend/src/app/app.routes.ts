@@ -8,7 +8,7 @@ import { ServiceUnavailable } from './pages/service-unavailable/service-unavaila
 import { Home } from './pages/home/home';
 import { Login } from './pages/login/login';
 import { Register } from './pages/register/register';
-
+import { ClubSquad } from './pages/club-squad/club-squad';
 import { authGuard } from './core/auth/auth-guard';
 
 import {
@@ -33,6 +33,11 @@ export const routes: Routes = [
     path: 'create-club',
     component: ClubCreation,
     canActivate: [authGuard, clubCreationGuard],
+  },
+  {
+    path: 'club/squad',
+    component: ClubSquad,
+    canActivate: [authGuard, clubRequiredGuard],
   },
   {
     path: 'club',
