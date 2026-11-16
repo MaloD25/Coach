@@ -20,6 +20,13 @@ export interface ClubResponse extends CreateClubRequest {
   id: number;
   balance: number;
 }
+export interface SquadPlayerResponse {
+  id: number;
+  name: string;
+  position: string;
+  overallRating: number;
+  cardTier: 'TKT' | 'ROOKIE' | 'TITULAIRE' | 'STAR' | 'GOAT';
+}
 
 @Injectable({
   providedIn: 'root',
@@ -34,5 +41,9 @@ export class ClubApi {
 
   getMyClub(): Observable<ClubResponse | null> {
     return this.http.get<ClubResponse | null>(`${this.apiUrl}/me`);
+  }
+
+  getMySquad(): Observable<SquadPlayerResponse[] | null> {
+    return this.http.get<SquadPlayerResponse[] | null>(`${this.apiUrl}/me/squad`);
   }
 }

@@ -17,7 +17,8 @@ import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-
+import com.malo.coach.catalog.player.CardTier;
+import java.util.List;
 import java.util.Optional;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
@@ -25,226 +26,268 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Import(SecurityConfig.class)
 class ClubControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+        @Autowired
+        private MockMvc mockMvc;
 
-    @MockitoBean
-    private ClubService clubService;
+        @MockitoBean
+        private ClubService clubService;
 
-    private static final String VALID_JSON = """
-            {
-                "name": "Coach FC",
-                "stadiumName": "Coach Arena",
-                "city": "Montpellier",
-                "country": "France",
-                "supportersName": "Les Coachois",
-                "logoId": "lion",
-                "homeKitId": "classique",
-                "primaryColor": "#006341",
-                "secondaryColor": "#F6F0DC",
-                "detailColor": "#F4BB36"
-            }
-            """;
-
-    @Test
-    @WithMockUser(username = "coach@test.fr")
-    void shouldCreateClub() throws Exception {
-
-        Club club = mock(Club.class);
-
-        when(club.getId()).thenReturn(1L);
-        when(club.getName()).thenReturn("Coach FC");
-        when(club.getStadiumName()).thenReturn("Coach Arena");
-        when(club.getCity()).thenReturn("Montpellier");
-        when(club.getCountry()).thenReturn("France");
-
-        when(clubService.createClub(
-                eq("coach@test.fr"),
-                any(CreateClubRequest.class)))
-                .thenReturn(club);
-
-        mockMvc.perform(post("/api/clubs")
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(VALID_JSON))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.name").value("Coach FC"))
-                .andExpect(jsonPath("$.stadiumName").value("Coach Arena"))
-                .andExpect(jsonPath("$.city").value("Montpellier"));
-
-        verify(clubService).createClub(
-                eq("coach@test.fr"),
-                any(CreateClubRequest.class));
-    }
-
-    @Test
-    @WithMockUser(username = "coach@test.fr")
-    void shouldRejectDuplicateClub() throws Exception {
-
-        when(clubService.createClub(
-                eq("coach@test.fr"),
-                any(CreateClubRequest.class)))
-                .thenThrow(new ClubAlreadyExistsException());
-
-        mockMvc.perform(post("/api/clubs")
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(VALID_JSON))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error")
-                        .value("Un club existe déjà pour cet utilisateur."));
-    }
-
-    @Test
-    @WithMockUser(username = "coach@test.fr")
-    void shouldRejectInvalidClubName() throws Exception {
-
-        mockMvc.perform(post("/api/clubs")
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
+        private static final String VALID_JSON = """
                         {
-                            "name": "",
+                            "name": "Coach FC",
                             "stadiumName": "Coach Arena",
                             "city": "Montpellier",
-                            "country": "France"
+                            "country": "France",
+                            "supportersName": "Les Coachois",
+                            "logoId": "lion",
+                            "homeKitId": "classique",
+                            "primaryColor": "#006341",
+                            "secondaryColor": "#F6F0DC",
+                            "detailColor": "#F4BB36"
                         }
-                        """))
-                .andExpect(status().isBadRequest());
+                        """;
 
-        verifyNoInteractions(clubService);
-    }
+        @Test
+        @WithMockUser(username = "coach@test.fr")
+        void shouldCreateClub() throws Exception {
 
-    @Test
-    void shouldRejectUnauthenticatedUser() throws Exception {
+                Club club = mock(Club.class);
 
-        mockMvc.perform(post("/api/clubs")
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(VALID_JSON))
-                .andExpect(status().isForbidden());
+                when(club.getId()).thenReturn(1L);
+                when(club.getName()).thenReturn("Coach FC");
+                when(club.getStadiumName()).thenReturn("Coach Arena");
+                when(club.getCity()).thenReturn("Montpellier");
+                when(club.getCountry()).thenReturn("France");
 
-        verifyNoInteractions(clubService);
-    }
+                when(clubService.createClub(
+                                eq("coach@test.fr"),
+                                any(CreateClubRequest.class)))
+                                .thenReturn(club);
 
-    @Test
-    @WithMockUser(username = "coach@test.fr")
-    void shouldRejectRequestWithoutCsrf() throws Exception {
+                mockMvc.perform(post("/api/clubs")
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(VALID_JSON))
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.id").value(1))
+                                .andExpect(jsonPath("$.name").value("Coach FC"))
+                                .andExpect(jsonPath("$.stadiumName").value("Coach Arena"))
+                                .andExpect(jsonPath("$.city").value("Montpellier"));
 
-        mockMvc.perform(post("/api/clubs")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(VALID_JSON))
-                .andExpect(status().isForbidden());
+                verify(clubService).createClub(
+                                eq("coach@test.fr"),
+                                any(CreateClubRequest.class));
+        }
 
-        verifyNoInteractions(clubService);
-    }
+        @Test
+        @WithMockUser(username = "coach@test.fr")
+        void shouldRejectDuplicateClub() throws Exception {
 
-    @Test
-    @WithMockUser(username = "coach@test.fr")
-    void shouldReturnCurrentUserClub() throws Exception {
+                when(clubService.createClub(
+                                eq("coach@test.fr"),
+                                any(CreateClubRequest.class)))
+                                .thenThrow(new ClubAlreadyExistsException());
 
-        Club club = mock(Club.class);
+                mockMvc.perform(post("/api/clubs")
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(VALID_JSON))
+                                .andExpect(status().isConflict())
+                                .andExpect(jsonPath("$.error")
+                                                .value("Un club existe déjà pour cet utilisateur."));
+        }
 
-        when(club.getId()).thenReturn(1L);
-        when(club.getName()).thenReturn("Coach FC");
-        when(club.getStadiumName()).thenReturn("Coach Arena");
-        when(club.getCity()).thenReturn("Montpellier");
-        when(club.getCountry()).thenReturn("France");
+        @Test
+        @WithMockUser(username = "coach@test.fr")
+        void shouldRejectInvalidClubName() throws Exception {
 
-        when(club.getSupportersName()).thenReturn("Les Coachois");
-        when(club.getLogoId()).thenReturn("lion");
-        when(club.getHomeKitId()).thenReturn("classique");
-        when(club.getPrimaryColor()).thenReturn("#006341");
-        when(club.getSecondaryColor()).thenReturn("#F6F0DC");
-        when(club.getDetailColor()).thenReturn("#F4BB36");
+                mockMvc.perform(post("/api/clubs")
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                {
+                                                    "name": "",
+                                                    "stadiumName": "Coach Arena",
+                                                    "city": "Montpellier",
+                                                    "country": "France"
+                                                }
+                                                """))
+                                .andExpect(status().isBadRequest());
 
-        when(clubService.getMyClub("coach@test.fr"))
-                .thenReturn(Optional.of(club));
+                verifyNoInteractions(clubService);
+        }
 
-        mockMvc.perform(get("/api/clubs/me"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.name").value("Coach FC"))
-                .andExpect(jsonPath("$.supportersName").value("Les Coachois"))
-                .andExpect(jsonPath("$.logoId").value("lion"))
-                .andExpect(jsonPath("$.homeKitId").value("classique"))
-                .andExpect(jsonPath("$.primaryColor").value("#006341"))
-                .andExpect(jsonPath("$.secondaryColor").value("#F6F0DC"))
-                .andExpect(jsonPath("$.detailColor").value("#F4BB36"));
+        @Test
+        void shouldRejectUnauthenticatedUser() throws Exception {
 
-    }
+                mockMvc.perform(post("/api/clubs")
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(VALID_JSON))
+                                .andExpect(status().isForbidden());
 
-    @Test
-    @WithMockUser(username = "coach@test.fr")
-    void shouldReturn204WhenUserHasNoClub() throws Exception {
+                verifyNoInteractions(clubService);
+        }
 
-        when(clubService.getMyClub("coach@test.fr"))
-                .thenReturn(Optional.empty());
+        @Test
+        @WithMockUser(username = "coach@test.fr")
+        void shouldRejectRequestWithoutCsrf() throws Exception {
 
-        mockMvc.perform(get("/api/clubs/me"))
-                .andExpect(status().isNoContent())
-                .andExpect(content().string(""));
-    }
+                mockMvc.perform(post("/api/clubs")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(VALID_JSON))
+                                .andExpect(status().isForbidden());
 
-    @Test
-    void shouldRejectUnauthenticatedUserOnGetMyClub() throws Exception {
+                verifyNoInteractions(clubService);
+        }
 
-        mockMvc.perform(get("/api/clubs/me"))
-                .andExpect(status().isForbidden());
+        @Test
+        @WithMockUser(username = "coach@test.fr")
+        void shouldReturnCurrentUserClub() throws Exception {
 
-        verifyNoInteractions(clubService);
-    }
+                Club club = mock(Club.class);
 
-    @Test
-    @WithMockUser(username = "coach@test.fr")
-    void shouldRejectUnknownLogo() throws Exception {
+                when(club.getId()).thenReturn(1L);
+                when(club.getName()).thenReturn("Coach FC");
+                when(club.getStadiumName()).thenReturn("Coach Arena");
+                when(club.getCity()).thenReturn("Montpellier");
+                when(club.getCountry()).thenReturn("France");
 
-        String invalidJson = VALID_JSON.replace(
-                "\"logoId\": \"lion\"",
-                "\"logoId\": \"inconnu\"");
+                when(club.getSupportersName()).thenReturn("Les Coachois");
+                when(club.getLogoId()).thenReturn("lion");
+                when(club.getHomeKitId()).thenReturn("classique");
+                when(club.getPrimaryColor()).thenReturn("#006341");
+                when(club.getSecondaryColor()).thenReturn("#F6F0DC");
+                when(club.getDetailColor()).thenReturn("#F4BB36");
 
-        mockMvc.perform(post("/api/clubs")
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(invalidJson))
-                .andExpect(status().isBadRequest());
+                when(clubService.getMyClub("coach@test.fr"))
+                                .thenReturn(Optional.of(club));
 
-        verifyNoInteractions(clubService);
-    }
+                mockMvc.perform(get("/api/clubs/me"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.id").value(1))
+                                .andExpect(jsonPath("$.name").value("Coach FC"))
+                                .andExpect(jsonPath("$.supportersName").value("Les Coachois"))
+                                .andExpect(jsonPath("$.logoId").value("lion"))
+                                .andExpect(jsonPath("$.homeKitId").value("classique"))
+                                .andExpect(jsonPath("$.primaryColor").value("#006341"))
+                                .andExpect(jsonPath("$.secondaryColor").value("#F6F0DC"))
+                                .andExpect(jsonPath("$.detailColor").value("#F4BB36"));
 
-    @Test
-    @WithMockUser(username = "coach@test.fr")
-    void shouldRejectInvalidColor() throws Exception {
+        }
 
-        String invalidJson = VALID_JSON.replace(
-                "\"primaryColor\": \"#006341\"",
-                "\"primaryColor\": \"vert\"");
+        @Test
+        @WithMockUser(username = "coach@test.fr")
+        void shouldReturn204WhenUserHasNoClub() throws Exception {
 
-        mockMvc.perform(post("/api/clubs")
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(invalidJson))
-                .andExpect(status().isBadRequest());
+                when(clubService.getMyClub("coach@test.fr"))
+                                .thenReturn(Optional.empty());
 
-        verifyNoInteractions(clubService);
-    }
+                mockMvc.perform(get("/api/clubs/me"))
+                                .andExpect(status().isNoContent())
+                                .andExpect(content().string(""));
+        }
 
-    @Test
-    @WithMockUser(username = "coach@test.fr")
-    void shouldRejectUnsupportedKit() throws Exception {
+        @Test
+        void shouldRejectUnauthenticatedUserOnGetMyClub() throws Exception {
 
-        String invalidJson = VALID_JSON.replace(
-                "\"homeKitId\": \"classique\"",
-                "\"homeKitId\": \"stripes\"");
+                mockMvc.perform(get("/api/clubs/me"))
+                                .andExpect(status().isForbidden());
 
-        mockMvc.perform(post("/api/clubs")
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(invalidJson))
-                .andExpect(status().isBadRequest());
+                verifyNoInteractions(clubService);
+        }
 
-        verifyNoInteractions(clubService);
-    }
+        @Test
+        @WithMockUser(username = "coach@test.fr")
+        void shouldRejectUnknownLogo() throws Exception {
 
+                String invalidJson = VALID_JSON.replace(
+                                "\"logoId\": \"lion\"",
+                                "\"logoId\": \"inconnu\"");
+
+                mockMvc.perform(post("/api/clubs")
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(invalidJson))
+                                .andExpect(status().isBadRequest());
+
+                verifyNoInteractions(clubService);
+        }
+
+        @Test
+        @WithMockUser(username = "coach@test.fr")
+        void shouldRejectInvalidColor() throws Exception {
+
+                String invalidJson = VALID_JSON.replace(
+                                "\"primaryColor\": \"#006341\"",
+                                "\"primaryColor\": \"vert\"");
+
+                mockMvc.perform(post("/api/clubs")
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(invalidJson))
+                                .andExpect(status().isBadRequest());
+
+                verifyNoInteractions(clubService);
+        }
+
+        @Test
+        @WithMockUser(username = "coach@test.fr")
+        void shouldRejectUnsupportedKit() throws Exception {
+
+                String invalidJson = VALID_JSON.replace(
+                                "\"homeKitId\": \"classique\"",
+                                "\"homeKitId\": \"stripes\"");
+
+                mockMvc.perform(post("/api/clubs")
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(invalidJson))
+                                .andExpect(status().isBadRequest());
+
+                verifyNoInteractions(clubService);
+        }
+
+        @Test
+        @WithMockUser(username = "coach@test.fr")
+        void shouldReturnSquadOfAuthenticatedUser() throws Exception {
+                var player = new SquadPlayerResponse(
+                                42L, "Michael Olise", "AD", (short) 89, CardTier.STAR);
+
+                when(clubService.getMySquad("coach@test.fr"))
+                                .thenReturn(Optional.of(List.of(player)));
+
+                mockMvc.perform(get("/api/clubs/me/squad"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].id").value(42))
+                                .andExpect(jsonPath("$[0].name").value("Michael Olise"))
+                                .andExpect(jsonPath("$[0].position").value("AD"))
+                                .andExpect(jsonPath("$[0].overallRating").value(89))
+                                .andExpect(jsonPath("$[0].cardTier").value("STAR"));
+
+                verify(clubService).getMySquad("coach@test.fr");
+        }
+
+        @Test
+        @WithMockUser(username = "coach@test.fr")
+        void shouldReturnEmptyListForClubWithoutSquad() throws Exception {
+                when(clubService.getMySquad("coach@test.fr"))
+                                .thenReturn(Optional.of(List.of()));
+
+                mockMvc.perform(get("/api/clubs/me/squad"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().json("[]"));
+        }
+
+        @Test
+        @WithMockUser(username = "coach@test.fr")
+        void shouldReturnNoContentWhenUserHasNoClub() throws Exception {
+                when(clubService.getMySquad("coach@test.fr"))
+                                .thenReturn(Optional.empty());
+
+                mockMvc.perform(get("/api/clubs/me/squad"))
+                                .andExpect(status().isNoContent())
+                                .andExpect(content().string(""));
+        }
 }

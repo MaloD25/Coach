@@ -218,5 +218,14 @@ class ClubRepositoryTest {
 
                 assertEquals(created.getId(), reloaded.getId());
                 assertEquals(drawnIds, reloadedIds);
+                entityManager.clear();
+
+                var squad = clubService.getMySquad(email).orElseThrow();
+                Set<Long> responseIds = squad.stream()
+                                .map(SquadPlayerResponse::id)
+                                .collect(Collectors.toSet());
+
+                assertEquals(22, squad.size());
+                assertEquals(drawnIds, responseIds);
         }
 }
