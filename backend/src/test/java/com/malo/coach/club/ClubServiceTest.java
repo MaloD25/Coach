@@ -2,7 +2,11 @@ package com.malo.coach.club;
 
 import com.malo.coach.auth.User;
 import com.malo.coach.auth.UserRepository;
-
+import com.malo.coach.catalog.player.Player;
+import com.malo.coach.catalog.player.PlayerRepository;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -19,123 +23,155 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class ClubServiceTest {
 
-    @Mock
-    private ClubRepository clubRepository;
+        @Mock
+        private ClubRepository clubRepository;
 
-    @Mock
-    private UserRepository userRepository;
+        @Mock
+        private UserRepository userRepository;
 
-    @InjectMocks
-    private ClubService clubService;
+        @Mock
+        private PlayerRepository playerRepository;
+        @InjectMocks
+        private ClubService clubService;
 
-    private CreateClubRequest validRequest() {
-        return new CreateClubRequest(
-                "Coach FC",
-                "Coach Arena",
-                "Montpellier",
-                "France",
-                "Les Coachois",
-                "lion",
-                "classique",
-                "#006341",
-                "#F6F0DC",
-                "#F4BB36");
-    }
+        private CreateClubRequest validRequest() {
+                return new CreateClubRequest(
+                                "Coach FC",
+                                "Coach Arena",
+                                "Montpellier",
+                                "France",
+                                "Les Coachois",
+                                "lion",
+                                "classique",
+                                "#006341",
+                                "#F6F0DC",
+                                "#F4BB36");
+        }
 
-    @Test
-    void shouldCreateClubForAuthenticatedUser() {
+        @Test
+        void shouldCreateClubForAuthenticatedUser() {
 
-        User owner = mock(User.class);
+                User owner = mock(User.class);
 
-        when(owner.getId()).thenReturn(10L);
+                when(owner.getId()).thenReturn(10L);
 
-        when(userRepository.findByEmail("coach@test.fr"))
-                .thenReturn(Optional.of(owner));
+                when(userRepository.findByEmail("coach@test.fr"))
+                                .thenReturn(Optional.of(owner));
 
-        when(clubRepository.save(any(Club.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                when(clubRepository.save(any(Club.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
 
-        Club club = clubService.createClub(
-                "coach@test.fr",
-                validRequest());
+                List<Player> candidates = new ArrayList<>();
+                long id = 1L;
 
-        assertEquals("Coach FC", club.getName());
-        assertEquals("Coach Arena", club.getStadiumName());
-        assertSame(owner, club.getOwner());
+                for (String position : List.of("G", "DG", "DC", "DD", "MDC",
+                                "MC", "MOC", "AG", "BU", "AD")) {
+                        int count = position.equals("DC") ? 4 : 2;
+                        for (int i = 0; i < count; i++) {
+                                Player player = mock(Player.class);
+                                when(player.getId()).thenReturn(id++);
+                                when(player.getPosition()).thenReturn(position);
+                                candidates.add(player);
+                        }
+                }
 
-        assertEquals("Les Coachois", club.getSupportersName());
-        assertEquals("lion", club.getLogoId());
-        assertEquals("classique", club.getHomeKitId());
-        assertEquals("#006341", club.getPrimaryColor());
-        assertEquals("#F6F0DC", club.getSecondaryColor());
-        assertEquals("#F4BB36", club.getDetailColor());
+                when(playerRepository.findAllByRealClub_League_DivisionLevel((short) 1))
+                                .thenReturn(candidates);
 
-        verify(clubRepository).existsByOwner_Id(10L);
-        verify(clubRepository).save(any(Club.class));
-    }
+                Club club = clubService.createClub(
+                                "coach@test.fr",
+                                validRequest());
 
-    @Test
-    void shouldRejectSecondClubForSameUser() {
+                assertEquals("Coach FC", club.getName());
+                assertEquals("Coach Arena", club.getStadiumName());
+                assertSame(owner, club.getOwner());
 
-        User owner = mock(User.class);
+                assertEquals("Les Coachois", club.getSupportersName());
+                assertEquals("lion", club.getLogoId());
+                assertEquals("classique", club.getHomeKitId());
+                assertEquals("#006341", club.getPrimaryColor());
+                assertEquals("#F6F0DC", club.getSecondaryColor());
+                assertEquals("#F4BB36", club.getDetailColor());
+                assertEquals(Set.copyOf(candidates), club.getSquadPlayers());
+                verify(clubRepository).existsByOwner_Id(10L);
+                verify(clubRepository).save(any(Club.class));
+        }
 
-        when(owner.getId()).thenReturn(10L);
+        @Test
+        void shouldRejectSecondClubForSameUser() {
 
-        when(userRepository.findByEmail("coach@test.fr"))
-                .thenReturn(Optional.of(owner));
+                User owner = mock(User.class);
 
-        when(clubRepository.existsByOwner_Id(10L))
-                .thenReturn(true);
+                when(owner.getId()).thenReturn(10L);
 
-        assertThrows(
-                ClubAlreadyExistsException.class,
-                () -> clubService.createClub(
-                        "coach@test.fr",
-                        validRequest()));
+                when(userRepository.findByEmail("coach@test.fr"))
+                                .thenReturn(Optional.of(owner));
 
-        verify(clubRepository, never()).save(any());
-    }
+                when(clubRepository.existsByOwner_Id(10L))
+                                .thenReturn(true);
 
-    @Test
-    void shouldRejectUnknownUser() {
+                assertThrows(
+                                ClubAlreadyExistsException.class,
+                                () -> clubService.createClub(
+                                                "coach@test.fr",
+                                                validRequest()));
 
-        when(userRepository.findByEmail("unknown@test.fr"))
-                .thenReturn(Optional.empty());
+                verify(clubRepository, never()).save(any());
+        }
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> clubService.createClub(
-                        "unknown@test.fr",
-                        validRequest()));
+        @Test
+        void shouldRejectUnknownUser() {
 
-        verifyNoInteractions(clubRepository);
-    }
+                when(userRepository.findByEmail("unknown@test.fr"))
+                                .thenReturn(Optional.empty());
 
-    @Test
-    void shouldFindClubByAuthenticatedEmail() {
+                assertThrows(
+                                IllegalStateException.class,
+                                () -> clubService.createClub(
+                                                "unknown@test.fr",
+                                                validRequest()));
 
-        Club club = mock(Club.class);
+                verifyNoInteractions(clubRepository);
+        }
 
-        when(clubRepository.findByOwner_Email("coach@test.fr"))
-                .thenReturn(Optional.of(club));
+        @Test
+        void shouldFindClubByAuthenticatedEmail() {
 
-        Optional<Club> result = clubService.getMyClub("coach@test.fr");
+                Club club = mock(Club.class);
 
-        assertTrue(result.isPresent());
-        assertSame(club, result.get());
+                when(clubRepository.findByOwner_Email("coach@test.fr"))
+                                .thenReturn(Optional.of(club));
 
-        verify(clubRepository).findByOwner_Email("coach@test.fr");
-    }
+                Optional<Club> result = clubService.getMyClub("coach@test.fr");
 
-    @Test
-    void shouldReturnEmptyWhenUserHasNoClub() {
+                assertTrue(result.isPresent());
+                assertSame(club, result.get());
 
-        when(clubRepository.findByOwner_Email("coach@test.fr"))
-                .thenReturn(Optional.empty());
+                verify(clubRepository).findByOwner_Email("coach@test.fr");
+        }
 
-        Optional<Club> result = clubService.getMyClub("coach@test.fr");
+        @Test
+        void shouldReturnEmptyWhenUserHasNoClub() {
 
-        assertTrue(result.isEmpty());
-    }
+                when(clubRepository.findByOwner_Email("coach@test.fr"))
+                                .thenReturn(Optional.empty());
 
+                Optional<Club> result = clubService.getMyClub("coach@test.fr");
+
+                assertTrue(result.isEmpty());
+        }
+
+        @Test
+        void shouldNotSaveClubWhenStarterSquadCannotBeDrawn() {
+                User owner = mock(User.class);
+                when(owner.getId()).thenReturn(10L);
+                when(userRepository.findByEmail("coach@test.fr")).thenReturn(Optional.of(owner));
+                when(playerRepository.findAllByRealClub_League_DivisionLevel((short) 1))
+                                .thenReturn(List.of());
+
+                assertThrows(IllegalStateException.class,
+                                () -> clubService.createClub("coach@test.fr", validRequest()));
+
+                verify(clubRepository, never()).save(any(Club.class));
+        }
 }
