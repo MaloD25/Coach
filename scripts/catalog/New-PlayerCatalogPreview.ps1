@@ -1,11 +1,12 @@
 param(
-    [string]$OverridesPath = (Join-Path $PSScriptRoot 'player-overrides.csv')
+    [string]$OverridesPath = (Join-Path $PSScriptRoot 'player-overrides.csv'),
+    [string]$FactsPath,
+    [string]$PreviewPath = (Join-Path ([System.IO.Path]::GetTempPath()) 'coach-catalog-preview.tsv')
 )
 
 $ErrorActionPreference = 'Stop'
 $basePath = Join-Path $PSScriptRoot 'players-base.tsv'
 $identityPath = Join-Path $PSScriptRoot 'player-identities.csv'
-$previewPath = Join-Path ([System.IO.Path]::GetTempPath()) 'coach-catalog-preview.tsv'
 $validPositions = 'G','DC','DG','DD','DGL','DDL','MDC','MC','MOC','MG','MD','AG','AD','BU'
 
 $aliases = @{}
@@ -27,6 +28,23 @@ foreach ($override in (Import-Csv -LiteralPath $OverridesPath)) {
         throw "ID de correction invalide ou en double : $id"
     }
     $overrides[$id] = $override
+}
+
+$facts = @{}
+if (-not [string]::IsNullOrWhiteSpace($FactsPath)) {
+    foreach ($fact in (Import-Csv -LiteralPath $FactsPath -Encoding UTF8)) {
+        $id = ([string]$fact.api_football_id).Trim()
+        $nationality = ([string]$fact.nationality).Trim()
+
+        if ($id -notmatch '^[1-9][0-9]*$' -or $facts.ContainsKey($id)) {
+            throw "ID factuel invalide ou en double : $id"
+        }
+        if ($nationality -match '[\t\r\n]') {
+            throw "Nationalite incompatible avec le TSV pour le joueur $id."
+        }
+
+        $facts[$id] = $nationality
+    }
 }
 
 $lines = [System.IO.File]::ReadAllLines($basePath)
@@ -55,7 +73,17 @@ for ($i = 1; $i -lt $lines.Count; $i++) {
             throw "Cle historique attendue pour $id : $($legacyIds[$id])"
         }
     }
-    if (-not $id -or -not $overrides.ContainsKey($id)) { continue }
+        if (-not $id) { continue }
+
+    if ($facts.ContainsKey($id)) {
+        if ($facts[$id] -ne '') {
+            $fields[5] = $facts[$id]
+            $lines[$i] = $fields -join "`t"
+        }
+        $facts.Remove($id)
+    }
+
+    if (-not $overrides.ContainsKey($id)) { continue }
 
     $override = $overrides[$id]
     $rating = $override.overall_rating.Trim()
@@ -81,6 +109,10 @@ for ($i = 1; $i -lt $lines.Count; $i++) {
 
 if ($overrides.Count -gt 0) {
     throw "Corrections sans joueur dans la base : $($overrides.Keys -join ', ')"
+}
+
+if ($facts.Count -gt 0) {
+    throw "Donnees factuelles sans joueur dans la base : $($facts.Keys -join ', ')"
 }
 
 [System.IO.File]::WriteAllLines($previewPath, $lines, [System.Text.UTF8Encoding]::new($false))
