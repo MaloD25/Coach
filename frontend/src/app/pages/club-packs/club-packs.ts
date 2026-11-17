@@ -25,18 +25,16 @@ export class ClubPacks implements OnInit {
     readonly cardIndex = signal(0);
     readonly packActionPending = signal(false);
     readonly packActionError = signal('');
-
+    readonly maxPacks = 3;
     readonly currentCard = computed(() =>
         this.opening()?.cards[this.cardIndex()] ?? null,
     );
     readonly secondsRemaining = computed(() => {
-        const status = this.availability();
+        const nextRefillAt = this.availability()?.nextRefillAt;
 
-        if (!status || status.available || !status.nextAvailableAt) {
-            return 0;
-        }
+        if (!nextRefillAt) return 0;
 
-        return Math.max(0, Math.ceil((Date.parse(status.nextAvailableAt) - this.now()) / 1000));
+        return Math.max(0, Math.ceil((Date.parse(nextRefillAt) - this.now()) / 1000));
     });
 
     readonly countdown = computed(() => {
@@ -61,7 +59,7 @@ export class ClubPacks implements OnInit {
                 this.now.set(now);
 
                 if (
-                    this.availability()?.available === false &&
+                    this.availability()?.nextRefillAt &&
                     this.secondsRemaining() === 0 &&
                     !this.loading() &&
                     !this.errorMessage() &&

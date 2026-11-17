@@ -77,12 +77,17 @@ class PackAvailabilityIntegrationTest {
     @Autowired
     private PackOpeningService openingService;
 
+    @Autowired
+    private PackAvailabilityService availabilityService;
+
     @Test
     @WithMockUser(username = "first-pack@test.fr")
     void firstPackIsReadyEvenIfAnotherClubOpenedOne() throws Exception {
         createClub("first-pack@test.fr");
         Club otherClub = createClub("other-pack@test.fr");
         openings.saveAndFlush(new PackOpening(otherClub, Instant.now(), 1L));
+
+        entityManager.clear();
 
         mockMvc.perform(get(AVAILABILITY_URL))
                 .andExpect(status().isOk())
@@ -198,9 +203,12 @@ class PackAvailabilityIntegrationTest {
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    void concurrentRequestsReturnTheSameOpening() throws Exception {
+    void concurrentRequestsConsumeOnlyOnePackFromFullStock() throws Exception {
         String email = "pack-concurrent@test.fr";
         Club club = createClub(email);
+
+        openings.saveAndFlush(new PackOpening(
+                club, Instant.now().minusSeconds(7200), 1L));
 
         playerRepository.saveAllAndFlush(List.of(
                 new Player("Gardien concurrence", "G", (short) 72),
@@ -209,10 +217,14 @@ class PackAvailabilityIntegrationTest {
                 new Player("Ailier concurrence", "AD", (short) 86),
                 new Player("Buteur concurrence", "BU", (short) 93)));
 
+        var before = availabilityService.getAvailability(email).orElseThrow();
+        assertEquals(3, before.availablePacks());
+        assertEquals(2L, before.packNumber());
+
         var startTogether = new CyclicBarrier(2);
         Callable<PackOpeningService.Result> openSamePack = () -> {
             startTogether.await(10, TimeUnit.SECONDS);
-            return openingService.open(email, 1L);
+            return openingService.open(email, 2L);
         };
 
         var executor = Executors.newFixedThreadPool(2);
@@ -223,15 +235,14 @@ class PackAvailabilityIntegrationTest {
             var first = firstRequest.get(20, TimeUnit.SECONDS);
             var second = secondRequest.get(20, TimeUnit.SECONDS);
 
-            assertEquals(1L, first.packNumber());
+            assertEquals(2L, first.packNumber());
             assertEquals(5, first.cards().size());
             assertEquals(first, second);
 
-            var latest = openings
-                    .findFirstByClub_IdOrderByPackNumberDesc(club.getId())
-                    .orElseThrow();
-
-            assertEquals(1L, latest.getPackNumber());
+            var after = availabilityService.getAvailability(email).orElseThrow();
+            assertEquals(2, after.availablePacks());
+            assertEquals(3L, after.packNumber());
+            assertEquals(first.openedAt().plusSeconds(1200), after.nextRefillAt());
         } finally {
             executor.shutdownNow();
         }

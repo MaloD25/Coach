@@ -4,11 +4,24 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
+import type { PackAvailability, PackOpening } from '../../core/pack/pack-api';
 import { ClubPacks } from './club-packs';
 
 describe('ClubPacks', () => {
     const url = '/api/clubs/me/packs/availability';
     let httpMock: HttpTestingController;
+
+    const openedPack: PackOpening = {
+        packNumber: 1,
+        openedAt: '2026-11-17T16:00:00Z',
+        cards: [
+            { id: 1, name: 'Carte une', position: 'DC', overallRating: 68, cardTier: 'TKT' },
+            { id: 2, name: 'Carte deux', position: 'MC', overallRating: 75, cardTier: 'ROOKIE' },
+            { id: 3, name: 'Carte trois', position: 'MDC', overallRating: 83, cardTier: 'TITULAIRE' },
+            { id: 4, name: 'Carte quatre', position: 'AD', overallRating: 89, cardTier: 'STAR' },
+            { id: 5, name: 'Carte cinq', position: 'BU', overallRating: 94, cardTier: 'GOAT' },
+        ],
+    };
 
     beforeEach(async () => {
         await TestBed.configureTestingModule({
@@ -23,22 +36,31 @@ describe('ClubPacks', () => {
         httpMock.verify();
     });
 
-    it('affiche un pack disponible lorsque le serveur le confirme', () => {
+    function flushAvailability(status: PackAvailability): void {
+        httpMock.expectOne({ method: 'GET', url }).flush(status);
+    }
+
+    it('affiche un pack en réserve et active le bouton d’ouverture', () => {
         const fixture = TestBed.createComponent(ClubPacks);
         fixture.detectChanges();
 
-        httpMock.expectOne({ method: 'GET', url }).flush({
+        flushAvailability({
             available: true,
             nextAvailableAt: null,
             packNumber: 1,
+            availablePacks: 1,
+            nextRefillAt: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
         });
 
         fixture.detectChanges();
 
-        expect(fixture.nativeElement.textContent).toContain('Pack disponible');
+        const page = fixture.nativeElement as HTMLElement;
+
+        expect(page.textContent).toContain('1/3');
+        expect(page.querySelector<HTMLButtonElement>('.open-pack-button')?.disabled).toBe(false);
     });
 
-    it('reconsulte le serveur quand le compte à rebours atteint zéro', () => {
+    it('reconsulte le serveur quand une réserve vide atteint la fin du chrono', () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-11-17T16:00:00Z'));
 
@@ -46,28 +68,96 @@ describe('ClubPacks', () => {
         try {
             fixture.detectChanges();
 
-            httpMock.expectOne({ method: 'GET', url }).flush({
+            flushAvailability({
                 available: false,
                 nextAvailableAt: '2026-11-17T16:00:02Z',
                 packNumber: 2,
+                availablePacks: 0,
+                nextRefillAt: '2026-11-17T16:00:02Z',
             });
 
             fixture.detectChanges();
-            expect(fixture.nativeElement.textContent).toContain('00:02');
+
+            const page = fixture.nativeElement as HTMLElement;
+            const button = page.querySelector<HTMLButtonElement>('.open-pack-button')!;
+
+            expect(page.textContent).toContain('0/3');
+            expect(page.textContent).toContain('00:02');
+            expect(button.disabled).toBe(true);
 
             vi.advanceTimersByTime(2000);
             fixture.detectChanges();
-            expect(fixture.nativeElement.textContent).toContain('00:00');
-            expect(fixture.nativeElement.textContent).not.toContain('Pack disponible');
 
-            httpMock.expectOne({ method: 'GET', url }).flush({
+            expect(page.textContent).toContain('00:00');
+            expect(page.textContent).toContain('0/3');
+            expect(button.disabled).toBe(true);
+
+            flushAvailability({
                 available: true,
-                nextAvailableAt: '2026-11-17T16:00:02Z',
+                nextAvailableAt: null,
                 packNumber: 2,
+                availablePacks: 1,
+                nextRefillAt: '2026-11-17T16:20:02Z',
             });
 
             fixture.detectChanges();
-            expect(fixture.nativeElement.textContent).toContain('Pack disponible');
+
+            expect(page.textContent).toContain('1/3');
+            expect(button.disabled).toBe(false);
+        } finally {
+            fixture.destroy();
+            vi.useRealTimers();
+        }
+    });
+
+    it('continue le chrono avec des packs en réserve et l’arrête à 3/3', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-11-17T16:00:00Z'));
+
+        const fixture = TestBed.createComponent(ClubPacks);
+        try {
+            fixture.detectChanges();
+
+            flushAvailability({
+                available: true,
+                nextAvailableAt: null,
+                packNumber: 2,
+                availablePacks: 2,
+                nextRefillAt: '2026-11-17T16:00:02Z',
+            });
+
+            fixture.detectChanges();
+
+            const page = fixture.nativeElement as HTMLElement;
+            const button = page.querySelector<HTMLButtonElement>('.open-pack-button')!;
+
+            expect(page.textContent).toContain('2/3');
+            expect(page.textContent).toContain('00:02');
+            expect(button.disabled).toBe(false);
+
+            vi.advanceTimersByTime(2000);
+            fixture.detectChanges();
+
+            expect(page.textContent).toContain('2/3');
+            expect(page.textContent).toContain('00:00');
+
+            flushAvailability({
+                available: true,
+                nextAvailableAt: null,
+                packNumber: 2,
+                availablePacks: 3,
+                nextRefillAt: null,
+            });
+
+            fixture.detectChanges();
+
+            expect(page.textContent).toContain('3/3');
+            expect(page.textContent).toContain('Réserve pleine');
+            expect(page.querySelector('progress')).toBeNull();
+            expect(button.disabled).toBe(false);
+
+            vi.advanceTimersByTime(10_000);
+            httpMock.expectNone(url);
         } finally {
             fixture.destroy();
             vi.useRealTimers();
@@ -89,27 +179,18 @@ describe('ClubPacks', () => {
         expect(alert?.textContent).toContain('Impossible de vérifier la disponibilité du pack.');
     });
 
-    const openedPack = {
-        packNumber: 1,
-        openedAt: '2026-11-17T16:00:00Z',
-        cards: [
-            { id: 1, name: 'Carte une', position: 'DC', overallRating: 68, cardTier: 'TKT' },
-            { id: 2, name: 'Carte deux', position: 'MC', overallRating: 75, cardTier: 'ROOKIE' },
-            { id: 3, name: 'Carte trois', position: 'MDC', overallRating: 83, cardTier: 'TITULAIRE' },
-            { id: 4, name: 'Carte quatre', position: 'AD', overallRating: 89, cardTier: 'STAR' },
-            { id: 5, name: 'Carte cinq', position: 'BU', overallRating: 94, cardTier: 'GOAT' },
-        ],
-    };
-
     it('ignore un double clic et révèle les cartes une par une', () => {
         const fixture = TestBed.createComponent(ClubPacks);
         fixture.detectChanges();
 
-        httpMock.expectOne(url).flush({
+        flushAvailability({
             available: true,
             nextAvailableAt: null,
             packNumber: 1,
+            availablePacks: 1,
+            nextRefillAt: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
         });
+
         fixture.detectChanges();
 
         const page = fixture.nativeElement as HTMLElement;
@@ -142,11 +223,16 @@ describe('ClubPacks', () => {
         const fixture = TestBed.createComponent(ClubPacks);
         fixture.detectChanges();
 
-        httpMock.expectOne(url).flush({
+        const nextRefillAt = new Date(Date.now() + 20 * 60 * 1000).toISOString();
+
+        flushAvailability({
             available: false,
-            nextAvailableAt: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+            nextAvailableAt: nextRefillAt,
             packNumber: 2,
+            availablePacks: 0,
+            nextRefillAt,
         });
+
         fixture.detectChanges();
 
         const page = fixture.nativeElement as HTMLElement;
@@ -161,5 +247,6 @@ describe('ClubPacks', () => {
 
         expect(page.textContent).toContain('Carte 1 sur 5');
         expect(page.querySelector('app-player-card')?.textContent).toContain('Carte une');
+        httpMock.expectNone({ method: 'POST', url: '/api/clubs/me/packs/1/open' });
     });
 });

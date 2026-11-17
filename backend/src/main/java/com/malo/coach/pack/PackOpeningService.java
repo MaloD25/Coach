@@ -53,22 +53,24 @@ public class PackOpeningService {
         }
 
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        var availability = PackAvailability.evaluate(
-                now, latest.map(PackOpening::getOpenedAt));
+        PackStock stock = PackAvailabilityService.currentStock(club, latest, now);
 
-        if (!availability.available()) {
+        if (stock.availablePacks() == 0) {
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Le prochain pack n'est pas encore disponible.");
+                    HttpStatus.CONFLICT, "Aucun pack n'est disponible.");
         }
 
         var cards = draw.draw(
                 players.findAll(),
                 clubs.findSquadPlayerIds(clubId),
-                ThreadLocalRandom.current()
-        ).orElseThrow(() -> new ResponseStatusException(
-                HttpStatus.CONFLICT, "Il reste moins de cinq recrues dans le catalogue."));
+                ThreadLocalRandom.current()).orElseThrow(
+                        () -> new ResponseStatusException(
+                                HttpStatus.CONFLICT, "Il reste moins de cinq recrues dans le catalogue."));
 
-        return toResult(openings.save(new PackOpening(club, now, packNumber, cards)));
+        PackStock stockAfterOpening = stock.consume(now);
+
+        return toResult(openings.save(
+                new PackOpening(club, now, packNumber, cards, stockAfterOpening)));
     }
 
     @Transactional(readOnly = true)

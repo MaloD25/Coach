@@ -9,6 +9,8 @@ export interface PackAvailability {
   readonly available: boolean;
   readonly nextAvailableAt: string | null;
   readonly packNumber: number;
+  readonly availablePacks: number;
+  readonly nextRefillAt: string | null;
 }
 
 export interface PackOpening {

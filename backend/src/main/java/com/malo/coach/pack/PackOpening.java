@@ -25,7 +25,11 @@ public class PackOpening {
 
     @Column(name = "pack_number", nullable = false, updatable = false)
     private long packNumber;
+    @Column(name = "remaining_packs", nullable = false, updatable = false)
+    private int remainingPacks;
 
+    @Column(name = "next_refill_at", nullable = false, updatable = false)
+    private Instant nextRefillAt;
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "pack_opening_cards", joinColumns = @JoinColumn(name = "pack_opening_id"), inverseJoinColumns = @JoinColumn(name = "player_id"))
     @OrderColumn(name = "reveal_index", nullable = false)
@@ -38,9 +42,20 @@ public class PackOpening {
         this.club = club;
         this.openedAt = openedAt;
         this.packNumber = packNumber;
+        this.remainingPacks = 0;
+        this.nextRefillAt = PackStock.initial(openedAt).nextRefillAt();
     }
 
     PackOpening(Club club, Instant openedAt, long packNumber, List<Player> cards) {
+        this(club, openedAt, packNumber, cards, PackStock.initial(openedAt).consume(openedAt));
+    }
+
+    PackOpening(
+            Club club,
+            Instant openedAt,
+            long packNumber,
+            List<Player> cards,
+            PackStock stockAfterOpening) {
         this(club, openedAt, packNumber);
 
         if (cards.size() != 5) {
@@ -48,6 +63,12 @@ public class PackOpening {
         }
 
         this.cards.addAll(cards);
+        this.remainingPacks = stockAfterOpening.availablePacks();
+        this.nextRefillAt = stockAfterOpening.nextRefillAt();
+    }
+
+    PackStock getStockAfterOpening() {
+        return new PackStock(remainingPacks, nextRefillAt);
     }
 
     long getPackNumber() {

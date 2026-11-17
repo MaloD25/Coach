@@ -1,65 +1,58 @@
 <app-private-navbar />
 
 <main class="packs-stage" aria-label="Packs">
-  @if (opening(); as pack) {
+    @if (opening(); as pack) {
     @if (currentCard(); as player) {
-      <p class="reveal-counter" role="status">
+    <p class="reveal-counter" role="status">
         Carte {{ cardIndex() + 1 }} sur {{ pack.cards.length }}
-      </p>
+    </p>
 
-      <app-player-card class="reveal-card" [player]="player" />
+    <app-player-card class="reveal-card" [player]="player" />
 
-      <button type="button" class="open-pack-button" (click)="advanceReveal()">
-        {{ cardIndex() + 1 < pack.cards.length ? 'Prochaine carte' : 'Terminer la révélation' }}
-      </button>
-    }
-  } @else {
-    <div class="pack-status">
-      @if (errorMessage()) {
-        <p role="alert">{{ errorMessage() }}</p>
-        <button type="button" class="retry-button" (click)="refreshAvailability()">
-          Réessayer
-        </button>
-      } @else if (availability(); as status) {
-        @if (status.available) {
-          <p class="status-label" role="status">Pack disponible</p>
-        } @else {
-          <p class="status-label">Prochain pack dans <strong>{{ countdown() }}</strong></p>
-          <progress
-            aria-label="Progression vers le prochain pack"
-            [max]="cooldownSeconds"
-            [value]="progress()"
-          ></progress>
-        }
-      } @else {
-        <p role="status">Chargement du pack…</p>
-      }
-    </div>
+    <button type="button" class="open-pack-button" (click)="advanceReveal()">
+        {{ cardIndex() + 1 < pack.cards.length ? 'Prochaine carte' : 'Terminer la révélation' }} </button>
+            }
+            } @else {
+            <div class="pack-status">
+                @if (errorMessage()) {
+                <p role="alert">{{ errorMessage() }}</p>
+                <button type="button" class="retry-button" (click)="refreshAvailability()">
+                    Réessayer
+                </button>
+                } @else if (availability(); as status) {
+                <p class="stock-label" role="status">
+                    Packs en réserve <strong>{{ status.availablePacks }}/{{ maxPacks }}</strong>
+                </p>
 
-    <img class="pack-art" src="/images/pack-coach.png" alt="Pack Coach de cinq joueurs" />
+                @if (status.nextRefillAt) {
+                <p class="status-label">Prochain pack dans <strong>{{ countdown() }}</strong></p>
+                <progress aria-label="Progression vers le prochain pack" [max]="cooldownSeconds"
+                    [value]="progress()"></progress>
+                } @else {
+                <p class="status-label">Réserve pleine</p>
+                }
+                } @else {
+                <p role="status">Chargement du pack…</p>
+                }
+            </div>
 
-    <button
-      type="button"
-      class="open-pack-button"
-      [disabled]="!availability()?.available || loading() || !!errorMessage() || packActionPending()"
-      (click)="openPack()"
-    >
-      Ouvrir le pack
-    </button>
+            <img class="pack-art" src="/images/pack-coach.png" alt="Pack Coach de cinq joueurs" />
 
-    @if ((availability()?.packNumber ?? 1) > 1 && !errorMessage()) {
-      <button
-        type="button"
-        class="retry-button review-pack-button"
-        [disabled]="loading() || packActionPending()"
-        (click)="reviewLastPack()"
-      >
-        Revoir le dernier pack
-      </button>
-    }
+            <button type="button" class="open-pack-button"
+                [disabled]="!availability()?.available || loading() || !!errorMessage() || packActionPending()"
+                (click)="openPack()">
+                Ouvrir le pack
+            </button>
 
-    @if (packActionError()) {
-      <p role="alert">{{ packActionError() }}</p>
-    }
-  }
+            @if ((availability()?.packNumber ?? 1) > 1 && !errorMessage()) {
+            <button type="button" class="retry-button review-pack-button" [disabled]="loading() || packActionPending()"
+                (click)="reviewLastPack()">
+                Revoir le dernier pack
+            </button>
+            }
+
+            @if (packActionError()) {
+            <p role="alert">{{ packActionError() }}</p>
+            }
+            }
 </main>

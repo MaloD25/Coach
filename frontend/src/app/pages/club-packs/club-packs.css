@@ -78,3 +78,17 @@ progress {
 .open-pack-button:not(:disabled) {
   cursor: pointer;
 }
+
+.stock-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-weight: 700;
+}
+
+.stock-label strong {
+  padding: 0.25rem 0.6rem;
+  border-radius: 0.5rem;
+  background: #e4ecde;
+  font-variant-numeric: tabular-nums;
+}
