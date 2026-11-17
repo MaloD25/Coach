@@ -1,0 +1,80 @@
+:host {
+  display: block;
+  min-height: 100dvh;
+  background: #f6ebd8;
+  color: #183e30;
+}
+
+.packs-stage {
+  display: grid;
+  justify-items: center;
+  gap: 1.5rem;
+  padding: clamp(2rem, 7vh, 5rem) 1rem 2rem;
+}
+
+.pack-status {
+  display: grid;
+  justify-items: center;
+  gap: 0.65rem;
+  min-height: 3.5rem;
+  text-align: center;
+}
+
+.pack-status p {
+  margin: 0;
+}
+
+.status-label strong {
+  margin-left: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+progress {
+  width: min(16rem, 70vw);
+  height: 0.45rem;
+  accent-color: #286d51;
+}
+
+.pack-art {
+  display: block;
+  width: min(18rem, 65vw);
+  max-height: min(52dvh, 28rem);
+  object-fit: contain;
+}
+
+.open-pack-button,
+.retry-button {
+  border: 0;
+  border-radius: 0.8rem;
+  background: #124c37;
+  color: #fffaf0;
+  font: inherit;
+  font-weight: 700;
+  padding: 0.85rem 1.5rem;
+}
+
+.open-pack-button {
+  width: min(20rem, 85vw);
+}
+
+.open-pack-button:disabled {
+  opacity: 0.55;
+}
+
+.retry-button {
+  cursor: pointer;
+}
+
+.reveal-counter {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.reveal-card {
+  width: min(68vw, 17rem);
+}
+
+.open-pack-button:not(:disabled) {
+  cursor: pointer;
+}
