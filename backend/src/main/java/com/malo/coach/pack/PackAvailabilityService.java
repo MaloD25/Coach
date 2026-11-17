@@ -18,14 +18,22 @@ class PackAvailabilityService {
     }
 
     @Transactional(readOnly = true)
-    public Optional<PackAvailability> getAvailability(String ownerEmail) {
+    public Optional<Status> getAvailability(String ownerEmail) {
         return clubs.findByOwner_Email(ownerEmail)
                 .map(club -> {
-                    var lastOpenedAt = openings
-                            .findFirstByClub_IdOrderByOpenedAtDesc(club.getId())
-                            .map(PackOpening::getOpenedAt);
+                    var latest = openings
+                            .findFirstByClub_IdOrderByPackNumberDesc(club.getId());
 
-                    return PackAvailability.evaluate(Instant.now(), lastOpenedAt);
+                    var availability = PackAvailability.evaluate(
+                            Instant.now(), latest.map(PackOpening::getOpenedAt));
+
+                    return new Status(
+                            availability.available(),
+                            availability.nextAvailableAt(),
+                            latest.map(PackOpening::getNextPackNumber).orElse(1L));
                 });
+    }
+
+    record Status(boolean available, Instant nextAvailableAt, long packNumber) {
     }
 }

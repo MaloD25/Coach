@@ -2,10 +2,19 @@ package com.malo.coach.pack;
 
 import com.malo.coach.auth.User;
 import com.malo.coach.auth.UserRepository;
+import com.malo.coach.catalog.player.Player;
+import com.malo.coach.catalog.player.PlayerRepository;
 import com.malo.coach.club.Club;
 import com.malo.coach.club.ClubRepository;
+import jakarta.persistence.EntityManager;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -14,13 +23,19 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = "coach.catalog.import.enabled=false")
 @AutoConfigureMockMvc
@@ -28,7 +43,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 class PackAvailabilityIntegrationTest {
 
-    private static final String URL = "/api/clubs/me/packs/availability";
+    private static final String PACKS_URL = "/api/clubs/me/packs";
+    private static final String AVAILABILITY_URL = PACKS_URL + "/availability";
 
     @Container
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
@@ -40,22 +56,39 @@ class PackAvailabilityIntegrationTest {
         registry.add("spring.datasource.password", postgres::getPassword);
     }
 
-    @Autowired private MockMvc mockMvc;
-    @Autowired private UserRepository users;
-    @Autowired private ClubRepository clubs;
-    @Autowired private PackOpeningRepository openings;
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private UserRepository users;
+
+    @Autowired
+    private ClubRepository clubs;
+
+    @Autowired
+    private PackOpeningRepository openings;
+
+    @Autowired
+    private PlayerRepository playerRepository;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Autowired
+    private PackOpeningService openingService;
 
     @Test
     @WithMockUser(username = "first-pack@test.fr")
     void firstPackIsReadyEvenIfAnotherClubOpenedOne() throws Exception {
         createClub("first-pack@test.fr");
         Club otherClub = createClub("other-pack@test.fr");
-        openings.saveAndFlush(new PackOpening(otherClub, Instant.now()));
+        openings.saveAndFlush(new PackOpening(otherClub, Instant.now(), 1L));
 
-        mockMvc.perform(get(URL))
+        mockMvc.perform(get(AVAILABILITY_URL))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.available").value(true))
-                .andExpect(jsonPath("$.nextAvailableAt").doesNotExist());
+                .andExpect(jsonPath("$.nextAvailableAt").doesNotExist())
+                .andExpect(jsonPath("$.packNumber").value(1));
     }
 
     @Test
@@ -64,24 +97,144 @@ class PackAvailabilityIntegrationTest {
         Club club = createClub("cooldown@test.fr");
         Instant latest = Instant.now().truncatedTo(ChronoUnit.SECONDS).minusSeconds(60);
 
-        openings.saveAndFlush(new PackOpening(club, latest));
-        openings.saveAndFlush(new PackOpening(club, latest.minusSeconds(3600)));
+        openings.saveAndFlush(new PackOpening(club, latest, 2L));
+        openings.saveAndFlush(new PackOpening(club, latest.minusSeconds(3600), 1L));
 
-        mockMvc.perform(get(URL))
+        mockMvc.perform(get(AVAILABILITY_URL))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.available").value(false))
-                .andExpect(jsonPath("$.nextAvailableAt").value(latest.plusSeconds(1200).toString()));
+                .andExpect(jsonPath("$.nextAvailableAt").value(latest.plusSeconds(1200).toString()))
+                .andExpect(jsonPath("$.packNumber").value(3));
     }
 
     @Test
     @WithMockUser(username = "no-club@test.fr")
     void returns204WhenUserHasNoClub() throws Exception {
-        mockMvc.perform(get(URL)).andExpect(status().isNoContent());
+        mockMvc.perform(get(AVAILABILITY_URL))
+                .andExpect(status().isNoContent());
     }
 
     @Test
     void rejectsAnonymousRequests() throws Exception {
-        mockMvc.perform(get(URL)).andExpect(status().isForbidden());
+        mockMvc.perform(get(AVAILABILITY_URL))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void reloadsTheFiveCardsInRevealOrderWithoutChangingTheSquad() {
+        Club club = createClub("pack-storage@test.fr");
+        Long clubId = club.getId();
+
+        List<Player> players = List.of(
+                new Player("Goat test", "BU", (short) 94),
+                new Player("Star test", "AD", (short) 89),
+                new Player("Titulaire test", "MDC", (short) 83),
+                new Player("Rookie test", "MC", (short) 75),
+                new Player("Tkt test", "DC", (short) 68));
+
+        players.forEach(entityManager::persist);
+
+        // L'ordre de révélation est l'inverse de l'ordre d'insertion des joueurs.
+        List<Player> revealOrder = players.reversed();
+        List<Long> expectedIds = revealOrder.stream().map(Player::getId).toList();
+
+        openings.saveAndFlush(new PackOpening(club, Instant.now(), 1L, revealOrder));
+        entityManager.clear();
+
+        PackOpening reloaded = openings
+                .findFirstByClub_IdOrderByOpenedAtDesc(clubId)
+                .orElseThrow();
+
+        assertEquals(expectedIds, reloaded.getCards().stream().map(Player::getId).toList());
+
+        Number squadSize = (Number) entityManager.createNativeQuery("""
+                SELECT COUNT(*) FROM club_players WHERE club_id = :clubId
+                """)
+                .setParameter("clubId", clubId)
+                .getSingleResult();
+
+        assertEquals(0L, squadSize.longValue());
+    }
+
+    @Test
+    @WithMockUser(username = "pack-open@test.fr")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void opensOnceAndReloadsTheSameCardsWithoutRecruiting() throws Exception {
+        createClub("pack-open@test.fr");
+
+        playerRepository.saveAllAndFlush(List.of(
+                new Player("Goat ouverture", "BU", (short) 94),
+                new Player("Star ouverture", "AD", (short) 89),
+                new Player("Titulaire ouverture", "MDC", (short) 83),
+                new Player("Rookie ouverture", "MC", (short) 75),
+                new Player("Tkt ouverture", "DC", (short) 68)));
+
+        mockMvc.perform(get(AVAILABILITY_URL))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(true))
+                .andExpect(jsonPath("$.packNumber").value(1));
+
+        String original = mockMvc.perform(post(PACKS_URL + "/1/open").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.packNumber").value(1))
+                .andExpect(jsonPath("$.cards.length()").value(5))
+                .andReturn().getResponse().getContentAsString();
+
+        mockMvc.perform(post(PACKS_URL + "/1/open").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(original));
+
+        mockMvc.perform(get(PACKS_URL + "/1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(original));
+
+        mockMvc.perform(post(PACKS_URL + "/2/open").with(csrf()))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(get("/api/clubs/me/squad"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentRequestsReturnTheSameOpening() throws Exception {
+        String email = "pack-concurrent@test.fr";
+        Club club = createClub(email);
+
+        playerRepository.saveAllAndFlush(List.of(
+                new Player("Gardien concurrence", "G", (short) 72),
+                new Player("Défenseur concurrence", "DC", (short) 76),
+                new Player("Milieu concurrence", "MC", (short) 80),
+                new Player("Ailier concurrence", "AD", (short) 86),
+                new Player("Buteur concurrence", "BU", (short) 93)));
+
+        var startTogether = new CyclicBarrier(2);
+        Callable<PackOpeningService.Result> openSamePack = () -> {
+            startTogether.await(10, TimeUnit.SECONDS);
+            return openingService.open(email, 1L);
+        };
+
+        var executor = Executors.newFixedThreadPool(2);
+        try {
+            var firstRequest = executor.submit(openSamePack);
+            var secondRequest = executor.submit(openSamePack);
+
+            var first = firstRequest.get(20, TimeUnit.SECONDS);
+            var second = secondRequest.get(20, TimeUnit.SECONDS);
+
+            assertEquals(1L, first.packNumber());
+            assertEquals(5, first.cards().size());
+            assertEquals(first, second);
+
+            var latest = openings
+                    .findFirstByClub_IdOrderByPackNumberDesc(club.getId())
+                    .orElseThrow();
+
+            assertEquals(1L, latest.getPackNumber());
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     private Club createClub(String email) {
