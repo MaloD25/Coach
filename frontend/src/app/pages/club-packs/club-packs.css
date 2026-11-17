@@ -92,3 +92,58 @@ progress {
   background: #e4ecde;
   font-variant-numeric: tabular-nums;
 }
+
+.pack-review {
+  box-sizing: border-box;
+  width: min(100%, 64rem);
+  padding: clamp(1rem, 4vw, 2rem);
+  background: #fff8eb;
+  border: 1px solid #e4d4b7;
+  border-radius: 1rem;
+}
+
+.review-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.review-header h1,
+.review-header p {
+  margin: 0;
+}
+
+.review-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.75rem;
+}
+
+.review-card-button {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem;
+  border: 2px solid transparent;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.review-card-button app-player-card {
+  max-width: 10rem;
+}
+
+.review-card-button[aria-pressed='true'] {
+  border-color: #286d51;
+  background: #e4ecde;
+}
+
+.review-card-button:focus-visible {
+  outline: 2px solid #124c37;
+  outline-offset: 2px;
+}

@@ -4,6 +4,7 @@ import { finalize, interval, Observable } from 'rxjs';
 import { PackApi, PackAvailability, PackOpening } from '../../core/pack/pack-api';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
 import { PlayerCard } from '../../shared/components/player-card/player-card';
+import { ClubApi } from '../../core/club/club-api';
 
 @Component({
     selector: 'app-club-packs',
@@ -16,7 +17,22 @@ export class ClubPacks implements OnInit {
     private readonly destroyRef = inject(DestroyRef);
     private readonly now = signal(Date.now());
     private recheckAfter = 0;
+    private readonly clubApi = inject(ClubApi);
 
+    readonly reviewing = signal(false);
+    readonly selectedIds = signal<readonly number[]>([]);
+    readonly squadSize = signal<number | null>(null);
+    readonly squadLoading = signal(false);
+    readonly squadError = signal('');
+    readonly maxSquadSize = 30;
+
+    readonly replacementsNeeded = computed(() => {
+        const size = this.squadSize();
+        if (size === null) return null;
+
+        const freeSlots = Math.max(0, this.maxSquadSize - size);
+        return Math.max(0, this.selectedIds().length - freeSlots);
+    });
     readonly availability = signal<PackAvailability | null>(null);
     readonly loading = signal(false);
     readonly errorMessage = signal('');
@@ -119,13 +135,60 @@ export class ClubPacks implements OnInit {
 
     advanceReveal(): void {
         const pack = this.opening();
-        if (!pack) return;
+        if (!pack || this.reviewing()) return;
 
         if (this.cardIndex() + 1 < pack.cards.length) {
             this.cardIndex.update(index => index + 1);
             return;
         }
 
+        this.selectedIds.set([]);
+        this.squadSize.set(null);
+        this.reviewing.set(true);
+        this.loadSquadSize();
+    }
+
+    loadSquadSize(): void {
+        if (this.squadLoading()) return;
+
+        this.squadLoading.set(true);
+        this.squadError.set('');
+
+        this.clubApi.getMySquad()
+            .pipe(
+                takeUntilDestroyed(this.destroyRef),
+                finalize(() => this.squadLoading.set(false)),
+            )
+            .subscribe({
+                next: squad => {
+                    if (squad === null) {
+                        this.squadError.set('Aucun club associé à ce compte.');
+                        return;
+                    }
+
+                    this.squadSize.set(squad.length);
+                },
+                error: () => {
+                    this.squadError.set('Impossible de charger ton effectif.');
+                },
+            });
+    }
+
+    toggleCard(playerId: number): void {
+        if (!this.reviewing() || !this.opening()?.cards.some(card => card.id === playerId)) {
+            return;
+        }
+
+        this.selectedIds.update(ids =>
+            ids.includes(playerId)
+                ? ids.filter(id => id !== playerId)
+                : [...ids, playerId],
+        );
+    }
+
+    returnToPacks(): void {
+        this.reviewing.set(false);
+        this.selectedIds.set([]);
         this.opening.set(null);
         this.refreshAvailability();
     }

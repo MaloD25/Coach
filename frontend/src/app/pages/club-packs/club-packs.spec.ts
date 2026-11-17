@@ -217,6 +217,49 @@ describe('ClubPacks', () => {
         expect(page.textContent).toContain('Carte 2 sur 5');
         expect(page.querySelector('app-player-card')?.textContent).toContain('Carte deux');
         expect(page.textContent).not.toContain('Carte une');
+
+        for (let index = 0; index < 4; index++) {
+            page.querySelector<HTMLButtonElement>('.open-pack-button')!.click();
+            fixture.detectChanges();
+        }
+
+        httpMock.expectOne({
+            method: 'GET',
+            url: '/api/clubs/me/squad',
+        }).flush(Array.from({ length: 28 }, (_, index) => ({
+            id: 100 + index,
+            name: `Joueur ${index + 1}`,
+            position: 'MC',
+            overallRating: 75,
+            cardTier: 'ROOKIE',
+        })));
+
+        fixture.detectChanges();
+
+        expect(page.textContent).toContain('Bilan du pack');
+        expect(page.textContent).toContain('28/30');
+        expect(page.querySelectorAll('app-player-card')).toHaveLength(5);
+
+        const choices = page.querySelectorAll<HTMLButtonElement>('.review-card-button');
+
+        choices[0].click();
+        choices[1].click();
+        fixture.detectChanges();
+
+        expect(page.textContent).toContain('2/5 cartes sélectionnées');
+        expect(page.textContent).toContain('Tu as assez de places pour ces recrues.');
+
+        choices[2].click();
+        fixture.detectChanges();
+
+        expect(page.textContent).toContain('3/5 cartes sélectionnées');
+        expect(page.textContent).toContain('Places à libérer dans ton effectif : 1');
+
+        choices[2].click();
+        fixture.detectChanges();
+
+        expect(page.textContent).toContain('2/5 cartes sélectionnées');
+        expect(page.textContent).not.toContain('Places à libérer');
     });
 
     it('relit le dernier pack par GET sans déclencher une nouvelle ouverture', () => {
