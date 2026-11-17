@@ -1,0 +1,141 @@
+<app-private-navbar class="locker-navbar" [clubLogoUrl]="clubLogoUrl()" [clubName]="club()?.name ?? 'Mon club'" />
+
+<main class="locker-room">
+    @if (loading()) {
+    <p class="message" role="status">Chargement de l’effectif…</p>
+    } @else if (errorMessage()) {
+    <p class="message" role="alert">{{ errorMessage() }}</p>
+    } @else if (players(); as squad) {
+    @if (squad.length === 0) {
+    <p class="message">Ton club n’a pas encore d’effectif.</p>
+    } @else {
+    <div class="locker-layout">
+        <div class="roster">
+            <header class="page-heading">
+                <h1>Mon effectif</h1>
+                <span class="squad-count">{{ squad.length }} joueurs</span>
+            </header>
+
+            <div class="locker-tabs" role="group" aria-label="Sections du vestiaire">
+                <span class="locker-tab-current">Mon effectif</span>
+                <button type="button" disabled>Formation</button>
+                <button type="button" disabled>Tactiques</button>
+            </div>
+
+            <section aria-labelledby="starters-title">
+                <h2 class="section-title" id="starters-title">
+                    Titulaires <span>{{ starters().length }}</span>
+                </h2>
+
+                <div class="player-grid">
+                    @for (player of starters(); track player.id) {
+                    <ng-container [ngTemplateOutlet]="compactPlayerCard"
+                        [ngTemplateOutletContext]="{ $implicit: player }" />
+                    }
+                </div>
+            </section>
+
+            <section aria-labelledby="substitutes-title">
+                <h2 class="section-title" id="substitutes-title">
+                    Remplaçants <span>{{ substitutes().length }}</span>
+                </h2>
+
+                <div class="player-grid">
+                    @for (player of substitutes(); track player.id) {
+                    <ng-container [ngTemplateOutlet]="compactPlayerCard"
+                        [ngTemplateOutletContext]="{ $implicit: player }" />
+                    } @empty {
+                    <p class="message">Aucun remplaçant disponible.</p>
+                    }
+                </div>
+            </section>
+        </div>
+
+        <aside class="tactics-board" aria-label="Composition et fiche joueur">
+            <h2>Mon onze <span>4‑3‑3</span></h2>
+
+            <div class="pitch" role="group" aria-label="Composition provisoire en 4‑3‑3">
+                <svg class="pitch-lines" viewBox="0 0 360 400" preserveAspectRatio="none" aria-hidden="true">
+                    <rect x="12" y="12" width="336" height="376" rx="5" />
+                    <path d="M12 200H348 M90 12V63H270V12 M90 388V337H270V388" />
+                    <path d="M132 12V34H228V12 M132 388V366H228V388" />
+                    <circle cx="180" cy="200" r="38" />
+                </svg>
+
+                @for (line of pitch(); track $index) {
+                <div class="pitch-line">
+                    @for (slot of line; track $index) {
+                    @if (slot.player; as player) {
+                    <button type="button" class="pitch-player" [attr.aria-label]="player.name + ', ' + slot.position"
+                        [attr.aria-pressed]="selectedPlayer()?.id === player.id" (click)="selectPlayer(player.id)">
+                        @if (homeKitImage(); as kitImage) {
+                        <img class="pitch-kit" [src]="kitImage" alt="" width="128" height="128" />
+                        } @else {
+                        <span class="shirt pitch-kit-fallback" aria-hidden="true"></span>
+                        }
+
+                        <span class="pitch-name">{{ player.name }}</span>
+                    </button>
+                    } @else {
+                    <span class="pitch-empty" [attr.aria-label]="slot.position + ' vacant'">
+                        {{ slot.position }}
+                    </span>
+                    }
+                    }
+                </div>
+                }
+            </div>
+
+            @if (selectedPlayer(); as player) {
+            <section class="player-detail" [attr.data-tier]="player.cardTier" aria-labelledby="selected-player-title"
+                aria-live="polite">
+                <div>
+                    <p class="eyebrow">Joueur sélectionné</p>
+                    <h3 id="selected-player-title">{{ player.name }}</h3>
+                    <span class="position">{{ player.position }}</span>
+                    <span class="rarity">{{ getTierLabel(player.cardTier) }}</span>
+                </div>
+
+                <span class="rating detail-rating" [attr.aria-label]="'Note ' + player.overallRating">
+                    {{ player.overallRating }}
+                </span>
+            </section>
+
+            <div class="player-actions">
+                <button type="button" class="view-player-card" aria-haspopup="dialog"
+                    (click)="playerCardDialog.showModal()">
+                    Voir la carte
+                </button>
+
+                <button type="button" class="remove-player" disabled
+                    title="Le retrait de joueurs sera disponible plus tard">
+                    Retirer le joueur
+                </button>
+            </div>
+            }
+        </aside>
+    </div>
+    }
+    } @else {
+    <p class="message">Aucun club associé à ce compte.</p>
+    }
+
+    <ng-template #compactPlayerCard let-player>
+        <button type="button" class="player-card roster-card-button"
+            [class.is-selected]="selectedPlayer()?.id === player.id"
+            [attr.aria-pressed]="selectedPlayer()?.id === player.id" (click)="selectPlayer(player.id)">
+            <app-player-card class="player-card-square" [player]="player" />
+        </button>
+    </ng-template>
+
+    <dialog #playerCardDialog class="player-card-dialog" aria-label="Carte du joueur sélectionné"
+        (click)="$event.target === playerCardDialog && playerCardDialog.close()">
+        @if (selectedPlayer(); as player) {
+        <app-player-card [player]="player" />
+        }
+
+        <form method="dialog" class="player-card-dialog-actions">
+            <button type="submit" class="close-player-card">Fermer</button>
+        </form>
+    </dialog>
+</main>

@@ -312,3 +312,22 @@
     font-family: 'Inter', Arial, sans-serif;
     font-weight: 700;
 }
+@media (min-width: 961px) and (max-width: 1250px) {
+    :host(.locker-navbar) .private-navbar {
+        flex-wrap: nowrap;
+    }
+
+    :host(.locker-navbar) .navbar-brand {
+        width: 110px;
+    }
+
+    :host(.locker-navbar) .navbar-menu {
+        order: 0;
+        flex: 1 1 auto;
+    }
+
+    :host(.locker-navbar) .nav-item {
+        flex: 0 0 auto;
+        padding-inline: 9px;
+    }
+}

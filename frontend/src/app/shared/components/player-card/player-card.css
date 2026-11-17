@@ -1,0 +1,199 @@
+:host {
+  display: block;
+  width: 100%;
+  max-width: 310px;
+  container-type: inline-size;
+}
+
+.card {
+  --paper: #101b2b;
+  --ink: #fff6df;
+  --badge-paper: var(--ink);
+  --badge-ink: var(--paper);
+
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  aspect-ratio: 4 / 7;
+  display: grid;
+  grid-template-rows: auto 1fr auto minmax(3.3em, auto);
+  gap: 4cqi;
+  padding: 7.5cqi;
+  border: 1px solid #0002;
+  border-radius: 8px;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(115deg, #ffffff08 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at top right, #ffffff18, transparent 62%),
+    var(--paper);
+  color: var(--ink);
+  box-shadow: 0 3px 10px #0002;
+  font: 700 clamp(14px, 7cqi, 22px) / 1 Impact, 'Arial Narrow', sans-serif;
+}
+
+.card[data-tier='ROOKIE'] {
+  --paper: #f4c20d;
+  --ink: #171b20;
+  --badge-paper: transparent;
+  --badge-ink: var(--ink);
+}
+
+.card[data-tier='TITULAIRE'] {
+  --paper: #0846a6;
+}
+
+.card[data-tier='STAR'] {
+  --paper: #bd1d2d;
+}
+
+.card[data-tier='GOAT'] {
+  --paper: #f8f0dc;
+  --ink: #77551a;
+  --badge-paper: transparent;
+  --badge-ink: var(--ink);
+}
+
+.card-header {
+  padding: 0 24cqi 4cqi 0;
+  border-bottom: 2px solid currentColor;
+  font-size: clamp(17px, 11cqi, 35px);
+  line-height: 1.05;
+  position: relative;
+}
+
+.pitch-corner {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 24cqi;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+}
+
+.card-rating,
+.card-position,
+.card-name {
+  margin: 0;
+}
+
+.card-rating {
+  align-self: center;
+  font-size: 52cqi;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-position {
+  justify-self: start;
+  padding: 1.5cqi 5cqi;
+  border: 1px solid var(--ink);
+  background: var(--badge-paper);
+  color: var(--badge-ink);
+  font-size: clamp(13px, 8cqi, 25px);
+}
+
+.card-name {
+  padding-top: 4cqi;
+  border-top: 2px solid currentColor;
+  font-size: clamp(18px, 13cqi, 40px);
+  line-height: 0.98;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:host(.player-card-square) {
+  max-width: none;
+  container-type: inline-size;
+}
+
+:host(.player-card-square) .card {
+  box-sizing: border-box;
+  aspect-ratio: 1;
+  padding: 6cqi;
+  gap: 2cqi;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+
+:host(.player-card-square) .card-header {
+  font-size: clamp(11px, 8cqi, 20px);
+  padding-bottom: 2cqi;
+}
+
+:host(.player-card-square) .pitch-corner {
+  width: 18cqi;
+}
+
+:host(.player-card-square) .card-rating {
+  font-size: 36cqi;
+}
+
+:host(.player-card-square) .card-position {
+  font-size: clamp(10px, 6cqi, 15px);
+}
+
+:host(.player-card-square) .card-name {
+  min-height: 0;
+  font-size: clamp(13px, 9cqi, 24px);
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+/* Typographie commune à la carte verticale et à la carte carrée */
+.card-header {
+  font-size: clamp(13px, 8.5cqi, 26px);
+  letter-spacing: 0.045em;
+}
+
+.card-rating {
+  font-size: 46cqi;
+  letter-spacing: 0;
+}
+
+.card-position {
+  letter-spacing: 0.06em;
+}
+
+.card-name {
+  font-size: clamp(17px, 10cqi, 32px);
+  letter-spacing: 0.035em;
+  line-height: 1.12;
+}
+
+/* Ajustements pour les cartes carrées dans l’effectif */
+:host(.player-card-square) .card-header {
+  font-size: clamp(11px, 7cqi, 18px);
+}
+
+:host(.player-card-square) .card-rating {
+  font-size: 33cqi;
+}
+
+:host(.player-card-square) .card-name {
+  font-size: clamp(12px, 8cqi, 21px);
+  line-height: 1.12;
+}
+
+/* Garder la police d’origine sur la note uniquement */
+.card-header,
+.card-position,
+.card-name {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-weight: 700;
+}
+
+.card-name {
+  letter-spacing: 0.02em;
+}
