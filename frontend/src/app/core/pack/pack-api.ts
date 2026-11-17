@@ -17,6 +17,15 @@ export interface PackOpening {
   readonly packNumber: number;
   readonly openedAt: string;
   readonly cards: readonly SquadPlayerResponse[];
+  readonly confirmed: boolean;
+}
+
+export interface PackConfirmation {
+  readonly packNumber: number;
+  readonly confirmedAt: string;
+  readonly recruitIds: readonly number[];
+  readonly departureIds: readonly number[];
+  readonly finalSquadSize: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -32,6 +41,21 @@ export class PackApi {
   openPack(packNumber: number) {
     return this.auth.initializeCsrf().pipe(
       switchMap(() => this.http.post<PackOpening>(`${this.url}/${packNumber}/open`, {})),
+    );
+  }
+
+  confirmPack(
+    packNumber: number,
+    recruitIds: readonly number[],
+    departureIds: readonly number[],
+  ) {
+    return this.auth.initializeCsrf().pipe(
+      switchMap(() =>
+        this.http.post<PackConfirmation>(`${this.url}/${packNumber}/confirm`, {
+          recruitIds,
+          departureIds,
+        }),
+      ),
     );
   }
 

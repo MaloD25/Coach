@@ -1,10 +1,10 @@
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, interval, Observable } from 'rxjs';
-import { PackApi, PackAvailability, PackOpening } from '../../core/pack/pack-api';
+import { PackApi, PackAvailability, PackOpening, PackConfirmation } from '../../core/pack/pack-api';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
 import { PlayerCard } from '../../shared/components/player-card/player-card';
-import { ClubApi } from '../../core/club/club-api';
+import { ClubApi, type SquadPlayerResponse } from '../../core/club/club-api';
 
 @Component({
     selector: 'app-club-packs',
@@ -18,7 +18,34 @@ export class ClubPacks implements OnInit {
     private readonly now = signal(Date.now());
     private recheckAfter = 0;
     private readonly clubApi = inject(ClubApi);
+    readonly squadPlayers = signal<readonly SquadPlayerResponse[]>([]);
+    readonly choosingReplacements = signal(false);
+    readonly departureIds = signal<readonly number[]>([]);
 
+    readonly selectedRecruits = computed(() =>
+        this.opening()?.cards.filter(card => this.selectedIds().includes(card.id)) ?? [],
+    );
+
+    readonly departureGroups = computed(() => {
+        const players = this.squadPlayers();
+        const definitions = [
+            { label: 'Gardiens & défense', positions: ['G', 'GB', 'DG', 'DC', 'DD'] },
+            { label: 'Milieux', positions: ['MDC', 'MC', 'MOC'] },
+            { label: 'Attaquants', positions: ['AG', 'BU', 'AD'] },
+        ];
+
+        const groups = definitions.map(group => ({
+            label: group.label,
+            players: players.filter(player => group.positions.includes(player.position)),
+        }));
+
+        const otherPlayers = players.filter(player =>
+            !definitions.some(group => group.positions.includes(player.position)),
+        );
+
+        return [...groups, { label: 'Autres postes', players: otherPlayers }]
+            .filter(group => group.players.length > 0);
+    });
     readonly reviewing = signal(false);
     readonly selectedIds = signal<readonly number[]>([]);
     readonly squadSize = signal<number | null>(null);
@@ -64,6 +91,9 @@ export class ClubPacks implements OnInit {
     readonly progress = computed(() =>
         Math.max(0, this.cooldownSeconds - this.secondsRemaining()),
     );
+    readonly confirming = signal(false);
+    readonly confirmation = signal<PackConfirmation | null>(null);
+    readonly confirmationError = signal('');
 
     ngOnInit(): void {
         this.refreshAvailability();
@@ -86,7 +116,47 @@ export class ClubPacks implements OnInit {
                 }
             });
     }
+    confirmRecruitment(): void {
+        const pack = this.opening();
+        const required = this.replacementsNeeded();
+        const departures = this.choosingReplacements() ? this.departureIds() : [];
 
+        if (
+            !pack ||
+            pack.confirmed ||
+            !this.reviewing() ||
+            this.confirming() ||
+            this.squadLoading() ||
+            this.squadError() ||
+            required === null ||
+            departures.length !== required
+        ) {
+            return;
+        }
+
+        this.confirming.set(true);
+        this.confirmationError.set('');
+
+        this.packApi.confirmPack(pack.packNumber, this.selectedIds(), departures)
+            .pipe(
+                takeUntilDestroyed(this.destroyRef),
+                finalize(() => this.confirming.set(false)),
+            )
+            .subscribe({
+                next: result => {
+                    this.confirmation.set(result);
+                    this.squadSize.set(result.finalSquadSize);
+                    this.opening.set({ ...pack, confirmed: true });
+                    this.choosingReplacements.set(false);
+                    this.departureIds.set([]);
+                },
+                error: error => {
+                    this.confirmationError.set(error.status === 409
+                        ? 'Le pack ou ton effectif a changé. Reviens au bilan, puis retourne aux packs pour le rouvrir.'
+                        : 'Impossible de confirmer tes choix. Réessaie.');
+                },
+            });
+    }
     refreshAvailability(): void {
         if (this.loading()) return;
 
@@ -144,6 +214,9 @@ export class ClubPacks implements OnInit {
 
         this.selectedIds.set([]);
         this.squadSize.set(null);
+        this.squadPlayers.set([]);
+        this.departureIds.set([]);
+        this.choosingReplacements.set(false);
         this.reviewing.set(true);
         this.loadSquadSize();
     }
@@ -165,7 +238,7 @@ export class ClubPacks implements OnInit {
                         this.squadError.set('Aucun club associé à ce compte.');
                         return;
                     }
-
+                    this.squadPlayers.set(squad);
                     this.squadSize.set(squad.length);
                 },
                 error: () => {
@@ -175,7 +248,15 @@ export class ClubPacks implements OnInit {
     }
 
     toggleCard(playerId: number): void {
-        if (!this.reviewing() || !this.opening()?.cards.some(card => card.id === playerId)) {
+        const pack = this.opening();
+
+        if (
+            !this.reviewing() ||
+            !pack ||
+            pack.confirmed ||
+            this.confirming() ||
+            !pack.cards.some(card => card.id === playerId)
+        ) {
             return;
         }
 
@@ -187,6 +268,10 @@ export class ClubPacks implements OnInit {
     }
 
     returnToPacks(): void {
+        if (this.confirming()) return;
+
+        this.confirmation.set(null);
+        this.confirmationError.set('');
         this.reviewing.set(false);
         this.selectedIds.set([]);
         this.opening.set(null);
@@ -208,6 +293,54 @@ export class ClubPacks implements OnInit {
             error: () => {
                 this.packActionError.set('Impossible de charger les cartes du pack. Réessaie.');
             },
+        });
+    }
+    startReplacements(): void {
+        const pack = this.opening();
+
+        if (
+            !pack ||
+            pack.confirmed ||
+            !this.reviewing() ||
+            this.confirming() ||
+            this.squadLoading() ||
+            this.squadError() ||
+            (this.replacementsNeeded() ?? 0) === 0
+        ) {
+            return;
+        }
+
+        this.departureIds.set([]);
+        this.confirmationError.set('');
+        this.choosingReplacements.set(true);
+    }
+
+    backToReview(): void {
+        if (this.confirming()) return;
+
+        this.departureIds.set([]);
+        this.confirmationError.set('');
+        this.choosingReplacements.set(false);
+    }
+
+    toggleDeparture(playerId: number): void {
+        const required = this.replacementsNeeded();
+
+        if (
+            !this.choosingReplacements() ||
+            this.confirming() ||
+            required === null ||
+            !this.squadPlayers().some(player => player.id === playerId)
+        ) {
+            return;
+        }
+
+        this.departureIds.update(ids => {
+            if (ids.includes(playerId)) {
+                return ids.filter(id => id !== playerId);
+            }
+
+            return ids.length < required ? [...ids, playerId] : ids;
         });
     }
 }

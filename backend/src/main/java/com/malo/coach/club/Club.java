@@ -10,6 +10,7 @@ import java.time.OffsetDateTime;
 import com.malo.coach.catalog.player.Player;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.List;
 
 @Entity
 @Table(name = "clubs")
@@ -170,6 +171,11 @@ public class Club {
 
     void addSquadPlayer(Player player) {
         squadPlayers.add(player);
+    }
+
+    public void applyPackRecruitment(Set<Long> departureIds, List<Player> recruits) {
+        squadPlayers.removeIf(player -> departureIds.contains(player.getId()));
+        squadPlayers.addAll(recruits);
     }
 
     Set<Player> getSquadPlayers() {

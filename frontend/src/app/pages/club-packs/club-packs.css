@@ -147,3 +147,53 @@ progress {
   outline: 2px solid #124c37;
   outline-offset: 2px;
 }
+
+.replacement-layout {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(0, 3fr);
+  gap: 1.25rem;
+  margin-block: 1rem;
+}
+
+.departure-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+}
+
+.departure-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem;
+  border: 1px solid #e4d4b7;
+  border-radius: 0.6rem;
+}
+
+.departure-option {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem;
+}
+
+.departure-option input {
+  accent-color: #124c37;
+}
+
+.departure-option:has(input:checked) {
+  background: #eeddd1;
+}
+
+.replacement-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+@media (max-width: 48rem) {
+  .replacement-layout {
+    grid-template-columns: 1fr;
+  }
+}

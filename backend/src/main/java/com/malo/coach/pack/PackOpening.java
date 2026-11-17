@@ -7,10 +7,27 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "pack_openings")
 public class PackOpening {
+    @Column(name = "confirmed_at")
+    private Instant confirmedAt;
+
+    @Column(name = "confirmed_squad_size")
+    private Integer confirmedSquadSize;
+
+    @ElementCollection
+    @CollectionTable(name = "pack_confirmation_recruits", joinColumns = @JoinColumn(name = "pack_opening_id"))
+    @Column(name = "player_id", nullable = false)
+    private Set<Long> confirmedRecruitIds = new HashSet<>();
+
+    @ElementCollection
+    @CollectionTable(name = "pack_confirmation_departures", joinColumns = @JoinColumn(name = "pack_opening_id"))
+    @Column(name = "player_id", nullable = false)
+    private Set<Long> confirmedDepartureIds = new HashSet<>();
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -65,6 +82,28 @@ public class PackOpening {
         this.cards.addAll(cards);
         this.remainingPacks = stockAfterOpening.availablePacks();
         this.nextRefillAt = stockAfterOpening.nextRefillAt();
+    }
+
+    boolean isConfirmed() {
+        return confirmedAt != null;
+    }
+
+    Instant getConfirmedAt() {
+        return confirmedAt;
+    }
+
+    void markConfirmed(Instant now, PackRecruitment.Plan plan) {
+        this.confirmedAt = now;
+        this.confirmedSquadSize = plan.finalSquadSize();
+        this.confirmedRecruitIds.addAll(plan.recruitIds());
+        this.confirmedDepartureIds.addAll(plan.departureIds());
+    }
+
+    PackRecruitment.Plan getConfirmedPlan() {
+        return new PackRecruitment.Plan(
+                confirmedRecruitIds.stream().sorted().toList(),
+                confirmedDepartureIds.stream().sorted().toList(),
+                confirmedSquadSize);
     }
 
     PackStock getStockAfterOpening() {
