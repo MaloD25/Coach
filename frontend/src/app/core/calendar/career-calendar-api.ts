@@ -15,9 +15,21 @@ export interface CareerNextMatch {
     readonly playerAtHome: boolean;
 }
 
+export interface CareerCalendarMatch extends CareerNextMatch {
+    readonly homeGoals: number | null;
+    readonly awayGoals: number | null;
+}
+
 export interface CareerSeasonInitialization {
     readonly seasonId: number;
     readonly created: boolean;
+}
+
+export interface CareerMatchResult {
+    readonly matchId: number;
+    readonly round: number;
+    readonly homeGoals: number;
+    readonly awayGoals: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -31,7 +43,7 @@ export class CareerCalendarApi {
     }
 
     getMatches(month: string) {
-        return this.http.get<CareerNextMatch[]>(`${this.baseUrl}/matches`, {
+        return this.http.get<CareerCalendarMatch[]>(`${this.baseUrl}/matches`, {
             params: { month },
         });
     }
@@ -40,6 +52,17 @@ export class CareerCalendarApi {
         return this.auth.initializeCsrf().pipe(
             switchMap(() =>
                 this.http.post<CareerSeasonInitialization>(`${this.baseUrl}/season`, {}),
+            ),
+        );
+    }
+
+    playMatch(matchId: number) {
+        return this.auth.initializeCsrf().pipe(
+            switchMap(() =>
+                this.http.post<CareerMatchResult>(
+                    `${this.baseUrl}/matches/${matchId}/play`,
+                    {},
+                ),
             ),
         );
     }

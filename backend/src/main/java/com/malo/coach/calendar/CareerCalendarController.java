@@ -12,15 +12,21 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import java.security.Principal;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/clubs/me/calendar")
 public class CareerCalendarController {
-
+    private final CareerMatchSimulationService simulationService;
     private final CareerSeasonService seasons;
 
-    public CareerCalendarController(CareerSeasonService seasons) {
+    public CareerCalendarController(CareerSeasonService seasons, CareerMatchSimulationService simulationService) {
         this.seasons = seasons;
+        this.simulationService = simulationService;
     }
 
     @PostMapping("/season")
@@ -49,5 +55,18 @@ public class CareerCalendarController {
         }
 
         return seasons.findMatchesInMonth(authentication.getName(), YearMonth.parse(month));
+    }
+
+    @PostMapping("/matches/{matchId}/play")
+    public CareerMatchSimulationService.MatchResult playMatch(
+            @PathVariable("matchId") long matchId,
+            Principal principal) {
+        try {
+            return simulationService.playMatch(principal.getName(), matchId);
+        } catch (CareerMatchSimulationService.MatchNotFoundException exception) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, exception.getMessage());
+        } catch (CareerMatchSimulationService.MatchNotPlayableException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, exception.getMessage());
+        }
     }
 }

@@ -7,6 +7,15 @@
 <main class="calendar-page">
     <h1>Calendrier</h1>
 
+    @if (lastPlayed(); as played) {
+        <p class="calendar-panel last-match-result" role="status">
+            <strong>Dernier résultat · J{{ played.result.round }}</strong>
+            · {{ played.match.homeTeam }}
+            {{ played.result.homeGoals }} – {{ played.result.awayGoals }}
+            {{ played.match.awayTeam }}
+        </p>
+    }
+
     @let view = state();
 
     @if (view.kind === 'loading') {
@@ -61,11 +70,17 @@
                                     type="button"
                                     class="calendar-match"
                                     [attr.aria-pressed]="selectedMatch()?.matchId === match.matchId"
-                                    [class.is-next]="view.match.matchId === match.matchId"
+                                    [class.is-next]="view.match?.matchId === match.matchId"
                                     (click)="selectedMatch.set(match)"
                                 >
                                     <small>J{{ match.round }} · {{ match.playerAtHome ? 'Dom.' : 'Ext.' }}</small>
                                     <strong>{{ match.playerAtHome ? match.awayTeam : match.homeTeam }}</strong>
+
+                                    @if (match.homeGoals !== null && match.awayGoals !== null) {
+                                        <small class="calendar-match-score">
+                                            Score {{ match.homeGoals }} – {{ match.awayGoals }}
+                                        </small>
+                                    }
                                 </button>
                             }
                         </div>
@@ -89,14 +104,32 @@
             <aside class="calendar-sidebar" aria-label="Informations sur les rencontres">
                 <section class="calendar-panel" aria-labelledby="next-match-title">
                     <h2 id="next-match-title">Prochain match</h2>
-                    <p>{{ view.match.competitionName }} · Journée {{ view.match.round }}</p>
-                    <p class="match-teams">{{ view.match.homeTeam }} – {{ view.match.awayTeam }}</p>
-                    <p>
-                        <time [attr.datetime]="view.match.scheduledOn">
-                            {{ view.match.scheduledOn | date:'dd/MM/yyyy' }}
-                        </time>
-                        · {{ view.match.playerAtHome ? 'À domicile' : 'À l’extérieur' }}
-                    </p>
+
+                    @if (view.match; as nextMatch) {
+                        <p>{{ nextMatch.competitionName }} · Journée {{ nextMatch.round }}</p>
+                        <p class="match-teams">{{ nextMatch.homeTeam }} – {{ nextMatch.awayTeam }}</p>
+                        <p>
+                            <time [attr.datetime]="nextMatch.scheduledOn">
+                                {{ nextMatch.scheduledOn | date:'dd/MM/yyyy' }}
+                            </time>
+                            · {{ nextMatch.playerAtHome ? 'À domicile' : 'À l’extérieur' }}
+                        </p>
+
+                        <button
+                            type="button"
+                            class="calendar-button play-match-button"
+                            [disabled]="playingMatch()"
+                            (click)="playNextMatch()"
+                        >
+                            {{ playingMatch() ? 'Simulation en cours…' : 'Jouer le match' }}
+                        </button>
+
+                        @if (playError()) {
+                            <p role="alert">{{ playError() }}</p>
+                        }
+                    } @else {
+                        <p>Tous les matchs de la saison ont été joués.</p>
+                    }
                 </section>
 
                 @if (selectedMatch(); as match) {
@@ -104,6 +137,13 @@
                         <h2 id="selected-match-title">Match sélectionné</h2>
                         <p>{{ match.competitionName }} · Journée {{ match.round }}</p>
                         <p class="match-teams">{{ match.homeTeam }} – {{ match.awayTeam }}</p>
+
+                        @if (match.homeGoals !== null && match.awayGoals !== null) {
+                            <p class="selected-match-score">
+                                <strong>Score final</strong> · {{ match.homeGoals }} – {{ match.awayGoals }}
+                            </p>
+                        }
+
                         <p>
                             <time [attr.datetime]="match.scheduledOn">
                                 {{ match.scheduledOn | date:'dd/MM/yyyy' }}

@@ -10,5 +10,7 @@ public record CareerMatch(
         LocalDate scheduledOn,
         String homeTeam,
         String awayTeam,
-        boolean playerAtHome) {
+        boolean playerAtHome,
+        Integer homeGoals,
+        Integer awayGoals) {
 }

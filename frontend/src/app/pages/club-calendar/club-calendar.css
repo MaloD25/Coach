@@ -140,3 +140,122 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Calendrier compact sur ordinateur */
+@media (min-width: 960px) {
+    .calendar-page {
+        --calendar-row-height: clamp(52px, calc((100dvh - 245px) / 6), 90px);
+
+        box-sizing: border-box;
+        min-height: 0;
+        max-width: 1560px;
+        margin-inline: auto;
+        padding: clamp(8px, 1.7dvh, 18px) clamp(14px, 2.4vw, 36px);
+    }
+
+    .calendar-page > h1 {
+        margin: 0 0 10px;
+        font-size: clamp(26px, 4dvh, 42px);
+        line-height: 1.1;
+    }
+
+    .calendar-layout {
+        grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+        align-items: start;
+        gap: clamp(10px, 1.25vw, 18px);
+    }
+
+    .calendar-layout > .month-panel,
+    .calendar-sidebar > .calendar-panel {
+        min-width: 0;
+        padding: clamp(10px, 1.7dvh, 18px);
+    }
+
+    .month-navigation {
+        gap: 8px;
+        margin: 0 0 8px;
+    }
+
+    .month-navigation h2 {
+        margin: 0;
+        font-size: clamp(18px, 3dvh, 26px);
+        line-height: 1.15;
+    }
+
+    .month-navigation .calendar-button,
+    .calendar-sidebar .play-match-button {
+        min-height: 34px;
+        padding: 6px 12px;
+        font-size: 0.875rem;
+    }
+
+    .month-grid {
+        grid-template-rows: auto;
+        grid-auto-rows: minmax(var(--calendar-row-height), auto);
+    }
+
+    .month-grid .weekday {
+        padding: 4px 2px;
+        font-size: 0.75rem;
+    }
+
+    .month-grid .calendar-day {
+        min-width: 0;
+        min-height: 0;
+        padding: 4px;
+    }
+
+    .calendar-day > time {
+        display: block;
+        margin: 0 0 3px;
+        font-size: 0.8rem;
+        line-height: 1;
+    }
+
+    .calendar-day .calendar-match {
+        max-width: 100%;
+        margin: 0;
+        padding: 3px 4px;
+        line-height: 1.1;
+        overflow-wrap: anywhere;
+    }
+
+    .calendar-day .calendar-match strong {
+        font-size: 0.75rem;
+    }
+
+    .calendar-day .calendar-match small {
+        font-size: 0.6875rem;
+    }
+
+    .calendar-sidebar {
+        gap: 10px;
+    }
+
+    .calendar-sidebar .calendar-panel > h2 {
+        margin: 0 0 6px;
+        font-size: clamp(16px, 2.6dvh, 22px);
+        line-height: 1.15;
+    }
+
+    .calendar-sidebar .calendar-panel > p {
+        margin: 0 0 6px;
+        font-size: 0.875rem;
+        line-height: 1.25;
+    }
+
+    .calendar-sidebar .calendar-panel .match-teams {
+        font-size: clamp(17px, 3dvh, 25px);
+        line-height: 1.15;
+    }
+
+    .calendar-sidebar .calendar-panel > :last-child {
+        margin-bottom: 0;
+    }
+
+    .calendar-page > .last-match-result {
+        margin: 0 0 8px;
+        padding: 6px 10px;
+        font-size: 0.875rem;
+    }
+}

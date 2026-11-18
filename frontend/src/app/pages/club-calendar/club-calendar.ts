@@ -1,9 +1,14 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, map, of, Subject, switchMap } from 'rxjs';
+import { catchError, finalize, map, of, Subject, switchMap } from 'rxjs';
 
-import { CareerCalendarApi, type CareerNextMatch } from '../../core/calendar/career-calendar-api';
+import {
+    CareerCalendarApi,
+    type CareerMatchResult,
+    type CareerNextMatch,
+    type CareerCalendarMatch,
+} from '../../core/calendar/career-calendar-api';
 import { ClubApi, type ClubResponse } from '../../core/club/club-api';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
 
@@ -11,12 +16,12 @@ type CalendarState =
     | { kind: 'loading' }
     | { kind: 'no-season' }
     | { kind: 'starting' }
-    | { kind: 'ready'; match: CareerNextMatch }
+    | { kind: 'ready'; match: CareerNextMatch | null }
     | { kind: 'error'; message: string };
 
 type MonthState =
     | { kind: 'loading' }
-    | { kind: 'ready'; matches: CareerNextMatch[] }
+    | { kind: 'ready'; matches: CareerCalendarMatch[] }
     | { kind: 'error' };
 
 @Component({
@@ -47,7 +52,13 @@ export class ClubCalendar implements OnInit {
     readonly state = signal<CalendarState>({ kind: 'loading' });
     readonly monthState = signal<MonthState>({ kind: 'loading' });
     readonly month = signal('');
-    readonly selectedMatch = signal<CareerNextMatch | null>(null);
+    readonly selectedMatch = signal<CareerCalendarMatch | null>(null);
+    readonly playingMatch = signal(false);
+    readonly playError = signal('');
+    readonly lastPlayed = signal<{
+        match: CareerNextMatch;
+        result: CareerMatchResult;
+    } | null>(null);
     readonly weekdays = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 
     readonly clubName = computed(() => this.club()?.name ?? 'Mon club');
@@ -72,7 +83,7 @@ export class ClubCalendar implements OnInit {
         last.setUTCMonth(last.getUTCMonth() + 1, 0);
 
         const view = this.monthState();
-        const matchesByDate = new Map<string, CareerNextMatch[]>();
+        const matchesByDate = new Map<string, CareerCalendarMatch[]>();
 
         if (view.kind === 'ready') {
             for (const match of view.matches) {
@@ -129,6 +140,8 @@ export class ClubCalendar implements OnInit {
                 next: match => {
                     if (match) {
                         this.showSeason(match);
+                    } else if (this.month()) {
+                        this.state.set({ kind: 'ready', match: null });
                     } else {
                         this.state.set({ kind: 'no-season' });
                     }
@@ -168,6 +181,35 @@ export class ClubCalendar implements OnInit {
             });
     }
 
+    playNextMatch(): void {
+        const view = this.state();
+
+        if (view.kind !== 'ready' || !view.match || this.playingMatch()) {
+            return;
+        }
+
+        const match = view.match;
+
+        this.playingMatch.set(true);
+        this.playError.set('');
+        this.reloadMonth();
+        this.calendar.playMatch(match.matchId)
+            .pipe(
+                takeUntilDestroyed(this.destroyRef),
+                finalize(() => this.playingMatch.set(false)),
+            )
+            .subscribe({
+                next: result => {
+                    this.lastPlayed.set({ match, result });
+                    this.loadNextMatch();
+                    this.reloadMonth();
+                },
+                error: () => this.playError.set(
+                    'Impossible de jouer le match. Réessaie.',
+                ),
+            });
+    }
+
     changeMonth(offset: number): void {
         const month = this.month();
         if (!month) return;
@@ -185,7 +227,10 @@ export class ClubCalendar implements OnInit {
 
     private showSeason(match: CareerNextMatch): void {
         this.state.set({ kind: 'ready', match });
-        this.openMonth(match.scheduledOn.slice(0, 7));
+
+        if (!this.month()) {
+            this.openMonth(match.scheduledOn.slice(0, 7));
+        }
     }
 
     private openMonth(month: string): void {

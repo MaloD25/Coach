@@ -7,6 +7,8 @@ import {
     CareerCalendarApi,
     type CareerNextMatch,
     type CareerSeasonInitialization,
+    type CareerMatchResult,
+    type CareerCalendarMatch,
 } from '../../core/calendar/career-calendar-api';
 import { ClubApi } from '../../core/club/club-api';
 import { ClubCalendar } from './club-calendar';
@@ -27,6 +29,7 @@ describe('ClubCalendar', () => {
         getNextMatch: vi.fn<CareerCalendarApi['getNextMatch']>(),
         getMatches: vi.fn<CareerCalendarApi['getMatches']>(),
         initializeSeason: vi.fn<CareerCalendarApi['initializeSeason']>(),
+        playMatch: vi.fn<CareerCalendarApi['playMatch']>(),
     };
 
     beforeEach(async () => {
@@ -34,6 +37,7 @@ describe('ClubCalendar', () => {
         api.getMatches.mockReset();
         api.getMatches.mockReturnValue(of([]));
         api.initializeSeason.mockReset();
+        api.playMatch.mockReset();
 
         await TestBed.configureTestingModule({
             imports: [ClubCalendar],
@@ -90,7 +94,15 @@ describe('ClubCalendar', () => {
 
     it('charge les matchs du mois choisi sans changer le prochain match', () => {
         api.getNextMatch.mockReturnValue(of(match));
-        api.getMatches.mockImplementation(month => of(month === '2026-08' ? [match] : []));
+        const scheduledMatch: CareerCalendarMatch = {
+            ...match,
+            homeGoals: null,
+            awayGoals: null,
+        };
+
+        api.getMatches.mockImplementation(month =>
+            of(month === '2026-08' ? [scheduledMatch] : []),
+        );
 
         const fixture = TestBed.createComponent(ClubCalendar);
         fixture.detectChanges();
@@ -119,5 +131,137 @@ describe('ClubCalendar', () => {
             .toContain('Malo FC – Union Nord');
         expect(api.getNextMatch).toHaveBeenCalledTimes(1);
         expect(api.initializeSeason).not.toHaveBeenCalled();
+    });
+
+    it('joue le prochain match une seule fois et conserve le mois consulté', () => {
+        const simulation = new Subject<CareerMatchResult>();
+        const roundTwo: CareerNextMatch = {
+            ...match,
+            matchId: 2,
+            round: 2,
+            scheduledOn: '2026-08-22',
+            homeTeam: 'US Port-Saint',
+            awayTeam: 'Malo FC',
+            playerAtHome: false,
+        };
+
+        api.getNextMatch
+            .mockReturnValueOnce(of(match))
+            .mockReturnValueOnce(of(roundTwo));
+        api.playMatch.mockReturnValue(simulation);
+
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+        page.querySelector<HTMLButtonElement>('.month-next')!.click();
+        fixture.detectChanges();
+
+        const playButton = page.querySelector<HTMLButtonElement>('.play-match-button')!;
+        playButton.click();
+        playButton.click();
+        fixture.detectChanges();
+
+        expect(api.playMatch).toHaveBeenCalledTimes(1);
+        expect(api.playMatch).toHaveBeenCalledWith(match.matchId);
+        expect(playButton.disabled).toBe(true);
+        expect(api.getNextMatch).toHaveBeenCalledTimes(1);
+
+        simulation.next({ matchId: match.matchId, round: 1, homeGoals: 2, awayGoals: 1 });
+        simulation.complete();
+        fixture.detectChanges();
+
+        expect(page.querySelector('.last-match-result')?.textContent)
+            .toContain('Malo FC 2 – 1 Union Nord');
+        expect(page.querySelector('#next-match-title')?.parentElement?.textContent)
+            .toContain('Ligue pilote · Journée 2');
+        expect(page.querySelector('#month-title')?.textContent).toContain('septembre 2026');
+        expect(api.getNextMatch).toHaveBeenCalledTimes(2);
+    });
+
+    it('permet de réessayer si la simulation échoue', () => {
+        const simulation = new Subject<CareerMatchResult>();
+        api.getNextMatch.mockReturnValue(of(match));
+        api.playMatch.mockReturnValue(simulation);
+
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+        const playButton = page.querySelector<HTMLButtonElement>('.play-match-button')!;
+        playButton.click();
+        fixture.detectChanges();
+
+        simulation.error(new Error('Échec de la simulation'));
+        fixture.detectChanges();
+
+        expect(page.querySelector('[role="alert"]')?.textContent)
+            .toContain('Impossible de jouer le match');
+        expect(playButton.disabled).toBe(false);
+        expect(api.getNextMatch).toHaveBeenCalledTimes(1);
+    });
+
+    it('garde le calendrier ouvert après le dernier match de la saison', () => {
+        api.getNextMatch
+            .mockReturnValueOnce(of(match))
+            .mockReturnValueOnce(of(null));
+        api.playMatch.mockReturnValue(
+            of({ matchId: match.matchId, round: 1, homeGoals: 0, awayGoals: 0 }),
+        );
+
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+        page.querySelector<HTMLButtonElement>('.play-match-button')!.click();
+        fixture.detectChanges();
+
+        expect(page.querySelector('.month-grid')).not.toBeNull();
+        expect(page.textContent).toContain('Tous les matchs de la saison ont été joués.');
+        expect(page.querySelector('.last-match-result')?.textContent)
+            .toContain('Malo FC 0 – 0 Union Nord');
+        expect(page.querySelector('.play-match-button')).toBeNull();
+        expect(page.querySelector('.start-season-button')).toBeNull();
+    });
+
+    it('affiche le score enregistré à l’ouverture du calendrier, y compris un 0–0', () => {
+        const playedMatch: CareerCalendarMatch = {
+            ...match,
+            homeGoals: 0,
+            awayGoals: 0,
+        };
+
+        const upcomingMatch: CareerCalendarMatch = {
+            ...match,
+            matchId: 2,
+            round: 2,
+            scheduledOn: '2026-08-22',
+            homeTeam: 'US Port-Saint',
+            awayTeam: 'Malo FC',
+            playerAtHome: false,
+            homeGoals: null,
+            awayGoals: null,
+        };
+
+        api.getNextMatch.mockReturnValue(of(upcomingMatch));
+        api.getMatches.mockReturnValue(of([playedMatch, upcomingMatch]));
+
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+        const [playedButton, upcomingButton] =
+            Array.from(page.querySelectorAll<HTMLButtonElement>('.calendar-match'));
+
+        expect(playedButton.querySelector('.calendar-match-score')?.textContent)
+            .toContain('0 – 0');
+        expect(upcomingButton.querySelector('.calendar-match-score')).toBeNull();
+
+        playedButton.click();
+        fixture.detectChanges();
+
+        expect(page.querySelector('.selected-match-score')?.textContent)
+            .toContain('0 – 0');
+        expect(api.playMatch).not.toHaveBeenCalled();
     });
 });

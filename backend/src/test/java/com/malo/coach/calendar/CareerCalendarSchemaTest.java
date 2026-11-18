@@ -36,6 +36,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 @SpringBootTest(properties = "coach.catalog.import.enabled=false")
 @AutoConfigureMockMvc
@@ -69,6 +73,12 @@ class CareerCalendarSchemaTest {
 
     @Autowired
     private CareerSeasonService seasonService;
+
+    @Autowired
+    private CareerCalendarRepository calendar;
+
+    @Autowired
+    private CareerMatchSimulationService simulationService;
 
     @Test
     void storesAndReadsTheFullPilotLeagueSchedule() {
@@ -258,6 +268,240 @@ class CareerCalendarSchemaTest {
 
         mockMvc.perform(get(endpoint + "/matches").param("month", "2026-13"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(username = "calendar-scores@test.fr")
+    void playedMatchesStayInTheCalendarAndTheNextMatchAdvances() throws Exception {
+        String email = "calendar-scores@test.fr";
+        User owner = users.saveAndFlush(
+                new User("calendar-scores", email, "hashedPassword"));
+
+        clubs.saveAndFlush(
+                new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
+
+        long seasonId = seasonService.initializePilotSeason(email).seasonId();
+        String endpoint = "/api/clubs/me/calendar";
+
+        mockMvc.perform(get(endpoint + "/next-match"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.round").value(1));
+
+        // On fixe les scores en base pour tester le calendrier sans moteur de
+        // simulation.
+        int updatedFixtures = jdbc.update("""
+                UPDATE career_fixtures
+                SET home_goals = 0, away_goals = 0
+                WHERE season_id = ? AND round_no = 1
+                """, seasonId);
+
+        assertEquals(4, updatedFixtures);
+
+        mockMvc.perform(get(endpoint + "/next-match"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.round").value(2))
+                .andExpect(jsonPath("$.scheduledOn").value("2026-08-22"));
+
+        mockMvc.perform(get(endpoint + "/matches").param("month", "2026-08"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].round").value(1))
+                .andExpect(jsonPath("$[0].scheduledOn").value("2026-08-15"))
+                .andExpect(jsonPath("$[0].homeGoals").value(0))
+                .andExpect(jsonPath("$[0].awayGoals").value(0))
+                .andExpect(jsonPath("$[1].round").value(2))
+                .andExpect(jsonPath("$[1].homeGoals").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$[1].awayGoals").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
+    void rejectsAPartialScore() {
+        long seasonId = createSeasonWithPendingFixture("partial-score");
+
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
+                UPDATE career_fixtures
+                SET home_goals = 1
+                WHERE season_id = ?
+                """, seasonId));
+    }
+
+    @Test
+    void rejectsANegativeScore() {
+        long seasonId = createSeasonWithPendingFixture("negative-score");
+
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
+                UPDATE career_fixtures
+                SET home_goals = 1, away_goals = -1
+                WHERE season_id = ?
+                """, seasonId));
+    }
+
+    private long createSeasonWithPendingFixture(String key) {
+        long seasonId = createSeason(key);
+        long competitionId = createCompetition(seasonId);
+        long homeTeamId = createTeam(seasonId, "Club du joueur", true);
+        long awayTeamId = createTeam(seasonId, "Adversaire", false);
+
+        insertFixture(seasonId, competitionId, 1, SEASON_START, homeTeamId, awayTeamId);
+
+        return seasonId;
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentCallsPlayTheRoundOnlyOnceAndAdvanceToRoundTwo() throws Exception {
+        String email = "calendar-concurrent-play@test.fr";
+        User owner = users.saveAndFlush(
+                new User("calendar-concurrent-play", email, "hashedPassword"));
+
+        clubs.saveAndFlush(
+                new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
+
+        long seasonId = seasonService.initializePilotSeason(email).seasonId();
+        long matchId = calendar.findFirstPlayerMatch(seasonId).orElseThrow().matchId();
+
+        var start = new CyclicBarrier(2);
+        var executor = Executors.newFixedThreadPool(2);
+
+        try {
+            Callable<CareerMatchSimulationService.MatchResult> play = () -> {
+                start.await(10, TimeUnit.SECONDS);
+                return simulationService.playMatch(email, matchId);
+            };
+
+            var firstCall = executor.submit(play);
+            var secondCall = executor.submit(play);
+
+            var first = firstCall.get(20, TimeUnit.SECONDS);
+            var second = secondCall.get(20, TimeUnit.SECONDS);
+
+            assertEquals(first, second);
+            assertEquals(matchId, first.matchId());
+            assertEquals(1, first.round());
+
+            long playedFixtures = jdbc.queryForObject("""
+                    SELECT COUNT(*)
+                    FROM career_fixtures
+                    WHERE season_id = ?
+                      AND home_goals IS NOT NULL
+                      AND away_goals IS NOT NULL
+                    """, Long.class, seasonId);
+
+            assertEquals(4L, playedFixtures);
+            assertEquals(2, calendar.findFirstPlayerMatch(seasonId).orElseThrow().round());
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void refusesToPlayRoundTwoBeforeRoundOne() {
+        String email = "calendar-skip-round@test.fr";
+        User owner = users.saveAndFlush(
+                new User("calendar-skip-round", email, "hashedPassword"));
+
+        clubs.saveAndFlush(
+                new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
+
+        long seasonId = seasonService.initializePilotSeason(email).seasonId();
+
+        long roundTwoMatchId = calendar.findPlayerMatchesInMonth(
+                seasonId, java.time.YearMonth.of(2026, 8))
+                .stream()
+                .filter(match -> match.round() == 2)
+                .findFirst()
+                .orElseThrow()
+                .matchId();
+
+        assertThrows(CareerMatchSimulationService.MatchNotPlayableException.class,
+                () -> simulationService.playMatch(email, roundTwoMatchId));
+    }
+
+    @Test
+    @WithMockUser(username = "calendar-play-api@test.fr")
+    void playsTheNextMatchAndReturnsTheSameResultOnRetry() throws Exception {
+        String email = "calendar-play-api@test.fr";
+        User owner = users.saveAndFlush(
+                new User("calendar-play-api", email, "hashedPassword"));
+
+        clubs.saveAndFlush(
+                new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
+
+        long seasonId = seasonService.initializePilotSeason(email).seasonId();
+        long matchId = calendar.findFirstPlayerMatch(seasonId).orElseThrow().matchId();
+
+        String endpoint = "/api/clubs/me/calendar";
+        String playUrl = endpoint + "/matches/" + matchId + "/play";
+
+        mockMvc.perform(post(playUrl))
+                .andExpect(status().isForbidden());
+
+        String firstResult = mockMvc.perform(post(playUrl).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.matchId").value(matchId))
+                .andExpect(jsonPath("$.round").value(1))
+                .andExpect(jsonPath("$.homeGoals").isNumber())
+                .andExpect(jsonPath("$.awayGoals").isNumber())
+                .andReturn().getResponse().getContentAsString();
+
+        String repeatedResult = mockMvc.perform(post(playUrl).with(csrf()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertEquals(firstResult, repeatedResult);
+
+        mockMvc.perform(get(endpoint + "/next-match"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.round").value(2));
+    }
+
+    @Test
+    @WithMockUser(username = "calendar-play-owner@test.fr")
+    void cannotPlayAnotherClubsMatch() throws Exception {
+        User owner = users.saveAndFlush(new User(
+                "calendar-play-owner", "calendar-play-owner@test.fr", "hashedPassword"));
+
+        clubs.saveAndFlush(
+                new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
+
+        String otherEmail = "calendar-play-other@test.fr";
+        User otherOwner = users.saveAndFlush(
+                new User("calendar-play-other", otherEmail, "hashedPassword"));
+
+        clubs.saveAndFlush(
+                new Club(otherOwner, "Union FC", "Union Arena", "Montpellier", "France"));
+
+        long otherSeasonId = seasonService.initializePilotSeason(otherEmail).seasonId();
+        long otherMatchId = calendar.findFirstPlayerMatch(otherSeasonId)
+                .orElseThrow().matchId();
+
+        mockMvc.perform(post("/api/clubs/me/calendar/matches/" + otherMatchId + "/play")
+                .with(csrf()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(username = "calendar-play-early@test.fr")
+    void refusesToPlayAFutureRound() throws Exception {
+        String email = "calendar-play-early@test.fr";
+        User owner = users.saveAndFlush(
+                new User("calendar-play-early", email, "hashedPassword"));
+
+        clubs.saveAndFlush(
+                new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
+
+        long seasonId = seasonService.initializePilotSeason(email).seasonId();
+        long roundTwoMatchId = calendar.findPlayerMatchesInMonth(
+                seasonId, java.time.YearMonth.of(2026, 8))
+                .stream()
+                .filter(match -> match.round() == 2)
+                .findFirst()
+                .orElseThrow()
+                .matchId();
+
+        mockMvc.perform(post("/api/clubs/me/calendar/matches/" + roundTwoMatchId + "/play")
+                .with(csrf()))
+                .andExpect(status().isConflict());
     }
 
     private long createSeason(String key) {
