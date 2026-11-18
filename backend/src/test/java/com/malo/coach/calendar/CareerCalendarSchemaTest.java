@@ -78,6 +78,9 @@ class CareerCalendarSchemaTest {
     private CareerCalendarRepository calendar;
 
     @Autowired
+    private NationalCupRoundService cupRounds;
+
+    @Autowired
     private CareerMatchSimulationService simulationService;
 
     @Test
@@ -729,6 +732,78 @@ private long createCupTestFixture(long seasonId, long homeTeamId, long awayTeamI
             """, Long.class, seasonId, cupId, LocalDate.of(2026, 9, 9),
             homeTeamId, awayTeamId);
 }
+
+    @Test
+    void advancesTheCupFromQuarterFinalsToFinalWithoutDuplicatingFixtures() {
+        String key = "cup-round-progression";
+        String email = key + "@test.fr";
+        long seasonId = createSeason(key);
+        long leagueId = createCompetition(seasonId);
+        long cupId = calendar.insertCompetition(seasonId, "NATIONAL_CUP", "Coupe nationale");
+
+        List<Long> teams = IntStream.range(0, 8)
+                .mapToObj(index -> createTeam(seasonId, "Équipe " + index, index == 0))
+                .toList();
+
+        LocalDate quarterFinalDate = LocalDate.of(2026, 9, 9);
+        LocalDate occupiedWednesday = quarterFinalDate.plusWeeks(4);
+
+        insertFixture(seasonId, leagueId, 1, occupiedWednesday, teams.get(0), teams.get(1));
+
+        for (int index = 0; index < teams.size(); index += 2) {
+            calendar.insertNationalCupFixture(
+                    seasonId, cupId, 1, index / 2 + 1, quarterFinalDate,
+                    teams.get(index), teams.get(index + 1));
+        }
+
+        cupRounds.playRound(email, cupId, 1);
+
+        List<Long> quarterWinners = readCupRoundWinners(cupId, 1);
+        var semiFinals = calendar.findNationalCupRound(seasonId, cupId, 2);
+
+        assertEquals(4, quarterWinners.size());
+        assertEquals(2, semiFinals.size());
+        assertEquals(quarterWinners, List.of(
+                semiFinals.get(0).homeTeamId(), semiFinals.get(0).awayTeamId(),
+                semiFinals.get(1).homeTeamId(), semiFinals.get(1).awayTeamId()));
+        assertTrue(semiFinals.stream().allMatch(
+                fixture -> fixture.scheduledOn().equals(occupiedWednesday.plusWeeks(1))));
+
+        cupRounds.playRound(email, cupId, 1);
+
+        assertEquals(semiFinals, calendar.findNationalCupRound(seasonId, cupId, 2));
+        assertEquals(quarterWinners, readCupRoundWinners(cupId, 1));
+
+        cupRounds.playRound(email, cupId, 2);
+
+        List<Long> semiFinalWinners = readCupRoundWinners(cupId, 2);
+        var finals = calendar.findNationalCupRound(seasonId, cupId, 3);
+
+        assertEquals(1, finals.size());
+        assertEquals(semiFinalWinners,
+                List.of(finals.getFirst().homeTeamId(), finals.getFirst().awayTeamId()));
+
+        cupRounds.playRound(email, cupId, 3);
+
+        assertEquals(1, readCupRoundWinners(cupId, 3).size());
+        assertTrue(calendar.findNationalCupRound(seasonId, cupId, 4).isEmpty());
+    }
+
+    private List<Long> readCupRoundWinners(long competitionId, int round) {
+        return jdbc.queryForList("""
+                SELECT CASE
+                    WHEN home_goals > away_goals
+                      OR (home_goals = away_goals AND home_penalties > away_penalties)
+                    THEN home_team_id
+                    ELSE away_team_id
+                END
+                FROM career_fixtures
+                WHERE competition_id = ?
+                  AND round_no = ?
+                  AND home_goals IS NOT NULL
+                ORDER BY cup_slot
+                """, Long.class, competitionId, round);
+    }
 
     private long createSeason(String key) {
         User owner = users.saveAndFlush(

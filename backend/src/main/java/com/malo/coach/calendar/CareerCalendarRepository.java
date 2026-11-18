@@ -158,6 +158,72 @@ int saveNationalCupScore(long fixtureId, NationalCupMatchResolver.Result result)
             homePenalties, awayPenalties, fixtureId);
 }
 
+    record CupFixture(
+            long id,
+            LocalDate scheduledOn,
+            long homeTeamId,
+            long awayTeamId,
+            Integer homeGoals) {
+    }
+
+    Optional<Long> findNationalCupSeasonId(long clubId, long competitionId) {
+        return jdbc.query("""
+                SELECT c.season_id
+                FROM career_competitions c
+                JOIN career_seasons s ON s.id = c.season_id
+                WHERE s.club_id = ?
+                  AND c.id = ?
+                  AND c.code = 'NATIONAL_CUP'
+                """, (row, index) -> row.getLong("season_id"), clubId, competitionId)
+                .stream()
+                .findFirst();
+    }
+
+    List<CupFixture> findNationalCupRound(long seasonId, long competitionId, int round) {
+        return jdbc.query("""
+                SELECT id, scheduled_on, home_team_id, away_team_id, home_goals
+                FROM career_fixtures
+                WHERE season_id = ?
+                  AND competition_id = ?
+                  AND round_no = ?
+                  AND cup_slot IS NOT NULL
+                ORDER BY cup_slot
+                """, (row, index) -> new CupFixture(
+                row.getLong("id"),
+                row.getObject("scheduled_on", LocalDate.class),
+                row.getLong("home_team_id"),
+                row.getLong("away_team_id"),
+                row.getObject("home_goals", Integer.class)),
+                seasonId, competitionId, round);
+    }
+
+    boolean hasFixtureOnDate(long seasonId, LocalDate date) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM career_fixtures
+                    WHERE season_id = ? AND scheduled_on = ?
+                )
+                """, Boolean.class, seasonId, date));
+    }
+
+    void insertNationalCupFixture(
+            long seasonId,
+            long competitionId,
+            int round,
+            int slot,
+            LocalDate date,
+            long homeTeamId,
+            long awayTeamId) {
+        jdbc.update("""
+                INSERT INTO career_fixtures (
+                    season_id, competition_id, round_no, cup_slot, scheduled_on,
+                    home_team_id, away_team_id
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, seasonId, competitionId, round, slot, date, homeTeamId, awayTeamId);
+    }
+
     List<CareerLeagueStanding> findPilotLeagueStandings(long seasonId) {
         return jdbc.query("""
                 WITH league AS (
