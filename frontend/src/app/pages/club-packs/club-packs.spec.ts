@@ -1,0 +1,491 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { vi } from 'vitest';
+
+import type { PackAvailability, PackOpening } from '../../core/pack/pack-api';
+import { ClubPacks } from './club-packs';
+
+import { of } from 'rxjs';
+import { ClubApi } from '../../core/club/club-api';
+
+describe('ClubPacks', () => {
+    const url = '/api/clubs/me/packs/availability';
+    let httpMock: HttpTestingController;
+
+    const openedPack: PackOpening = {
+        confirmed: false,
+        packNumber: 1,
+        openedAt: '2026-11-17T16:00:00Z',
+        cards: [
+            { id: 1, name: 'Carte une', position: 'DC', overallRating: 68, cardTier: 'TKT' },
+            { id: 2, name: 'Carte deux', position: 'MC', overallRating: 75, cardTier: 'ROOKIE' },
+            { id: 3, name: 'Carte trois', position: 'MDC', overallRating: 83, cardTier: 'TITULAIRE' },
+            { id: 4, name: 'Carte quatre', position: 'AD', overallRating: 89, cardTier: 'STAR' },
+            { id: 5, name: 'Carte cinq', position: 'BU', overallRating: 94, cardTier: 'GOAT' },
+        ],
+    };
+
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({
+            imports: [ClubPacks],
+            providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+        }).compileComponents();
+
+        httpMock = TestBed.inject(HttpTestingController);
+
+        vi.spyOn(TestBed.inject(ClubApi), 'getMyClub').mockReturnValue(of({
+            id: 1,
+            name: 'Coach FC',
+            stadiumName: 'Coach Arena',
+            city: 'Montpellier',
+            country: 'France',
+            supportersName: null,
+            logoId: 'lion',
+            homeKitId: 'classique',
+            primaryColor: '#006341',
+            secondaryColor: '#F6F0DC',
+            detailColor: '#F4BB36',
+            balance: 0,
+        }));
+    });
+
+    afterEach(() => {
+        httpMock.verify();
+    });
+
+    function flushAvailability(status: PackAvailability): void {
+        httpMock.expectOne({ method: 'GET', url }).flush(status);
+    }
+
+    it('affiche un pack en réserve et active le bouton d’ouverture', () => {
+        const fixture = TestBed.createComponent(ClubPacks);
+        fixture.detectChanges();
+
+        flushAvailability({
+            available: true,
+            nextAvailableAt: null,
+            packNumber: 1,
+            availablePacks: 1,
+            nextRefillAt: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+        });
+
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+        const logo = page.querySelector<HTMLImageElement>('.navbar-club-logo');
+
+        expect(logo?.getAttribute('src')).toBe('/images/club-creation/logos/logo-01-lion.png');
+        expect(logo?.getAttribute('alt')).toBe('Blason de Coach FC');
+        expect(page.textContent).toContain('1/3');
+        expect(page.querySelector<HTMLButtonElement>('.open-pack-button')?.disabled).toBe(false);
+    });
+
+    it('reconsulte le serveur quand une réserve vide atteint la fin du chrono', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-11-17T16:00:00Z'));
+
+        const fixture = TestBed.createComponent(ClubPacks);
+        try {
+            fixture.detectChanges();
+
+            flushAvailability({
+                available: false,
+                nextAvailableAt: '2026-11-17T16:00:02Z',
+                packNumber: 2,
+                availablePacks: 0,
+                nextRefillAt: '2026-11-17T16:00:02Z',
+            });
+
+            fixture.detectChanges();
+
+            const page = fixture.nativeElement as HTMLElement;
+            const button = page.querySelector<HTMLButtonElement>('.open-pack-button')!;
+
+            expect(page.textContent).toContain('0/3');
+            expect(page.textContent).toContain('00:02');
+            expect(button.disabled).toBe(true);
+
+            vi.advanceTimersByTime(2000);
+            fixture.detectChanges();
+
+            expect(page.textContent).toContain('00:00');
+            expect(page.textContent).toContain('0/3');
+            expect(button.disabled).toBe(true);
+
+            flushAvailability({
+                available: true,
+                nextAvailableAt: null,
+                packNumber: 2,
+                availablePacks: 1,
+                nextRefillAt: '2026-11-17T16:20:02Z',
+            });
+
+            fixture.detectChanges();
+
+            expect(page.textContent).toContain('1/3');
+            expect(button.disabled).toBe(false);
+        } finally {
+            fixture.destroy();
+            vi.useRealTimers();
+        }
+    });
+
+    it('continue le chrono avec des packs en réserve et l’arrête à 3/3', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-11-17T16:00:00Z'));
+
+        const fixture = TestBed.createComponent(ClubPacks);
+        try {
+            fixture.detectChanges();
+
+            flushAvailability({
+                available: true,
+                nextAvailableAt: null,
+                packNumber: 2,
+                availablePacks: 2,
+                nextRefillAt: '2026-11-17T16:00:02Z',
+            });
+
+            fixture.detectChanges();
+
+            const page = fixture.nativeElement as HTMLElement;
+            const button = page.querySelector<HTMLButtonElement>('.open-pack-button')!;
+
+            expect(page.textContent).toContain('2/3');
+            expect(page.textContent).toContain('00:02');
+            expect(button.disabled).toBe(false);
+
+            vi.advanceTimersByTime(2000);
+            fixture.detectChanges();
+
+            expect(page.textContent).toContain('2/3');
+            expect(page.textContent).toContain('00:00');
+
+            flushAvailability({
+                available: true,
+                nextAvailableAt: null,
+                packNumber: 2,
+                availablePacks: 3,
+                nextRefillAt: null,
+            });
+
+            fixture.detectChanges();
+
+            expect(page.textContent).toContain('3/3');
+            expect(page.textContent).toContain('Réserve pleine');
+            expect(page.querySelector('progress')).toBeNull();
+            expect(button.disabled).toBe(false);
+
+            vi.advanceTimersByTime(10_000);
+            httpMock.expectNone(url);
+        } finally {
+            fixture.destroy();
+            vi.useRealTimers();
+        }
+    });
+
+    it('affiche une erreur si le serveur ne répond pas correctement', () => {
+        const fixture = TestBed.createComponent(ClubPacks);
+        fixture.detectChanges();
+
+        httpMock.expectOne({ method: 'GET', url }).flush(null, {
+            status: 500,
+            statusText: 'Internal Server Error',
+        });
+
+        fixture.detectChanges();
+
+        const alert = fixture.nativeElement.querySelector('[role="alert"]');
+        expect(alert?.textContent).toContain('Impossible de vérifier la disponibilité du pack.');
+    });
+
+    it('ignore un double clic et révèle les cartes une par une', () => {
+        vi.useFakeTimers();
+
+        const fixture = TestBed.createComponent(ClubPacks);
+
+        try {
+            fixture.detectChanges();
+
+            flushAvailability({
+                available: true,
+                nextAvailableAt: null,
+                packNumber: 1,
+                availablePacks: 1,
+                nextRefillAt: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+            });
+
+            fixture.detectChanges();
+
+            const page = fixture.nativeElement as HTMLElement;
+            const openButton = page.querySelector<HTMLButtonElement>('.open-pack-button')!;
+
+            openButton.click();
+            openButton.click();
+
+            httpMock.expectOne({ method: 'GET', url: '/api/auth/csrf' }).flush(null);
+            httpMock.expectOne({
+                method: 'POST',
+                url: '/api/clubs/me/packs/1/open',
+            }).flush(openedPack);
+
+            vi.advanceTimersByTime(260);
+            fixture.detectChanges();
+
+            expect(page.textContent).toContain('Carte 1 sur 5');
+            expect(page.querySelector('app-player-card')?.textContent).toContain('Carte une');
+            expect(page.textContent).not.toContain('Carte deux');
+
+            page.querySelector<HTMLButtonElement>('.open-pack-button')!.click();
+            fixture.detectChanges();
+
+            expect(page.textContent).toContain('Carte 2 sur 5');
+            expect(page.querySelector('app-player-card')?.textContent).toContain('Carte deux');
+            expect(page.textContent).not.toContain('Carte une');
+
+            for (let index = 0; index < 4; index++) {
+                const button = page.querySelector<HTMLButtonElement>('.open-pack-button')!;
+                const stack = page.querySelector<HTMLElement>('.reveal-stack');
+                const tier = stack?.getAttribute('data-reveal-tier');
+
+                if (tier === 'STAR' || tier === 'GOAT') {
+                    expect(button.disabled).toBe(true);
+
+                    stack!.querySelector('app-player-card')!
+                        .dispatchEvent(new Event('animationend'));
+                    fixture.detectChanges();
+
+                    expect(button.disabled).toBe(false);
+                }
+
+                button.click();
+                fixture.detectChanges();
+            }
+
+            httpMock.expectOne({
+                method: 'GET',
+                url: '/api/clubs/me/squad',
+            }).flush(Array.from({ length: 28 }, (_, index) => ({
+                id: 100 + index,
+                name: `Joueur ${index + 1}`,
+                position: 'MC',
+                overallRating: 75,
+                cardTier: 'ROOKIE',
+            })));
+
+            fixture.detectChanges();
+
+            expect(page.textContent).toContain('Bilan du pack');
+            expect(page.textContent).toContain('28/30');
+            expect(page.querySelectorAll('app-player-card')).toHaveLength(5);
+
+            const choices = page.querySelectorAll<HTMLButtonElement>('.review-card-button');
+
+            choices[0].click();
+            choices[1].click();
+            fixture.detectChanges();
+
+            expect(page.textContent).toContain('2/5 cartes sélectionnées');
+            expect(page.textContent).toContain('Tu as assez de places pour ces recrues.');
+
+            choices[2].click();
+            fixture.detectChanges();
+
+            expect(page.textContent).toContain('3/5 cartes sélectionnées');
+            expect(page.textContent).toContain('Places à libérer dans ton effectif : 1');
+
+            choices[2].click();
+            fixture.detectChanges();
+
+            expect(page.textContent).toContain('2/5 cartes sélectionnées');
+            expect(page.textContent).not.toContain('Places à libérer');
+
+            const confirmButton =
+                page.querySelector<HTMLButtonElement>('.confirm-recruits-button')!;
+
+            confirmButton.click();
+            confirmButton.click();
+
+            httpMock.expectOne({ method: 'GET', url: '/api/auth/csrf' }).flush(null);
+
+            const confirmationRequest = httpMock.expectOne({
+                method: 'POST',
+                url: '/api/clubs/me/packs/1/confirm',
+            });
+
+            expect(confirmationRequest.request.body).toEqual({
+                recruitIds: [1, 2],
+                departureIds: [],
+            });
+
+            confirmationRequest.flush({
+                packNumber: 1,
+                confirmedAt: '2026-11-17T16:01:00Z',
+                recruitIds: [1, 2],
+                departureIds: [],
+                finalSquadSize: 30,
+            });
+
+            fixture.detectChanges();
+
+            expect(page.textContent).toContain('Recrues confirmées.');
+            expect(page.textContent).toContain('30/30');
+            expect(page.querySelector('.confirm-recruits-button')).toBeNull();
+            expect(
+                Array.from(page.querySelectorAll<HTMLButtonElement>('.review-card-button'))
+                    .every(button => button.disabled),
+            ).toBe(true);
+        } finally {
+            fixture.destroy();
+            vi.useRealTimers();
+        }
+    });
+
+    it('relit le dernier pack par GET sans déclencher une nouvelle ouverture', () => {
+        const fixture = TestBed.createComponent(ClubPacks);
+        fixture.detectChanges();
+
+        const nextRefillAt = new Date(Date.now() + 20 * 60 * 1000).toISOString();
+
+        flushAvailability({
+            available: false,
+            nextAvailableAt: nextRefillAt,
+            packNumber: 2,
+            availablePacks: 0,
+            nextRefillAt,
+        });
+
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+        page.querySelector<HTMLButtonElement>('.review-pack-button')!.click();
+
+        httpMock.expectOne({
+            method: 'GET',
+            url: '/api/clubs/me/packs/1',
+        }).flush(openedPack);
+
+        fixture.detectChanges();
+
+        expect(page.textContent).toContain('Carte 1 sur 5');
+        expect(page.querySelector('app-player-card')?.textContent).toContain('Carte une');
+        httpMock.expectNone({ method: 'POST', url: '/api/clubs/me/packs/1/open' });
+    });
+
+    it('garde deux recrues à 29/30 en demandant exactement un départ', () => {
+        const fixture = TestBed.createComponent(ClubPacks);
+        fixture.detectChanges();
+
+        const nextRefillAt = new Date(Date.now() + 1200000).toISOString();
+
+        flushAvailability({
+            available: false,
+            nextAvailableAt: nextRefillAt,
+            packNumber: 2,
+            availablePacks: 0,
+            nextRefillAt,
+        });
+
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+        page.querySelector<HTMLButtonElement>('.review-pack-button')!.click();
+
+        httpMock.expectOne({
+            method: 'GET',
+            url: '/api/clubs/me/packs/1',
+        }).flush({ ...openedPack, confirmed: false });
+
+        fixture.detectChanges();
+
+        for (let index = 0; index < 5; index++) {
+            const button = page.querySelector<HTMLButtonElement>('.open-pack-button')!;
+            const stack = page.querySelector<HTMLElement>('.reveal-stack');
+            const tier = stack?.getAttribute('data-reveal-tier');
+
+            if (tier === 'STAR' || tier === 'GOAT') {
+                expect(button.disabled).toBe(true);
+
+                stack!.querySelector('app-player-card')!
+                    .dispatchEvent(new Event('animationend'));
+                fixture.detectChanges();
+
+                expect(button.disabled).toBe(false);
+            }
+
+            button.click();
+            fixture.detectChanges();
+        }
+
+        httpMock.expectOne({
+            method: 'GET',
+            url: '/api/clubs/me/squad',
+        }).flush(Array.from({ length: 29 }, (_, index) => ({
+            id: 100 + index,
+            name: `Joueur ${index + 1}`,
+            position: 'MC',
+            overallRating: 75,
+            cardTier: 'ROOKIE',
+        })));
+
+        fixture.detectChanges();
+
+        const cards = page.querySelectorAll<HTMLButtonElement>('.review-card-button');
+        cards[0].click();
+        cards[1].click();
+        fixture.detectChanges();
+
+        page.querySelector<HTMLButtonElement>('.choose-replacements-button')!.click();
+        fixture.detectChanges();
+
+        expect(page.textContent).toContain('0/1 départs sélectionnés');
+        expect(page.querySelector<HTMLButtonElement>('.confirm-replacements-button')!.disabled)
+            .toBe(true);
+
+        page.querySelector<HTMLButtonElement>('.back-to-review-button')!.click();
+        fixture.detectChanges();
+        expect(page.textContent).toContain('2/5 cartes sélectionnées');
+
+        page.querySelector<HTMLButtonElement>('.choose-replacements-button')!.click();
+        fixture.detectChanges();
+
+        page.querySelector<HTMLInputElement>('.departure-option input')!.click();
+        fixture.detectChanges();
+
+        expect(page.textContent).toContain('1/1 départs sélectionnés');
+
+        const confirmButton =
+            page.querySelector<HTMLButtonElement>('.confirm-replacements-button')!;
+
+        expect(confirmButton.disabled).toBe(false);
+        confirmButton.click();
+
+        httpMock.expectOne({ method: 'GET', url: '/api/auth/csrf' }).flush(null);
+
+        const request = httpMock.expectOne({
+            method: 'POST',
+            url: '/api/clubs/me/packs/1/confirm',
+        });
+
+        expect(request.request.body).toEqual({
+            recruitIds: [1, 2],
+            departureIds: [100],
+        });
+
+        request.flush({
+            packNumber: 1,
+            confirmedAt: '2026-11-17T16:01:00Z',
+            recruitIds: [1, 2],
+            departureIds: [100],
+            finalSquadSize: 30,
+        });
+
+        fixture.detectChanges();
+
+        expect(page.textContent).toContain('Recrues confirmées.');
+        expect(page.textContent).toContain('30/30');
+        expect(page.querySelector('.confirm-replacements-button')).toBeNull();
+    });
+});

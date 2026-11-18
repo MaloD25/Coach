@@ -1,0 +1,325 @@
+<app-private-navbar
+    class="locker-navbar"
+    [clubLogoUrl]="clubLogoUrl()"
+    [clubName]="clubName()"
+/>
+
+<main
+    class="packs-stage"
+    [class.packs-stage--compact]="!reviewing()"
+    [class.packs-stage--review]="reviewing() && !choosingReplacements()"
+    [class.packs-stage--replacements]="choosingReplacements()"
+    aria-label="Packs"
+>
+    @if (opening(); as pack) {
+        @if (choosingReplacements()) {
+            <section class="pack-review pack-replacements" aria-labelledby="pack-replacements-title">
+                <header class="review-header replacement-header">
+                    <div>
+                        <p class="replacement-eyebrow">Bilan du pack / Remplacements</p>
+                        <h1 id="pack-replacements-title">Choisir les remplacements</h1>
+                    </div>
+
+                    <p class="replacement-badge">
+                        Effectif <strong>{{ squadSize() }}/{{ maxSquadSize }}</strong>
+                    </p>
+                </header>
+
+                <div class="replacement-layout">
+                    <section class="replacement-recruits" aria-label="Arrivées et départs">
+                        <h2>Arrivées · {{ selectedRecruits().length }}</h2>
+
+                        <div class="replacement-mini-cards">
+                            @for (card of selectedRecruits(); track card.id) {
+                                <app-player-card class="player-card-pack-mini" [player]="card" />
+                            }
+                        </div>
+
+                        <h2>Départs · {{ departureIds().length }}</h2>
+
+                        @if (selectedDepartures().length === 0) {
+                            <p>Aucun départ sélectionné.</p>
+                        } @else {
+                            <ul class="replacement-departures">
+                                @for (player of selectedDepartures(); track player.id) {
+                                    <li>{{ player.name }} · {{ player.position }}</li>
+                                }
+                            </ul>
+                        }
+                    </section>
+
+                    <section class="replacement-roster" aria-label="Joueurs à retirer">
+                        <div class="replacement-roster-header">
+                            <h2>Ton effectif actuel</h2>
+                            <p class="replacement-badge" role="status">{{ departureIds().length }}/{{ replacementsNeeded() }} départs sélectionnés</p>
+                        </div>
+
+                        <div class="departure-groups">
+                            @for (group of departureGroups(); track group.label) {
+                                <fieldset class="departure-group">
+                                    <legend>{{ group.label }} · {{ group.players.length }}</legend>
+
+                                    @for (player of group.players; track player.id) {
+                                        <label class="departure-option">
+                                            <input
+                                                type="checkbox"
+                                                [checked]="departureIds().includes(player.id)"
+                                                [disabled]="confirming() ||
+                                                    (!departureIds().includes(player.id) &&
+                                                     departureIds().length === replacementsNeeded())"
+                                                (change)="toggleDeparture(player.id)"
+                                            />
+                                            <span class="departure-position">{{ player.position }}</span>
+                                            <span class="departure-name">{{ player.name }}</span>
+                                            <strong>{{ player.overallRating }}</strong>
+                                        </label>
+                                    }
+                                </fieldset>
+                            }
+                        </div>
+                    </section>
+                </div>
+
+                <footer class="replacement-footer">
+                    @if (confirmationError()) {
+                        <p role="alert">{{ confirmationError() }}</p>
+                    }
+
+                    <div class="replacement-actions">
+                        <button
+                            type="button"
+                            class="retry-button back-to-review-button"
+                            [disabled]="confirming()"
+                            (click)="backToReview()"
+                        >
+                            Retour au bilan
+                        </button>
+
+                        @if (projectedSquadSize() !== null) {
+                            <p class="replacement-projection">
+                                Après validation
+                                <strong>{{ projectedSquadSize() }}/{{ maxSquadSize }}</strong>
+                            </p>
+                        }
+
+                        <button
+                            type="button"
+                            class="retry-button confirm-replacements-button"
+                            [disabled]="confirming() || departureIds().length !== replacementsNeeded()"
+                            (click)="confirmRecruitment()"
+                        >
+                            {{ confirming() ? 'Confirmation…' : 'Confirmer les remplacements' }}
+                        </button>
+                    </div>
+                </footer>
+            </section>
+        } @else if (reviewing()) {
+            <section class="pack-review pack-review--fit" aria-labelledby="pack-review-title">
+                <header class="review-header">
+                    <h1 id="pack-review-title">Bilan du pack</h1>
+
+                    @if (squadLoading()) {
+                        <p role="status">Chargement de ton effectif…</p>
+                    } @else if (squadError()) {
+                        <div>
+                            <p role="alert">{{ squadError() }}</p>
+                            <button type="button" class="retry-button" (click)="loadSquadSize()">
+                                Réessayer
+                            </button>
+                        </div>
+                    } @else if (squadSize() !== null) {
+                        <p>Effectif <strong>{{ squadSize() }}/{{ maxSquadSize }}</strong></p>
+                    }
+                </header>
+
+                @if (pack.confirmed) {
+                    @if (confirmation(); as result) {
+                        <p role="status">
+                            {{ result.recruitIds.length > 0 ? 'Recrues confirmées.' : 'Aucune carte gardée.' }}
+                        </p>
+                    } @else {
+                        <p role="status">Ce pack a déjà été confirmé.</p>
+                    }
+                } @else {
+                    <p>Choisis les cartes que tu veux garder.</p>
+                }
+
+                <div class="review-cards">
+                    @for (card of pack.cards; track card.id) {
+                        <button
+                            type="button"
+                            class="review-card-button"
+                            [attr.aria-pressed]="selectedIds().includes(card.id)"
+                            [disabled]="pack.confirmed || confirming()"
+                            (click)="toggleCard(card.id)"
+                        >
+                            <app-player-card [player]="card" />
+
+                            @if (!pack.confirmed) {
+                                <span>{{ selectedIds().includes(card.id) ? 'Sélectionnée' : 'Choisir' }}</span>
+                            }
+                        </button>
+                    }
+                </div>
+
+                <footer class="review-footer">
+                    <div class="review-feedback">
+                        @if (!pack.confirmed) {
+                            <p role="status">{{ selectedIds().length }}/{{ pack.cards.length }} cartes sélectionnées</p>
+
+                            @if (selectedIds().length > 0 && replacementsNeeded() !== null) {
+                                @if (replacementsNeeded() === 0) {
+                                    <p>Tu as assez de places pour ces recrues.</p>
+                                } @else {
+                                    <p>Places à libérer dans ton effectif : <strong>{{ replacementsNeeded() }}</strong></p>
+                                }
+                            }
+                        }
+
+                        @if (confirmationError()) {
+                            <p role="alert">{{ confirmationError() }}</p>
+                        }
+                    </div>
+
+                    <div class="review-actions">
+                        <button
+                            type="button"
+                            class="retry-button"
+                            [disabled]="squadLoading() || confirming()"
+                            (click)="returnToPacks()"
+                        >
+                            Retour aux packs
+                        </button>
+
+                        @if (!pack.confirmed && replacementsNeeded() === 0 && !squadError()) {
+                            <button
+                                type="button"
+                                class="retry-button confirm-recruits-button"
+                                [disabled]="squadLoading() || confirming()"
+                                (click)="confirmRecruitment()"
+                            >
+                                @if (confirming()) {
+                                    Confirmation…
+                                } @else if (selectedIds().length > 0) {
+                                    Confirmer mes recrues
+                                } @else {
+                                    Ne garder aucune carte
+                                }
+                            </button>
+                        }
+
+                        @if (!pack.confirmed && (replacementsNeeded() ?? 0) > 0 && !squadError()) {
+                            <button
+                                type="button"
+                                class="retry-button choose-replacements-button"
+                                [disabled]="squadLoading() || confirming()"
+                                (click)="startReplacements()"
+                            >
+                                Choisir les remplacements
+                            </button>
+                        }
+                    </div>
+                </footer>
+            </section>
+        } @else if (currentCard(); as player) {
+            <p class="reveal-counter" role="status">Carte {{ cardIndex() + 1 }} sur {{ pack.cards.length }}</p>
+
+            <div class="packs-media">
+                @for (revealedPlayer of [player]; track revealedPlayer.id) {
+                    <div
+                        class="reveal-card reveal-stack"
+                        [attr.data-reveal-tier]="revealedPlayer.cardTier"
+                    >
+                        @if (nextCardTier(); as tier) {
+                            <span
+                                class="next-card-peek"
+                                [attr.data-tier]="tier"
+                                role="img"
+                                [attr.aria-label]="'Rareté de la prochaine carte : ' + tier"
+                            ></span>
+                        }
+
+                        <app-player-card
+                            class="reveal-card--enter"
+                            [player]="revealedPlayer"
+                            (animationend)="finishCardReveal(revealedPlayer.id, $event)"
+                            (animationcancel)="finishCardReveal(revealedPlayer.id, $event)"
+                        />
+                    </div>
+                }
+            </div>
+
+            <button
+                type="button"
+                class="open-pack-button"
+                [disabled]="revealLocked()"
+                (click)="advanceReveal()"
+            >
+                {{ cardIndex() + 1 < pack.cards.length ? 'Prochaine carte' : 'Voir le bilan' }}
+            </button>
+        }
+    } @else {
+        <div class="pack-status">
+            @if (errorMessage()) {
+                <p role="alert">{{ errorMessage() }}</p>
+
+                <button type="button" class="retry-button" (click)="refreshAvailability()">
+                    Réessayer
+                </button>
+            } @else if (availability(); as status) {
+                <p class="stock-label" role="status">
+                    Packs en réserve <strong>{{ status.availablePacks }}/{{ maxPacks }}</strong>
+                </p>
+
+                @if (status.nextRefillAt) {
+                    <p class="status-label">Prochain pack dans <strong>{{ countdown() }}</strong></p>
+
+                    <progress
+                        aria-label="Progression vers le prochain pack"
+                        [max]="cooldownSeconds"
+                        [value]="progress()"
+                    ></progress>
+                } @else {
+                    <p class="status-label">Réserve pleine</p>
+                }
+            } @else {
+                <p role="status">Chargement du pack…</p>
+            }
+        </div>
+
+        <div class="packs-media">
+            <img
+                class="pack-art"
+                [class.pack-art--opening]="animatingPack()"
+                src="/images/pack-coach.png"
+                alt="Pack Coach de cinq joueurs"
+            />
+        </div>
+
+        <div class="pack-opening-actions">
+            <button
+                type="button"
+                class="open-pack-button"
+                [disabled]="!availability()?.available || loading() || !!errorMessage() || packActionPending()"
+                (click)="openPack()"
+            >
+                Ouvrir le pack
+            </button>
+
+            @if ((availability()?.packNumber ?? 1) > 1 && !errorMessage()) {
+                <button
+                    type="button"
+                    class="retry-button review-pack-button"
+                    [disabled]="loading() || packActionPending()"
+                    (click)="reviewLastPack()"
+                >
+                    Revoir le dernier pack
+                </button>
+            }
+
+            @if (packActionError()) {
+                <p role="alert">{{ packActionError() }}</p>
+            }
+        </div>
+    }
+</main>

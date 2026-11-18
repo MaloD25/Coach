@@ -16,6 +16,8 @@ import {
   clubCreationGuard
 } from './core/club/club-guards';
 
+import { ClubPacks } from './pages/club-packs/club-packs';
+
 export const routes: Routes = [
   {
     path: '',
@@ -37,6 +39,11 @@ export const routes: Routes = [
   {
     path: 'club/squad',
     component: ClubSquad,
+    canActivate: [authGuard, clubRequiredGuard],
+  },
+  {
+    path: 'club/packs',
+    component: ClubPacks,
     canActivate: [authGuard, clubRequiredGuard],
   },
   {
