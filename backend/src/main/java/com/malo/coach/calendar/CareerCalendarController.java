@@ -38,6 +38,14 @@ public class CareerCalendarController {
         return ResponseEntity.status(status).body(result);
     }
 
+    @GetMapping("/season")
+    public ResponseEntity<CareerSeasonService.SeasonOverview> getSeason(
+            Authentication authentication) {
+        return seasons.findPilotSeason(authentication.getName())
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
     @GetMapping("/next-match")
     public ResponseEntity<CareerMatch> getNextMatch(Authentication authentication) {
         return seasons.findNextMatch(authentication.getName())

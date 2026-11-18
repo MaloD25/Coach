@@ -9,6 +9,7 @@ import {
     type CareerLeagueStanding,
     type CareerMatchResult,
     type CareerNextMatch,
+    type CareerSeasonOverview,
 } from '../../core/calendar/career-calendar-api';
 import { ClubApi, type ClubResponse } from '../../core/club/club-api';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
@@ -150,19 +151,19 @@ export class ClubCalendar implements OnInit {
 
         this.state.set({ kind: 'loading' });
 
-        this.calendar.getNextMatch()
+        this.calendar.getSeasonOverview()
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
-                next: match => {
-                    if (match || this.month()) {
-                        this.showSeason(match);
+                next: season => {
+                    if (season) {
+                        this.showSeason(season);
                     } else {
                         this.state.set({ kind: 'no-season' });
                     }
                 },
                 error: () => this.state.set({
                     kind: 'error',
-                    message: 'Impossible de charger le prochain match.',
+                    message: 'Impossible de charger la saison.',
                 }),
             });
     }
@@ -179,17 +180,17 @@ export class ClubCalendar implements OnInit {
 
         this.calendar.initializeSeason()
             .pipe(
-                switchMap(() => this.calendar.getNextMatch()),
+                switchMap(() => this.calendar.getSeasonOverview()),
                 takeUntilDestroyed(this.destroyRef),
             )
             .subscribe({
-                next: match => {
-                    if (match) {
-                        this.showSeason(match);
+                next: season => {
+                    if (season) {
+                        this.showSeason(season);
                     } else {
                         this.state.set({
                             kind: 'error',
-                            message: 'Aucun match n’a été trouvé après l’initialisation.',
+                            message: 'La saison n’a pas été trouvée après son initialisation.',
                         });
                     }
                 },
@@ -244,11 +245,13 @@ export class ClubCalendar implements OnInit {
         if (month) this.openMonth(month);
     }
 
-    private showSeason(match: CareerNextMatch | null): void {
+    private showSeason(season: CareerSeasonOverview): void {
+        const match = season.nextMatch;
         this.state.set({ kind: 'ready', match });
 
-        if (match && !this.month()) {
-            this.openMonth(match.scheduledOn.slice(0, 7));
+        if (!this.month()) {
+            const referenceDate = match?.scheduledOn ?? season.startsOn;
+            this.openMonth(referenceDate.slice(0, 7));
         }
 
         this.loadStandings();

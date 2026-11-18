@@ -583,6 +583,58 @@ class CareerCalendarSchemaTest {
         assertEquals(1, updated);
     }
 
+    @Test
+    @WithMockUser(username = "season-lifecycle@test.fr")
+    void distinguishesAnUnstartedSeasonFromAFinishedSeason() throws Exception {
+        String email = "season-lifecycle@test.fr";
+        User owner = users.saveAndFlush(
+                new User("season-lifecycle", email, "hashedPassword"));
+
+        clubs.saveAndFlush(
+                new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
+
+        String endpoint = "/api/clubs/me/calendar";
+
+        mockMvc.perform(get(endpoint + "/season"))
+                .andExpect(status().isNoContent());
+
+        long seasonId = seasonService.initializePilotSeason(email).seasonId();
+
+        mockMvc.perform(get(endpoint + "/season"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startsOn").value("2026-08-15"))
+                .andExpect(jsonPath("$.nextMatch.round").value(1));
+
+        // On fixe les scores dans la base de test pour atteindre directement la fin.
+        int updated = jdbc.update("""
+                UPDATE career_fixtures
+                SET home_goals = 0, away_goals = 0
+                WHERE season_id = ?
+                """, seasonId);
+
+        assertEquals(56, updated);
+
+        mockMvc.perform(get(endpoint + "/season"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startsOn").value("2026-08-15"))
+                .andExpect(jsonPath("$.nextMatch").value(org.hamcrest.Matchers.nullValue()));
+
+        mockMvc.perform(get(endpoint + "/next-match"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get(endpoint + "/matches").param("month", "2026-08"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].homeGoals").value(0))
+                .andExpect(jsonPath("$[0].awayGoals").value(0));
+
+        mockMvc.perform(get(endpoint + "/standings"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(8))
+                .andExpect(jsonPath("$[0].played").value(14))
+                .andExpect(jsonPath("$[0].points").value(14));
+    }
+
     private long createSeason(String key) {
         User owner = users.saveAndFlush(
                 new User(key, key + "@test.fr", "hashedPassword"));

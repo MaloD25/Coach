@@ -47,11 +47,20 @@ export interface CareerLeagueStanding {
     readonly points: number;
 }
 
+export interface CareerSeasonOverview {
+    readonly startsOn: string;
+    readonly nextMatch: CareerNextMatch | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class CareerCalendarApi {
     private readonly http = inject(HttpClient);
     private readonly auth = inject(Auth);
     private readonly baseUrl = '/api/clubs/me/calendar';
+
+    getSeasonOverview() {
+        return this.http.get<CareerSeasonOverview | null>(`${this.baseUrl}/season`);
+    }
 
     getNextMatch() {
         return this.http.get<CareerNextMatch | null>(`${this.baseUrl}/next-match`);

@@ -87,6 +87,14 @@ public class CareerSeasonService {
                 .orElseGet(List::of);
     }
 
+    @Transactional(readOnly = true)
+    public Optional<SeasonOverview> findPilotSeason(String ownerEmail) {
+        return findPilotSeasonId(ownerEmail)
+                .map(seasonId -> new SeasonOverview(
+                        PILOT_START,
+                        calendar.findFirstPlayerMatch(seasonId).orElse(null)));
+    }
+
     private Optional<Long> findPilotSeasonId(String ownerEmail) {
         var club = clubs.findByOwner_Email(ownerEmail)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -96,5 +104,8 @@ public class CareerSeasonService {
     }
 
     public record InitializationResult(long seasonId, boolean created) {
+    }
+
+    public record SeasonOverview(LocalDate startsOn, CareerMatch nextMatch) {
     }
 }

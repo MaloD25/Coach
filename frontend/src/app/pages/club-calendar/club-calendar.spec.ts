@@ -5,11 +5,12 @@ import { vi } from 'vitest';
 
 import {
     CareerCalendarApi,
-    type CareerNextMatch,
-    type CareerSeasonInitialization,
-    type CareerMatchResult,
     type CareerCalendarMatch,
     type CareerLeagueStanding,
+    type CareerMatchResult,
+    type CareerNextMatch,
+    type CareerSeasonInitialization,
+    type CareerSeasonOverview,
 } from '../../core/calendar/career-calendar-api';
 import { ClubApi } from '../../core/club/club-api';
 import { ClubCalendar } from './club-calendar';
@@ -26,8 +27,15 @@ describe('ClubCalendar', () => {
         playerAtHome: true,
     };
 
+    function seasonWith(nextMatch: CareerNextMatch | null): CareerSeasonOverview {
+        return {
+            startsOn: '2026-08-15',
+            nextMatch,
+        };
+    }
+
     const api = {
-        getNextMatch: vi.fn<CareerCalendarApi['getNextMatch']>(),
+        getSeasonOverview: vi.fn<CareerCalendarApi['getSeasonOverview']>(),
         getMatches: vi.fn<CareerCalendarApi['getMatches']>(),
         initializeSeason: vi.fn<CareerCalendarApi['initializeSeason']>(),
         playMatch: vi.fn<CareerCalendarApi['playMatch']>(),
@@ -35,7 +43,7 @@ describe('ClubCalendar', () => {
     };
 
     beforeEach(async () => {
-        api.getNextMatch.mockReset();
+        api.getSeasonOverview.mockReset();
         api.getMatches.mockReset();
         api.getMatches.mockReturnValue(of([]));
         api.initializeSeason.mockReset();
@@ -56,7 +64,9 @@ describe('ClubCalendar', () => {
     it('attend le clic pour créer la saison et ignore un double clic', () => {
         const initialization = new Subject<CareerSeasonInitialization>();
 
-        api.getNextMatch.mockReturnValueOnce(of(null)).mockReturnValueOnce(of(match));
+        api.getSeasonOverview
+            .mockReturnValueOnce(of(null))
+            .mockReturnValueOnce(of(seasonWith(match)));
         api.initializeSeason.mockReturnValue(initialization);
 
         const fixture = TestBed.createComponent(ClubCalendar);
@@ -78,13 +88,13 @@ describe('ClubCalendar', () => {
         initialization.complete();
         fixture.detectChanges();
 
-        expect(api.getNextMatch).toHaveBeenCalledTimes(2);
+        expect(api.getSeasonOverview).toHaveBeenCalledTimes(2);
         expect(page.textContent).toContain('Malo FC – Union Nord');
         expect(page.textContent).toContain('15/08/2026');
     });
 
     it('affiche une saison existante sans en recréer une', () => {
-        api.getNextMatch.mockReturnValue(of(match));
+        api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
 
         const fixture = TestBed.createComponent(ClubCalendar);
         fixture.detectChanges();
@@ -97,7 +107,8 @@ describe('ClubCalendar', () => {
     });
 
     it('charge les matchs du mois choisi sans changer le prochain match', () => {
-        api.getNextMatch.mockReturnValue(of(match));
+        api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
+
         const scheduledMatch: CareerCalendarMatch = {
             ...match,
             homeGoals: null,
@@ -133,13 +144,14 @@ describe('ClubCalendar', () => {
         expect(page.querySelector('#selected-match-title')).toBeNull();
         expect(page.querySelector('#next-match-title')?.parentElement?.textContent)
             .toContain('Malo FC – Union Nord');
-        expect(api.getNextMatch).toHaveBeenCalledTimes(1);
+        expect(api.getSeasonOverview).toHaveBeenCalledTimes(1);
         expect(api.initializeSeason).not.toHaveBeenCalled();
         expect(api.getStandings).toHaveBeenCalledTimes(1);
     });
 
     it('joue le prochain match une seule fois et conserve le mois consulté', () => {
         const simulation = new Subject<CareerMatchResult>();
+
         const roundTwo: CareerNextMatch = {
             ...match,
             matchId: 2,
@@ -150,15 +162,16 @@ describe('ClubCalendar', () => {
             playerAtHome: false,
         };
 
-        api.getNextMatch
-            .mockReturnValueOnce(of(match))
-            .mockReturnValueOnce(of(roundTwo));
+        api.getSeasonOverview
+            .mockReturnValueOnce(of(seasonWith(match)))
+            .mockReturnValueOnce(of(seasonWith(roundTwo)));
         api.playMatch.mockReturnValue(simulation);
 
         const fixture = TestBed.createComponent(ClubCalendar);
         fixture.detectChanges();
 
         const page = fixture.nativeElement as HTMLElement;
+
         page.querySelector<HTMLButtonElement>('.month-next')!.click();
         fixture.detectChanges();
 
@@ -170,7 +183,7 @@ describe('ClubCalendar', () => {
         expect(api.playMatch).toHaveBeenCalledTimes(1);
         expect(api.playMatch).toHaveBeenCalledWith(match.matchId);
         expect(playButton.disabled).toBe(true);
-        expect(api.getNextMatch).toHaveBeenCalledTimes(1);
+        expect(api.getSeasonOverview).toHaveBeenCalledTimes(1);
 
         simulation.next({ matchId: match.matchId, round: 1, homeGoals: 2, awayGoals: 1 });
         simulation.complete();
@@ -181,12 +194,13 @@ describe('ClubCalendar', () => {
         expect(page.querySelector('#next-match-title')?.parentElement?.textContent)
             .toContain('Ligue pilote · Journée 2');
         expect(page.querySelector('#month-title')?.textContent).toContain('septembre 2026');
-        expect(api.getNextMatch).toHaveBeenCalledTimes(2);
+        expect(api.getSeasonOverview).toHaveBeenCalledTimes(2);
     });
 
     it('permet de réessayer si la simulation échoue', () => {
         const simulation = new Subject<CareerMatchResult>();
-        api.getNextMatch.mockReturnValue(of(match));
+
+        api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
         api.playMatch.mockReturnValue(simulation);
 
         const fixture = TestBed.createComponent(ClubCalendar);
@@ -203,13 +217,14 @@ describe('ClubCalendar', () => {
         expect(page.querySelector('[role="alert"]')?.textContent)
             .toContain('Impossible de jouer le match');
         expect(playButton.disabled).toBe(false);
-        expect(api.getNextMatch).toHaveBeenCalledTimes(1);
+        expect(api.getSeasonOverview).toHaveBeenCalledTimes(1);
     });
 
     it('garde le calendrier ouvert après le dernier match de la saison', () => {
-        api.getNextMatch
-            .mockReturnValueOnce(of(match))
-            .mockReturnValueOnce(of(null));
+        api.getSeasonOverview
+            .mockReturnValueOnce(of(seasonWith(match)))
+            .mockReturnValueOnce(of(seasonWith(null)));
+
         api.playMatch.mockReturnValue(
             of({ matchId: match.matchId, round: 1, homeGoals: 0, awayGoals: 0 }),
         );
@@ -248,15 +263,19 @@ describe('ClubCalendar', () => {
             awayGoals: null,
         };
 
-        api.getNextMatch.mockReturnValue(of(upcomingMatch));
+        api.getSeasonOverview.mockReturnValue(of(seasonWith(upcomingMatch)));
         api.getMatches.mockReturnValue(of([playedMatch, upcomingMatch]));
 
         const fixture = TestBed.createComponent(ClubCalendar);
         fixture.detectChanges();
 
         const page = fixture.nativeElement as HTMLElement;
-        const [playedButton, upcomingButton] =
-            Array.from(page.querySelectorAll<HTMLButtonElement>('.calendar-match'));
+        const matchButtons = page.querySelectorAll<HTMLButtonElement>('.calendar-match');
+
+        expect(matchButtons.length).toBe(2);
+
+        const playedButton = matchButtons[0]!;
+        const upcomingButton = matchButtons[1]!;
 
         expect(playedButton.querySelector('.calendar-match-score')?.textContent)
             .toContain('0 – 0');
@@ -269,6 +288,7 @@ describe('ClubCalendar', () => {
             .toContain('0 – 0');
         expect(api.playMatch).not.toHaveBeenCalled();
     });
+
     it('met le club du joueur en évidence et actualise ses points après un match', () => {
         const initialStanding: CareerLeagueStanding = {
             position: 2,
@@ -292,9 +312,9 @@ describe('ClubCalendar', () => {
             scheduledOn: '2026-08-22',
         };
 
-        api.getNextMatch
-            .mockReturnValueOnce(of(match))
-            .mockReturnValueOnce(of(nextMatch));
+        api.getSeasonOverview
+            .mockReturnValueOnce(of(seasonWith(match)))
+            .mockReturnValueOnce(of(seasonWith(nextMatch)));
 
         api.getStandings
             .mockReturnValueOnce(of([initialStanding]))
@@ -329,5 +349,47 @@ describe('ClubCalendar', () => {
         expect(api.getStandings).toHaveBeenCalledTimes(2);
         expect(page.querySelector('.standings-player .standing-points')?.textContent?.trim())
             .toBe('3');
+    });
+
+    it('affiche l’historique et le classement à l’ouverture d’une saison terminée', () => {
+        const playedMatch: CareerCalendarMatch = {
+            ...match,
+            homeGoals: 0,
+            awayGoals: 0,
+        };
+
+        api.getSeasonOverview.mockReturnValue(of(seasonWith(null)));
+        api.getMatches.mockReturnValue(of([playedMatch]));
+        api.getStandings.mockReturnValue(of([{
+            position: 1,
+            teamId: 10,
+            teamName: 'Malo FC',
+            playerControlled: true,
+            played: 14,
+            wins: 10,
+            draws: 2,
+            losses: 2,
+            goalsFor: 24,
+            goalsAgainst: 9,
+            goalDifference: 15,
+            points: 32,
+        }]));
+
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+
+        expect(page.querySelector('#month-title')?.textContent).toContain('août 2026');
+        expect(page.textContent).toContain('Tous les matchs de la saison ont été joués.');
+        expect(page.querySelector('.calendar-match-score')?.textContent)
+            .toContain('0 – 0');
+        expect(page.querySelector('.standings-player .standing-points')?.textContent?.trim())
+            .toBe('32');
+        expect(page.querySelector('.start-season-button')).toBeNull();
+        expect(page.querySelector('.play-match-button')).toBeNull();
+        expect(api.initializeSeason).not.toHaveBeenCalled();
+        expect(api.getMatches).toHaveBeenCalledWith('2026-08');
+        expect(api.getStandings).toHaveBeenCalledTimes(1);
     });
 });
