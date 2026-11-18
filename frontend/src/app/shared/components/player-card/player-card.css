@@ -197,3 +197,22 @@
 .card-name {
   letter-spacing: 0.02em;
 }
+
+:host(.player-card-pack-mini) .card {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 3cqi;
+  padding: 6cqi;
+}
+
+:host(.player-card-pack-mini) .card-header {
+  font-size: clamp(9px, 9cqi, 13px);
+}
+
+:host(.player-card-pack-mini) .card-position {
+  font-size: clamp(8px, 8cqi, 11px);
+}
+
+:host(.player-card-pack-mini) .card-name {
+  padding-top: 3cqi;
+  font-size: clamp(9px, 10cqi, 14px);
+}
