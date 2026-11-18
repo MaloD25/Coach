@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { switchMap } from 'rxjs';
+import { catchError, map, of, Subject, switchMap } from 'rxjs';
 
 import { CareerCalendarApi, type CareerNextMatch } from '../../core/calendar/career-calendar-api';
 import { ClubApi, type ClubResponse } from '../../core/club/club-api';
@@ -14,6 +14,11 @@ type CalendarState =
     | { kind: 'ready'; match: CareerNextMatch }
     | { kind: 'error'; message: string };
 
+type MonthState =
+    | { kind: 'loading' }
+    | { kind: 'ready'; matches: CareerNextMatch[] }
+    | { kind: 'error' };
+
 @Component({
     selector: 'app-club-calendar',
     imports: [DatePipe, PrivateNavbar],
@@ -25,6 +30,7 @@ export class ClubCalendar implements OnInit {
     private readonly clubs = inject(ClubApi);
     private readonly destroyRef = inject(DestroyRef);
     private readonly club = signal<ClubResponse | null>(null);
+    private readonly monthRequests = new Subject<string>();
 
     private readonly clubLogos: Readonly<Record<string, string>> = {
         lion: '/images/club-creation/logos/logo-01-lion.png',
@@ -32,12 +38,65 @@ export class ClubCalendar implements OnInit {
         tour: '/images/club-creation/logos/logo-03-tour.png',
     };
 
+    private readonly monthFormatter = new Intl.DateTimeFormat('fr-FR', {
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+    });
+
     readonly state = signal<CalendarState>({ kind: 'loading' });
+    readonly monthState = signal<MonthState>({ kind: 'loading' });
+    readonly month = signal('');
+    readonly selectedMatch = signal<CareerNextMatch | null>(null);
+    readonly weekdays = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+
     readonly clubName = computed(() => this.club()?.name ?? 'Mon club');
 
     readonly clubLogoUrl = computed(() => {
         const logoId = this.club()?.logoId;
         return logoId ? this.clubLogos[logoId] ?? null : null;
+    });
+
+    readonly monthLabel = computed(() => {
+        const month = this.month();
+        return month ? this.monthFormatter.format(new Date(`${month}-01T00:00:00Z`)) : '';
+    });
+
+    readonly days = computed(() => {
+        const month = this.month();
+        if (!month) return [];
+
+        const first = new Date(`${month}-01T00:00:00Z`);
+        const startOffset = (first.getUTCDay() + 6) % 7;
+        const last = new Date(first);
+        last.setUTCMonth(last.getUTCMonth() + 1, 0);
+
+        const view = this.monthState();
+        const matchesByDate = new Map<string, CareerNextMatch[]>();
+
+        if (view.kind === 'ready') {
+            for (const match of view.matches) {
+                const matches = matchesByDate.get(match.scheduledOn) ?? [];
+                matches.push(match);
+                matchesByDate.set(match.scheduledOn, matches);
+            }
+        }
+
+        const cellCount = Math.ceil((startOffset + last.getUTCDate()) / 7) * 7;
+
+        return Array.from({ length: cellCount }, (_, index) => {
+            const date = new Date(first);
+            date.setUTCDate(1 - startOffset + index);
+
+            const iso = date.toISOString().slice(0, 10);
+
+            return {
+                iso,
+                number: date.getUTCDate(),
+                inMonth: date.getUTCMonth() === first.getUTCMonth(),
+                matches: matchesByDate.get(iso) ?? [],
+            };
+        });
     });
 
     ngOnInit(): void {
@@ -47,6 +106,14 @@ export class ClubCalendar implements OnInit {
                 next: club => this.club.set(club),
                 error: () => this.club.set(null),
             });
+
+        this.monthRequests.pipe(
+            switchMap(month => this.calendar.getMatches(month).pipe(
+                map((matches): MonthState => ({ kind: 'ready', matches })),
+                catchError(() => of<MonthState>({ kind: 'error' })),
+            )),
+            takeUntilDestroyed(this.destroyRef),
+        ).subscribe(view => this.monthState.set(view));
 
         this.loadNextMatch();
     }
@@ -59,9 +126,13 @@ export class ClubCalendar implements OnInit {
         this.calendar.getNextMatch()
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
-                next: match => this.state.set(
-                    match ? { kind: 'ready', match } : { kind: 'no-season' },
-                ),
+                next: match => {
+                    if (match) {
+                        this.showSeason(match);
+                    } else {
+                        this.state.set({ kind: 'no-season' });
+                    }
+                },
                 error: () => this.state.set({
                     kind: 'error',
                     message: 'Impossible de charger le prochain match.',
@@ -80,15 +151,47 @@ export class ClubCalendar implements OnInit {
                 takeUntilDestroyed(this.destroyRef),
             )
             .subscribe({
-                next: match => this.state.set(
-                    match
-                        ? { kind: 'ready', match }
-                        : { kind: 'error', message: 'Aucun match n’a été trouvé après l’initialisation.' },
-                ),
+                next: match => {
+                    if (match) {
+                        this.showSeason(match);
+                    } else {
+                        this.state.set({
+                            kind: 'error',
+                            message: 'Aucun match n’a été trouvé après l’initialisation.',
+                        });
+                    }
+                },
                 error: () => this.state.set({
                     kind: 'error',
                     message: 'Impossible de terminer le démarrage de la saison.',
                 }),
             });
+    }
+
+    changeMonth(offset: number): void {
+        const month = this.month();
+        if (!month) return;
+
+        const date = new Date(`${month}-01T00:00:00Z`);
+        date.setUTCMonth(date.getUTCMonth() + offset);
+
+        this.openMonth(date.toISOString().slice(0, 7));
+    }
+
+    reloadMonth(): void {
+        const month = this.month();
+        if (month) this.openMonth(month);
+    }
+
+    private showSeason(match: CareerNextMatch): void {
+        this.state.set({ kind: 'ready', match });
+        this.openMonth(match.scheduledOn.slice(0, 7));
+    }
+
+    private openMonth(month: string): void {
+        this.month.set(month);
+        this.selectedMatch.set(null);
+        this.monthState.set({ kind: 'loading' });
+        this.monthRequests.next(month);
     }
 }

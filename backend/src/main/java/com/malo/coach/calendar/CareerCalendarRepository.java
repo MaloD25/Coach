@@ -1,14 +1,47 @@
 package com.malo.coach.calendar;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class CareerCalendarRepository {
+
+    private static final String PLAYER_MATCHES_SQL = """
+            SELECT f.id AS match_id,
+                   c.code AS competition_code,
+                   c.name AS competition_name,
+                   f.round_no,
+                   f.scheduled_on,
+                   home.name AS home_team,
+                   away.name AS away_team,
+                   home.player_controlled AS player_at_home
+            FROM career_fixtures f
+            JOIN career_competitions c
+              ON c.season_id = f.season_id AND c.id = f.competition_id
+            JOIN career_teams home
+              ON home.season_id = f.season_id AND home.id = f.home_team_id
+            JOIN career_teams away
+              ON away.season_id = f.season_id AND away.id = f.away_team_id
+            WHERE f.season_id = ?
+              AND (home.player_controlled OR away.player_controlled)
+            """;
+
+    private static final RowMapper<CareerMatch> MATCH_MAPPER = (row, index) ->
+            new CareerMatch(
+                    row.getLong("match_id"),
+                    row.getString("competition_code"),
+                    row.getString("competition_name"),
+                    row.getInt("round_no"),
+                    row.getObject("scheduled_on", LocalDate.class),
+                    row.getString("home_team"),
+                    row.getString("away_team"),
+                    row.getBoolean("player_at_home"));
 
     private final JdbcTemplate jdbc;
 
@@ -26,39 +59,24 @@ public class CareerCalendarRepository {
                 .findFirst();
     }
 
-    Optional<CareerNextMatch> findFirstPlayerMatch(long seasonId) {
-        return jdbc.query("""
-                SELECT f.id AS match_id,
-                       c.code AS competition_code,
-                       c.name AS competition_name,
-                       f.round_no,
-                       f.scheduled_on,
-                       home.name AS home_team,
-                       away.name AS away_team,
-                       home.player_controlled AS player_at_home
-                FROM career_fixtures f
-                JOIN career_competitions c
-                  ON c.season_id = f.season_id AND c.id = f.competition_id
-                JOIN career_teams home
-                  ON home.season_id = f.season_id AND home.id = f.home_team_id
-                JOIN career_teams away
-                  ON away.season_id = f.season_id AND away.id = f.away_team_id
-                WHERE f.season_id = ?
-                  AND (home.player_controlled OR away.player_controlled)
+    Optional<CareerMatch> findFirstPlayerMatch(long seasonId) {
+        return jdbc.query(PLAYER_MATCHES_SQL + """
                 ORDER BY f.scheduled_on, f.id
                 LIMIT 1
-                """, (row, index) -> new CareerNextMatch(
-                row.getLong("match_id"),
-                row.getString("competition_code"),
-                row.getString("competition_name"),
-                row.getInt("round_no"),
-                row.getObject("scheduled_on", LocalDate.class),
-                row.getString("home_team"),
-                row.getString("away_team"),
-                row.getBoolean("player_at_home")),
-                seasonId)
+                """, MATCH_MAPPER, seasonId)
                 .stream()
                 .findFirst();
+    }
+
+    List<CareerMatch> findPlayerMatchesInMonth(long seasonId, YearMonth month) {
+        return jdbc.query(PLAYER_MATCHES_SQL + """
+                  AND f.scheduled_on >= ?
+                  AND f.scheduled_on < ?
+                ORDER BY f.scheduled_on, f.id
+                """, MATCH_MAPPER,
+                seasonId,
+                month.atDay(1),
+                month.plusMonths(1).atDay(1));
     }
 
     long insertSeason(long clubId, LocalDate startsOn) {

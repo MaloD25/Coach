@@ -2,7 +2,7 @@ package com.malo.coach.calendar;
 
 import java.time.LocalDate;
 
-public record CareerNextMatch(
+public record CareerMatch(
         long matchId,
         String competitionCode,
         String competitionName,

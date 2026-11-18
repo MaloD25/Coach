@@ -25,11 +25,14 @@ describe('ClubCalendar', () => {
 
     const api = {
         getNextMatch: vi.fn<CareerCalendarApi['getNextMatch']>(),
+        getMatches: vi.fn<CareerCalendarApi['getMatches']>(),
         initializeSeason: vi.fn<CareerCalendarApi['initializeSeason']>(),
     };
 
     beforeEach(async () => {
         api.getNextMatch.mockReset();
+        api.getMatches.mockReset();
+        api.getMatches.mockReturnValue(of([]));
         api.initializeSeason.mockReset();
 
         await TestBed.configureTestingModule({
@@ -82,6 +85,39 @@ describe('ClubCalendar', () => {
 
         expect(page.textContent).toContain('Ligue pilote · Journée 1');
         expect(page.querySelector('.start-season-button')).toBeNull();
+        expect(api.initializeSeason).not.toHaveBeenCalled();
+    });
+
+    it('charge les matchs du mois choisi sans changer le prochain match', () => {
+        api.getNextMatch.mockReturnValue(of(match));
+        api.getMatches.mockImplementation(month => of(month === '2026-08' ? [match] : []));
+
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+        const matchButton = page.querySelector<HTMLButtonElement>('.calendar-match')!;
+
+        expect(api.getMatches).toHaveBeenCalledWith('2026-08');
+        expect(page.querySelector('#month-title')?.textContent).toContain('août 2026');
+        expect(matchButton.closest('.calendar-day')?.querySelector('time')?.dateTime)
+            .toBe('2026-08-15');
+
+        matchButton.click();
+        fixture.detectChanges();
+
+        expect(page.querySelector('#selected-match-title')).not.toBeNull();
+
+        page.querySelector<HTMLButtonElement>('.month-next')!.click();
+        fixture.detectChanges();
+
+        expect(api.getMatches).toHaveBeenLastCalledWith('2026-09');
+        expect(page.querySelector('#month-title')?.textContent).toContain('septembre 2026');
+        expect(page.querySelector('.calendar-match')).toBeNull();
+        expect(page.querySelector('#selected-match-title')).toBeNull();
+        expect(page.querySelector('#next-match-title')?.parentElement?.textContent)
+            .toContain('Malo FC – Union Nord');
+        expect(api.getNextMatch).toHaveBeenCalledTimes(1);
         expect(api.initializeSeason).not.toHaveBeenCalled();
     });
 });

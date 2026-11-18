@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import java.time.YearMonth;
 
 @Service
 public class CareerSeasonService {
@@ -67,13 +68,24 @@ public class CareerSeasonService {
     }
 
     @Transactional(readOnly = true)
-    public Optional<CareerNextMatch> findNextMatch(String ownerEmail) {
+    public Optional<CareerMatch> findNextMatch(String ownerEmail) {
+        return findPilotSeasonId(ownerEmail)
+                .flatMap(calendar::findFirstPlayerMatch);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CareerMatch> findMatchesInMonth(String ownerEmail, YearMonth month) {
+        return findPilotSeasonId(ownerEmail)
+                .map(seasonId -> calendar.findPlayerMatchesInMonth(seasonId, month))
+                .orElseGet(List::of);
+    }
+
+    private Optional<Long> findPilotSeasonId(String ownerEmail) {
         var club = clubs.findByOwner_Email(ownerEmail)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Club introuvable."));
 
-        return calendar.findSeasonId(club.getId(), PILOT_START)
-                .flatMap(calendar::findFirstPlayerMatch);
+        return calendar.findSeasonId(club.getId(), PILOT_START);
     }
 
     public record InitializationResult(long seasonId, boolean created) {

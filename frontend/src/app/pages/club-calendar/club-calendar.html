@@ -23,18 +23,97 @@
             </button>
         </section>
     } @else if (view.kind === 'ready') {
-        <section class="calendar-panel" aria-labelledby="next-match-title">
-            <h2 id="next-match-title">Prochain match</h2>
-            <p>{{ view.match.competitionName }} · Journée {{ view.match.round }}</p>
-            <p class="match-teams">{{ view.match.homeTeam }} – {{ view.match.awayTeam }}</p>
+        <div class="calendar-layout">
+            <section class="calendar-panel month-panel" aria-labelledby="month-title">
+                <header class="month-navigation">
+                    <button
+                        type="button"
+                        class="calendar-button month-prev"
+                        aria-label="Mois précédent"
+                        (click)="changeMonth(-1)"
+                    >
+                        ‹
+                    </button>
 
-            <p>
-                <time [attr.datetime]="view.match.scheduledOn">
-                    {{ view.match.scheduledOn | date:'dd/MM/yyyy' }}
-                </time>
-                · {{ view.match.playerAtHome ? 'À domicile' : 'À l’extérieur' }}
-            </p>
-        </section>
+                    <h2 id="month-title" aria-live="polite">{{ monthLabel() }}</h2>
+
+                    <button
+                        type="button"
+                        class="calendar-button month-next"
+                        aria-label="Mois suivant"
+                        (click)="changeMonth(1)"
+                    >
+                        ›
+                    </button>
+                </header>
+
+                <div class="month-grid">
+                    @for (weekday of weekdays; track weekday) {
+                        <span class="weekday">{{ weekday }}</span>
+                    }
+
+                    @for (day of days(); track day.iso) {
+                        <div class="calendar-day" [class.outside-month]="!day.inMonth">
+                            <time [attr.datetime]="day.iso">{{ day.number }}</time>
+
+                            @for (match of day.matches; track match.matchId) {
+                                <button
+                                    type="button"
+                                    class="calendar-match"
+                                    [attr.aria-pressed]="selectedMatch()?.matchId === match.matchId"
+                                    [class.is-next]="view.match.matchId === match.matchId"
+                                    (click)="selectedMatch.set(match)"
+                                >
+                                    <small>J{{ match.round }} · {{ match.playerAtHome ? 'Dom.' : 'Ext.' }}</small>
+                                    <strong>{{ match.playerAtHome ? match.awayTeam : match.homeTeam }}</strong>
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+
+                @let monthView = monthState();
+
+                @if (monthView.kind === 'loading') {
+                    <p role="status">Chargement des matchs du mois…</p>
+                } @else if (monthView.kind === 'error') {
+                    <p role="alert">Impossible de charger les matchs de ce mois.</p>
+                    <button type="button" class="calendar-button" (click)="reloadMonth()">
+                        Réessayer
+                    </button>
+                } @else if (monthView.matches.length === 0) {
+                    <p>Aucun match ce mois-ci.</p>
+                }
+            </section>
+
+            <aside class="calendar-sidebar" aria-label="Informations sur les rencontres">
+                <section class="calendar-panel" aria-labelledby="next-match-title">
+                    <h2 id="next-match-title">Prochain match</h2>
+                    <p>{{ view.match.competitionName }} · Journée {{ view.match.round }}</p>
+                    <p class="match-teams">{{ view.match.homeTeam }} – {{ view.match.awayTeam }}</p>
+                    <p>
+                        <time [attr.datetime]="view.match.scheduledOn">
+                            {{ view.match.scheduledOn | date:'dd/MM/yyyy' }}
+                        </time>
+                        · {{ view.match.playerAtHome ? 'À domicile' : 'À l’extérieur' }}
+                    </p>
+                </section>
+
+                @if (selectedMatch(); as match) {
+                    <section class="calendar-panel" aria-labelledby="selected-match-title">
+                        <h2 id="selected-match-title">Match sélectionné</h2>
+                        <p>{{ match.competitionName }} · Journée {{ match.round }}</p>
+                        <p class="match-teams">{{ match.homeTeam }} – {{ match.awayTeam }}</p>
+                        <p>
+                            <time [attr.datetime]="match.scheduledOn">
+                                {{ match.scheduledOn | date:'dd/MM/yyyy' }}
+                            </time>
+                            · {{ match.playerAtHome ? 'À domicile' : 'À l’extérieur' }}
+                        </p>
+                    </section>
+                }
+            </aside>
+        </div>
     } @else if (view.kind === 'error') {
         <section class="calendar-panel" aria-label="Erreur de chargement">
             <p role="alert">{{ view.message }}</p>

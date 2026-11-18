@@ -30,6 +30,12 @@ export class CareerCalendarApi {
         return this.http.get<CareerNextMatch | null>(`${this.baseUrl}/next-match`);
     }
 
+    getMatches(month: string) {
+        return this.http.get<CareerNextMatch[]>(`${this.baseUrl}/matches`, {
+            params: { month },
+        });
+    }
+
     initializeSeason() {
         return this.auth.initializeCsrf().pipe(
             switchMap(() =>

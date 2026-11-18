@@ -224,6 +224,42 @@ class CareerCalendarSchemaTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    @WithMockUser(username = "calendar-month@test.fr")
+    void returnsOnlyThePlayersMatchesForTheRequestedMonth() throws Exception {
+        User owner = users.saveAndFlush(
+                new User("calendar-month", "calendar-month@test.fr", "hashedPassword"));
+
+        clubs.saveAndFlush(
+                new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
+
+        String endpoint = "/api/clubs/me/calendar";
+
+        mockMvc.perform(get(endpoint + "/matches").param("month", "2026-08"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(post(endpoint + "/season").with(csrf()))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get(endpoint + "/matches").param("month", "2026-08"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].scheduledOn").value("2026-08-15"))
+                .andExpect(jsonPath("$[0].homeTeam").value("Malo FC"))
+                .andExpect(jsonPath("$[0].awayTeam").value("Union Nord"))
+                .andExpect(jsonPath("$[1].scheduledOn").value("2026-08-22"))
+                .andExpect(jsonPath("$[2].scheduledOn").value("2026-08-29"));
+
+        mockMvc.perform(get(endpoint + "/matches").param("month", "2026-09"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$[0].scheduledOn").value("2026-09-05"));
+
+        mockMvc.perform(get(endpoint + "/matches").param("month", "2026-13"))
+                .andExpect(status().isBadRequest());
+    }
+
     private long createSeason(String key) {
         User owner = users.saveAndFlush(
                 new User(key, key + "@test.fr", "hashedPassword"));
