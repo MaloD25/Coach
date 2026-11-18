@@ -1,0 +1,46 @@
+<app-private-navbar
+    class="locker-navbar"
+    [clubLogoUrl]="clubLogoUrl()"
+    [clubName]="clubName()"
+/>
+
+<main class="calendar-page">
+    <h1>Calendrier</h1>
+
+    @let view = state();
+
+    @if (view.kind === 'loading') {
+        <p role="status">Chargement du calendrier…</p>
+    } @else if (view.kind === 'starting') {
+        <p role="status">Création de ta saison…</p>
+    } @else if (view.kind === 'no-season') {
+        <section class="calendar-panel" aria-labelledby="season-title">
+            <h2 id="season-title">Ta première saison</h2>
+            <p>Démarre la Ligue pilote pour découvrir tes adversaires et ton premier match.</p>
+
+            <button type="button" class="calendar-button start-season-button" (click)="startSeason()">
+                Démarrer la saison
+            </button>
+        </section>
+    } @else if (view.kind === 'ready') {
+        <section class="calendar-panel" aria-labelledby="next-match-title">
+            <h2 id="next-match-title">Prochain match</h2>
+            <p>{{ view.match.competitionName }} · Journée {{ view.match.round }}</p>
+            <p class="match-teams">{{ view.match.homeTeam }} – {{ view.match.awayTeam }}</p>
+
+            <p>
+                <time [attr.datetime]="view.match.scheduledOn">
+                    {{ view.match.scheduledOn | date:'dd/MM/yyyy' }}
+                </time>
+                · {{ view.match.playerAtHome ? 'À domicile' : 'À l’extérieur' }}
+            </p>
+        </section>
+    } @else if (view.kind === 'error') {
+        <section class="calendar-panel" aria-label="Erreur de chargement">
+            <p role="alert">{{ view.message }}</p>
+            <button type="button" class="calendar-button" (click)="loadNextMatch()">
+                Réessayer
+            </button>
+        </section>
+    }
+</main>
