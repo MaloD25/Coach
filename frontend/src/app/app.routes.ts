@@ -17,6 +17,7 @@ import {
 } from './core/club/club-guards';
 
 import { ClubPacks } from './pages/club-packs/club-packs';
+import { ClubCalendar } from './pages/club-calendar/club-calendar';
 
 export const routes: Routes = [
   {
@@ -44,6 +45,11 @@ export const routes: Routes = [
   {
     path: 'club/packs',
     component: ClubPacks,
+    canActivate: [authGuard, clubRequiredGuard],
+  },
+  {
+    path: 'club/calendar',
+    component: ClubCalendar,
     canActivate: [authGuard, clubRequiredGuard],
   },
   {

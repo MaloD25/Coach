@@ -1,0 +1,209 @@
+<app-private-navbar
+    class="locker-navbar"
+    [clubLogoUrl]="clubLogoUrl()"
+    [clubName]="clubName()"
+/>
+
+<main class="calendar-page">
+    <h1>Calendrier</h1>
+
+    @if (lastPlayed(); as played) {
+        <p class="calendar-panel last-match-result" role="status">
+            <strong>Dernier résultat · J{{ played.result.round }}</strong>
+            · {{ played.match.homeTeam }}
+            {{ played.result.homeGoals }} – {{ played.result.awayGoals }}
+            {{ played.match.awayTeam }}
+        </p>
+    }
+
+    @let view = state();
+
+    @if (view.kind === 'loading') {
+        <p role="status">Chargement du calendrier…</p>
+    } @else if (view.kind === 'starting') {
+        <p role="status">Création de ta saison…</p>
+    } @else if (view.kind === 'no-season') {
+        <section class="calendar-panel" aria-labelledby="season-title">
+            <h2 id="season-title">Ta première saison</h2>
+            <p>Démarre la Ligue pilote pour découvrir tes adversaires et ton premier match.</p>
+
+            <button type="button" class="calendar-button start-season-button" (click)="startSeason()">
+                Démarrer la saison
+            </button>
+        </section>
+    } @else if (view.kind === 'ready') {
+        <div class="calendar-layout">
+            <section class="calendar-panel month-panel" aria-labelledby="month-title">
+                <header class="month-navigation">
+                    <button
+                        type="button"
+                        class="calendar-button month-prev"
+                        aria-label="Mois précédent"
+                        (click)="changeMonth(-1)"
+                    >
+                        ‹
+                    </button>
+
+                    <h2 id="month-title" aria-live="polite">{{ monthLabel() }}</h2>
+
+                    <button
+                        type="button"
+                        class="calendar-button month-next"
+                        aria-label="Mois suivant"
+                        (click)="changeMonth(1)"
+                    >
+                        ›
+                    </button>
+                </header>
+
+                <div class="month-grid">
+                    @for (weekday of weekdays; track weekday) {
+                        <span class="weekday">{{ weekday }}</span>
+                    }
+
+                    @for (day of days(); track day.iso) {
+                        <div class="calendar-day" [class.outside-month]="!day.inMonth">
+                            <time [attr.datetime]="day.iso">{{ day.number }}</time>
+
+                            @for (match of day.matches; track match.matchId) {
+                                <button
+                                    type="button"
+                                    class="calendar-match"
+                                    [attr.aria-pressed]="selectedMatch()?.matchId === match.matchId"
+                                    [class.is-next]="view.match?.matchId === match.matchId"
+                                    (click)="selectedMatch.set(match)"
+                                >
+                                    <small>J{{ match.round }} · {{ match.playerAtHome ? 'Dom.' : 'Ext.' }}</small>
+                                    <strong>{{ match.playerAtHome ? match.awayTeam : match.homeTeam }}</strong>
+
+                                    @if (match.homeGoals !== null && match.awayGoals !== null) {
+                                        <small class="calendar-match-score">
+                                            Score {{ match.homeGoals }} – {{ match.awayGoals }}
+                                        </small>
+                                    }
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+
+                @let monthView = monthState();
+
+                @if (monthView.kind === 'loading') {
+                    <p role="status">Chargement des matchs du mois…</p>
+                } @else if (monthView.kind === 'error') {
+                    <p role="alert">Impossible de charger les matchs de ce mois.</p>
+                    <button type="button" class="calendar-button" (click)="reloadMonth()">
+                        Réessayer
+                    </button>
+                } @else if (monthView.matches.length === 0) {
+                    <p>Aucun match ce mois-ci.</p>
+                }
+            </section>
+
+            <aside
+                class="calendar-sidebar"
+                [class.has-selected-match]="selectedMatch() !== null"
+                aria-label="Classement et informations sur les rencontres"
+            >
+                <section class="calendar-panel standings-panel" aria-labelledby="standings-title">
+                    <h2 id="standings-title">Classement · Ligue pilote</h2>
+
+                    @let standings = standingsState();
+
+                    @if (standings.kind === 'loading') {
+                        <p role="status">Chargement du classement…</p>
+                    } @else if (standings.kind === 'error') {
+                        <p role="alert">Impossible de charger le classement.</p>
+                        <button type="button" class="calendar-button standings-retry" (click)="loadStandings()">
+                            Réessayer
+                        </button>
+                    } @else if (standings.rows.length === 0) {
+                        <p>Aucune équipe classée.</p>
+                    } @else {
+                        <table class="standings-table" aria-labelledby="standings-title">
+                            <thead>
+                                <tr>
+                                    <th scope="col" aria-label="Position">#</th>
+                                    <th scope="col">Club</th>
+                                    <th scope="col" aria-label="Matchs joués">J</th>
+                                    <th scope="col" aria-label="Différence de buts">Diff.</th>
+                                    <th scope="col" aria-label="Points">Pts</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (row of standings.rows; track row.teamId) {
+                                    <tr [class.standings-player]="row.playerControlled">
+                                        <td>{{ row.position }}</td>
+                                        <th scope="row">{{ row.teamName }}</th>
+                                        <td>{{ row.played }}</td>
+                                        <td>{{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}</td>
+                                        <td class="standing-points">{{ row.points }}</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </section>
+
+                <section class="calendar-panel" aria-labelledby="next-match-title">
+                    <h2 id="next-match-title">Prochain match</h2>
+
+                    @if (view.match; as nextMatch) {
+                        <p>{{ nextMatch.competitionName }} · Journée {{ nextMatch.round }}</p>
+                        <p class="match-teams">{{ nextMatch.homeTeam }} – {{ nextMatch.awayTeam }}</p>
+                        <p>
+                            <time [attr.datetime]="nextMatch.scheduledOn">
+                                {{ nextMatch.scheduledOn | date:'dd/MM/yyyy' }}
+                            </time>
+                            · {{ nextMatch.playerAtHome ? 'À domicile' : 'À l’extérieur' }}
+                        </p>
+
+                        <button
+                            type="button"
+                            class="calendar-button play-match-button"
+                            [disabled]="playingMatch()"
+                            (click)="playNextMatch()"
+                        >
+                            {{ playingMatch() ? 'Simulation en cours…' : 'Jouer le match' }}
+                        </button>
+
+                        @if (playError()) {
+                            <p role="alert">{{ playError() }}</p>
+                        }
+                    } @else {
+                        <p>Tous les matchs de la saison ont été joués.</p>
+                    }
+                </section>
+
+                @if (selectedMatch(); as match) {
+                    <section class="calendar-panel" aria-labelledby="selected-match-title">
+                        <h2 id="selected-match-title">Match sélectionné</h2>
+                        <p>{{ match.competitionName }} · Journée {{ match.round }}</p>
+                        <p class="match-teams">{{ match.homeTeam }} – {{ match.awayTeam }}</p>
+
+                        @if (match.homeGoals !== null && match.awayGoals !== null) {
+                            <p class="selected-match-score">
+                                <strong>Score final</strong> · {{ match.homeGoals }} – {{ match.awayGoals }}
+                            </p>
+                        }
+
+                        <p>
+                            <time [attr.datetime]="match.scheduledOn">
+                                {{ match.scheduledOn | date:'dd/MM/yyyy' }}
+                            </time>
+                            · {{ match.playerAtHome ? 'À domicile' : 'À l’extérieur' }}
+                        </p>
+                    </section>
+                }
+            </aside>
+        </div>
+    } @else if (view.kind === 'error') {
+        <section class="calendar-panel" aria-label="Erreur de chargement">
+            <p role="alert">{{ view.message }}</p>
+            <button type="button" class="calendar-button" (click)="loadNextMatch()">
+                Réessayer
+            </button>
+        </section>
+    }
+</main>
