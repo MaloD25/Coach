@@ -101,7 +101,51 @@
                 }
             </section>
 
-            <aside class="calendar-sidebar" aria-label="Informations sur les rencontres">
+            <aside
+                class="calendar-sidebar"
+                [class.has-selected-match]="selectedMatch() !== null"
+                aria-label="Classement et informations sur les rencontres"
+            >
+                <section class="calendar-panel standings-panel" aria-labelledby="standings-title">
+                    <h2 id="standings-title">Classement · Ligue pilote</h2>
+
+                    @let standings = standingsState();
+
+                    @if (standings.kind === 'loading') {
+                        <p role="status">Chargement du classement…</p>
+                    } @else if (standings.kind === 'error') {
+                        <p role="alert">Impossible de charger le classement.</p>
+                        <button type="button" class="calendar-button standings-retry" (click)="loadStandings()">
+                            Réessayer
+                        </button>
+                    } @else if (standings.rows.length === 0) {
+                        <p>Aucune équipe classée.</p>
+                    } @else {
+                        <table class="standings-table" aria-labelledby="standings-title">
+                            <thead>
+                                <tr>
+                                    <th scope="col" aria-label="Position">#</th>
+                                    <th scope="col">Club</th>
+                                    <th scope="col" aria-label="Matchs joués">J</th>
+                                    <th scope="col" aria-label="Différence de buts">Diff.</th>
+                                    <th scope="col" aria-label="Points">Pts</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (row of standings.rows; track row.teamId) {
+                                    <tr [class.standings-player]="row.playerControlled">
+                                        <td>{{ row.position }}</td>
+                                        <th scope="row">{{ row.teamName }}</th>
+                                        <td>{{ row.played }}</td>
+                                        <td>{{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}</td>
+                                        <td class="standing-points">{{ row.points }}</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </section>
+
                 <section class="calendar-panel" aria-labelledby="next-match-title">
                     <h2 id="next-match-title">Prochain match</h2>
 

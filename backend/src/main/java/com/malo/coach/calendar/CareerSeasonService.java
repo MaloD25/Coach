@@ -80,6 +80,13 @@ public class CareerSeasonService {
                 .orElseGet(List::of);
     }
 
+    @Transactional(readOnly = true)
+    public List<CareerLeagueStanding> findPilotLeagueStandings(String ownerEmail) {
+        return findPilotSeasonId(ownerEmail)
+                .map(calendar::findPilotLeagueStandings)
+                .orElseGet(List::of);
+    }
+
     private Optional<Long> findPilotSeasonId(String ownerEmail) {
         var club = clubs.findByOwner_Email(ownerEmail)
                 .orElseThrow(() -> new ResponseStatusException(

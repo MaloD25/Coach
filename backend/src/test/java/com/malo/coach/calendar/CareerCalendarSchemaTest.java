@@ -504,6 +504,85 @@ class CareerCalendarSchemaTest {
                 .andExpect(status().isConflict());
     }
 
+    @Test
+    @WithMockUser(username = "standings-empty@test.fr")
+    void returnsAllEightTeamsWithZeroPointsBeforeTheFirstRound() throws Exception {
+        String email = "standings-empty@test.fr";
+        User owner = users.saveAndFlush(
+                new User("standings-empty", email, "hashedPassword"));
+
+        clubs.saveAndFlush(
+                new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
+
+        String endpoint = "/api/clubs/me/calendar/standings";
+
+        mockMvc.perform(get(endpoint))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        seasonService.initializePilotSeason(email);
+
+        mockMvc.perform(get(endpoint))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(8))
+                .andExpect(jsonPath("$[?(@.played != 0)]").isEmpty())
+                .andExpect(jsonPath("$[?(@.points != 0)]").isEmpty());
+    }
+
+    @Test
+    @WithMockUser(username = "standings-results@test.fr")
+    void ranksTeamsUsingOnlyPlayedMatchesAndBreaksTiesByGoalDifference() throws Exception {
+        long seasonId = createSeason("standings-results");
+        long competitionId = createCompetition(seasonId);
+        long player = createTeam(seasonId, "Malo FC", true);
+        long union = createTeam(seasonId, "Union Nord", false);
+        long portSaint = createTeam(seasonId, "US Port-Saint", false);
+        long valmont = createTeam(seasonId, "FC Valmont", false);
+
+        insertFixture(seasonId, competitionId, 1, SEASON_START, player, union);
+        insertFixture(seasonId, competitionId, 1, SEASON_START, portSaint, valmont);
+        insertFixture(seasonId, competitionId, 2, SEASON_START.plusWeeks(1), portSaint, player);
+        insertFixture(seasonId, competitionId, 2, SEASON_START.plusWeeks(1), union, valmont);
+        insertFixture(seasonId, competitionId, 3, SEASON_START.plusWeeks(2), player, valmont);
+
+        setStandingTestScore(competitionId, 1, player, 1, 3);
+        setStandingTestScore(competitionId, 1, portSaint, 0, 0);
+        setStandingTestScore(competitionId, 2, portSaint, 1, 3);
+        setStandingTestScore(competitionId, 2, union, 0, 3);
+
+        mockMvc.perform(get("/api/clubs/me/calendar/standings"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$[0].teamName").value("FC Valmont"))
+                .andExpect(jsonPath("$[0].points").value(4))
+                .andExpect(jsonPath("$[0].draws").value(1))
+                .andExpect(jsonPath("$[1].position").value(2))
+                .andExpect(jsonPath("$[1].teamName").value("Malo FC"))
+                .andExpect(jsonPath("$[1].playerControlled").value(true))
+                .andExpect(jsonPath("$[1].played").value(2))
+                .andExpect(jsonPath("$[1].wins").value(1))
+                .andExpect(jsonPath("$[1].losses").value(1))
+                .andExpect(jsonPath("$[1].goalsFor").value(4))
+                .andExpect(jsonPath("$[1].goalsAgainst").value(4))
+                .andExpect(jsonPath("$[1].goalDifference").value(0))
+                .andExpect(jsonPath("$[1].points").value(3))
+                .andExpect(jsonPath("$[2].teamName").value("Union Nord"))
+                .andExpect(jsonPath("$[2].goalDifference").value(-1))
+                .andExpect(jsonPath("$[2].points").value(3))
+                .andExpect(jsonPath("$[3].points").value(1));
+    }
+
+    private void setStandingTestScore(
+            long competitionId, int round, long homeTeamId, int homeGoals, int awayGoals) {
+        int updated = jdbc.update("""
+                UPDATE career_fixtures
+                SET home_goals = ?, away_goals = ?
+                WHERE competition_id = ? AND round_no = ? AND home_team_id = ?
+                """, homeGoals, awayGoals, competitionId, round, homeTeamId);
+
+        assertEquals(1, updated);
+    }
+
     private long createSeason(String key) {
         User owner = users.saveAndFlush(
                 new User(key, key + "@test.fr", "hashedPassword"));

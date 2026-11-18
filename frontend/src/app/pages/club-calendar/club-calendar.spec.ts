@@ -9,6 +9,7 @@ import {
     type CareerSeasonInitialization,
     type CareerMatchResult,
     type CareerCalendarMatch,
+    type CareerLeagueStanding,
 } from '../../core/calendar/career-calendar-api';
 import { ClubApi } from '../../core/club/club-api';
 import { ClubCalendar } from './club-calendar';
@@ -30,6 +31,7 @@ describe('ClubCalendar', () => {
         getMatches: vi.fn<CareerCalendarApi['getMatches']>(),
         initializeSeason: vi.fn<CareerCalendarApi['initializeSeason']>(),
         playMatch: vi.fn<CareerCalendarApi['playMatch']>(),
+        getStandings: vi.fn<CareerCalendarApi['getStandings']>(),
     };
 
     beforeEach(async () => {
@@ -38,6 +40,8 @@ describe('ClubCalendar', () => {
         api.getMatches.mockReturnValue(of([]));
         api.initializeSeason.mockReset();
         api.playMatch.mockReset();
+        api.getStandings.mockReset();
+        api.getStandings.mockReturnValue(of([]));
 
         await TestBed.configureTestingModule({
             imports: [ClubCalendar],
@@ -131,6 +135,7 @@ describe('ClubCalendar', () => {
             .toContain('Malo FC – Union Nord');
         expect(api.getNextMatch).toHaveBeenCalledTimes(1);
         expect(api.initializeSeason).not.toHaveBeenCalled();
+        expect(api.getStandings).toHaveBeenCalledTimes(1);
     });
 
     it('joue le prochain match une seule fois et conserve le mois consulté', () => {
@@ -263,5 +268,66 @@ describe('ClubCalendar', () => {
         expect(page.querySelector('.selected-match-score')?.textContent)
             .toContain('0 – 0');
         expect(api.playMatch).not.toHaveBeenCalled();
+    });
+    it('met le club du joueur en évidence et actualise ses points après un match', () => {
+        const initialStanding: CareerLeagueStanding = {
+            position: 2,
+            teamId: 10,
+            teamName: 'Malo FC',
+            playerControlled: true,
+            played: 0,
+            wins: 0,
+            draws: 0,
+            losses: 0,
+            goalsFor: 0,
+            goalsAgainst: 0,
+            goalDifference: 0,
+            points: 0,
+        };
+
+        const nextMatch: CareerNextMatch = {
+            ...match,
+            matchId: 2,
+            round: 2,
+            scheduledOn: '2026-08-22',
+        };
+
+        api.getNextMatch
+            .mockReturnValueOnce(of(match))
+            .mockReturnValueOnce(of(nextMatch));
+
+        api.getStandings
+            .mockReturnValueOnce(of([initialStanding]))
+            .mockReturnValueOnce(of([{
+                ...initialStanding,
+                position: 1,
+                played: 1,
+                wins: 1,
+                goalsFor: 2,
+                goalsAgainst: 1,
+                goalDifference: 1,
+                points: 3,
+            }]));
+
+        api.playMatch.mockReturnValue(
+            of({ matchId: match.matchId, round: 1, homeGoals: 2, awayGoals: 1 }),
+        );
+
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+
+        expect(page.querySelector('.standings-player th')?.textContent?.trim())
+            .toBe('Malo FC');
+        expect(page.querySelector('.standings-player .standing-points')?.textContent?.trim())
+            .toBe('0');
+
+        page.querySelector<HTMLButtonElement>('.play-match-button')!.click();
+        fixture.detectChanges();
+
+        expect(api.getStandings).toHaveBeenCalledTimes(2);
+        expect(page.querySelector('.standings-player .standing-points')?.textContent?.trim())
+            .toBe('3');
     });
 });

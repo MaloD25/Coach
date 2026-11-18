@@ -57,6 +57,11 @@ public class CareerCalendarController {
         return seasons.findMatchesInMonth(authentication.getName(), YearMonth.parse(month));
     }
 
+    @GetMapping("/standings")
+    public List<CareerLeagueStanding> getStandings(Authentication authentication) {
+        return seasons.findPilotLeagueStandings(authentication.getName());
+    }
+
     @PostMapping("/matches/{matchId}/play")
     public CareerMatchSimulationService.MatchResult playMatch(
             @PathVariable("matchId") long matchId,

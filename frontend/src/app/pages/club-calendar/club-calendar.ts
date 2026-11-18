@@ -5,9 +5,10 @@ import { catchError, finalize, map, of, Subject, switchMap } from 'rxjs';
 
 import {
     CareerCalendarApi,
+    type CareerCalendarMatch,
+    type CareerLeagueStanding,
     type CareerMatchResult,
     type CareerNextMatch,
-    type CareerCalendarMatch,
 } from '../../core/calendar/career-calendar-api';
 import { ClubApi, type ClubResponse } from '../../core/club/club-api';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
@@ -24,6 +25,11 @@ type MonthState =
     | { kind: 'ready'; matches: CareerCalendarMatch[] }
     | { kind: 'error' };
 
+type StandingsState =
+    | { kind: 'loading' }
+    | { kind: 'ready'; rows: CareerLeagueStanding[] }
+    | { kind: 'error' };
+
 @Component({
     selector: 'app-club-calendar',
     imports: [DatePipe, PrivateNavbar],
@@ -36,6 +42,7 @@ export class ClubCalendar implements OnInit {
     private readonly destroyRef = inject(DestroyRef);
     private readonly club = signal<ClubResponse | null>(null);
     private readonly monthRequests = new Subject<string>();
+    private readonly standingsRequests = new Subject<void>();
 
     private readonly clubLogos: Readonly<Record<string, string>> = {
         lion: '/images/club-creation/logos/logo-01-lion.png',
@@ -51,6 +58,7 @@ export class ClubCalendar implements OnInit {
 
     readonly state = signal<CalendarState>({ kind: 'loading' });
     readonly monthState = signal<MonthState>({ kind: 'loading' });
+    readonly standingsState = signal<StandingsState>({ kind: 'loading' });
     readonly month = signal('');
     readonly selectedMatch = signal<CareerCalendarMatch | null>(null);
     readonly playingMatch = signal(false);
@@ -126,6 +134,14 @@ export class ClubCalendar implements OnInit {
             takeUntilDestroyed(this.destroyRef),
         ).subscribe(view => this.monthState.set(view));
 
+        this.standingsRequests.pipe(
+            switchMap(() => this.calendar.getStandings().pipe(
+                map((rows): StandingsState => ({ kind: 'ready', rows })),
+                catchError(() => of<StandingsState>({ kind: 'error' })),
+            )),
+            takeUntilDestroyed(this.destroyRef),
+        ).subscribe(view => this.standingsState.set(view));
+
         this.loadNextMatch();
     }
 
@@ -138,10 +154,8 @@ export class ClubCalendar implements OnInit {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: match => {
-                    if (match) {
+                    if (match || this.month()) {
                         this.showSeason(match);
-                    } else if (this.month()) {
-                        this.state.set({ kind: 'ready', match: null });
                     } else {
                         this.state.set({ kind: 'no-season' });
                     }
@@ -151,6 +165,11 @@ export class ClubCalendar implements OnInit {
                     message: 'Impossible de charger le prochain match.',
                 }),
             });
+    }
+
+    loadStandings(): void {
+        this.standingsState.set({ kind: 'loading' });
+        this.standingsRequests.next();
     }
 
     startSeason(): void {
@@ -192,7 +211,7 @@ export class ClubCalendar implements OnInit {
 
         this.playingMatch.set(true);
         this.playError.set('');
-        this.reloadMonth();
+
         this.calendar.playMatch(match.matchId)
             .pipe(
                 takeUntilDestroyed(this.destroyRef),
@@ -225,12 +244,14 @@ export class ClubCalendar implements OnInit {
         if (month) this.openMonth(month);
     }
 
-    private showSeason(match: CareerNextMatch): void {
+    private showSeason(match: CareerNextMatch | null): void {
         this.state.set({ kind: 'ready', match });
 
-        if (!this.month()) {
+        if (match && !this.month()) {
             this.openMonth(match.scheduledOn.slice(0, 7));
         }
+
+        this.loadStandings();
     }
 
     private openMonth(month: string): void {

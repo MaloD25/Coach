@@ -134,6 +134,71 @@ public class CareerCalendarRepository {
                 """, homeGoals, awayGoals, fixtureId);
     }
 
+    List<CareerLeagueStanding> findPilotLeagueStandings(long seasonId) {
+        return jdbc.query("""
+                WITH league AS (
+                    SELECT id, season_id
+                    FROM career_competitions
+                    WHERE season_id = ? AND code = 'PILOT_LEAGUE'
+                ),
+                played AS (
+                    SELECT score.team_id, score.goals_for, score.goals_against
+                    FROM career_fixtures f
+                    JOIN league l
+                      ON l.season_id = f.season_id AND l.id = f.competition_id
+                    CROSS JOIN LATERAL (
+                        VALUES
+                            (f.home_team_id, f.home_goals, f.away_goals),
+                            (f.away_team_id, f.away_goals, f.home_goals)
+                    ) AS score(team_id, goals_for, goals_against)
+                    WHERE f.home_goals IS NOT NULL AND f.away_goals IS NOT NULL
+                ),
+                totals AS (
+                    SELECT t.id AS team_id,
+                           t.name AS team_name,
+                           t.player_controlled,
+                           COUNT(p.team_id) AS games_played,
+                           COUNT(*) FILTER (WHERE p.goals_for > p.goals_against) AS wins,
+                           COUNT(*) FILTER (WHERE p.goals_for = p.goals_against) AS draws,
+                           COUNT(*) FILTER (WHERE p.goals_for < p.goals_against) AS losses,
+                           COALESCE(SUM(p.goals_for), 0) AS goals_for,
+                           COALESCE(SUM(p.goals_against), 0) AS goals_against,
+                           SUM(CASE
+                               WHEN p.goals_for > p.goals_against THEN 3
+                               WHEN p.goals_for = p.goals_against THEN 1
+                               ELSE 0
+                           END) AS points
+                    FROM league l
+                    JOIN career_teams t ON t.season_id = l.season_id
+                    LEFT JOIN played p ON p.team_id = t.id
+                    GROUP BY t.id, t.name, t.player_controlled
+                )
+                SELECT ROW_NUMBER() OVER (
+                           ORDER BY points DESC,
+                                    (goals_for - goals_against) DESC,
+                                    goals_for DESC,
+                                    team_name ASC,
+                                    team_id ASC
+                       ) AS rank_no,
+                       totals.*,
+                       goals_for - goals_against AS goal_difference
+                FROM totals
+                ORDER BY rank_no
+                """, (row, index) -> new CareerLeagueStanding(
+                row.getInt("rank_no"),
+                row.getLong("team_id"),
+                row.getString("team_name"),
+                row.getBoolean("player_controlled"),
+                row.getInt("games_played"),
+                row.getInt("wins"),
+                row.getInt("draws"),
+                row.getInt("losses"),
+                row.getInt("goals_for"),
+                row.getInt("goals_against"),
+                row.getInt("goal_difference"),
+                row.getInt("points")), seasonId);
+    }
+
     long insertSeason(long clubId, LocalDate startsOn) {
         return jdbc.queryForObject("""
                 INSERT INTO career_seasons (club_id, starts_on)

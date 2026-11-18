@@ -32,6 +32,21 @@ export interface CareerMatchResult {
     readonly awayGoals: number;
 }
 
+export interface CareerLeagueStanding {
+    readonly position: number;
+    readonly teamId: number;
+    readonly teamName: string;
+    readonly playerControlled: boolean;
+    readonly played: number;
+    readonly wins: number;
+    readonly draws: number;
+    readonly losses: number;
+    readonly goalsFor: number;
+    readonly goalsAgainst: number;
+    readonly goalDifference: number;
+    readonly points: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class CareerCalendarApi {
     private readonly http = inject(HttpClient);
@@ -46,6 +61,10 @@ export class CareerCalendarApi {
         return this.http.get<CareerCalendarMatch[]>(`${this.baseUrl}/matches`, {
             params: { month },
         });
+    }
+
+    getStandings() {
+        return this.http.get<CareerLeagueStanding[]>(`${this.baseUrl}/standings`);
     }
 
     initializeSeason() {
