@@ -635,6 +635,101 @@ class CareerCalendarSchemaTest {
                 .andExpect(jsonPath("$[0].points").value(14));
     }
 
+@Test
+void storesCupPenaltiesSeparatelyWithoutChangingLeagueStandings() {
+    long seasonId = createSeason("cup-score-storage");
+    long leagueId = createCompetition(seasonId);
+    long player = createTeam(seasonId, "Malo FC", true);
+    long opponent = createTeam(seasonId, "Union Nord", false);
+
+    insertFixture(seasonId, leagueId, 1, SEASON_START, player, opponent);
+    long leagueMatchId = calendar.findFirstPlayerMatch(seasonId).orElseThrow().matchId();
+    assertEquals(1, calendar.saveFixtureScore(leagueMatchId, 2, 1));
+
+    long cupMatchId = createCupTestFixture(seasonId, player, opponent);
+    assertEquals(0, calendar.saveFixtureScore(cupMatchId, 2, 1));
+
+    var result = new NationalCupMatchResolver.Result(
+            1, 1,
+            NationalCupMatchResolver.Side.AWAY,
+            new NationalCupMatchResolver.PenaltyScore(3, 4));
+
+    assertEquals(1, calendar.saveNationalCupScore(cupMatchId, result));
+    assertEquals(0, calendar.saveNationalCupScore(cupMatchId, result));
+
+    var storedScores = jdbc.queryForObject("""
+            SELECT home_goals, away_goals, home_penalties, away_penalties
+            FROM career_fixtures
+            WHERE id = ?
+            """, (row, index) -> List.of(
+            row.getObject("home_goals", Integer.class),
+            row.getObject("away_goals", Integer.class),
+            row.getObject("home_penalties", Integer.class),
+            row.getObject("away_penalties", Integer.class)), cupMatchId);
+
+    assertEquals(List.of(1, 1, 3, 4), storedScores);
+
+    var playerStanding = calendar.findPilotLeagueStandings(seasonId).stream()
+            .filter(CareerLeagueStanding::playerControlled)
+            .findFirst()
+            .orElseThrow();
+
+    assertEquals(1, playerStanding.played());
+    assertEquals(3, playerStanding.points());
+    assertEquals(2, playerStanding.goalsFor());
+    assertEquals(1, playerStanding.goalsAgainst());
+}
+
+@Test
+void rejectsADrawnCupMatchWithoutPenalties() {
+    long seasonId = createSeason("cup-missing-penalties");
+    long player = createTeam(seasonId, "Malo FC", true);
+    long opponent = createTeam(seasonId, "Union Nord", false);
+    long cupMatchId = createCupTestFixture(seasonId, player, opponent);
+
+    assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
+            UPDATE career_fixtures
+            SET home_goals = 1, away_goals = 1
+            WHERE id = ?
+            """, cupMatchId));
+}
+
+@Test
+void rejectsPenaltiesOnALeagueMatch() {
+    long seasonId = createSeason("league-penalties");
+    long leagueId = createCompetition(seasonId);
+    long player = createTeam(seasonId, "Malo FC", true);
+    long opponent = createTeam(seasonId, "Union Nord", false);
+
+    insertFixture(seasonId, leagueId, 1, SEASON_START, player, opponent);
+    long leagueMatchId = calendar.findFirstPlayerMatch(seasonId).orElseThrow().matchId();
+
+    assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
+            UPDATE career_fixtures
+            SET home_goals = 1, away_goals = 1,
+                home_penalties = 3, away_penalties = 4
+            WHERE id = ?
+            """, leagueMatchId));
+}
+
+private long createCupTestFixture(long seasonId, long homeTeamId, long awayTeamId) {
+    long cupId = jdbc.queryForObject("""
+            INSERT INTO career_competitions (season_id, code, name)
+            VALUES (?, 'NATIONAL_CUP', 'Coupe nationale')
+            RETURNING id
+            """, Long.class, seasonId);
+
+    return jdbc.queryForObject("""
+            INSERT INTO career_fixtures (
+                season_id, competition_id, round_no, scheduled_on,
+                home_team_id, away_team_id, cup_slot
+            )
+            VALUES (?, ?, 1, ?, ?, ?, 1)
+            RETURNING id
+            """, Long.class, seasonId, cupId, LocalDate.of(2026, 9, 9),
+            homeTeamId, awayTeamId);
+}
+
     private long createSeason(String key) {
         User owner = users.saveAndFlush(
                 new User(key, key + "@test.fr", "hashedPassword"));
