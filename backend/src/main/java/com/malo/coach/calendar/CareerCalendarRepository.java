@@ -127,36 +127,36 @@ public class CareerCalendarRepository {
     }
 
     int saveFixtureScore(long fixtureId, int homeGoals, int awayGoals) {
-    return jdbc.update("""
-            UPDATE career_fixtures
-            SET home_goals = ?, away_goals = ?
-            WHERE id = ?
-              AND cup_slot IS NULL
-              AND home_goals IS NULL
-              AND away_goals IS NULL
-            """, homeGoals, awayGoals, fixtureId);
-}
+        return jdbc.update("""
+                UPDATE career_fixtures
+                SET home_goals = ?, away_goals = ?
+                WHERE id = ?
+                  AND cup_slot IS NULL
+                  AND home_goals IS NULL
+                  AND away_goals IS NULL
+                """, homeGoals, awayGoals, fixtureId);
+    }
 
-int saveNationalCupScore(long fixtureId, NationalCupMatchResolver.Result result) {
-    var shootout = result.shootout();
-    Integer homePenalties = shootout == null ? null : shootout.homeScored();
-    Integer awayPenalties = shootout == null ? null : shootout.awayScored();
+    int saveNationalCupScore(long fixtureId, NationalCupMatchResolver.Result result) {
+        var shootout = result.shootout();
+        Integer homePenalties = shootout == null ? null : shootout.homeScored();
+        Integer awayPenalties = shootout == null ? null : shootout.awayScored();
 
-    return jdbc.update("""
-            UPDATE career_fixtures AS f
-            SET home_goals = ?, away_goals = ?,
-                home_penalties = ?, away_penalties = ?
-            FROM career_competitions AS c
-            WHERE f.id = ?
-              AND c.id = f.competition_id
-              AND c.season_id = f.season_id
-              AND c.code = 'NATIONAL_CUP'
-              AND f.cup_slot IS NOT NULL
-              AND f.home_goals IS NULL
-              AND f.away_goals IS NULL
-            """, result.homeGoals(), result.awayGoals(),
-            homePenalties, awayPenalties, fixtureId);
-}
+        return jdbc.update("""
+                UPDATE career_fixtures AS f
+                SET home_goals = ?, away_goals = ?,
+                    home_penalties = ?, away_penalties = ?
+                FROM career_competitions AS c
+                WHERE f.id = ?
+                  AND c.id = f.competition_id
+                  AND c.season_id = f.season_id
+                  AND c.code = 'NATIONAL_CUP'
+                  AND f.cup_slot IS NOT NULL
+                  AND f.home_goals IS NULL
+                  AND f.away_goals IS NULL
+                """, result.homeGoals(), result.awayGoals(),
+                homePenalties, awayPenalties, fixtureId);
+    }
 
     record CupFixture(
             long id,
@@ -222,6 +222,44 @@ int saveNationalCupScore(long fixtureId, NationalCupMatchResolver.Result result)
                 )
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 """, seasonId, competitionId, round, slot, date, homeTeamId, awayTeamId);
+    }
+
+    record PendingCupRound(
+            long competitionId,
+            int round,
+            LocalDate scheduledOn,
+            boolean playerParticipates) {
+    }
+
+    Optional<PendingCupRound> findNextPendingNationalCupRound(long seasonId) {
+        return jdbc.query("""
+                SELECT f.competition_id,
+                       f.round_no,
+                       MAX(f.scheduled_on) AS scheduled_on,
+                       BOOL_OR(home.player_controlled OR away.player_controlled)
+                           AS player_participates
+                FROM career_fixtures f
+                JOIN career_competitions c
+                  ON c.id = f.competition_id AND c.season_id = f.season_id
+                JOIN career_teams home
+                  ON home.id = f.home_team_id AND home.season_id = f.season_id
+                JOIN career_teams away
+                  ON away.id = f.away_team_id AND away.season_id = f.season_id
+                WHERE f.season_id = ?
+                  AND c.code = 'NATIONAL_CUP'
+                  AND f.cup_slot IS NOT NULL
+                GROUP BY f.competition_id, f.round_no
+                HAVING BOOL_OR(f.home_goals IS NULL)
+                ORDER BY scheduled_on, f.round_no
+                LIMIT 1
+                """, (row, index) -> new PendingCupRound(
+                row.getLong("competition_id"),
+                row.getInt("round_no"),
+                row.getObject("scheduled_on", LocalDate.class),
+                row.getBoolean("player_participates")),
+                seasonId)
+                .stream()
+                .findFirst();
     }
 
     List<CareerLeagueStanding> findPilotLeagueStandings(long seasonId) {

@@ -7,6 +7,7 @@ import com.malo.coach.club.ClubRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.LocalDate;
 
 @Service
 public class CareerMatchSimulationService {
@@ -15,12 +16,15 @@ public class CareerMatchSimulationService {
 
     private final ClubRepository clubs;
     private final CareerCalendarRepository calendar;
+    private final NationalCupRoundService cupRounds;
 
     public CareerMatchSimulationService(
             ClubRepository clubs,
-            CareerCalendarRepository calendar) {
+            CareerCalendarRepository calendar,
+            NationalCupRoundService cupRounds) {
         this.clubs = clubs;
         this.calendar = calendar;
+        this.cupRounds = cupRounds;
     }
 
     @Transactional
@@ -38,13 +42,9 @@ public class CareerMatchSimulationService {
                     matchId, fixture.round(), fixture.homeGoals(), fixture.awayGoals());
         }
 
-        boolean isNextMatch = calendar.findFirstPlayerMatch(fixture.seasonId())
+        var nextMatch = calendar.findFirstPlayerMatch(fixture.seasonId())
                 .filter(next -> next.matchId() == matchId)
-                .isPresent();
-
-        if (!isNextMatch) {
-            throw new MatchNotPlayableException();
-        }
+                .orElseThrow(MatchNotPlayableException::new);
 
         List<Long> roundFixtureIds = calendar.findRoundFixtureIds(
                 fixture.seasonId(), fixture.competitionId(), fixture.round());
@@ -66,8 +66,32 @@ public class CareerMatchSimulationService {
             }
         }
 
+        advanceNeutralCupRounds(ownerEmail, fixture.seasonId(), nextMatch.scheduledOn());
+
         return new MatchResult(
                 matchId, fixture.round(), playerMatchHomeGoals, playerMatchAwayGoals);
+    }
+
+    private void advanceNeutralCupRounds(String ownerEmail, long seasonId, LocalDate playedOn) {
+        var pending = calendar.findNextPendingNationalCupRound(seasonId);
+
+        if (pending.isEmpty()) {
+            return;
+        }
+
+        boolean playerCalendarFinished = calendar.findFirstPlayerMatch(seasonId).isEmpty();
+
+        while (pending.isPresent()) {
+            var round = pending.orElseThrow();
+
+            if (round.playerParticipates()
+                    || (!playerCalendarFinished && round.scheduledOn().isAfter(playedOn))) {
+                return;
+            }
+
+            cupRounds.playRound(ownerEmail, round.competitionId(), round.round());
+            pending = calendar.findNextPendingNationalCupRound(seasonId);
+        }
     }
 
     private int rollGoals() {
