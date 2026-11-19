@@ -12,5 +12,7 @@ public record CareerMatch(
         String awayTeam,
         boolean playerAtHome,
         Integer homeGoals,
-        Integer awayGoals) {
+        Integer awayGoals,
+        Integer homePenalties,
+        Integer awayPenalties) {
 }

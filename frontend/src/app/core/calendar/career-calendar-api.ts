@@ -18,6 +18,8 @@ export interface CareerNextMatch {
 export interface CareerCalendarMatch extends CareerNextMatch {
     readonly homeGoals: number | null;
     readonly awayGoals: number | null;
+    readonly homePenalties?: number | null;
+    readonly awayPenalties?: number | null;
 }
 
 export interface CareerSeasonInitialization {
@@ -30,6 +32,8 @@ export interface CareerMatchResult {
     readonly round: number;
     readonly homeGoals: number;
     readonly awayGoals: number;
+    readonly homePenalties?: number | null;
+    readonly awayPenalties?: number | null;
 }
 
 export interface CareerLeagueStanding {
@@ -50,6 +54,48 @@ export interface CareerLeagueStanding {
 export interface CareerSeasonOverview {
     readonly startsOn: string;
     readonly nextMatch: CareerNextMatch | null;
+}
+
+export function matchRoundLabel(
+    match: Pick<CareerNextMatch, 'competitionCode' | 'round'>,
+    compact = false,
+): string {
+    if (match.competitionCode === 'NATIONAL_CUP') {
+        switch (match.round) {
+            case 1: return compact ? 'Quart' : 'Quart de finale';
+            case 2: return compact ? 'Demie' : 'Demi-finale';
+            case 3: return 'Finale';
+            default: return 'Coupe';
+        }
+    }
+
+    return compact ? `J${match.round}` : `Journée ${match.round}`;
+}
+
+export function cupOutcomeLabel(
+    match: CareerNextMatch,
+    score: Pick<CareerCalendarMatch, 'homeGoals' | 'awayGoals' | 'homePenalties' | 'awayPenalties'>,
+): string {
+    if (match.competitionCode !== 'NATIONAL_CUP') return '';
+
+    const { homeGoals, awayGoals, homePenalties, awayPenalties } = score;
+    if (homeGoals == null || awayGoals == null) return '';
+
+    let difference = homeGoals - awayGoals;
+
+    if (difference === 0) {
+        if (homePenalties == null || awayPenalties == null) return '';
+        difference = homePenalties - awayPenalties;
+        if (difference === 0) return '';
+    }
+
+    const won = match.playerAtHome ? difference > 0 : difference < 0;
+
+    if (match.round === 3) {
+        return won ? 'Vainqueur de la Coupe' : 'Finaliste';
+    }
+
+    return won ? 'Qualifié' : 'Éliminé';
 }
 
 @Injectable({ providedIn: 'root' })

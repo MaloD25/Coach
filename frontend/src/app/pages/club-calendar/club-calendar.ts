@@ -5,6 +5,8 @@ import { catchError, finalize, map, of, Subject, switchMap } from 'rxjs';
 
 import {
     CareerCalendarApi,
+    cupOutcomeLabel,
+    matchRoundLabel,
     type CareerCalendarMatch,
     type CareerLeagueStanding,
     type CareerMatchResult,
@@ -38,6 +40,8 @@ type StandingsState =
     styleUrl: './club-calendar.css',
 })
 export class ClubCalendar implements OnInit {
+    readonly matchRoundLabel = matchRoundLabel;
+    readonly cupOutcomeLabel = cupOutcomeLabel;
     private readonly calendar = inject(CareerCalendarApi);
     private readonly clubs = inject(ClubApi);
     private readonly destroyRef = inject(DestroyRef);
