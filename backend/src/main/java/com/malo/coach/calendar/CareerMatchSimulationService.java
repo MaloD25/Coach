@@ -1,5 +1,6 @@
 package com.malo.coach.calendar;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -7,7 +8,6 @@ import com.malo.coach.club.ClubRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.time.LocalDate;
 
 @Service
 public class CareerMatchSimulationService {
@@ -29,23 +29,36 @@ public class CareerMatchSimulationService {
 
     @Transactional
     public MatchResult playMatch(String ownerEmail, long matchId) {
-        // Le second appel attend la fin de la transaction du premier.
         var club = clubs.findByOwnerEmailForUpdate(ownerEmail)
                 .orElseThrow(MatchNotFoundException::new);
 
-        var fixture = calendar.findPilotPlayerFixture(club.getId(), matchId)
+        var fixture = calendar.findPlayablePlayerFixture(club.getId(), matchId)
                 .orElseThrow(MatchNotFoundException::new);
 
-        // Vérifier d'abord si le match est joué rend la répétition sans effet.
         if (fixture.homeGoals() != null) {
-            return new MatchResult(
-                    matchId, fixture.round(), fixture.homeGoals(), fixture.awayGoals());
+            return toResult(matchId, fixture);
         }
 
         var nextMatch = calendar.findFirstPlayerMatch(fixture.seasonId())
                 .filter(next -> next.matchId() == matchId)
                 .orElseThrow(MatchNotPlayableException::new);
 
+        switch (fixture.competitionCode()) {
+            case "PILOT_LEAGUE" -> playLeagueRound(fixture);
+            case "NATIONAL_CUP" ->
+                    cupRounds.playRound(ownerEmail, fixture.competitionId(), fixture.round());
+            default -> throw new IllegalStateException("Compétition non prise en charge.");
+        }
+
+        advanceNeutralCupRounds(ownerEmail, fixture.seasonId(), nextMatch.scheduledOn());
+
+        return calendar.findPlayablePlayerFixture(club.getId(), matchId)
+                .filter(played -> played.homeGoals() != null && played.awayGoals() != null)
+                .map(played -> toResult(matchId, played))
+                .orElseThrow(() -> new IllegalStateException("Le résultat du match est introuvable."));
+    }
+
+    private void playLeagueRound(CareerCalendarRepository.PlayableFixture fixture) {
         List<Long> roundFixtureIds = calendar.findRoundFixtureIds(
                 fixture.seasonId(), fixture.competitionId(), fixture.round());
 
@@ -53,23 +66,18 @@ public class CareerMatchSimulationService {
             throw new IllegalStateException("La journée pilote est incomplète.");
         }
 
-        int playerMatchHomeGoals = rollGoals();
-        int playerMatchAwayGoals = rollGoals();
-
         for (long fixtureId : roundFixtureIds) {
-            int homeGoals = fixtureId == matchId ? playerMatchHomeGoals : rollGoals();
-            int awayGoals = fixtureId == matchId ? playerMatchAwayGoals : rollGoals();
-
-            if (calendar.saveFixtureScore(fixtureId, homeGoals, awayGoals) != 1) {
+            if (calendar.saveFixtureScore(fixtureId, rollGoals(), rollGoals()) != 1) {
                 throw new IllegalStateException(
                         "Impossible d'enregistrer tous les scores de la journée.");
             }
         }
+    }
 
-        advanceNeutralCupRounds(ownerEmail, fixture.seasonId(), nextMatch.scheduledOn());
-
+    private MatchResult toResult(long matchId, CareerCalendarRepository.PlayableFixture fixture) {
         return new MatchResult(
-                matchId, fixture.round(), playerMatchHomeGoals, playerMatchAwayGoals);
+                matchId, fixture.round(), fixture.homeGoals(), fixture.awayGoals(),
+                fixture.homePenalties(), fixture.awayPenalties());
     }
 
     private void advanceNeutralCupRounds(String ownerEmail, long seasonId, LocalDate playedOn) {
@@ -98,7 +106,13 @@ public class CareerMatchSimulationService {
         return ThreadLocalRandom.current().nextInt(4);
     }
 
-    public record MatchResult(long matchId, int round, int homeGoals, int awayGoals) {
+    public record MatchResult(
+            long matchId,
+            int round,
+            int homeGoals,
+            int awayGoals,
+            Integer homePenalties,
+            Integer awayPenalties) {
     }
 
     public static class MatchNotFoundException extends RuntimeException {

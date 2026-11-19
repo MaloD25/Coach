@@ -142,7 +142,8 @@ class CareerCalendarSchemaTest {
                 long foreignTeamId = createTeam(otherSeasonId, "Équipe d'une autre saison", true);
 
                 assertThrows(DataIntegrityViolationException.class,
-                                () -> insertFixture(seasonId, competitionId, 1, SEASON_START, homeTeamId,                                                 foreignTeamId));
+                                () -> insertFixture(seasonId, competitionId, 1, SEASON_START, homeTeamId,
+                                                foreignTeamId));
         }
 
         @Test
@@ -883,6 +884,94 @@ class CareerCalendarSchemaTest {
                                   AND round_no <= ?
                                   AND home_goals IS NULL
                                 """, seasonId, round);
+        }
+
+        @Test
+        @WithMockUser(username = "cup-player-quarter@test.fr")
+        void playsThePlayersQuarterFinalBetweenTwoLeagueRounds() throws Exception {
+                String email = "cup-player-quarter@test.fr";
+                User owner = users.saveAndFlush(
+                                new User("cup-player-quarter", email, "hashedPassword"));
+
+                clubs.saveAndFlush(
+                                new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
+
+                long seasonId = seasonService.initializePilotSeason(email).seasonId();
+                finishLeagueRoundsThrough(seasonId, 4);
+                long cupId = calendar.insertCompetition(seasonId, "NATIONAL_CUP", "Coupe nationale");
+
+                List<Long> teams = jdbc.queryForList("""
+                                SELECT id
+                                FROM career_teams
+                                WHERE season_id = ?
+                                ORDER BY player_controlled DESC, id
+                                """, Long.class, seasonId);
+
+                LocalDate quarterDate = LocalDate.of(2026, 9, 9);
+                for (int index = 0; index < teams.size(); index += 2) {
+                        calendar.insertNationalCupFixture(
+                                        seasonId, cupId, 1, index / 2 + 1, quarterDate,
+                                        teams.get(index), teams.get(index + 1));
+                }
+
+                String endpoint = "/api/clubs/me/calendar";
+                var quarter = calendar.findFirstPlayerMatch(seasonId).orElseThrow();
+                assertEquals("NATIONAL_CUP", quarter.competitionCode());
+                assertEquals(quarterDate, quarter.scheduledOn());
+
+                String playUrl = endpoint + "/matches/" + quarter.matchId() + "/play";
+
+                String firstResult = mockMvc.perform(post(playUrl).with(csrf()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.matchId").value(quarter.matchId()))
+                                .andExpect(jsonPath("$.homeGoals").isNumber())
+                                .andExpect(jsonPath("$.awayGoals").isNumber())
+                                .andReturn().getResponse().getContentAsString();
+
+                var semiFinals = calendar.findNationalCupRound(seasonId, cupId, 2);
+                assertEquals(4, readCupRoundWinners(cupId, 1).size());
+                assertEquals(2, semiFinals.size());
+
+                String repeatedResult = mockMvc.perform(post(playUrl).with(csrf()))
+                                .andExpect(status().isOk())
+                                .andReturn().getResponse().getContentAsString();
+
+                assertEquals(firstResult, repeatedResult);
+                assertEquals(semiFinals, calendar.findNationalCupRound(seasonId, cupId, 2));
+
+                mockMvc.perform(get(endpoint + "/next-match"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.competitionCode").value("PILOT_LEAGUE"))
+                                .andExpect(jsonPath("$.round").value(5));
+
+                var playerStanding = calendar.findPilotLeagueStandings(seasonId).stream()
+                                .filter(CareerLeagueStanding::playerControlled)
+                                .findFirst()
+                                .orElseThrow();
+
+                assertEquals(4, playerStanding.played());
+        }
+
+        @Test
+        @WithMockUser(username = "cup-play-penalties@test.fr")
+        void returnsTheStoredPenaltyScoreWhenThePlayRequestIsRepeated() throws Exception {
+                long seasonId = createSeason("cup-play-penalties");
+                long player = createTeam(seasonId, "Malo FC", true);
+                long opponent = createTeam(seasonId, "Union Nord", false);
+                long matchId = createCupTestFixture(seasonId, player, opponent);
+
+                var stored = new NationalCupMatchResolver.Result(
+                                1, 1, NationalCupMatchResolver.Side.HOME,
+                                new NationalCupMatchResolver.PenaltyScore(4, 3));
+                assertEquals(1, calendar.saveNationalCupScore(matchId, stored));
+
+                mockMvc.perform(post("/api/clubs/me/calendar/matches/" + matchId + "/play")
+                                .with(csrf()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.homeGoals").value(1))
+                                .andExpect(jsonPath("$.awayGoals").value(1))
+                                .andExpect(jsonPath("$.homePenalties").value(4))
+                                .andExpect(jsonPath("$.awayPenalties").value(3));
         }
 
         private long createSeason(String key) {
