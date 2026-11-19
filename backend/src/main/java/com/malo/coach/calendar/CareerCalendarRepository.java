@@ -22,7 +22,9 @@ public class CareerCalendarRepository {
              away.name AS away_team,
              home.player_controlled AS player_at_home,
              f.home_goals,
-             f.away_goals
+             f.away_goals,
+             f.home_penalties,
+             f.away_penalties
       FROM career_fixtures f
       JOIN career_competitions c
         ON c.season_id = f.season_id AND c.id = f.competition_id
@@ -44,7 +46,9 @@ public class CareerCalendarRepository {
       row.getString("away_team"),
       row.getBoolean("player_at_home"),
       row.getObject("home_goals", Integer.class),
-      row.getObject("away_goals", Integer.class));
+      row.getObject("away_goals", Integer.class),
+      row.getObject("home_penalties", Integer.class),
+      row.getObject("away_penalties", Integer.class));
 
   private final JdbcTemplate jdbc;
 

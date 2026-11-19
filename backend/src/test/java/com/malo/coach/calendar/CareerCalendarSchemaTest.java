@@ -158,7 +158,15 @@ class CareerCalendarSchemaTest {
                                 new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
 
                 var first = seasonService.initializePilotSeason(email);
+                long cupId = findNationalCupId(first.seasonId());
+                var quarters = calendar.findNationalCupRound(first.seasonId(), cupId, 1);
+
                 var second = seasonService.initializePilotSeason(email);
+
+                assertEquals(4, quarters.size());
+                assertTrue(quarters.stream()
+                                .allMatch(match -> match.scheduledOn().equals(LocalDate.of(2026, 9, 9))));
+                assertEquals(quarters, calendar.findNationalCupRound(second.seasonId(), cupId, 1));
 
                 assertTrue(first.created());
                 assertFalse(second.created());
@@ -188,8 +196,8 @@ class CareerCalendarSchemaTest {
 
                 assertEquals(1L, seasonCount);
                 assertEquals(8L, teamCount);
-                assertEquals(1L, competitionCount);
-                assertEquals(56L, fixtureCount);
+                assertEquals(2L, competitionCount);
+                assertEquals(60L, fixtureCount);
                 assertEquals("Malo FC", playerTeamName);
         }
 
@@ -267,8 +275,10 @@ class CareerCalendarSchemaTest {
 
                 mockMvc.perform(get(endpoint + "/matches").param("month", "2026-09"))
                                 .andExpect(status().isOk())
-                                .andExpect(jsonPath("$.length()").value(4))
-                                .andExpect(jsonPath("$[0].scheduledOn").value("2026-09-05"));
+                                .andExpect(jsonPath("$.length()").value(5))
+                                .andExpect(jsonPath("$[0].scheduledOn").value("2026-09-05"))
+                                .andExpect(jsonPath("$[1].scheduledOn").value("2026-09-09"))
+                                .andExpect(jsonPath("$[1].competitionCode").value("NATIONAL_CUP"));
 
                 mockMvc.perform(get(endpoint + "/matches").param("month", "2026-13"))
                                 .andExpect(status().isBadRequest());
@@ -296,7 +306,7 @@ class CareerCalendarSchemaTest {
                 int updatedFixtures = jdbc.update("""
                                 UPDATE career_fixtures
                                 SET home_goals = 0, away_goals = 0
-                                WHERE season_id = ? AND round_no = 1
+                                WHERE season_id = ? AND round_no = 1 AND cup_slot IS NULL
                                 """, seasonId);
 
                 assertEquals(4, updatedFixtures);
@@ -613,10 +623,15 @@ class CareerCalendarSchemaTest {
                 int updated = jdbc.update("""
                                 UPDATE career_fixtures
                                 SET home_goals = 0, away_goals = 0
-                                WHERE season_id = ?
+                                WHERE season_id = ? AND cup_slot IS NULL
                                 """, seasonId);
 
                 assertEquals(56, updated);
+
+                long cupId = findNationalCupId(seasonId);
+                cupRounds.playRound(email, cupId, 1);
+                cupRounds.playRound(email, cupId, 2);
+                cupRounds.playRound(email, cupId, 3);
 
                 mockMvc.perform(get(endpoint + "/season"))
                                 .andExpect(status().isOk())
@@ -816,9 +831,10 @@ class CareerCalendarSchemaTest {
                                 new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
 
                 long seasonId = seasonService.initializePilotSeason(email).seasonId();
-                long cupId = calendar.insertCompetition(seasonId, "NATIONAL_CUP", "Coupe nationale");
+                long cupId = findNationalCupId(seasonId);
 
-                // Demi-finales après l'élimination du club du joueur.
+                // On remplace le tirage de ce test par des demies sans le club du joueur.
+                jdbc.update("DELETE FROM career_fixtures WHERE competition_id = ?", cupId);
                 List<Long> opponents = jdbc.queryForList("""
                                 SELECT id
                                 FROM career_teams
@@ -898,21 +914,8 @@ class CareerCalendarSchemaTest {
 
                 long seasonId = seasonService.initializePilotSeason(email).seasonId();
                 finishLeagueRoundsThrough(seasonId, 4);
-                long cupId = calendar.insertCompetition(seasonId, "NATIONAL_CUP", "Coupe nationale");
-
-                List<Long> teams = jdbc.queryForList("""
-                                SELECT id
-                                FROM career_teams
-                                WHERE season_id = ?
-                                ORDER BY player_controlled DESC, id
-                                """, Long.class, seasonId);
-
+                long cupId = findNationalCupId(seasonId);
                 LocalDate quarterDate = LocalDate.of(2026, 9, 9);
-                for (int index = 0; index < teams.size(); index += 2) {
-                        calendar.insertNationalCupFixture(
-                                        seasonId, cupId, 1, index / 2 + 1, quarterDate,
-                                        teams.get(index), teams.get(index + 1));
-                }
 
                 String endpoint = "/api/clubs/me/calendar";
                 var quarter = calendar.findFirstPlayerMatch(seasonId).orElseThrow();
@@ -972,6 +975,36 @@ class CareerCalendarSchemaTest {
                                 .andExpect(jsonPath("$.awayGoals").value(1))
                                 .andExpect(jsonPath("$.homePenalties").value(4))
                                 .andExpect(jsonPath("$.awayPenalties").value(3));
+        }
+
+        @Test
+        void doesNotAddNationalCupToAnExistingSeason() {
+                String key = "legacy-without-cup";
+                long seasonId = createSeason(key);
+                long leagueId = createCompetition(seasonId);
+                long player = createTeam(seasonId, "Malo FC", true);
+                long opponent = createTeam(seasonId, "Union Nord", false);
+                insertFixture(seasonId, leagueId, 1, SEASON_START, player, opponent);
+                var nextMatch = calendar.findFirstPlayerMatch(seasonId).orElseThrow();
+
+                var result = seasonService.initializePilotSeason(key + "@test.fr");
+
+                assertFalse(result.created());
+                assertEquals(seasonId, result.seasonId());
+                assertEquals(nextMatch, calendar.findFirstPlayerMatch(seasonId).orElseThrow());
+
+                long competitions = jdbc.queryForObject("""
+                                SELECT COUNT(*) FROM career_competitions WHERE season_id = ?
+                                """, Long.class, seasonId);
+
+                assertEquals(1L, competitions);
+        }
+
+        private long findNationalCupId(long seasonId) {
+                return jdbc.queryForObject("""
+                                SELECT id FROM career_competitions
+                                WHERE season_id = ? AND code = 'NATIONAL_CUP'
+                                """, Long.class, seasonId);
         }
 
         private long createSeason(String key) {
