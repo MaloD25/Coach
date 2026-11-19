@@ -392,4 +392,47 @@ describe('ClubCalendar', () => {
         expect(api.getMatches).toHaveBeenCalledWith('2026-08');
         expect(api.getStandings).toHaveBeenCalledTimes(1);
     });
+
+    it('affiche les tirs au but dans l’historique et indique une élimination à l’extérieur', () => {
+        const quarter: CareerCalendarMatch = {
+            ...match,
+            competitionCode: 'NATIONAL_CUP',
+            competitionName: 'Coupe nationale',
+            round: 1,
+            scheduledOn: '2026-09-09',
+            homeTeam: 'Union Nord',
+            awayTeam: 'Malo FC',
+            playerAtHome: false,
+            homeGoals: 1,
+            awayGoals: 1,
+            homePenalties: 4,
+            awayPenalties: 3,
+        };
+
+        const nextLeagueMatch: CareerNextMatch = {
+            ...match,
+            matchId: 2,
+            round: 5,
+            scheduledOn: '2026-09-12',
+        };
+
+        api.getSeasonOverview.mockReturnValue(of(seasonWith(nextLeagueMatch)));
+        api.getMatches.mockReturnValue(of([quarter]));
+
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const page: HTMLElement = fixture.nativeElement;
+        const matchButton = page.querySelector<HTMLButtonElement>('.calendar-match')!;
+        expect(matchButton.textContent).toContain('Quart');
+
+        matchButton.click();
+        fixture.detectChanges();
+
+        const score = page.querySelector('.selected-match-score')?.textContent;
+        expect(page.textContent).toContain('Coupe nationale · Quart de finale');
+        expect(score).toContain('1 – 1');
+        expect(score).toContain('4 – 3 t.a.b.');
+        expect(score).toContain('Éliminé');
+    });
 });

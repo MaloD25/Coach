@@ -1,9 +1,12 @@
 package com.malo.coach.calendar;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
 
 import com.malo.coach.club.ClubRepository;
 
@@ -11,7 +14,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import java.time.YearMonth;
 
 @Service
 public class CareerSeasonService {
@@ -63,6 +65,24 @@ public class CareerSeasonService {
 
         var fixtures = generator.generate(teamIds);
         calendar.insertFixtures(seasonId, competitionId, PILOT_START, fixtures);
+
+        var leagueDays = fixtures.stream()
+                .map(fixture -> PILOT_START.plusWeeks(fixture.round() - 1L))
+                .collect(Collectors.toSet());
+
+        var quarterFinals = new NationalCupDraw().draw(
+                teamIds,
+                PILOT_START.plusWeeks(3),
+                PILOT_START.plusWeeks(4),
+                leagueDays,
+                ThreadLocalRandom.current());
+
+        long cupId = calendar.insertCompetition(seasonId, "NATIONAL_CUP", "Coupe nationale");
+        for (var quarter : quarterFinals) {
+            calendar.insertNationalCupFixture(
+                    seasonId, cupId, 1, quarter.slot(), quarter.scheduledOn(),
+                    quarter.homeTeamId(), quarter.awayTeamId());
+        }
 
         return new InitializationResult(seasonId, true);
     }
