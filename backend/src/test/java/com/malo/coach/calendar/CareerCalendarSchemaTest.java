@@ -40,6 +40,11 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import com.malo.coach.catalog.player.Player;
+import com.malo.coach.catalog.player.PlayerRepository;
+import java.util.Set;
+
+import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = "coach.catalog.import.enabled=false")
 @AutoConfigureMockMvc
@@ -82,6 +87,12 @@ class CareerCalendarSchemaTest {
 
         @Autowired
         private CareerMatchSimulationService simulationService;
+
+        @Autowired
+        private PlayerRepository players;
+
+        @Autowired
+        private ObjectMapper json;
 
         @Test
         void storesAndReadsTheFullPilotLeagueSchedule() {
@@ -466,6 +477,147 @@ class CareerCalendarSchemaTest {
 
                 mockMvc.perform(get(endpoint + "/next-match"))
                                 .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.round").value(2));
+        }
+
+        @Test
+        @WithMockUser(username = "live-kickoff@test.fr")
+        void finishesTheLiveSessionAndPublishesTheScoreOnce() throws Exception {
+                String email = "live-kickoff@test.fr";
+                User owner = users.saveAndFlush(new User("live-kickoff", email, "hashedPassword"));
+                Club club = new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France");
+
+                var positions = List.of("AG", "BU", "AD", "MC", "MDC", "MOC",
+                                "DG", "DC", "DC", "DD", "G", "BU");
+
+                var squad = players.saveAllAndFlush(IntStream.range(0, positions.size())
+                                .mapToObj(index -> new Player(
+                                                "Joueur direct %02d".formatted(index), positions.get(index),
+                                                (short) 80))
+                                .toList());
+
+                club.applyPackRecruitment(Set.of(), squad);
+                clubs.saveAndFlush(club);
+
+                long seasonId = seasonService.initializePilotSeason(email).seasonId();
+                var fixture = calendar.findFirstPlayerMatch(seasonId).orElseThrow();
+                String liveUrl = "/api/clubs/me/calendar/matches/" + fixture.matchId() + "/live";
+                String ownSide = fixture.playerAtHome() ? "$.home" : "$.away";
+
+                mockMvc.perform(post(liveUrl))
+                                .andExpect(status().isForbidden());
+
+                String first = mockMvc.perform(post(liveUrl).with(csrf()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.minute").value(0))
+                                .andExpect(jsonPath("$.homeGoals").value(0))
+                                .andExpect(jsonPath("$.awayGoals").value(0))
+                                .andExpect(jsonPath(ownSide + ".starterIds.length()").value(11))
+                                .andReturn().getResponse().getContentAsString();
+
+                String repeated = mockMvc.perform(post(liveUrl).with(csrf()))
+                                .andExpect(status().isOk())
+                                .andReturn().getResponse().getContentAsString();
+
+                assertEquals(first, repeated);
+
+                long sessionCount = jdbc.queryForObject("""
+                                SELECT COUNT(*)
+                                FROM career_live_match_sessions
+                                WHERE fixture_id = ?
+                                """, Long.class, fixture.matchId());
+
+                assertEquals(1L, sessionCount);
+                String advanceUrl = liveUrl + "/advance";
+
+                String atFifteen = mockMvc.perform(post(advanceUrl).with(csrf())
+                                .contentType("application/json")
+                                .content("{\"targetMinute\":15}"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.minute").value(15))
+                                .andExpect(jsonPath("$.finished").value(false))
+                                .andExpect(jsonPath("$.events").isArray())
+                                .andReturn().getResponse().getContentAsString();
+
+                String retried = mockMvc.perform(post(advanceUrl).with(csrf())
+                                .contentType("application/json")
+                                .content("{\"targetMinute\":15}"))
+                                .andExpect(status().isOk())
+                                .andReturn().getResponse().getContentAsString();
+
+                assertEquals(atFifteen, retried);
+
+                mockMvc.perform(post(advanceUrl).with(csrf())
+                                .contentType("application/json")
+                                .content("{\"targetMinute\":8}"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.minute").value(15));
+
+                String substitutionUrl = liveUrl + "/substitutions";
+                String ownLineup = fixture.playerAtHome() ? "$.homeLineup" : "$.awayLineup";
+                long outgoingId = squad.get(1).getId();
+                long incomingId = squad.getLast().getId();
+
+                String substitutionBody = """
+                                {"expectedMinute":15,"outgoingPlayerId":%d,"incomingPlayerId":%d}
+                                """.formatted(outgoingId, incomingId);
+
+                String changed = mockMvc.perform(post(substitutionUrl).with(csrf())
+                                .contentType("application/json")
+                                .content(substitutionBody))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.minute").value(15))
+                                .andExpect(jsonPath(ownLineup + ".starterIds[1]").value(incomingId))
+                                .andExpect(jsonPath(ownLineup + ".benchIds").isEmpty())
+                                .andExpect(jsonPath("$.events[?(@.type == 'SUBSTITUTION')]").isNotEmpty())
+                                .andReturn().getResponse().getContentAsString();
+
+                String repeatedChange = mockMvc.perform(post(substitutionUrl).with(csrf())
+                                .contentType("application/json")
+                                .content(substitutionBody))
+                                .andExpect(status().isOk())
+                                .andReturn().getResponse().getContentAsString();
+
+                assertEquals(changed, repeatedChange);
+
+                String finishUrl = liveUrl + "/finish";
+
+                // À ce stade, le match est encore à 15′.
+                mockMvc.perform(post(finishUrl).with(csrf()))
+                                .andExpect(status().isConflict());
+
+                String atNinety = mockMvc.perform(post(advanceUrl).with(csrf())
+                                .contentType("application/json")
+                                .content("{\"targetMinute\":90}"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.minute").value(90))
+                                .andExpect(jsonPath("$.finished").value(true))
+                                .andExpect(jsonPath(ownLineup + ".starterIds[1]").value(incomingId))
+                                .andReturn().getResponse().getContentAsString();
+
+                var finalProgress = json.readTree(atNinety);
+
+                // À 90′, tant qu'on n'a pas appelé finish, le calendrier n'a pas avancé.
+                mockMvc.perform(get("/api/clubs/me/calendar/next-match"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.matchId").value(fixture.matchId()));
+
+                String officialResult = mockMvc.perform(post(finishUrl).with(csrf()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.matchId").value(fixture.matchId()))
+                                .andExpect(jsonPath("$.homeGoals").value(finalProgress.path("homeGoals").asInt()))
+                                .andExpect(jsonPath("$.awayGoals").value(finalProgress.path("awayGoals").asInt()))
+                                .andReturn().getResponse().getContentAsString();
+
+                String repeatedFinish = mockMvc.perform(post(finishUrl).with(csrf()))
+                                .andExpect(status().isOk())
+                                .andReturn().getResponse().getContentAsString();
+
+                assertEquals(officialResult, repeatedFinish);
+
+                mockMvc.perform(get("/api/clubs/me/calendar/next-match"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.competitionCode").value("PILOT_LEAGUE"))
                                 .andExpect(jsonPath("$.round").value(2));
         }
 
@@ -998,6 +1150,67 @@ class CareerCalendarSchemaTest {
                                 """, Long.class, seasonId);
 
                 assertEquals(1L, competitions);
+        }
+
+        @Test
+        void savesTheLiveLeagueScoreWithoutReplayingTheRound() {
+                String email = "live-league-result@test.fr";
+                User owner = users.saveAndFlush(new User("live-league-result", email, "hashedPassword"));
+                clubs.saveAndFlush(new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
+
+                long seasonId = seasonService.initializePilotSeason(email).seasonId();
+                var fixture = calendar.findFirstPlayerMatch(seasonId).orElseThrow();
+
+                int homeGoals = fixture.playerAtHome() ? 4 : 1;
+                int awayGoals = fixture.playerAtHome() ? 1 : 4;
+
+                var result = simulationService.saveLiveResult(email, fixture.matchId(), homeGoals, awayGoals);
+
+                assertEquals(homeGoals, result.homeGoals());
+                assertEquals(awayGoals, result.awayGoals());
+                assertTrue(result.homePenalties() == null && result.awayPenalties() == null);
+                assertEquals(result,
+                                simulationService.saveLiveResult(email, fixture.matchId(), homeGoals, awayGoals));
+
+                var standing = calendar.findPilotLeagueStandings(seasonId).stream()
+                                .filter(CareerLeagueStanding::playerControlled)
+                                .findFirst()
+                                .orElseThrow();
+
+                assertEquals(1, standing.played());
+                assertEquals(3, standing.points());
+                assertEquals(2, calendar.findFirstPlayerMatch(seasonId).orElseThrow().round());
+
+                assertThrows(CareerMatchSimulationService.MatchNotPlayableException.class,
+                                () -> simulationService.saveLiveResult(email, fixture.matchId(), 0, 0));
+        }
+
+        @Test
+        void savesATiedLiveCupMatchWithItsShootout() {
+                String email = "live-cup-result@test.fr";
+                User owner = users.saveAndFlush(new User("live-cup-result", email, "hashedPassword"));
+                clubs.saveAndFlush(new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
+
+                long seasonId = seasonService.initializePilotSeason(email).seasonId();
+                finishLeagueRoundsThrough(seasonId, 4);
+
+                var fixture = calendar.findFirstPlayerMatch(seasonId).orElseThrow();
+                assertEquals("NATIONAL_CUP", fixture.competitionCode());
+                var standingsBefore = calendar.findPilotLeagueStandings(seasonId);
+
+                var result = simulationService.saveLiveResult(email, fixture.matchId(), 0, 0);
+
+                assertEquals(0, result.homeGoals());
+                assertEquals(0, result.awayGoals());
+                assertTrue(result.homePenalties() != null && result.awayPenalties() != null);
+                assertFalse(result.homePenalties().equals(result.awayPenalties()));
+
+                var semifinals = calendar.findNationalCupRound(seasonId, findNationalCupId(seasonId), 2);
+                assertEquals(2, semifinals.size());
+
+                assertEquals(result, simulationService.saveLiveResult(email, fixture.matchId(), 0, 0));
+                assertEquals(semifinals, calendar.findNationalCupRound(seasonId, findNationalCupId(seasonId), 2));
+                assertEquals(standingsBefore, calendar.findPilotLeagueStandings(seasonId));
         }
 
         private long findNationalCupId(long seasonId) {

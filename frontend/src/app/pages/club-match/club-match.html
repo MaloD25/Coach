@@ -1,280 +1,283 @@
 @let view = state();
 <div class="match-frame">
-  <app-private-navbar
-    [clubLogoUrl]="clubLogoUrl()"
-    [clubName]="club()?.name ?? (view.kind === 'ready'
+  <app-private-navbar [clubLogoUrl]="clubLogoUrl()" [clubName]="club()?.name ?? (view.kind === 'ready'
       ? (view.match.playerAtHome ? view.match.homeTeam : view.match.awayTeam)
-      : 'Mon club')"
-  />
+      : 'Mon club')" />
 
   <main class="match-page">
     @if (view.kind === 'loading') {
-      <section class="notice" role="status">Chargement du match…</section>
+    <section class="notice" role="status">Chargement du match…</section>
     } @else if (view.kind === 'error') {
-      <section class="notice" role="alert">Impossible de charger le prochain match.</section>
+    <section class="notice" role="alert">Impossible de charger le prochain match.</section>
     } @else if (view.kind === 'unavailable') {
-      <section class="notice">
-        <p>Ce match n’est plus le prochain match de ton club.</p>
-        <a class="button button--solid" routerLink="/club/calendar">Voir le calendrier →</a>
-      </section>
+    <section class="notice">
+      <p>Ce match n’est plus le prochain match de ton club.</p>
+      <a class="button button--solid" routerLink="/club/calendar">Voir le calendrier →</a>
+    </section>
     } @else {
-      @let match = view.match;
-      @let homeLogo = match.playerAtHome ? clubLogoUrl() : null;
-      @let awayLogo = match.playerAtHome ? null : clubLogoUrl();
-      @let goalscorers = scorers();
+    @let match = view.match;
+    @let homeLogo = match.playerAtHome ? clubLogoUrl() : null;
+    @let awayLogo = match.playerAtHome ? null : clubLogoUrl();
+    @let goalscorers = scorers();
 
-      <section class="scoreboard" aria-label="Tableau d’affichage">
-        <div class="fixture-meta">
-          <p class="eyebrow">Radio du stade · {{ match.competitionName }}</p>
-          <h1 class="fixture-title">Match en direct</h1>
-        </div>
+    <section class="scoreboard" aria-label="Tableau d’affichage">
+      <div class="fixture-meta">
+        <p class="eyebrow">Radio du stade · {{ match.competitionName }}</p>
+        <h1 class="fixture-title">Match en direct</h1>
+      </div>
 
-        <div class="score-center">
-          <h2 class="sr-only">{{ match.homeTeam }} · {{ homeGoals() }} – {{ awayGoals() }} · {{ match.awayTeam }}</h2>
-          <p class="sr-only">{{ finished() ? 'Fin du match' : 'Minute ' + minute() }}</p>
-          <div class="scoreline" aria-hidden="true">
-            <div class="score-team score-team--home">
-              @if (homeLogo; as logo) {
-                <img class="club-logo" [src]="logo" alt="" />
-              } @else {
-                <span class="club-crest club-crest--home">{{ crestLetters(match.homeTeam) }}</span>
-              }
-              <span class="score-team-name">{{ match.homeTeam }}</span>
-            </div>
-            <div class="score-readout">
-              <span class="score-minute">{{ finished() ? 'Fin du match' : minute() + '′' }}</span>
-              <span class="score-numbers">{{ homeGoals() }} <span>–</span> {{ awayGoals() }}</span>
-            </div>
-            <div class="score-team score-team--away">
-              <span class="score-team-name">{{ match.awayTeam }}</span>
-              @if (awayLogo; as logo) {
-                <img class="club-logo" [src]="logo" alt="" />
-              } @else {
-                <span class="club-crest club-crest--away">{{ crestLetters(match.awayTeam) }}</span>
-              }
-            </div>
+      <div class="score-center">
+        <h2 class="sr-only">{{ match.homeTeam }} · {{ homeGoals() }} – {{ awayGoals() }} · {{ match.awayTeam }}</h2>
+        <p class="sr-only">{{ finished() ? 'Fin du match' : 'Minute ' + minute() }}</p>
+        @if (shootout(); as penalties) {
+        <p class="sr-only">Tirs au but {{ penalties.home }} – {{ penalties.away }}</p>
+        }
+        <div class="scoreline" aria-hidden="true">
+          <div class="score-team score-team--home">
+            @if (homeLogo; as logo) {
+            <img class="club-logo" [src]="logo" alt="" />
+            } @else {
+            <span class="club-crest club-crest--home">{{ crestLetters(match.homeTeam) }}</span>
+            }
+            <span class="score-team-name">{{ match.homeTeam }}</span>
           </div>
-          <div class="score-scorers">
-            @if (goalscorers.home.length || goalscorers.away.length) {
-              <ul class="scorers-list scorers-list--home" [attr.aria-label]="'Buteurs · ' + match.homeTeam">
-                @for (row of goalscorers.home; track row.player.id) {
-                  <li>
-                    <strong>{{ row.player.name }}</strong>
-                    <span class="scorer-minutes">
-                      @for (goalMinute of row.minutes; track $index; let last = $last) {
-                        {{ goalMinute }}′{{ last ? '' : ', ' }}
-                      }
-                    </span>
-                  </li>
-                }
-              </ul>
-              <span class="scorers-label eyebrow" aria-hidden="true">Buteurs</span>
-              <ul class="scorers-list scorers-list--away" [attr.aria-label]="'Buteurs · ' + match.awayTeam">
-                @for (row of goalscorers.away; track row.player.id) {
-                  <li>
-                    <strong>{{ row.player.name }}</strong>
-                    <span class="scorer-minutes">
-                      @for (goalMinute of row.minutes; track $index; let last = $last) {
-                        {{ goalMinute }}′{{ last ? '' : ', ' }}
-                      }
-                    </span>
-                  </li>
-                }
-              </ul>
+          <div class="score-readout">
+            <span class="score-minute">{{ finished() ? 'Fin du match' : minute() + '′' }}</span>
+            <span class="score-numbers">{{ homeGoals() }} <span>–</span> {{ awayGoals() }}</span>
+            @if (shootout(); as penalties) {
+            <span class="score-minute">Tirs au but {{ penalties.home }} – {{ penalties.away }}</span>
+            }
+          </div>
+          <div class="score-team score-team--away">
+            <span class="score-team-name">{{ match.awayTeam }}</span>
+            @if (awayLogo; as logo) {
+            <img class="club-logo" [src]="logo" alt="" />
+            } @else {
+            <span class="club-crest club-crest--away">{{ crestLetters(match.awayTeam) }}</span>
             }
           </div>
         </div>
-
-        <div class="broadcast-meta">
-          <a class="button button--paper back-link" routerLink="/club">
-            <span aria-hidden="true">←</span> Retour
-          </a>
-        </div>
-      </section>
-
-      @if (!finished()) {
-        <div class="control-bar" role="group" aria-label="Commandes du direct">
-          <button class="button button--paper pause-button" type="button" (click)="togglePause()">
-            {{ paused() ? 'Reprendre' : 'Pause' }}
-          </button>
-
-          <div class="speed-control" role="group" aria-label="Vitesse de lecture">
-            <span class="speed-label" aria-hidden="true">Vitesse</span>
-            @for (option of speeds; track option) {
-              <button
-                class="button button--paper speed-button"
-                type="button"
-                [attr.aria-pressed]="speed() === option"
-                (click)="setSpeed(option)"
-              >×{{ option }}</button>
+        <div class="score-scorers">
+          @if (goalscorers.home.length || goalscorers.away.length) {
+          <ul class="scorers-list scorers-list--home" [attr.aria-label]="'Buteurs · ' + match.homeTeam">
+            @for (row of goalscorers.home; track row.player.id) {
+            <li>
+              <strong>{{ row.player.name }}</strong>
+              <span class="scorer-minutes">
+                @for (goalMinute of row.minutes; track $index; let last = $last) {
+                {{ goalMinute }}′{{ last ? '' : ', ' }}
+                }
+              </span>
+            </li>
             }
-          </div>
-
-          <button class="button button--solid skip-button" type="button" (click)="skipToResult()">Passer au résultat</button>
-        </div>
-      } @else {
-        <div class="control-bar control-bar--finished">
-          <p class="eyebrow final-status" role="status">Résultat final</p>
-          <a class="button button--paper" routerLink="/club/calendar">Voir le calendrier →</a>
-        </div>
-      }
-
-      <div class="match-grid">
-        <section class="match-center" aria-labelledby="live-commentary">
-          @if (manOfTheMatch(); as award) {
-            <section class="award" aria-labelledby="award-title">
-              <div class="award-copy">
-                <p class="eyebrow">Distinction du match</p>
-                <h2 id="award-title">Homme du match</h2>
-                <p class="award-reason">{{ award.player.name }} · {{ award.reason }}</p>
-                <p class="award-team">{{ award.side === 'home' ? match.homeTeam : match.awayTeam }}</p>
-              </div>
-              <app-player-card class="award-card" [player]="award.player" />
-            </section>
+          </ul>
+          <span class="scorers-label eyebrow" aria-hidden="true">Buteurs</span>
+          <ul class="scorers-list scorers-list--away" [attr.aria-label]="'Buteurs · ' + match.awayTeam">
+            @for (row of goalscorers.away; track row.player.id) {
+            <li>
+              <strong>{{ row.player.name }}</strong>
+              <span class="scorer-minutes">
+                @for (goalMinute of row.minutes; track $index; let last = $last) {
+                {{ goalMinute }}′{{ last ? '' : ', ' }}
+                }
+              </span>
+            </li>
+            }
+          </ul>
           }
+        </div>
+      </div>
 
-          <header class="feed-header">
-            <div>
-              <p class="eyebrow">Le fil de la rencontre</p>
-              <h2 id="live-commentary">Commentaires en direct</h2>
-            </div>
-            <span class="feed-label">{{ finished() ? 'Récapitulatif' : paused() ? 'En pause' : 'En direct' }}</span>
-          </header>
+      <div class="broadcast-meta">
+        <a class="button button--paper back-link" routerLink="/club">
+          <span aria-hidden="true">←</span> Retour
+        </a>
+      </div>
+    </section>
 
-          <ol class="match-feed" aria-live="polite" aria-relevant="additions">
-            @for (event of commentary(); track event.id) {
-              <li class="feed-item" [attr.data-kind]="event.kind">
-                <span class="event-minute">{{ event.minute }}′</span>
-                <span class="sr-only">{{ ' · ' }}</span>
-                <span class="sr-only">{{ event.side === 'home' ? match.homeTeam : match.awayTeam }}</span>
-                <span class="sr-only">{{ ' · ' }}</span>
-                <span class="event-text">{{ event.text }}</span>
-                <span class="event-kind eyebrow">{{ eventLabels[event.kind] }}</span>
-                <span class="event-side" aria-hidden="true">{{ event.side === 'home' ? 'DOM' : 'EXT' }}</span>
-              </li>
-            } @empty {
-              <li class="feed-empty">
-                <span class="feed-empty-mark" aria-hidden="true">•••</span>
-                <span>En attente du premier commentaire.</span>
-              </li>
-            }
-          </ol>
+    @if (!finished()) {
+    <div class="control-bar" role="group" aria-label="Commandes du direct">
+      <button class="button button--paper pause-button" type="button" [disabled]="regulationFinished()"
+        (click)="togglePause()">
+        {{ paused() ? 'Reprendre' : 'Pause' }}
+      </button>
 
-          @if (!finished()) {
-            <div class="substitutions">
-              <button
-                class="button button--solid"
-                type="button"
-                aria-controls="match-replacements"
-                [attr.aria-expanded]="replacementsOpen()"
-                (click)="replacementsOpen.set(!replacementsOpen())"
-              >
-                Remplacements
-                <span aria-hidden="true">{{ replacementsOpen() ? '↑' : '↓' }}</span>
-              </button>
-            </div>
-          }
-        </section>
-
-        @for (side of sides; track side) {
-          @let isHome = side === 'home';
-          @let teamName = isHome ? match.homeTeam : match.awayTeam;
-          @let teamLogo = isHome ? homeLogo : awayLogo;
-          @let highlight = isHome ? homeHighlight() : awayHighlight();
-          <aside
-            class="team-stage"
-            [class.team-stage--home]="isHome"
-            [class.team-stage--away]="!isHome"
-            [attr.aria-label]="isHome ? 'Temps forts du domicile' : 'Temps forts de l’extérieur'"
-          >
-            <header class="team-stage-header">
-              <p class="eyebrow">{{ isHome ? 'Domicile' : 'Extérieur' }}</p>
-              <h2>{{ teamName }}</h2>
-            </header>
-
-            <div class="highlight-stage">
-              @if (highlight) {
-                @for (event of [highlight]; track event.id) {
-                  @if (event.kind === 'substitution') {
-                    <div class="highlight highlight--change">
-                      <p class="highlight-ribbon">Remplacement · {{ event.minute }}′</p>
-                      <div class="swap-cards">
-                        <div class="swap-card swap-card--out">
-                          <span class="swap-label">↙ Sortant</span>
-                          <app-player-card class="player-card-pack-mini" [player]="event.outgoing" />
-                        </div>
-                        <div class="swap-card swap-card--in">
-                          <span class="swap-label">↗ Entrant</span>
-                          <app-player-card class="player-card-pack-mini" [player]="event.incoming" />
-                        </div>
-                      </div>
-                    </div>
-                  } @else {
-                    <div class="highlight" [class.highlight--goal]="event.kind === 'goal'" [class.highlight--save]="event.kind === 'save'">
-                      <p class="highlight-ribbon">{{ eventLabels[event.kind] }} · {{ event.minute }}′</p>
-                      <app-player-card class="highlight-card" [player]="event.player" />
-                    </div>
-                  }
-                }
-              } @else {
-                <div class="stage-empty">
-                  <div class="crest-orbit" aria-hidden="true">
-                    @if (teamLogo; as logo) {
-                      <img class="club-logo" [src]="logo" alt="" />
-                    } @else {
-                      <span class="club-crest" [class.club-crest--away]="!isHome">{{ crestLetters(teamName) }}</span>
-                    }
-                  </div>
-                  <p>{{ finished() ? 'Fin de la rencontre' : 'En attente d’un temps fort' }}</p>
-                </div>
-              }
-            </div>
-          </aside>
+      <div class="speed-control" role="group" aria-label="Vitesse de lecture">
+        <span class="speed-label" aria-hidden="true">Vitesse</span>
+        @for (option of speeds; track option) {
+        <button class="button button--paper speed-button" type="button" [attr.aria-pressed]="speed() === option"
+          (click)="setSpeed(option)">×{{ option }}</button>
         }
       </div>
+
+      <button class="button button--solid skip-button" type="button" [disabled]="busy()" (click)="skipToResult()">
+        {{ regulationFinished()
+        ? (busy() ? 'Enregistrement…' : 'Réessayer l’enregistrement')
+        : 'Passer au résultat' }}
+      </button>
+    </div>
+    } @else {
+    <div class="control-bar control-bar--finished">
+      <p class="eyebrow final-status" role="status">Résultat final{{ cupOutcome() ? ' · ' + cupOutcome() : '' }}</p>
+      <a class="button button--paper" routerLink="/club/calendar">Voir le calendrier →</a>
+    </div>
+    }
+
+    @if (actionError(); as message) {
+    <p class="notice" role="alert">{{ message }}</p>
+    }
+
+    <div class="match-grid">
+      <section class="match-center" aria-labelledby="live-commentary">
+        @if (manOfTheMatch(); as award) {
+        <section class="award" aria-labelledby="award-title">
+          <div class="award-copy">
+            <p class="eyebrow">Distinction du match</p>
+            <h2 id="award-title">Homme du match</h2>
+            <p class="award-reason">{{ award.player.name }} · {{ award.reason }}</p>
+            <p class="award-team">{{ award.side === 'home' ? match.homeTeam : match.awayTeam }}</p>
+          </div>
+          <app-player-card class="award-card" [player]="award.player" />
+        </section>
+        }
+
+        <header class="feed-header">
+          <div>
+            <p class="eyebrow">Le fil de la rencontre</p>
+            <h2 id="live-commentary">Commentaires en direct</h2>
+          </div>
+          <span class="feed-label">{{ finished() ? 'Récapitulatif' : paused() ? 'En pause' : 'En direct' }}</span>
+        </header>
+
+        <ol class="match-feed" aria-live="polite" aria-relevant="additions">
+          @for (event of commentary(); track event.id) {
+          <li class="feed-item" [attr.data-kind]="event.kind">
+            <span class="event-minute">{{ event.minute }}′</span>
+            <span class="sr-only">{{ ' · ' }}</span>
+            <span class="sr-only">{{ event.side === 'home' ? match.homeTeam : match.awayTeam }}</span>
+            <span class="sr-only">{{ ' · ' }}</span>
+            <span class="event-text">{{ event.text }}</span>
+            <span class="event-kind eyebrow">{{ eventLabels[event.kind] }}</span>
+            <span class="event-side" aria-hidden="true">{{ event.side === 'home' ? 'DOM' : 'EXT' }}</span>
+          </li>
+          } @empty {
+          <li class="feed-empty">
+            <span class="feed-empty-mark" aria-hidden="true">•••</span>
+            <span>En attente du premier commentaire.</span>
+          </li>
+          }
+        </ol>
+
+        @if (!regulationFinished()) {
+        <div class="substitutions">
+          <button class="button button--solid" type="button" aria-controls="match-replacements"
+            [attr.aria-expanded]="replacementsOpen()" (click)="toggleReplacements()">
+            Remplacements
+            <span aria-hidden="true">{{ replacementsOpen() ? '↑' : '↓' }}</span>
+          </button>
+        </div>
+        }
+      </section>
+
+      @for (side of sides; track side) {
+      @let isHome = side === 'home';
+      @let teamName = isHome ? match.homeTeam : match.awayTeam;
+      @let teamLogo = isHome ? homeLogo : awayLogo;
+      @let highlight = isHome ? homeHighlight() : awayHighlight();
+      <aside class="team-stage" [class.team-stage--home]="isHome" [class.team-stage--away]="!isHome"
+        [attr.aria-label]="isHome ? 'Temps forts du domicile' : 'Temps forts de l’extérieur'">
+        <header class="team-stage-header">
+          <p class="eyebrow">{{ isHome ? 'Domicile' : 'Extérieur' }}</p>
+          <h2>{{ teamName }}</h2>
+        </header>
+
+        <div class="highlight-stage">
+          @if (highlight) {
+          @for (event of [highlight]; track event.id) {
+          @if (event.kind === 'substitution') {
+          <div class="highlight highlight--change">
+            <p class="highlight-ribbon">Remplacement · {{ event.minute }}′</p>
+            <div class="swap-cards">
+              <div class="swap-card swap-card--out">
+                <span class="swap-label">↙ Sortant</span>
+                <app-player-card class="player-card-pack-mini" [player]="event.outgoing" />
+              </div>
+              <div class="swap-card swap-card--in">
+                <span class="swap-label">↗ Entrant</span>
+                <app-player-card class="player-card-pack-mini" [player]="event.incoming" />
+              </div>
+            </div>
+          </div>
+          } @else {
+          <div class="highlight" [class.highlight--goal]="event.kind === 'goal'"
+            [class.highlight--save]="event.kind === 'save'">
+            <p class="highlight-ribbon">{{ eventLabels[event.kind] }} · {{ event.minute }}′</p>
+            <app-player-card class="highlight-card" [player]="event.player" />
+          </div>
+          }
+          }
+          } @else {
+          <div class="stage-empty">
+            <div class="crest-orbit" aria-hidden="true">
+              @if (teamLogo; as logo) {
+              <img class="club-logo" [src]="logo" alt="" />
+              } @else {
+              <span class="club-crest" [class.club-crest--away]="!isHome">{{ crestLetters(teamName) }}</span>
+              }
+            </div>
+            <p>{{ finished() ? 'Fin de la rencontre' : 'En attente d’un temps fort' }}</p>
+          </div>
+          }
+        </div>
+      </aside>
+      }
+    </div>
     }
   </main>
 </div>
 
-@if (view.kind === 'ready' && !finished()) {
-  <section
-    id="match-replacements"
-    class="replacement-drawer"
-    aria-label="Remplacements"
-    [hidden]="!replacementsOpen()"
-  >
-    <div class="replacement-panel">
-      <div>
-        <h3>Effectuer un changement</h3>
-        <p>Essaie l’animation avec l’effectif de démo. Le changement ne modifie pas le déroulement du match.</p>
-      </div>
-      @if (substitution(); as change) {
-        <p class="replacement-confirmation" role="status">{{ change.text }}</p>
-      } @else {
-        <div class="replacement-fields">
-          <label>
-            <span>Sortant</span>
-            <select #outgoing>
-              @for (player of myLineup().starters; track player.id) {
-                <option [value]="player.id">{{ player.name }} · {{ player.position }}</option>
-              }
-            </select>
-          </label>
-          <label>
-            <span>Entrant</span>
-            <select #incoming>
-              @for (player of myLineup().bench; track player.id) {
-                <option [value]="player.id">{{ player.name }} · {{ player.position }}</option>
-              }
-            </select>
-          </label>
-          <button
-            class="button button--paper"
-            type="button"
-            (click)="demoSubstitute(outgoing.value, incoming.value)"
-          >Confirmer</button>
-        </div>
-      }
+@if (view.kind === 'ready' && !regulationFinished()) {
+<section id="match-replacements" class="replacement-drawer" aria-label="Remplacements" [hidden]="!replacementsOpen()">
+  <div class="replacement-panel">
+    <div>
+      <h3>Effectuer un changement</h3>
+      <p>Remplacements restants · {{ myLineup().substitutionsRemaining }}</p>
+      <p>Un joueur de champ peut prendre les gants, mais il encaissera plus facilement.</p>
     </div>
-  </section>
+    @if (substitution(); as change) {
+    <p class="replacement-confirmation" role="status">{{ change.text }}</p>
+    }
+
+    @if (substitutionError(); as message) {
+    <p class="notice" role="alert">{{ message }}</p>
+    }
+
+    @if (myLineup().substitutionsRemaining === 0) {
+    <p>Les cinq remplacements ont été utilisés.</p>
+    } @else if (!myLineup().bench.length) {
+    <p>Aucun remplaçant disponible.</p>
+    } @else {
+    <div class="replacement-fields">
+      <label>
+        <span>Sortant</span>
+        <select #outgoing>
+          @for (player of myLineup().starters; track player.id) {
+          <option [value]="player.id">{{ player.name }} · {{ player.position }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        <span>Entrant</span>
+        <select #incoming>
+          @for (player of myLineup().bench; track player.id) {
+          <option [value]="player.id">{{ player.name }} · {{ player.position }}</option>
+          }
+        </select>
+      </label>
+      <button class="button button--paper" type="button" [disabled]="busy()"
+        (click)="substitute(outgoing.value, incoming.value)">Confirmer</button>
+    </div>
+    }
+  </div>
+</section>
 }

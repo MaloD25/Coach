@@ -29,6 +29,16 @@ public class CareerMatchSimulationService {
 
     @Transactional
     public MatchResult playMatch(String ownerEmail, long matchId) {
+        return settleMatch(ownerEmail, matchId, null);
+    }
+
+    @Transactional
+    public MatchResult saveLiveResult(
+            String ownerEmail, long matchId, int homeGoals, int awayGoals) {
+        return settleMatch(ownerEmail, matchId, new CareerFixtureScore(matchId, homeGoals, awayGoals));
+    }
+
+    private MatchResult settleMatch(String ownerEmail, long matchId, CareerFixtureScore liveScore) {
         var club = clubs.findByOwnerEmailForUpdate(ownerEmail)
                 .orElseThrow(MatchNotFoundException::new);
 
@@ -36,6 +46,12 @@ public class CareerMatchSimulationService {
                 .orElseThrow(MatchNotFoundException::new);
 
         if (fixture.homeGoals() != null) {
+            if (liveScore != null && (fixture.homeGoals() != liveScore.homeGoals()
+                    || fixture.awayGoals() != liveScore.awayGoals())) {
+                throw new MatchNotPlayableException(
+                        "Le match est déjà enregistré avec un autre score.");
+            }
+
             return toResult(matchId, fixture);
         }
 
@@ -44,9 +60,14 @@ public class CareerMatchSimulationService {
                 .orElseThrow(MatchNotPlayableException::new);
 
         switch (fixture.competitionCode()) {
-            case "PILOT_LEAGUE" -> playLeagueRound(fixture);
-            case "NATIONAL_CUP" ->
+            case "PILOT_LEAGUE" -> playLeagueRound(fixture, liveScore);
+            case "NATIONAL_CUP" -> {
+                if (liveScore == null) {
                     cupRounds.playRound(ownerEmail, fixture.competitionId(), fixture.round());
+                } else {
+                    cupRounds.playRound(ownerEmail, fixture.competitionId(), fixture.round(), liveScore);
+                }
+            }
             default -> throw new IllegalStateException("Compétition non prise en charge.");
         }
 
@@ -55,10 +76,12 @@ public class CareerMatchSimulationService {
         return calendar.findPlayablePlayerFixture(club.getId(), matchId)
                 .filter(played -> played.homeGoals() != null && played.awayGoals() != null)
                 .map(played -> toResult(matchId, played))
-                .orElseThrow(() -> new IllegalStateException("Le résultat du match est introuvable."));
+                .orElseThrow(() -> new IllegalStateException(
+                        "Le résultat du match est introuvable."));
     }
 
-    private void playLeagueRound(CareerCalendarRepository.PlayableFixture fixture) {
+    private void playLeagueRound(
+            CareerCalendarRepository.PlayableFixture fixture, CareerFixtureScore liveScore) {
         List<Long> roundFixtureIds = calendar.findRoundFixtureIds(
                 fixture.seasonId(), fixture.competitionId(), fixture.round());
 
@@ -66,8 +89,16 @@ public class CareerMatchSimulationService {
             throw new IllegalStateException("La journée pilote est incomplète.");
         }
 
+        if (liveScore != null && !roundFixtureIds.contains(liveScore.fixtureId())) {
+            throw new IllegalStateException("Le match du direct ne fait pas partie de cette journée.");
+        }
+
         for (long fixtureId : roundFixtureIds) {
-            if (calendar.saveFixtureScore(fixtureId, rollGoals(), rollGoals()) != 1) {
+            boolean isLiveFixture = liveScore != null && fixtureId == liveScore.fixtureId();
+            int homeGoals = isLiveFixture ? liveScore.homeGoals() : rollGoals();
+            int awayGoals = isLiveFixture ? liveScore.awayGoals() : rollGoals();
+
+            if (calendar.saveFixtureScore(fixtureId, homeGoals, awayGoals) != 1) {
                 throw new IllegalStateException(
                         "Impossible d'enregistrer tous les scores de la journée.");
             }
@@ -123,7 +154,11 @@ public class CareerMatchSimulationService {
 
     public static class MatchNotPlayableException extends RuntimeException {
         public MatchNotPlayableException() {
-            super("Seul le prochain match peut être joué.");
+            this("Seul le prochain match peut être joué.");
+        }
+
+        public MatchNotPlayableException(String message) {
+            super(message);
         }
     }
 }

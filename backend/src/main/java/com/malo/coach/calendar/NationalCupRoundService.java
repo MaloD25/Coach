@@ -31,6 +31,11 @@ public class NationalCupRoundService {
 
     @Transactional
     public void playRound(String ownerEmail, long competitionId, int round) {
+        playRound(ownerEmail, competitionId, round, null);
+    }
+
+    @Transactional
+    void playRound(String ownerEmail, long competitionId, int round, CareerFixtureScore liveScore) {
         int expectedFixtures = switch (round) {
             case 1 -> 4;
             case 2 -> 2;
@@ -52,6 +57,10 @@ public class NationalCupRoundService {
             throw new IllegalStateException("Les affiches de ce tour ne sont pas complètes.");
         }
 
+        if (liveScore != null && fixtures.stream().noneMatch(fixture -> fixture.id() == liveScore.fixtureId())) {
+            throw new IllegalStateException("Le match du direct ne fait pas partie de ce tour.");
+        }
+
         if (fixtures.stream().allMatch(fixture -> fixture.homeGoals() != null)) {
             return;
         }
@@ -70,7 +79,10 @@ public class NationalCupRoundService {
         List<Long> winners = new ArrayList<>(expectedFixtures);
 
         for (var fixture : fixtures) {
-            var result = resolver.resolve(random.nextInt(4), random.nextInt(4), random);
+            boolean isLiveFixture = liveScore != null && fixture.id() == liveScore.fixtureId();
+            int homeGoals = isLiveFixture ? liveScore.homeGoals() : random.nextInt(4);
+            int awayGoals = isLiveFixture ? liveScore.awayGoals() : random.nextInt(4);
+            var result = resolver.resolve(homeGoals, awayGoals, random);
 
             if (calendar.saveNationalCupScore(fixture.id(), result) != 1) {
                 throw new IllegalStateException("Impossible d'enregistrer le résultat de coupe.");
