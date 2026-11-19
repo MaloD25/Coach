@@ -10,7 +10,7 @@ import { Login } from './pages/login/login';
 import { Register } from './pages/register/register';
 import { ClubSquad } from './pages/club-squad/club-squad';
 import { authGuard } from './core/auth/auth-guard';
-
+import { ClubMatch } from './pages/club-match/club-match';
 import {
   clubRequiredGuard,
   clubCreationGuard
@@ -50,6 +50,11 @@ export const routes: Routes = [
   {
     path: 'club/calendar',
     component: ClubCalendar,
+    canActivate: [authGuard, clubRequiredGuard],
+  },
+  {
+    path: 'club/match/:matchId',
+    component: ClubMatch,
     canActivate: [authGuard, clubRequiredGuard],
   },
   {

@@ -1,10 +1,7 @@
-<app-private-navbar
-  [clubLogoUrl]="clubLogoUrl()"
-  [clubName]="club()?.name ?? 'Mon club'"
-/>
+<app-private-navbar [clubLogoUrl]="clubLogoUrl()" [clubName]="club()?.name ?? 'Mon club'" />
 
 @if (errorMessage()) {
-  <p class="dashboard-error" role="alert">{{ errorMessage() }}</p>
+<p class="dashboard-error" role="alert">{{ errorMessage() }}</p>
 }
 
 <main class="dashboard-content">
@@ -17,62 +14,60 @@
 
         <div class="match-teams">
           @for (side of ['home', 'away']; track side) {
-            @let isHome = side === 'home';
-            @let isClubTeam = match ? match.playerAtHome === isHome : isHome;
+          @let isHome = side === 'home';
+          @let isClubTeam = match ? match.playerAtHome === isHome : isHome;
 
-            @if (!isHome) {
-              <span class="match-versus">VS</span>
+          @if (!isHome) {
+          <span class="match-versus">VS</span>
+          }
+
+          <div class="team">
+            @if (isClubTeam) {
+            <div class="team-emblem club-team-emblem">
+              @if (clubLogoUrl(); as logoUrl) {
+              <img class="dashboard-club-logo" [src]="logoUrl" [alt]="'Blason de ' + (club()?.name ?? 'Mon club')" />
+              } @else {
+              {{ club() ? 'C' : '—' }}
+              }
+            </div>
+            } @else {
+            <div class="team-emblem opponent-emblem" aria-hidden="true">FC</div>
             }
 
-            <div class="team">
-              @if (isClubTeam) {
-                <div class="team-emblem club-team-emblem">
-                  @if (clubLogoUrl(); as logoUrl) {
-                    <img
-                      class="dashboard-club-logo"
-                      [src]="logoUrl"
-                      [alt]="'Blason de ' + (club()?.name ?? 'Mon club')"
-                    />
-                  } @else {
-                    {{ club() ? 'C' : '—' }}
-                  }
-                </div>
+            <h3>
+              @if (match) {
+              {{ isHome ? match.homeTeam : match.awayTeam }}
+              } @else if (isClubTeam) {
+              {{ club()?.name ?? (loading() ? 'Chargement…' : 'Club indisponible') }}
               } @else {
-                <div class="team-emblem opponent-emblem" aria-hidden="true">FC</div>
+              —
               }
-
-              <h3>
-                @if (match) {
-                  {{ isHome ? match.homeTeam : match.awayTeam }}
-                } @else if (isClubTeam) {
-                  {{ club()?.name ?? (loading() ? 'Chargement…' : 'Club indisponible') }}
-                } @else {
-                  —
-                }
-              </h3>
-            </div>
+            </h3>
+          </div>
           }
         </div>
 
         <div class="match-details">
           @if (matchLoading()) {
-            <p role="status">Chargement du prochain match…</p>
+          <p role="status">Chargement du prochain match…</p>
           } @else if (matchError()) {
-            <p role="alert">{{ matchError() }}</p>
+          <p role="alert">{{ matchError() }}</p>
           } @else if (match) {
-            <p>{{ match.competitionName }} · Journée {{ match.round }}</p>
-            <p>
-              {{ match.scheduledOn | date:'dd/MM/yyyy' }}
-              · {{ match.playerAtHome ? 'À domicile' : 'À l’extérieur' }}
-            </p>
+          <p>{{ match.competitionName }} · Journée {{ match.round }}</p>
+          <p>
+            {{ match.scheduledOn | date:'dd/MM/yyyy' }}
+            · {{ match.playerAtHome ? 'À domicile' : 'À l’extérieur' }}
+          </p>
           } @else {
-            <p>Aucun prochain match programmé.</p>
+          <p>Aucun prochain match programmé.</p>
           }
         </div>
 
-        <a class="match-button" routerLink="/club/calendar">
-          VOIR LE CALENDRIER →
+        @if (match) {
+        <a class="match-button" [routerLink]="['/club/match', match.matchId]">
+          PROCHAIN MATCH →
         </a>
+        }
       </div>
     </article>
 

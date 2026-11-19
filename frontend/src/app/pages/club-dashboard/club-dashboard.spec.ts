@@ -118,7 +118,7 @@ describe('ClubDashboard', () => {
     expect(card.textContent).toContain('22/08/2026');
     expect(card.textContent).toContain('À l’extérieur');
     expect(card.querySelector('a.match-button')?.getAttribute('href'))
-      .toBe('/club/calendar');
+      .toBe('/club/match/2');
     expect(calendarApiMock.getNextMatch).toHaveBeenCalledTimes(1);
   });
 

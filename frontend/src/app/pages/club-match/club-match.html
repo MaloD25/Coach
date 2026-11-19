@@ -1,0 +1,67 @@
+<app-private-navbar />
+
+<main>
+    <header>
+        <p>Radio du stade</p>
+        <h1>Match en direct</h1>
+        <a routerLink="/club">← Retour au dashboard</a>
+    </header>
+
+    @let view = state();
+
+    @if (view.kind === 'loading') {
+    <p role="status">Chargement du match…</p>
+    } @else if (view.kind === 'error') {
+    <p role="alert">Impossible de charger le prochain match.</p>
+    } @else if (view.kind === 'unavailable') {
+    <p>Ce match n’est plus le prochain match de ton club.</p>
+    <a routerLink="/club/calendar">Voir le calendrier →</a>
+    } @else {
+    <section aria-label="Tableau d’affichage">
+        <p>{{ view.match.competitionName }} · Mode démo</p>
+        <p>{{ finished() ? 'Terminé' : minute() + '′' }}</p>
+
+        <h2>
+            {{ view.match.homeTeam }}
+            · {{ homeGoals() }} – {{ awayGoals() }} ·
+            {{ view.match.awayTeam }}
+        </h2>
+
+        @if (finished()) {
+        <p role="status">Résultat final</p>
+        } @else {
+        <div role="group" aria-label="Commandes du direct">
+            <button type="button" (click)="togglePause()">
+                {{ paused() ? 'Reprendre' : 'Pause' }}
+            </button>
+
+            @for (option of speeds; track option) {
+            <button type="button" [attr.aria-pressed]="speed() === option" (click)="setSpeed(option)">
+                ×{{ option }}
+            </button>
+            }
+
+            <button type="button" (click)="skipToResult()">
+                Passer au résultat
+            </button>
+        </div>
+        }
+    </section>
+
+    <section aria-labelledby="live-commentary">
+        <h2 id="live-commentary">Commentaires en direct</h2>
+
+        <ul>
+            @for (event of commentary(); track event) {
+            <li>
+                <strong>{{ event.minute }}′</strong>
+                · {{ event.side === 'home' ? view.match.homeTeam : view.match.awayTeam }}
+                · {{ event.text }}
+            </li>
+            } @empty {
+            <li>En attente du premier commentaire.</li>
+            }
+        </ul>
+    </section>
+    }
+</main>
