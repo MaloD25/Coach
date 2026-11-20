@@ -1,0 +1,382 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { finalize, interval, map, of, switchMap, tap, type Observable } from 'rxjs';
+
+import {
+  cupOutcomeLabel,
+  type CareerMatchResult,
+  type CareerNextMatch,
+} from '../../core/calendar/career-calendar-api';
+import {
+  LiveMatchApi,
+  type LiveMatchKickoff,
+  type LiveMatchProgress,
+} from '../../core/calendar/live-match-api';
+import { ClubApi, type ClubResponse, type SquadPlayerResponse } from '../../core/club/club-api';
+import { PlayerCard } from '../../shared/components/player-card/player-card';
+import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
+
+type MatchPageState =
+  | { kind: 'loading' }
+  | { kind: 'ready'; match: CareerNextMatch }
+  | { kind: 'unavailable' }
+  | { kind: 'error' };
+
+type MatchSpeed = 1 | 2 | 4;
+type Side = 'home' | 'away';
+
+interface EventBase {
+  readonly id: string;
+  readonly minute: number;
+  readonly side: Side;
+  readonly text: string;
+}
+
+type SubstitutionEvent = EventBase & {
+  readonly kind: 'substitution';
+  readonly outgoing: SquadPlayerResponse;
+  readonly incoming: SquadPlayerResponse;
+};
+
+type Highlight = SubstitutionEvent | (EventBase & {
+  readonly kind: 'goal' | 'save';
+  readonly player: SquadPlayerResponse;
+});
+
+type MatchEvent = (EventBase & { readonly kind: 'play' }) | Highlight;
+
+const CLUB_LOGO_IMAGES: Readonly<Partial<Record<string, string>>> = {
+  lion: '/images/club-creation/logos/logo-01-lion.png',
+  montagne: '/images/club-creation/logos/logo-02-montagne.png',
+  tour: '/images/club-creation/logos/logo-03-tour.png',
+};
+
+const BENCH_POSITION_ORDER: Readonly<Partial<Record<string, number>>> = {
+  AG: 0, BU: 1, AD: 2,
+  MC: 3, MDC: 4, MOC: 5,
+  DG: 6, DC: 7, DD: 8,
+  G: 10, GB: 10,
+};
+
+@Component({
+  selector: 'app-club-match',
+  imports: [PlayerCard, PrivateNavbar, RouterLink],
+  templateUrl: './club-match.html',
+  styleUrl: './club-match.css',
+  host: {
+    '[class.match-live]': "state().kind === 'ready' && !finished()",
+  },
+})
+export class ClubMatch implements OnInit {
+  private readonly live = inject(LiveMatchApi);
+  private readonly clubApi = inject(ClubApi);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly kickoff = signal<LiveMatchKickoff | null>(null);
+  private readonly progress = signal<LiveMatchProgress | null>(null);
+  private readonly official = signal<CareerMatchResult | null>(null);
+
+  readonly state = signal<MatchPageState>({ kind: 'loading' });
+  readonly club = signal<ClubResponse | null>(null);
+  readonly clubLogoUrl = computed(() => CLUB_LOGO_IMAGES[this.club()?.logoId ?? ''] ?? null);
+
+  readonly replacementsOpen = signal(false);
+  readonly paused = signal(false);
+  readonly busy = signal(false);
+  readonly actionError = signal('');
+  readonly substitutionError = signal('');
+  readonly speed = signal<MatchSpeed>(1);
+  readonly speeds = [1, 2, 4] as const;
+  readonly sides = ['home', 'away'] as const;
+
+  readonly minute = computed(() => this.progress()?.minute ?? 0);
+  readonly homeGoals = computed(() => this.official()?.homeGoals ?? this.progress()?.homeGoals ?? 0);
+  readonly awayGoals = computed(() => this.official()?.awayGoals ?? this.progress()?.awayGoals ?? 0);
+  readonly regulationFinished = computed(() => this.progress()?.finished ?? false);
+  readonly finished = computed(() => this.official() !== null);
+
+  readonly shootout = computed(() => {
+    const result = this.official();
+    if (result?.homePenalties == null || result.awayPenalties == null) return null;
+    return { home: result.homePenalties, away: result.awayPenalties };
+  });
+
+  readonly cupOutcome = computed(() => {
+    const fixture = this.kickoff()?.fixture;
+    const result = this.official();
+    return fixture && result ? cupOutcomeLabel(fixture, result) : '';
+  });
+
+  readonly eventLabels: Record<MatchEvent['kind'], string> = {
+    play: 'Tir',
+    goal: 'But',
+    save: 'Arrêt',
+    substitution: 'Remplacement',
+  };
+
+  readonly myLineup = computed(() => {
+    const kickoff = this.kickoff();
+    const progress = this.progress();
+    if (!kickoff || !progress) return { starters: [], bench: [], substitutionsRemaining: 0 };
+
+    const home = kickoff.fixture.playerAtHome;
+    const lineup = home ? progress.homeLineup : progress.awayLineup;
+    const squad = home ? kickoff.home.squad : kickoff.away.squad;
+    const byId = new Map(squad.map(player => [player.id, player]));
+
+    function select(ids: readonly number[]): SquadPlayerResponse[] {
+      return ids.flatMap(id => {
+        const player = byId.get(id);
+        return player ? [player] : [];
+      });
+    }
+
+    return {
+      starters: select(lineup.starterIds),
+      bench: select(lineup.benchIds).sort((a, b) =>
+        (BENCH_POSITION_ORDER[a.position] ?? 9) - (BENCH_POSITION_ORDER[b.position] ?? 9)),
+      substitutionsRemaining: lineup.substitutionsRemaining,
+    };
+  });
+
+  readonly commentary = computed(() => {
+    const kickoff = this.kickoff();
+    const progress = this.progress();
+    if (!kickoff || !progress) return [];
+
+    const teams = {
+      home: new Map(kickoff.home.squad.map(player => [player.id, player])),
+      away: new Map(kickoff.away.squad.map(player => [player.id, player])),
+    };
+
+    return progress.events.flatMap((event, index): MatchEvent[] => {
+      const side: Side = event.side === 'HOME' ? 'home' : 'away';
+      const player = teams[side].get(event.playerId);
+      if (!player) return [];
+
+      const base = { id: String(index), minute: event.minute, side };
+
+      switch (event.type) {
+        case 'GOAL':
+          return [{ ...base, kind: 'goal', player, text: `${player.name} marque !` }];
+        case 'SAVE':
+          return [{ ...base, kind: 'save', player, text: `${player.name} repousse le tir.` }];
+        case 'SHOT':
+          return [{ ...base, kind: 'play', text: `${player.name} tente sa chance, sans marquer.` }];
+        case 'SUBSTITUTION': {
+          const incoming = event.incomingPlayerId == null
+            ? undefined
+            : teams[side].get(event.incomingPlayerId);
+
+          return incoming ? [{
+            ...base,
+            kind: 'substitution',
+            outgoing: player,
+            incoming,
+            text: `${player.name} sort, ${incoming.name} entre.`,
+          }] : [];
+        }
+      }
+    }).reverse();
+  });
+
+  readonly substitution = computed(() =>
+    this.commentary().find((event): event is SubstitutionEvent => event.kind === 'substitution'));
+
+  readonly scorers = computed(() => {
+    type ScorerRow = { player: SquadPlayerResponse; minutes: number[] };
+    const bySide = { home: new Map<number, ScorerRow>(), away: new Map<number, ScorerRow>() };
+
+    for (const event of [...this.commentary()].reverse()) {
+      if (event.kind !== 'goal') continue;
+      const team = bySide[event.side];
+      const row = team.get(event.player.id) ?? { player: event.player, minutes: [] };
+      row.minutes.push(event.minute);
+      team.set(event.player.id, row);
+    }
+
+    return { home: [...bySide.home.values()], away: [...bySide.away.values()] };
+  });
+
+  readonly homeHighlight = computed(() => this.highlightFor('home'));
+  readonly awayHighlight = computed(() => this.highlightFor('away'));
+
+  readonly manOfTheMatch = computed(() => {
+    if (!this.finished()) return null;
+
+    const stats = new Map<number, {
+      player: SquadPlayerResponse; side: Side; goals: number; saves: number;
+    }>();
+
+    for (const event of this.commentary()) {
+      if (event.kind !== 'goal' && event.kind !== 'save') continue;
+
+      const row = stats.get(event.player.id) ?? {
+        player: event.player, side: event.side, goals: 0, saves: 0,
+      };
+
+      if (event.kind === 'goal') row.goals++;
+      else row.saves++;
+      stats.set(event.player.id, row);
+    }
+
+    const points = (row: { goals: number; saves: number }) => row.goals * 3 + row.saves * 2;
+    const winner = [...stats.values()].sort((a, b) => points(b) - points(a) || b.goals - a.goals)[0];
+    if (!winner) return null;
+
+    const reason = [
+      winner.goals ? `${winner.goals} but${winner.goals > 1 ? 's' : ''}` : '',
+      winner.saves ? `${winner.saves} arrêt${winner.saves > 1 ? 's' : ''}` : '',
+    ].filter(Boolean).join(' · ');
+
+    return { ...winner, reason };
+  });
+
+  ngOnInit(): void {
+    const matchId = Number(this.route.snapshot.paramMap.get('matchId'));
+
+    if (!Number.isSafeInteger(matchId) || matchId <= 0) {
+      this.state.set({ kind: 'unavailable' });
+      return;
+    }
+
+    this.clubApi.getMyClub()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: club => this.club.set(club),
+        error: () => this.club.set(null),
+      });
+
+    this.live.start(matchId).pipe(
+      switchMap(kickoff => this.live.getProgress(matchId)
+        .pipe(map(progress => ({ kickoff, progress })))),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: ({ kickoff, progress }) => {
+        this.kickoff.set(kickoff);
+        this.progress.set(progress);
+        this.state.set({ kind: 'ready', match: kickoff.fixture });
+
+        // Une session reprise attend un clic sur Reprendre.
+        this.paused.set(progress.minute > 0);
+
+        if (progress.finished) this.skipToResult();
+        else this.startClock();
+      },
+      error: (error: HttpErrorResponse) => this.state.set({
+        kind: error.status === 404 || error.status === 409 ? 'unavailable' : 'error',
+      }),
+    });
+  }
+
+  togglePause(): void {
+    if (this.regulationFinished()) return;
+    this.paused.update(paused => !paused);
+  }
+
+  toggleReplacements(): void {
+    if (this.regulationFinished()) return;
+    this.substitutionError.set('');
+    this.replacementsOpen.update(open => !open);
+  }
+
+  substitute(outgoingValue: string, incomingValue: string): void {
+    const matchId = this.kickoff()?.fixture.matchId;
+    const outgoingPlayerId = Number(outgoingValue);
+    const incomingPlayerId = Number(incomingValue);
+
+    if (!matchId || this.busy() || this.regulationFinished() ||
+      this.myLineup().substitutionsRemaining === 0 ||
+      !outgoingPlayerId || !incomingPlayerId) return;
+
+    this.substitutionError.set('');
+    this.runProgress(matchId, this.live.substitute(matchId, {
+      expectedMinute: this.minute(), outgoingPlayerId, incomingPlayerId,
+    }), true);
+  }
+
+  setSpeed(speed: MatchSpeed): void {
+    this.speed.set(speed);
+  }
+
+  skipToResult(): void {
+    const matchId = this.kickoff()?.fixture.matchId;
+    const progress = this.progress();
+    if (!matchId || !progress) return;
+
+    this.runProgress(
+      matchId,
+      progress.finished ? of(progress) : this.live.advance(matchId, 90),
+    );
+  }
+
+  crestLetters(teamName: string): string {
+    const words = teamName.trim().split(/\s+/).filter(Boolean);
+    const meaningful = words.filter(word => !/^(FC|AS|AC|US|SC|RC)$/i.test(word));
+    const parts = meaningful.length ? meaningful : words;
+
+    if (!parts.length) return '?';
+
+    return (parts.length === 1 ? parts[0].slice(0, 2) : parts.slice(0, 2).map(word => word[0]).join(''))
+      .toUpperCase();
+  }
+
+  private highlightFor(side: Side): Highlight | undefined {
+    if (this.finished()) return undefined;
+
+    return this.commentary().find((event): event is Highlight =>
+      event.side === side && event.kind !== 'play' &&
+      this.minute() - event.minute < (event.kind === 'save' ? 4 : 6),
+    );
+  }
+
+  private startClock(): void {
+    interval(1000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      const matchId = this.kickoff()?.fixture.matchId;
+      if (!matchId || this.paused() || this.busy() || this.regulationFinished()) return;
+
+      const targetMinute = Math.min(90, this.minute() + this.speed());
+      this.runProgress(matchId, this.live.advance(matchId, targetMinute));
+    });
+  }
+
+  private runProgress(
+    matchId: number,
+    request: Observable<LiveMatchProgress>,
+    isSubstitution = false,
+  ): void {
+    if (this.busy() || this.finished()) return;
+
+    this.busy.set(true);
+    this.actionError.set('');
+
+    request.pipe(
+      tap(progress => this.progress.set(progress)),
+      switchMap(progress => progress.finished
+        ? this.live.finish(matchId).pipe(tap(result => this.official.set(result)))
+        : of(null)),
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.busy.set(false)),
+    ).subscribe({
+      error: (error: HttpErrorResponse) => {
+        if (isSubstitution && !this.regulationFinished()) {
+          this.substitutionError.set(error.status === 400
+            ? 'Remplacement refusé. Vérifie les joueurs sélectionnés et le nombre de changements restants.'
+            : error.status === 409
+              ? 'Le match a avancé. Réessaie à la minute actuelle.'
+              : 'Impossible de confirmer le remplacement. Réessaie.');
+          return;
+        }
+        this.paused.set(true);
+        this.actionError.set(this.regulationFinished()
+          ? 'Le score du match est conservé. Réessaie de l’enregistrer.'
+          : error.status === 409
+            ? 'La session a changé. Actualise la page pour reprendre à la minute enregistrée.'
+            : 'La demande n’a pas abouti. Vérifie la connexion, puis réessaie.');
+      },
+    });
+  }
+}

@@ -760,3 +760,162 @@ progress {
     content: none;
   }
 }
+
+/* Écran de la réserve. Les styles de révélation et de recrutement restent inchangés. */
+
+.pack-status .stock-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.45rem, 0.9vw, 1rem);
+  color: #07543b;
+  font-family: Impact, 'Arial Narrow', 'Segoe UI', sans-serif;
+  font-size: clamp(1.15rem, min(2.1vw, 4.4dvh), 2.15rem);
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  line-height: 1.04;
+  text-transform: uppercase;
+}
+
+.pack-status .stock-label strong {
+  padding: 0.12em 0.46em 0.16em;
+  border-radius: 0;
+  background: #f5b51d;
+  color: #07543b;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-segments {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(0.28rem, 0.5vw, 0.55rem);
+  width: clamp(5.2rem, 8vw, 10rem);
+  margin-block: 0.15rem;
+}
+
+.stock-segments > span {
+  height: clamp(0.32rem, 1.1dvh, 0.6rem);
+  background: #a3ac91;
+}
+
+.stock-segments > .stock-segment--filled {
+  background: #07543b;
+}
+
+.pack-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.pack-art-button {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.55rem;
+  background: transparent;
+}
+
+.pack-art-button:not(:disabled) {
+  cursor: pointer;
+}
+
+.pack-art-button .pack-art {
+  width: auto;
+  max-width: min(65vw, 20rem);
+  transition: transform 170ms ease-out;
+}
+
+@media (hover: hover) {
+  .pack-art-button:not(:disabled):hover .pack-art:not(.pack-art--opening) {
+    transform: translateY(-5px) rotate(-1.5deg) scale(1.015);
+  }
+}
+
+.pack-art-button:focus-visible,
+.open-pack-button--primary:focus-visible {
+  outline: 2px solid #07543b;
+  outline-offset: 4px;
+}
+
+.open-pack-button--primary {
+  display: grid;
+  grid-template-columns: clamp(2.6rem, 14%, 4.4rem) minmax(0, 1fr);
+  align-items: stretch;
+  width: min(clamp(20rem, 25.3vw, 31rem), 85vw);
+  min-height: clamp(2.8rem, 8.2dvh, 4.45rem);
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #a86d0b;
+  border-radius: clamp(0.75rem, 1.1vw, 1.25rem);
+  background: linear-gradient(120deg, #f7bc37, #f2b02a);
+  color: #221a0b;
+  font: 800 clamp(1.05rem, min(1.85vw, 4.2dvh), 2rem) / 1.1 'Segoe UI', system-ui, sans-serif;
+  text-align: center;
+}
+
+.open-pack-button--primary:not(:disabled):hover {
+  background: linear-gradient(120deg, #f4b225, #e8a31c);
+}
+
+.open-pack-icon {
+  display: grid;
+  place-items: center;
+  background: #fffaf0;
+}
+
+.open-pack-icon::before {
+  width: clamp(1.2rem, 1.9vw, 2.4rem);
+  aspect-ratio: 1;
+  border-radius: 0.14rem 0.18rem 0.34rem 0.14rem;
+  background: linear-gradient(145deg, #f4b624, #d89309);
+  clip-path: polygon(100% 0, 100% 81%, 87% 100%, 0 100%);
+  content: '';
+}
+
+.open-pack-label {
+  display: grid;
+  place-items: center;
+  padding: 0.35rem 0.5rem;
+}
+
+.pack-opening-actions .review-pack-button {
+  border-radius: 999px;
+  background: #09573e;
+  color: #fffaf0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(0.86rem, 1.3vw, 1.38rem);
+  line-height: 1.15;
+}
+
+.pack-opening-actions .review-pack-button:not(:disabled):hover {
+  background: #064631;
+}
+
+@media (min-width: 961px) and (min-height: 480px) {
+  .packs-stage--compact .pack-art-button .pack-art {
+    width: auto;
+    height: min(100cqh, 29.5rem);
+    max-width: min(65vw, 20rem);
+    max-height: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pack-art-button .pack-art {
+    transition: none;
+  }
+
+  .pack-art-button:not(:disabled):hover .pack-art:not(.pack-art--opening) {
+    transform: none;
+  }
+}
