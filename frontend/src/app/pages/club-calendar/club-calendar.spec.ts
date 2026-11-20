@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -7,7 +7,6 @@ import {
     CareerCalendarApi,
     type CareerCalendarMatch,
     type CareerLeagueStanding,
-    type CareerMatchResult,
     type CareerNextMatch,
     type CareerSeasonInitialization,
     type CareerSeasonOverview,
@@ -41,6 +40,8 @@ describe('ClubCalendar', () => {
         playMatch: vi.fn<CareerCalendarApi['playMatch']>(),
         getStandings: vi.fn<CareerCalendarApi['getStandings']>(),
     };
+
+    afterEach(() => vi.restoreAllMocks());
 
     beforeEach(async () => {
         api.getSeasonOverview.mockReset();
@@ -89,8 +90,10 @@ describe('ClubCalendar', () => {
         fixture.detectChanges();
 
         expect(api.getSeasonOverview).toHaveBeenCalledTimes(2);
-        expect(page.textContent).toContain('Malo FC – Union Nord');
-        expect(page.textContent).toContain('15/08/2026');
+        const ticket = page.querySelector('.next-match-panel');
+        expect(ticket?.querySelector('.ticket-teams')?.textContent).toContain('Malo FC');
+        expect(ticket?.querySelector('.ticket-teams')?.textContent).toContain('Union Nord');
+        expect(ticket?.querySelector('time')?.getAttribute('datetime')).toBe('2026-08-15');
     });
 
     it('affiche une saison existante sans en recréer une', () => {
@@ -101,7 +104,8 @@ describe('ClubCalendar', () => {
 
         const page = fixture.nativeElement as HTMLElement;
 
-        expect(page.textContent).toContain('Ligue pilote · Journée 1');
+        expect(page.querySelector('.season-badge')?.textContent).toContain('Saison 2026/27');
+        expect(page.querySelector('.ticket-competition')?.textContent).toContain('Ligue pilote · J1');
         expect(page.querySelector('.start-season-button')).toBeNull();
         expect(api.initializeSeason).not.toHaveBeenCalled();
     });
@@ -133,7 +137,8 @@ describe('ClubCalendar', () => {
         matchButton.click();
         fixture.detectChanges();
 
-        expect(page.querySelector('#selected-match-title')).not.toBeNull();
+        expect(matchButton.getAttribute('aria-expanded')).toBe('true');
+        expect(page.querySelector('.match-popover-fixture')).not.toBeNull();
 
         page.querySelector<HTMLButtonElement>('.month-next')!.click();
         fixture.detectChanges();
@@ -141,35 +146,24 @@ describe('ClubCalendar', () => {
         expect(api.getMatches).toHaveBeenLastCalledWith('2026-09');
         expect(page.querySelector('#month-title')?.textContent).toContain('septembre 2026');
         expect(page.querySelector('.calendar-match')).toBeNull();
-        expect(page.querySelector('#selected-match-title')).toBeNull();
-        expect(page.querySelector('#next-match-title')?.parentElement?.textContent)
-            .toContain('Malo FC – Union Nord');
+        expect(page.querySelector('.match-popover-fixture')).toBeNull();
+        expect(page.querySelector('.ticket-teams')?.textContent).toContain('Union Nord');
+        expect(page.querySelector('#next-match-date')?.getAttribute('datetime')).toBe('2026-08-15');
         expect(api.getSeasonOverview).toHaveBeenCalledTimes(1);
         expect(api.initializeSeason).not.toHaveBeenCalled();
         expect(api.getStandings).toHaveBeenCalledTimes(1);
     });
 
-    it('joue le prochain match une seule fois et conserve le mois consulté', () => {
-        const simulation = new Subject<CareerMatchResult>();
-
-        const roundTwo: CareerNextMatch = {
-            ...match,
-            matchId: 2,
-            round: 2,
-            scheduledOn: '2026-08-22',
-            homeTeam: 'US Port-Saint',
-            awayTeam: 'Malo FC',
-            playerAtHome: false,
-        };
-
-        api.getSeasonOverview
-            .mockReturnValueOnce(of(seasonWith(match)))
-            .mockReturnValueOnce(of(seasonWith(roundTwo)));
-        api.playMatch.mockReturnValue(simulation);
+    it('ouvre le direct une seule fois et ne simule pas le match depuis le calendrier', async () => {
+        let finishNavigation!: (opened: boolean) => void;
+        const navigation = new Promise<boolean>(resolve => {
+            finishNavigation = resolve;
+        });
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockReturnValue(navigation);
+        api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
 
         const fixture = TestBed.createComponent(ClubCalendar);
         fixture.detectChanges();
-
         const page = fixture.nativeElement as HTMLElement;
 
         page.querySelector<HTMLButtonElement>('.month-next')!.click();
@@ -180,69 +174,56 @@ describe('ClubCalendar', () => {
         playButton.click();
         fixture.detectChanges();
 
-        expect(api.playMatch).toHaveBeenCalledTimes(1);
-        expect(api.playMatch).toHaveBeenCalledWith(match.matchId);
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(['/club/match', match.matchId]);
+        expect(api.playMatch).not.toHaveBeenCalled();
         expect(playButton.disabled).toBe(true);
-        expect(api.getSeasonOverview).toHaveBeenCalledTimes(1);
 
-        simulation.next({ matchId: match.matchId, round: 1, homeGoals: 2, awayGoals: 1 });
-        simulation.complete();
+        finishNavigation(true);
+        await fixture.whenStable();
         fixture.detectChanges();
 
-        expect(page.querySelector('.last-match-result')?.textContent)
-            .toContain('Malo FC 2 – 1 Union Nord');
-        expect(page.querySelector('#next-match-title')?.parentElement?.textContent)
-            .toContain('Ligue pilote · Journée 2');
-        expect(page.querySelector('#month-title')?.textContent).toContain('septembre 2026');
-        expect(api.getSeasonOverview).toHaveBeenCalledTimes(2);
-    });
-
-    it('permet de réessayer si la simulation échoue', () => {
-        const simulation = new Subject<CareerMatchResult>();
-
-        api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
-        api.playMatch.mockReturnValue(simulation);
-
-        const fixture = TestBed.createComponent(ClubCalendar);
-        fixture.detectChanges();
-
-        const page = fixture.nativeElement as HTMLElement;
-        const playButton = page.querySelector<HTMLButtonElement>('.play-match-button')!;
-        playButton.click();
-        fixture.detectChanges();
-
-        simulation.error(new Error('Échec de la simulation'));
-        fixture.detectChanges();
-
-        expect(page.querySelector('[role="alert"]')?.textContent)
-            .toContain('Impossible de jouer le match');
         expect(playButton.disabled).toBe(false);
+        expect(page.querySelector('#month-title')?.textContent).toContain('septembre 2026');
         expect(api.getSeasonOverview).toHaveBeenCalledTimes(1);
+        expect(api.getStandings).toHaveBeenCalledTimes(1);
     });
 
-    it('garde le calendrier ouvert après le dernier match de la saison', () => {
-        api.getSeasonOverview
-            .mockReturnValueOnce(of(seasonWith(match)))
-            .mockReturnValueOnce(of(seasonWith(null)));
+    it.each(['annulée', 'rejetée'] as const)(
+        'permet de réessayer si la navigation est %s',
+        async failure => {
+            const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+            if (failure === 'annulée') {
+                navigate.mockResolvedValueOnce(false);
+            } else {
+                navigate.mockRejectedValueOnce(new Error('Navigation échouée'));
+            }
+            navigate.mockResolvedValueOnce(true);
+            api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
 
-        api.playMatch.mockReturnValue(
-            of({ matchId: match.matchId, round: 1, homeGoals: 0, awayGoals: 0 }),
-        );
+            const fixture = TestBed.createComponent(ClubCalendar);
+            fixture.detectChanges();
+            const page = fixture.nativeElement as HTMLElement;
+            const playButton = page.querySelector<HTMLButtonElement>('.play-match-button')!;
 
-        const fixture = TestBed.createComponent(ClubCalendar);
-        fixture.detectChanges();
+            playButton.click();
+            await fixture.whenStable();
+            fixture.detectChanges();
 
-        const page = fixture.nativeElement as HTMLElement;
-        page.querySelector<HTMLButtonElement>('.play-match-button')!.click();
-        fixture.detectChanges();
+            expect(page.querySelector('.next-match-panel [role="alert"]')?.textContent)
+                .toContain('Impossible d’ouvrir le match');
+            expect(playButton.disabled).toBe(false);
 
-        expect(page.querySelector('.month-grid')).not.toBeNull();
-        expect(page.textContent).toContain('Tous les matchs de la saison ont été joués.');
-        expect(page.querySelector('.last-match-result')?.textContent)
-            .toContain('Malo FC 0 – 0 Union Nord');
-        expect(page.querySelector('.play-match-button')).toBeNull();
-        expect(page.querySelector('.start-season-button')).toBeNull();
-    });
+            playButton.click();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            expect(navigate).toHaveBeenCalledTimes(2);
+            expect(navigate).toHaveBeenLastCalledWith(['/club/match', match.matchId]);
+            expect(page.querySelector('.next-match-panel [role="alert"]')).toBeNull();
+            expect(api.playMatch).not.toHaveBeenCalled();
+            expect(api.getSeasonOverview).toHaveBeenCalledTimes(1);
+        },
+    );
 
     it('affiche le score enregistré à l’ouverture du calendrier, y compris un 0–0', () => {
         const playedMatch: CareerCalendarMatch = {
@@ -279,17 +260,17 @@ describe('ClubCalendar', () => {
 
         expect(playedButton.querySelector('.calendar-match-score')?.textContent)
             .toContain('0 – 0');
-        expect(upcomingButton.querySelector('.calendar-match-score')).toBeNull();
+        expect(upcomingButton.querySelector('.calendar-match-score.is-pending')?.textContent?.trim()).toBe('–');
 
         playedButton.click();
         fixture.detectChanges();
 
-        expect(page.querySelector('.selected-match-score')?.textContent)
+        expect(page.querySelector('.match-popover-score strong')?.textContent)
             .toContain('0 – 0');
         expect(api.playMatch).not.toHaveBeenCalled();
     });
 
-    it('met le club du joueur en évidence et actualise ses points après un match', () => {
+    it('charge les nouveaux points du club quand le joueur revient du match', async () => {
         const initialStanding: CareerLeagueStanding = {
             position: 2,
             teamId: 10,
@@ -329,9 +310,7 @@ describe('ClubCalendar', () => {
                 points: 3,
             }]));
 
-        api.playMatch.mockReturnValue(
-            of({ matchId: match.matchId, round: 1, homeGoals: 2, awayGoals: 1 }),
-        );
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
         const fixture = TestBed.createComponent(ClubCalendar);
         fixture.detectChanges();
@@ -344,11 +323,21 @@ describe('ClubCalendar', () => {
             .toBe('0');
 
         page.querySelector<HTMLButtonElement>('.play-match-button')!.click();
-        fixture.detectChanges();
+        await fixture.whenStable();
 
+        expect(navigate).toHaveBeenCalledWith(['/club/match', match.matchId]);
+        expect(api.getStandings).toHaveBeenCalledTimes(1);
+
+        fixture.destroy();
+        const returned = TestBed.createComponent(ClubCalendar);
+        returned.detectChanges();
+        const returnedPage = returned.nativeElement as HTMLElement;
+
+        expect(api.getSeasonOverview).toHaveBeenCalledTimes(2);
         expect(api.getStandings).toHaveBeenCalledTimes(2);
-        expect(page.querySelector('.standings-player .standing-points')?.textContent?.trim())
+        expect(returnedPage.querySelector('.standings-player .standing-points')?.textContent?.trim())
             .toBe('3');
+        expect(returnedPage.querySelector('.ticket-competition')?.textContent).toContain('J2');
     });
 
     it('affiche l’historique et le classement à l’ouverture d’une saison terminée', () => {
@@ -424,15 +413,15 @@ describe('ClubCalendar', () => {
 
         const page: HTMLElement = fixture.nativeElement;
         const matchButton = page.querySelector<HTMLButtonElement>('.calendar-match')!;
-        expect(matchButton.textContent).toContain('Quart');
+        expect(matchButton.querySelector('.calendar-match-competition')?.textContent).toContain('Coupe');
 
         matchButton.click();
         fixture.detectChanges();
 
-        const score = page.querySelector('.selected-match-score')?.textContent;
-        expect(page.textContent).toContain('Coupe nationale · Quart de finale');
-        expect(score).toContain('1 – 1');
-        expect(score).toContain('4 – 3 t.a.b.');
-        expect(score).toContain('Éliminé');
+        expect(page.querySelector('.match-popover-title')?.textContent).toContain('Coupe nationale · Quart');
+        expect(page.querySelector('.match-popover-score strong')?.textContent).toContain('1 – 1');
+        expect(page.querySelector('.match-popover-score small')?.textContent).toContain('4 – 3 t.a.b.');
+        expect(page.querySelector('.match-popover-outcome')?.textContent).toContain('Éliminé');
+        expect(page.querySelector('.match-popover-footer')?.textContent).toContain('À l’extérieur');
     });
 });

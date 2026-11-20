@@ -42,10 +42,10 @@
                     <section class="month-panel" aria-labelledby="month-title">
                         <header class="month-navigation">
                             <button type="button" class="calendar-button month-prev" aria-label="Mois précédent"
-                                (click)="matchDetails.hidePopover(); changeMonth(-1)">‹</button>
+                                (click)="typeof matchDetails.hidePopover === 'function' && matchDetails.hidePopover(); changeMonth(-1)">‹</button>
                             <h2 id="month-title" aria-live="polite">{{ monthLabel() }}</h2>
                             <button type="button" class="calendar-button month-next" aria-label="Mois suivant"
-                                (click)="matchDetails.hidePopover(); changeMonth(1)">›</button>
+                                (click)="typeof matchDetails.hidePopover === 'function' && matchDetails.hidePopover(); changeMonth(1)">›</button>
                         </header>
 
                         <div class="month-grid">
@@ -260,8 +260,6 @@
     <section #matchDetails id="calendar-match-details" popover="auto"
         class="selected-match-panel" aria-label="Détails du match"
         (toggle)="matchDetails.matches(':popover-open') || selectedMatch.set(null)">
-        <span class="match-popover-pointer" aria-hidden="true"></span>
-
         <div class="match-popover-content">
             <header class="selected-match-header">
                 <h2 class="match-popover-title">
@@ -342,3 +340,4 @@
         </div>
     </section>
 </main>
+

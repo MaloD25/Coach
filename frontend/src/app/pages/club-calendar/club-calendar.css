@@ -648,8 +648,6 @@ span.calendar-match-crest {
     font: .69rem / 1.1 Georgia, serif;
 }
 
-.match-popover-pointer { display: none; }
-
 @supports (position-area: bottom span-all) {
     .calendar-day:has(.calendar-match.is-selected) { anchor-name: --calendar-match-current; }
 
@@ -660,28 +658,6 @@ span.calendar-match-crest {
         position-area: bottom span-all;
         justify-self: anchor-center;
         position-try-fallbacks: flip-block;
-        container-type: anchored;
-    }
-
-    .match-popover-pointer {
-        display: block;
-        position: absolute;
-        inset-block-start: -5px;
-        inset-inline-start: calc(50% - 5px);
-        inline-size: 10px;
-        block-size: 10px;
-        border-block-start: 1px solid #c69a50;
-        border-inline-start: 1px solid #c69a50;
-        background: #ffefd1;
-        transform: rotate(45deg);
-    }
-
-    @container anchored(fallback: flip-block) {
-        .match-popover-pointer {
-            inset-block: auto -5px;
-            background: #f8e7c5;
-            transform: rotate(225deg);
-        }
     }
 }
 
@@ -752,3 +728,4 @@ span.calendar-match-crest {
 .calendar-page .calendar-match:not(:disabled):hover {
     filter: none;
 }
+
