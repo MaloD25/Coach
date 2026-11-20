@@ -259,6 +259,8 @@
             </button>
         }
     } @else {
+        @let canOpenPack = !!availability()?.available && !loading() && !errorMessage() && !packActionPending();
+
         <div class="pack-status">
             @if (errorMessage()) {
                 <p role="alert">{{ errorMessage() }}</p>
@@ -271,6 +273,12 @@
                     Packs en réserve <strong>{{ status.availablePacks }}/{{ maxPacks }}</strong>
                 </p>
 
+                <div class="stock-segments" aria-hidden="true">
+                    @for (slot of [1, 2, 3]; track slot) {
+                        <span [class.stock-segment--filled]="slot <= status.availablePacks"></span>
+                    }
+                </div>
+
                 @if (status.nextRefillAt) {
                     <p class="status-label">Prochain pack dans <strong>{{ countdown() }}</strong></p>
 
@@ -280,7 +288,7 @@
                         [value]="progress()"
                     ></progress>
                 } @else {
-                    <p class="status-label">Réserve pleine</p>
+                    <p class="pack-sr-only">Réserve pleine</p>
                 }
             } @else {
                 <p role="status">Chargement du pack…</p>
@@ -288,22 +296,32 @@
         </div>
 
         <div class="packs-media">
-            <img
-                class="pack-art"
-                [class.pack-art--opening]="animatingPack()"
-                src="/images/pack-coach.png"
-                alt="Pack Coach de cinq joueurs"
-            />
+            <button
+                type="button"
+                class="pack-art-button"
+                aria-label="Ouvrir le sachet Coach"
+                [disabled]="!canOpenPack"
+                (click)="openPack()"
+            >
+                <img
+                    class="pack-art"
+                    [class.pack-art--opening]="animatingPack()"
+                    src="/images/pack-coach.png"
+                    alt=""
+                    draggable="false"
+                />
+            </button>
         </div>
 
         <div class="pack-opening-actions">
             <button
                 type="button"
-                class="open-pack-button"
-                [disabled]="!availability()?.available || loading() || !!errorMessage() || packActionPending()"
+                class="open-pack-button open-pack-button--primary"
+                [disabled]="!canOpenPack"
                 (click)="openPack()"
             >
-                Ouvrir le pack
+                <span class="open-pack-icon" aria-hidden="true"></span>
+                <span class="open-pack-label">Ouvrir le pack</span>
             </button>
 
             @if ((availability()?.packNumber ?? 1) > 1 && !errorMessage()) {

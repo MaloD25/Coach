@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, finalize, map, of, Subject, switchMap } from 'rxjs';
+import { Router } from '@angular/router';
+import { catchError, map, of, Subject, switchMap } from 'rxjs';
 
 import {
     CareerCalendarApi,
@@ -9,7 +10,6 @@ import {
     matchRoundLabel,
     type CareerCalendarMatch,
     type CareerLeagueStanding,
-    type CareerMatchResult,
     type CareerNextMatch,
     type CareerSeasonOverview,
 } from '../../core/calendar/career-calendar-api';
@@ -33,6 +33,11 @@ type StandingsState =
     | { kind: 'ready'; rows: CareerLeagueStanding[] }
     | { kind: 'error' };
 
+interface CupPreview {
+    match: CareerNextMatch;
+    label: string;
+}
+
 @Component({
     selector: 'app-club-calendar',
     imports: [DatePipe, PrivateNavbar],
@@ -42,10 +47,14 @@ type StandingsState =
 export class ClubCalendar implements OnInit {
     readonly matchRoundLabel = matchRoundLabel;
     readonly cupOutcomeLabel = cupOutcomeLabel;
+
     private readonly calendar = inject(CareerCalendarApi);
     private readonly clubs = inject(ClubApi);
+    private readonly router = inject(Router);
     private readonly destroyRef = inject(DestroyRef);
+
     private readonly club = signal<ClubResponse | null>(null);
+    private readonly seasonStartsOn = signal('');
     private readonly monthRequests = new Subject<string>();
     private readonly standingsRequests = new Subject<void>();
 
@@ -68,10 +77,6 @@ export class ClubCalendar implements OnInit {
     readonly selectedMatch = signal<CareerCalendarMatch | null>(null);
     readonly playingMatch = signal(false);
     readonly playError = signal('');
-    readonly lastPlayed = signal<{
-        match: CareerNextMatch;
-        result: CareerMatchResult;
-    } | null>(null);
     readonly weekdays = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 
     readonly clubName = computed(() => this.club()?.name ?? 'Mon club');
@@ -81,9 +86,36 @@ export class ClubCalendar implements OnInit {
         return logoId ? this.clubLogos[logoId] ?? null : null;
     });
 
+    readonly seasonLabel = computed(() => {
+        const year = this.seasonStartsOn().slice(0, 4);
+        if (!/^\d{4}$/.test(year)) return 'Saison en cours';
+
+        const endYear = String(Number(year) + 1).slice(-2);
+        return `Saison ${year}/${endYear}`;
+    });
+
     readonly monthLabel = computed(() => {
         const month = this.month();
         return month ? this.monthFormatter.format(new Date(`${month}-01T00:00:00Z`)) : '';
+    });
+
+    readonly cupPreview = computed<CupPreview | null>(() => {
+        const view = this.state();
+        if (view.kind !== 'ready') return null;
+
+        if (view.match?.competitionCode === 'NATIONAL_CUP') {
+            return { match: view.match, label: 'Prochain match' };
+        }
+
+        const monthView = this.monthState();
+        if (monthView.kind !== 'ready') return null;
+
+        const match = monthView.matches
+            .filter(match => match.competitionCode === 'NATIONAL_CUP'
+                && match.homeGoals == null && match.awayGoals == null)
+            .sort((a, b) => a.scheduledOn.localeCompare(b.scheduledOn) || a.matchId - b.matchId)[0];
+
+        return match ? { match, label: 'Match programmé ce mois-ci' } : null;
     });
 
     readonly days = computed(() => {
@@ -205,33 +237,24 @@ export class ClubCalendar implements OnInit {
             });
     }
 
-    playNextMatch(): void {
+    async playNextMatch(): Promise<void> {
         const view = this.state();
-
-        if (view.kind !== 'ready' || !view.match || this.playingMatch()) {
-            return;
-        }
-
-        const match = view.match;
+        if (view.kind !== 'ready' || !view.match || this.playingMatch()) return;
 
         this.playingMatch.set(true);
         this.playError.set('');
 
-        this.calendar.playMatch(match.matchId)
-            .pipe(
-                takeUntilDestroyed(this.destroyRef),
-                finalize(() => this.playingMatch.set(false)),
-            )
-            .subscribe({
-                next: result => {
-                    this.lastPlayed.set({ match, result });
-                    this.loadNextMatch();
-                    this.reloadMonth();
-                },
-                error: () => this.playError.set(
-                    'Impossible de jouer le match. Réessaie.',
-                ),
-            });
+        try {
+            const opened = await this.router.navigate(['/club/match', view.match.matchId]);
+
+            if (!opened) {
+                this.playError.set('Impossible d’ouvrir le match. Réessaie.');
+            }
+        } catch {
+            this.playError.set('Impossible d’ouvrir le match. Réessaie.');
+        } finally {
+            this.playingMatch.set(false);
+        }
     }
 
     changeMonth(offset: number): void {
@@ -250,6 +273,8 @@ export class ClubCalendar implements OnInit {
     }
 
     private showSeason(season: CareerSeasonOverview): void {
+        this.seasonStartsOn.set(season.startsOn);
+
         const match = season.nextMatch;
         this.state.set({ kind: 'ready', match });
 
