@@ -237,7 +237,7 @@ class ClubRepositoryTest {
         }
 
         @Test
-        void shouldReadClubLineupSlotsInOrder() {
+        void shouldReadAndReplaceClubLineupSlotsInOrder() {
                 // Créer un utilisateur et deux joueurs
                 User owner = userRepository.saveAndFlush(
                                 new User("LineupManager", "lineup@test.fr", "hashedPassword"));
@@ -270,5 +270,16 @@ class ClubRepositoryTest {
                 assertEquals(List.of(
                                 new ClubLineupRepository.LineupSlot(1, striker.getId()),
                                 new ClubLineupRepository.LineupSlot(10, goalkeeper.getId())), lineup);
+
+                // Remplacer l'ancienne composition
+                lineupRepository.replaceClubLineup(club.getId(), List.of(
+                                new ClubLineupRepository.LineupSlot(0, goalkeeper.getId()),
+                                new ClubLineupRepository.LineupSlot(9, striker.getId())));
+
+                // Vérifier que les anciens emplacements ont disparu
+                assertEquals(List.of(
+                                new ClubLineupRepository.LineupSlot(0, goalkeeper.getId()),
+                                new ClubLineupRepository.LineupSlot(9, striker.getId())),
+                                lineupRepository.findByClubId(club.getId()));
         }
 }
