@@ -3,6 +3,8 @@ package com.malo.coach.calendar;
 import com.malo.coach.catalog.player.CardTier;
 import com.malo.coach.club.ClubService;
 import com.malo.coach.club.SquadPlayerResponse;
+import com.malo.coach.club.LineupFormation;
+import com.malo.coach.club.DefaultLineupSelector;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,14 +13,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
-import java.util.function.Predicate;
 
 @Service
 public class LiveMatchSetupService {
 
     // Même ordre que sur la page Effectif, avec deux places en défense centrale.
-    private static final List<String> FORMATION = List.of(
-            "AG", "BU", "AD", "MC", "MDC", "MOC", "DG", "DC", "DC", "DD", "G");
+    private static final List<String> FORMATION = LineupFormation.POSITIONS;
 
     private static final List<String> FIRST_NAMES = List.of(
             "Hugo", "Louis", "Nolan", "Adam", "Sacha", "Tom", "Noé", "Jules", "Léo", "Ilyes", "Axel",
@@ -60,49 +60,18 @@ public class LiveMatchSetupService {
                         playerAtHome ? opponentLineup : ownLineup));
     }
 
-    private static LiveMatchEngine.Lineup selectLineup(List<SquadPlayerResponse> squad) {
-        var available = new ArrayList<>(squad);
-        var starters = new ArrayList<SquadPlayerResponse>(FORMATION.size());
+    private static LiveMatchEngine.Lineup selectLineup(
+            List<SquadPlayerResponse> squad) {
 
-        // Premier passage : remplir chaque poste avec un joueur qui l'occupe.
-        for (String position : FORMATION) {
-            starters.add(takeFirst(available, player -> position.equals(player.position())));
-        }
-
-        // Second passage : compléter les postes vacants. Le gardien reste obligatoire.
-        for (int i = 0; i < starters.size(); i++) {
-            if (starters.get(i) != null) {
-                continue;
-            }
-
-            var role = roleOf(FORMATION.get(i));
-            var replacement = takeFirst(available, player -> roleOf(player.position()) == role);
-
-            if (replacement == null && role != LiveMatchEngine.Role.GOALKEEPER) {
-                replacement = takeFirst(
-                        available, player -> roleOf(player.position()) != LiveMatchEngine.Role.GOALKEEPER);
-            }
-            if (replacement == null) {
-                throw new IllegalStateException(
-                        "L'effectif ne permet pas d'aligner 11 joueurs dont un gardien.");
-            }
-
-            starters.set(i, replacement);
-        }
+        var selection = DefaultLineupSelector.select(squad);
 
         return new LiveMatchEngine.Lineup(
-                starters.stream().map(LiveMatchSetupService::toEnginePlayer).toList(),
-                available.stream().map(LiveMatchSetupService::toEnginePlayer).toList());
-    }
-
-    private static SquadPlayerResponse takeFirst(
-            List<SquadPlayerResponse> players, Predicate<SquadPlayerResponse> matches) {
-        for (int i = 0; i < players.size(); i++) {
-            if (matches.test(players.get(i))) {
-                return players.remove(i);
-            }
-        }
-        return null;
+                selection.starters().stream()
+                        .map(LiveMatchSetupService::toEnginePlayer)
+                        .toList(),
+                selection.substitutes().stream()
+                        .map(LiveMatchSetupService::toEnginePlayer)
+                        .toList());
     }
 
     static LiveMatchEngine.Player toEnginePlayer(SquadPlayerResponse player) {
