@@ -97,7 +97,7 @@ public class ClubLineupService {
         }
 
         // Identifier le club de l'utilisateur connecté.
-        Club club = clubRepository.findByOwner_Email(email)
+        Club club = clubRepository.findByOwnerEmailForUpdate(email)
                 .orElseThrow(() -> new IllegalArgumentException("Club introuvable."));
 
         // Tous les titulaires doivent appartenir au club.
