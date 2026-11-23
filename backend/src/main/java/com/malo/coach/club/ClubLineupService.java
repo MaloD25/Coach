@@ -34,7 +34,7 @@ public class ClubLineupService {
     public List<LineupSlot> getOrInitializeMyLineup(String email) {
 
         Club club = clubRepository.findByOwnerEmailForUpdate(email)
-                .orElseThrow(() -> new IllegalArgumentException("Club introuvable."));
+                .orElseThrow(ClubLineupNotFoundException::new);
 
         // 1. Chercher une composition déjà enregistrée.
         List<LineupSlot> saved = lineupRepository.findByClubId(club.getId());
@@ -98,7 +98,7 @@ public class ClubLineupService {
 
         // Identifier le club de l'utilisateur connecté.
         Club club = clubRepository.findByOwnerEmailForUpdate(email)
-                .orElseThrow(() -> new IllegalArgumentException("Club introuvable."));
+                .orElseThrow(ClubLineupNotFoundException::new);
 
         // Tous les titulaires doivent appartenir au club.
         if (!clubRepository.findSquadPlayerIds(club.getId())
