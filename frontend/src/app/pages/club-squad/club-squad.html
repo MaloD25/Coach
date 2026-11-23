@@ -67,7 +67,7 @@
                     @for (slot of line; track $index) {
                     @if (slot.player; as player) {
                     <button type="button" class="pitch-player" [attr.aria-label]="player.name + ', ' + slot.position"
-                        [attr.aria-pressed]="selectedPlayer()?.id === player.id" (click)="selectPlayer(player.id)">
+                        [attr.aria-pressed]="selectedPlayer()?.id === player.id" (click)="selectPitchPlayer(player.id)">
                         @if (homeKitImage(); as kitImage) {
                         <img class="pitch-kit" [src]="kitImage" alt="" width="128" height="128" />
                         } @else {
@@ -111,6 +111,24 @@
                     title="Le retrait de joueurs sera disponible plus tard">
                     Retirer le joueur
                 </button>
+                @if (!isStarter(player.id)) {
+                <button type="button" class="promote-player" [disabled]="saving()" (click)="startTitularization()">
+                    {{ pendingSubstituteId() === player.id
+                    ? 'Annuler'
+                    : 'Titulariser' }}
+                </button>
+                }
+                @if (lineupMessage()) {
+                <p class="lineup-feedback" role="status">
+                    {{ lineupMessage() }}
+                </p>
+                }
+
+                @if (lineupError()) {
+                <p class="lineup-feedback lineup-feedback-error" role="alert">
+                    {{ lineupError() }}
+                </p>
+                }
             </div>
             }
         </aside>
@@ -123,7 +141,7 @@
     <ng-template #compactPlayerCard let-player>
         <button type="button" class="player-card roster-card-button"
             [class.is-selected]="selectedPlayer()?.id === player.id"
-            [attr.aria-pressed]="selectedPlayer()?.id === player.id" (click)="selectPlayer(player.id)">
+            [attr.aria-pressed]="selectedPlayer()?.id === player.id" (click)="selectPitchPlayer(player.id)">
             <app-player-card class="player-card-square" [player]="player" />
         </button>
     </ng-template>

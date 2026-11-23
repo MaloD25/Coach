@@ -84,7 +84,23 @@ describe('ClubSquad', () => {
     }
 
     function respondWithSquad(players: SquadPlayerResponse[]): void {
-        http.expectOne({ method: 'GET', url: '/api/clubs/me/squad' }).flush(players);
+        http.expectOne({
+            method: 'GET',
+            url: '/api/clubs/me/squad',
+        }).flush(players);
+
+        if (players.length > 0) {
+            const slots = players.slice(0, 11).map((player, index) => ({
+                slotIndex: index,
+                playerId: player.id,
+            }));
+
+            http.expectOne({
+                method: 'GET',
+                url: '/api/clubs/me/lineup',
+            }).flush(slots);
+        }
+
         fixture.detectChanges();
     }
 
@@ -186,7 +202,103 @@ describe('ClubSquad', () => {
         fixture.detectChanges();
 
         expect(page.querySelector('[role="alert"]')?.textContent)
-            .toContain('Impossible de charger ton effectif.');
+            .toContain('Impossible de charger ton effectif ou ta composition.');
         expect(page.querySelector('[role="status"]')).toBeNull();
     });
+
+
+    it('affiche le onze réellement sauvegardé', () => {
+        respondWithClub();
+
+        http.expectOne('/api/clubs/me/squad').flush(makeSquad());
+
+        const slots = Array.from({ length: 11 }, (_, index) => ({
+            slotIndex: index,
+            playerId: index === 0 ? 12 : index + 1,
+        }));
+
+        http.expectOne('/api/clubs/me/lineup').flush(slots);
+        fixture.detectChanges();
+
+        const pitchNames = Array.from(
+            page.querySelectorAll('.pitch-name'),
+            node => node.textContent?.trim()
+        );
+
+        expect(pitchNames[0]).toBe('Joueur 12');
+        expect(pitchNames).not.toContain('Joueur 1');
+
+        const substitutes = page.querySelector(
+            'section[aria-labelledby="substitutes-title"]'
+        );
+
+        expect(substitutes?.textContent).toContain('Joueur 1');
+    });
+
+    it('titularise un remplaçant et sauvegarde le nouveau onze', () => {
+        respondWithClub();
+        respondWithSquad(makeSquad());
+
+        const substitutes = page.querySelectorAll<HTMLButtonElement>(
+            'section[aria-labelledby="substitutes-title"] .player-card'
+        );
+
+        // Le joueur 12 est sur le banc.
+        substitutes[0].click();
+        fixture.detectChanges();
+
+        const promote = page.querySelector<HTMLButtonElement>(
+            '.promote-player'
+        );
+
+        expect(promote).not.toBeNull();
+        promote!.click();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.pendingSubstituteId()).toBe(12);
+
+        expect(page.textContent).toContain(
+            'Clique sur le titulaire à remplacer'
+        );
+
+        // Remplacer le joueur 1 à l'emplacement 0.
+        const firstStarter = page.querySelector<HTMLButtonElement>(
+            '.pitch-player'
+        );
+
+        firstStarter!.click();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.lineupError()).toBe('');
+        expect(fixture.componentInstance.saving()).toBe(true);
+        // Le service prépare le jeton CSRF.
+        http.expectOne('/api/auth/csrf').flush(null);
+
+        const request = http.expectOne({
+            method: 'PUT',
+            url: '/api/clubs/me/lineup',
+        });
+
+        expect(request.request.body).toHaveLength(11);
+        expect(request.request.body[0]).toEqual({
+            slotIndex: 0,
+            playerId: 12,
+        });
+
+        request.flush(null, {
+            status: 204,
+            statusText: 'No Content',
+        });
+
+        fixture.detectChanges();
+
+        const pitchNames = Array.from(
+            page.querySelectorAll('.pitch-name'),
+            node => node.textContent?.trim()
+        );
+
+        expect(pitchNames[0]).toBe('Joueur 12');
+        expect(page.textContent).toContain('Composition enregistrée.');
+    });
+
 });
