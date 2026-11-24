@@ -9,6 +9,7 @@ import {
     CareerCalendarApi,
     type CareerNextMatch,
     type CareerSeasonInitialization,
+    type CareerSeasonReport,
 } from './career-calendar-api';
 
 describe('CareerCalendarApi', () => {
@@ -99,4 +100,93 @@ describe('CareerCalendarApi', () => {
 
         expect(result).toEqual({ seasonId: 42, created: true });
     });
+
+    it('récupère le bilan de la saison terminée', () => {
+        const report: CareerSeasonReport = {
+            seasonId: 42,
+            startsOn: '2026-08-15',
+            clubName: 'Coach FC',
+            clubLeague: {
+                position: 1,
+                teamId: 10,
+                teamName: 'Coach FC',
+                playerControlled: true,
+                played: 14,
+                wins: 12,
+                draws: 1,
+                losses: 1,
+                goalsFor: 35,
+                goalsAgainst: 8,
+                goalDifference: 27,
+                points: 37,
+            },
+            leagueWinner: 'Coach FC',
+            cup: {
+                winner: 'Union Nord',
+                result: 'DEMI_FINALISTE',
+            },
+            trophies: ['Ligue pilote'],
+        };
+
+        let result: CareerSeasonReport | undefined;
+
+        api.getCurrentSeasonReport().subscribe(value => {
+            result = value;
+        });
+
+        httpMock.expectOne({
+            method: 'GET',
+            url: `${baseUrl}/season/report`,
+        }).flush(report);
+
+        expect(result).toEqual(report);
+    });
+
+    it('permet de consulter le bilan d’une ancienne saison', () => {
+        api.getSeasonReport(42).subscribe();
+
+        httpMock.expectOne({
+            method: 'GET',
+            url: `${baseUrl}/seasons/42/report`,
+        }).flush({
+            seasonId: 42,
+            startsOn: '2026-08-15',
+        });
+    });
+
+    it('prépare le CSRF avant de commencer la saison suivante', () => {
+        let result: CareerSeasonInitialization | undefined;
+
+        api.startNextSeason().subscribe(value => {
+            result = value;
+        });
+
+        httpMock.expectNone({
+            method: 'POST',
+            url: `${baseUrl}/season/next`,
+        });
+
+        httpMock.expectOne({
+            method: 'GET',
+            url: '/api/auth/csrf',
+        }).flush(null);
+
+        const request = httpMock.expectOne({
+            method: 'POST',
+            url: `${baseUrl}/season/next`,
+        });
+
+        expect(request.request.body).toEqual({});
+
+        request.flush(
+            { seasonId: 43, created: true },
+            { status: 201, statusText: 'Created' },
+        );
+
+        expect(result).toEqual({
+            seasonId: 43,
+            created: true,
+        });
+    });
+
 });
