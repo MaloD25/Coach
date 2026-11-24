@@ -8,6 +8,7 @@ import {
     CareerCalendarApi,
     type CareerSeasonReport,
     type CareerSeasonInitialization,
+    type CareerPlayerGoals,
 } from '../../core/calendar/career-calendar-api';
 import { ClubApi } from '../../core/club/club-api';
 import { ClubSeasonReport } from './club-season-report';
@@ -45,11 +46,15 @@ describe('ClubSeasonReport', () => {
             vi.fn<CareerCalendarApi['getCurrentSeasonReport']>(),
         startNextSeason:
             vi.fn<CareerCalendarApi['startNextSeason']>(),
+        getSeasonScorers:
+            vi.fn<CareerCalendarApi['getSeasonScorers']>(),
     };
 
     beforeEach(async () => {
         api.getCurrentSeasonReport.mockReset();
         api.startNextSeason.mockReset();
+        api.getSeasonScorers.mockReset();
+        api.getSeasonScorers.mockReturnValue(of([]));
         await TestBed.configureTestingModule({
             imports: [ClubSeasonReport],
             providers: [
@@ -180,6 +185,82 @@ describe('ClubSeasonReport', () => {
             .toContain('Impossible de démarrer la saison suivante');
 
         expect(button.disabled).toBe(false);
+    });
+
+    it('charge les buteurs de la saison du bilan', () => {
+        const scorers: CareerPlayerGoals[] = [
+            {
+                playerId: 15,
+                playerName: 'Attaquant test',
+                goals: 8,
+            },
+        ];
+
+        api.getCurrentSeasonReport.mockReturnValue(of(report));
+        api.getSeasonScorers.mockReturnValue(of(scorers));
+
+        const fixture = TestBed.createComponent(ClubSeasonReport);
+        fixture.detectChanges();
+
+        expect(api.getSeasonScorers).toHaveBeenCalledExactlyOnceWith(1);
+        expect(fixture.componentInstance.scorers()).toEqual(scorers);
+        expect(fixture.componentInstance.scorersState()).toBe('ready');
+    });
+
+    it('conserve le bilan si les statistiques des buteurs échouent', () => {
+        api.getCurrentSeasonReport.mockReturnValue(of(report));
+
+        api.getSeasonScorers.mockReturnValue(
+            throwError(() => ({ status: 500 }))
+        );
+
+        const fixture = TestBed.createComponent(ClubSeasonReport);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.state()).toBe('ready');
+        expect(fixture.componentInstance.scorersState()).toBe('error');
+        expect(fixture.componentInstance.scorers()).toEqual([]);
+
+        const page = fixture.nativeElement as HTMLElement;
+
+        expect(page.textContent).toContain('BILAN DE SAISON');
+        expect(page.textContent).toContain('Coach FC');
+        expect(page.textContent)
+            .toContain('Impossible de charger les buteurs.');
+    });
+
+    it('affiche le classement des buteurs dans le bilan', () => {
+        api.getCurrentSeasonReport.mockReturnValue(of(report));
+
+        api.getSeasonScorers.mockReturnValue(of([
+            {
+                playerId: 15,
+                playerName: 'Attaquant test',
+                goals: 8,
+            },
+            {
+                playerId: 28,
+                playerName: 'Milieu test',
+                goals: 3,
+            },
+        ]));
+
+        const fixture = TestBed.createComponent(ClubSeasonReport);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+
+        expect(page.textContent).toContain('Buteurs de ton club');
+        expect(page.textContent).toContain('Attaquant test');
+        expect(page.textContent).toContain('Milieu test');
+
+        const rows = page.querySelectorAll('.report-scorer');
+
+        expect(rows.length).toBe(2);
+        expect(rows[0].textContent).toContain('Attaquant test');
+        expect(rows[0].textContent).toContain('8');
+        expect(rows[1].textContent).toContain('Milieu test');
+        expect(rows[1].textContent).toContain('3');
     });
 
 });

@@ -9,12 +9,14 @@ import { Router, RouterLink } from '@angular/router';
 
 import {
     CareerCalendarApi,
-    type CareerSeasonReport
+    type CareerSeasonReport,
+    type CareerPlayerGoals,
 } from '../../core/calendar/career-calendar-api';
 import { ClubApi, type ClubResponse } from '../../core/club/club-api';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
 
 type ReportState = 'loading' | 'ready' | 'unfinished' | 'error';
+type ScorersState = 'idle' | 'loading' | 'ready' | 'error';
 
 @Component({
     selector: 'app-club-season-report',
@@ -35,7 +37,8 @@ export class ClubSeasonReport implements OnInit {
     readonly nextSeasonError = signal('');
     readonly state = signal<ReportState>('loading');
     readonly report = signal<CareerSeasonReport | null>(null);
-
+    readonly scorers = signal<CareerPlayerGoals[]>([]);
+    readonly scorersState = signal<ScorersState>('idle');
     private readonly clubLogos: Readonly<Record<string, string>> = {
         lion: '/images/club-creation/logos/logo-01-lion.png',
         montagne: '/images/club-creation/logos/logo-02-montagne.png',
@@ -92,11 +95,29 @@ export class ClubSeasonReport implements OnInit {
                 next: report => {
                     this.report.set(report);
                     this.state.set('ready');
+                    this.loadScorers(report.seasonId);
                 },
                 error: (error: HttpErrorResponse) => {
                     this.state.set(
                         error.status === 409 ? 'unfinished' : 'error'
                     );
+                },
+            });
+    }
+
+    private loadScorers(seasonId: number): void {
+        this.scorers.set([]);
+        this.scorersState.set('loading');
+
+        this.calendar.getSeasonScorers(seasonId)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: scorers => {
+                    this.scorers.set(scorers);
+                    this.scorersState.set('ready');
+                },
+                error: () => {
+                    this.scorersState.set('error');
                 },
             });
     }

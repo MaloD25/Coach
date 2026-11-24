@@ -217,3 +217,119 @@
 .start-next-season:hover:not(:disabled) {
     filter: brightness(1.08);
 }
+
+/* Classement des buteurs */
+
+.report-scorers {
+    margin-top: 24px;
+}
+
+.report-scorers-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.report-scorers-heading h2 {
+    margin: 4px 0 0;
+}
+
+.report-scorers-eyebrow {
+    margin: 0;
+    color: #64806b;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+}
+
+.report-scorers-season {
+    padding: 9px 14px;
+    border-radius: 10px;
+    background: #e1e9db;
+    color: #21583b;
+    font-size: 0.85rem;
+    font-weight: 800;
+}
+
+.report-scorers-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.report-scorer {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 14px 18px;
+    border-radius: 12px;
+    background: #f1f3ea;
+}
+
+.report-scorer-first {
+    background: #e3eddc;
+    border: 1px solid #b9d4b4;
+}
+
+.report-scorer-rank {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    background: #dce5d5;
+    color: #285b3c;
+    font-weight: 900;
+}
+
+.report-scorer-first .report-scorer-rank {
+    background: #10653d;
+    color: #fff;
+}
+
+.report-scorer-name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: 750;
+}
+
+.report-scorer-goals {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 52px;
+    color: #0a663b;
+}
+
+.report-scorer-goals strong {
+    font-size: 1.6rem;
+    line-height: 1;
+}
+
+.report-scorer-goals small {
+    margin-top: 4px;
+    color: #54705c;
+    font-size: 0.75rem;
+}
+
+.report-scorers-message {
+    padding: 20px;
+    border-radius: 10px;
+    background: #f1f3ea;
+    color: #54705c;
+}
+
+.report-scorers-note {
+    margin: 20px 0 0;
+    color: #54705c;
+    font-size: 0.82rem;
+}

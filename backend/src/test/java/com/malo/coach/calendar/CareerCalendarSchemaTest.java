@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -94,6 +95,8 @@ class CareerCalendarSchemaTest {
 
         @Autowired
         private ObjectMapper json;
+        @Autowired
+        private CareerPlayerMatchStatsRepository playerMatchStats;
 
         @Test
         void storesAndReadsTheFullPilotLeagueSchedule() {
@@ -598,6 +601,17 @@ class CareerCalendarSchemaTest {
 
                 var finalProgress = json.readTree(atNinety);
 
+                // À 90 minutes, les statistiques ne sont pas encore officielles.
+                Long statsBeforeFinish = jdbc.queryForObject("""
+                                SELECT COUNT(*)
+                                FROM career_player_match_stats
+                                WHERE fixture_id = ?
+                                """,
+                                Long.class,
+                                fixture.matchId());
+
+                assertEquals(0L, statsBeforeFinish);
+
                 // À 90′, tant qu'on n'a pas appelé finish, le calendrier n'a pas avancé.
                 mockMvc.perform(get("/api/clubs/me/calendar/next-match"))
                                 .andExpect(status().isOk())
@@ -610,11 +624,74 @@ class CareerCalendarSchemaTest {
                                 .andExpect(jsonPath("$.awayGoals").value(finalProgress.path("awayGoals").asInt()))
                                 .andReturn().getResponse().getContentAsString();
 
-                String repeatedFinish = mockMvc.perform(post(finishUrl).with(csrf()))
+                // Sauvegarder les statistiques après le premier finish.
+                var scorersBeforeRetry = jdbc.query("""
+                                SELECT player_id, goals
+                                FROM career_player_match_stats
+                                WHERE fixture_id = ?
+                                ORDER BY player_id
+                                """,
+                                (row, index) -> row.getLong("player_id") + ":"
+                                                + row.getInt("goals"),
+                                fixture.matchId());
+
+                // Appeler une deuxième fois la fin du match.
+                String repeatedFinish = mockMvc.perform(
+                                post(finishUrl).with(csrf()))
                                 .andExpect(status().isOk())
-                                .andReturn().getResponse().getContentAsString();
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
 
                 assertEquals(officialResult, repeatedFinish);
+
+                // Vérifier que les statistiques sont strictement identiques.
+                var scorersAfterRetry = jdbc.query("""
+                                SELECT player_id, goals
+                                FROM career_player_match_stats
+                                WHERE fixture_id = ?
+                                ORDER BY player_id
+                                """,
+                                (row, index) -> row.getLong("player_id") + ":"
+                                                + row.getInt("goals"),
+                                fixture.matchId());
+
+                assertEquals(scorersBeforeRetry, scorersAfterRetry);
+
+                // Les buts enregistrés doivent correspondre
+                // exactement au score de notre équipe.
+                long expectedGoals = fixture.playerAtHome()
+                                ? finalProgress.path("homeGoals").asLong()
+                                : finalProgress.path("awayGoals").asLong();
+
+                Long savedGoals = jdbc.queryForObject("""
+                                SELECT COALESCE(SUM(goals), 0)
+                                FROM career_player_match_stats
+                                WHERE fixture_id = ?
+                                """,
+                                Long.class,
+                                fixture.matchId());
+
+                assertEquals(expectedGoals, savedGoals);
+
+                // Chaque buteur enregistré doit appartenir
+                // au véritable club du joueur.
+                Long invalidPlayers = jdbc.queryForObject("""
+                                SELECT COUNT(*)
+                                FROM career_player_match_stats stats
+                                WHERE stats.fixture_id = ?
+                                  AND NOT EXISTS (
+                                      SELECT 1
+                                      FROM club_players cp
+                                      WHERE cp.club_id = ?
+                                        AND cp.player_id = stats.player_id
+                                  )
+                                """,
+                                Long.class,
+                                fixture.matchId(),
+                                club.getId());
+
+                assertEquals(0L, invalidPlayers);
 
                 mockMvc.perform(get("/api/clubs/me/calendar/next-match"))
                                 .andExpect(status().isOk())
@@ -1668,6 +1745,439 @@ class CareerCalendarSchemaTest {
                                 calendar.findLatestSeason(clubId)
                                                 .orElseThrow()
                                                 .startsOn());
+        }
+
+        @Test
+        void savesPlayerGoalsWithoutCountingThemTwice() {
+
+                String email = "player-goals@test.fr";
+
+                User owner = users.saveAndFlush(
+                                new User(
+                                                "player-goals",
+                                                email,
+                                                "hashedPassword"));
+
+                Club club = new Club(
+                                owner,
+                                "Coach FC",
+                                "Coach Arena",
+                                "Montpellier",
+                                "France");
+
+                Player scorer = players.saveAndFlush(
+                                new Player("Buteur test", "BU", (short) 85));
+
+                club.applyPackRecruitment(Set.of(), List.of(scorer));
+                clubs.saveAndFlush(club);
+
+                long seasonId = seasonService.initializePilotSeason(email).seasonId();
+
+                long matchId = calendar.findFirstPlayerMatch(seasonId)
+                                .orElseThrow()
+                                .matchId();
+
+                // Le joueur marque deux buts.
+                int firstInsert = playerMatchStats.saveGoals(
+                                matchId,
+                                scorer.getId(),
+                                2);
+
+                assertEquals(1, firstInsert);
+
+                // Même opération répétée : aucun doublon.
+                int secondInsert = playerMatchStats.saveGoals(
+                                matchId,
+                                scorer.getId(),
+                                2);
+
+                assertEquals(0, secondInsert);
+
+                Integer storedGoals = jdbc.queryForObject("""
+                                SELECT goals
+                                FROM career_player_match_stats
+                                WHERE fixture_id = ?
+                                  AND player_id = ?
+                                """,
+                                Integer.class,
+                                matchId,
+                                scorer.getId());
+
+                assertEquals(2, storedGoals);
+
+                Long totalRows = jdbc.queryForObject("""
+                                SELECT COUNT(*)
+                                FROM career_player_match_stats
+                                WHERE fixture_id = ?
+                                  AND player_id = ?
+                                """,
+                                Long.class,
+                                matchId,
+                                scorer.getId());
+
+                assertEquals(1L, totalRows);
+        }
+
+        @Test
+        void calculatesTopScorersSeparatelyForEachSeason() {
+
+                String email = "top-scorers@test.fr";
+
+                long firstSeasonId = createSeason("top-scorers");
+
+                long clubId = clubs.findByOwner_Email(email)
+                                .orElseThrow()
+                                .getId();
+
+                long leagueId = createCompetition(firstSeasonId);
+
+                long teamId = createTeam(firstSeasonId, "Coach FC", true);
+                long opponentId = createTeam(firstSeasonId, "Union Nord", false);
+
+                insertFixture(
+                                firstSeasonId,
+                                leagueId,
+                                1,
+                                SEASON_START,
+                                teamId,
+                                opponentId);
+
+                long firstMatchId = calendar
+                                .findFirstPlayerMatch(firstSeasonId)
+                                .orElseThrow()
+                                .matchId();
+
+                Player attacker = players.saveAndFlush(
+                                new Player("Attaquant test", "BU", (short) 85));
+
+                Player midfielder = players.saveAndFlush(
+                                new Player("Milieu test", "MC", (short) 80));
+
+                playerMatchStats.saveGoals(firstMatchId, attacker.getId(), 2);
+                playerMatchStats.saveGoals(firstMatchId, midfielder.getId(), 1);
+
+                // Vérifier le classement de 2026/27.
+                var firstRanking = playerMatchStats
+                                .findSeasonTopScorers(firstSeasonId);
+
+                assertEquals(2, firstRanking.size());
+                assertEquals(attacker.getId().longValue(),
+                                firstRanking.get(0).playerId());
+                assertEquals(2L, firstRanking.get(0).goals());
+                assertEquals(1L, firstRanking.get(1).goals());
+
+                // Créer une deuxième saison pour le même club.
+                long secondSeasonId = calendar.insertSeason(
+                                clubId,
+                                SEASON_START.plusYears(1));
+
+                long secondLeagueId = createCompetition(secondSeasonId);
+                long secondTeamId = createTeam(secondSeasonId, "Coach FC", true);
+                long secondOpponentId = createTeam(
+                                secondSeasonId, "Union Nord", false);
+
+                insertFixture(
+                                secondSeasonId,
+                                secondLeagueId,
+                                1,
+                                SEASON_START.plusYears(1),
+                                secondTeamId,
+                                secondOpponentId);
+
+                long secondMatchId = calendar
+                                .findFirstPlayerMatch(secondSeasonId)
+                                .orElseThrow()
+                                .matchId();
+
+                playerMatchStats.saveGoals(
+                                secondMatchId,
+                                midfielder.getId(),
+                                3);
+
+                // En 2027/28, seul le milieu a marqué.
+                var secondRanking = playerMatchStats
+                                .findSeasonTopScorers(secondSeasonId);
+
+                assertEquals(1, secondRanking.size());
+                assertEquals(midfielder.getId().longValue(),
+                                secondRanking.get(0).playerId());
+                assertEquals(3L, secondRanking.get(0).goals());
+
+                // Les statistiques de 2026/27 restent intactes.
+                assertEquals(
+                                firstRanking,
+                                playerMatchStats.findSeasonTopScorers(firstSeasonId));
+        }
+
+        @Test
+        @WithMockUser(username = "scorers-api@test.fr")
+        void exposesScorersForTheCorrectClubAndSeason()
+                        throws Exception {
+
+                long firstSeasonId = createSeason("scorers-api");
+
+                long clubId = clubs.findByOwner_Email("scorers-api@test.fr")
+                                .orElseThrow()
+                                .getId();
+
+                long leagueId = createCompetition(firstSeasonId);
+                long homeId = createTeam(firstSeasonId, "Coach FC", true);
+                long awayId = createTeam(firstSeasonId, "Union Nord", false);
+
+                insertFixture(
+                                firstSeasonId,
+                                leagueId,
+                                1,
+                                SEASON_START,
+                                homeId,
+                                awayId);
+
+                long matchId = calendar.findFirstPlayerMatch(firstSeasonId)
+                                .orElseThrow()
+                                .matchId();
+
+                Player scorer = players.saveAndFlush(
+                                new Player("Buteur API", "BU", (short) 85));
+
+                playerMatchStats.saveGoals(matchId, scorer.getId(), 2);
+
+                String baseUrl = "/api/clubs/me/calendar";
+
+                // Vérifier les statistiques de la saison courante.
+                mockMvc.perform(get(baseUrl + "/season/scorers"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].playerName").value("Buteur API"))
+                                .andExpect(jsonPath("$[0].goals").value(2));
+
+                // Créer une saison suivante sans aucun but.
+                calendar.insertSeason(
+                                clubId,
+                                SEASON_START.plusYears(1));
+
+                mockMvc.perform(get(baseUrl + "/season/scorers"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(0));
+
+                // Les buts de la saison précédente restent disponibles.
+                String historyUrl = baseUrl + "/seasons/"
+                                + firstSeasonId + "/scorers";
+
+                mockMvc.perform(get(historyUrl))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$[0].goals").value(2));
+
+                // Créer un autre propriétaire de club.
+                User otherUser = users.saveAndFlush(
+                                new User(
+                                                "scorers-other",
+                                                "scorers-other@test.fr",
+                                                "hashedPassword"));
+
+                clubs.saveAndFlush(new Club(
+                                otherUser,
+                                "Autre FC",
+                                "Autre stade",
+                                "Lyon",
+                                "France"));
+
+                // Il ne peut pas consulter cette saison.
+                mockMvc.perform(get(historyUrl)
+                                .with(user("scorers-other@test.fr")))
+                                .andExpect(status().isNotFound());
+        }
+
+        @Test
+        void recordsQuickSimulationGoalsWithoutDuplicates() {
+
+                String email = "quick-scorers@test.fr";
+
+                User owner = users.saveAndFlush(
+                                new User("quick-scorers", email, "hashedPassword"));
+
+                Club club = new Club(
+                                owner,
+                                "Coach FC",
+                                "Coach Arena",
+                                "Montpellier",
+                                "France");
+
+                var positions = List.of(
+                                "AG", "BU", "AD", "MC", "MDC", "MOC",
+                                "DG", "DC", "DC", "DD", "G", "BU");
+
+                var squad = players.saveAllAndFlush(
+                                IntStream.range(0, positions.size())
+                                                .mapToObj(index -> new Player(
+                                                                "Joueur rapide " + index,
+                                                                positions.get(index),
+                                                                (short) 80))
+                                                .toList());
+
+                club.applyPackRecruitment(Set.of(), squad);
+                club = clubs.saveAndFlush(club);
+
+                long seasonId = seasonService.initializePilotSeason(email).seasonId();
+
+                var fixture = calendar.findFirstPlayerMatch(seasonId)
+                                .orElseThrow();
+
+                long matchId = fixture.matchId();
+
+                // Première simulation.
+                var first = simulationService.playMatch(email, matchId);
+
+                long expectedGoals = fixture.playerAtHome()
+                                ? first.homeGoals()
+                                : first.awayGoals();
+
+                Long savedGoals = jdbc.queryForObject("""
+                                SELECT COALESCE(SUM(goals), 0)
+                                FROM career_player_match_stats
+                                WHERE fixture_id = ?
+                                """,
+                                Long.class,
+                                matchId);
+
+                assertEquals(expectedGoals, savedGoals);
+
+                // Aucun buteur ne doit être extérieur au onze.
+                Long invalidScorers = jdbc.queryForObject("""
+                                SELECT COUNT(*)
+                                FROM career_player_match_stats stats
+                                LEFT JOIN club_lineup_slots lineup
+                                  ON lineup.club_id = ?
+                                 AND lineup.player_id = stats.player_id
+                                WHERE stats.fixture_id = ?
+                                  AND lineup.player_id IS NULL
+                                """,
+                                Long.class,
+                                club.getId(),
+                                matchId);
+
+                assertEquals(0L, invalidScorers);
+
+                // Répéter la simulation ne doit rien modifier.
+                Long rowsBefore = jdbc.queryForObject("""
+                                SELECT COUNT(*)
+                                FROM career_player_match_stats
+                                WHERE fixture_id = ?
+                                """, Long.class, matchId);
+
+                var repeated = simulationService.playMatch(email, matchId);
+
+                Long rowsAfter = jdbc.queryForObject("""
+                                SELECT COUNT(*)
+                                FROM career_player_match_stats
+                                WHERE fixture_id = ?
+                                """, Long.class, matchId);
+
+                assertEquals(first, repeated);
+                assertEquals(rowsBefore, rowsAfter);
+        }
+
+        @Test
+        void recordsCupSimulationGoalsWithoutDuplicates() {
+
+                String email = "cup-scorers@test.fr";
+
+                User owner = users.saveAndFlush(
+                                new User("cup-scorers", email, "hashedPassword"));
+
+                Club club = new Club(
+                                owner,
+                                "Coach FC",
+                                "Coach Arena",
+                                "Montpellier",
+                                "France");
+
+                var positions = List.of(
+                                "AG", "BU", "AD", "MC", "MDC", "MOC",
+                                "DG", "DC", "DC", "DD", "G", "BU");
+
+                var squad = players.saveAllAndFlush(
+                                IntStream.range(0, positions.size())
+                                                .mapToObj(index -> new Player(
+                                                                "Joueur coupe " + index,
+                                                                positions.get(index),
+                                                                (short) 80))
+                                                .toList());
+
+                club.applyPackRecruitment(Set.of(), squad);
+                club = clubs.saveAndFlush(club);
+
+                long seasonId = seasonService.initializePilotSeason(email).seasonId();
+
+                // Terminer les quatre premières journées de championnat.
+                finishLeagueRoundsThrough(seasonId, 4);
+
+                // Le prochain match doit être un quart de finale.
+                var fixture = calendar.findFirstPlayerMatch(seasonId)
+                                .orElseThrow();
+
+                assertEquals("NATIONAL_CUP", fixture.competitionCode());
+
+                long matchId = fixture.matchId();
+
+                // Simuler le match de coupe.
+                var result = simulationService.playMatch(email, matchId);
+
+                long expectedGoals = fixture.playerAtHome()
+                                ? result.homeGoals()
+                                : result.awayGoals();
+
+                Long savedGoals = jdbc.queryForObject("""
+                                SELECT COALESCE(SUM(goals), 0)
+                                FROM career_player_match_stats
+                                WHERE fixture_id = ?
+                                """,
+                                Long.class,
+                                matchId);
+
+                assertEquals(expectedGoals, savedGoals);
+
+                // Tous les buteurs doivent appartenir au onze enregistré.
+                Long invalidScorers = jdbc.queryForObject("""
+                                SELECT COUNT(*)
+                                FROM career_player_match_stats stats
+                                LEFT JOIN club_lineup_slots lineup
+                                  ON lineup.club_id = ?
+                                 AND lineup.player_id = stats.player_id
+                                WHERE stats.fixture_id = ?
+                                  AND lineup.player_id IS NULL
+                                """,
+                                Long.class,
+                                club.getId(),
+                                matchId);
+
+                assertEquals(0L, invalidScorers);
+
+                // Capturer les statistiques avant une deuxième simulation.
+                var before = jdbc.query("""
+                                SELECT player_id, goals
+                                FROM career_player_match_stats
+                                WHERE fixture_id = ?
+                                ORDER BY player_id
+                                """,
+                                (row, index) -> row.getLong("player_id") + ":"
+                                                + row.getInt("goals"),
+                                matchId);
+
+                // Répéter la requête ne doit pas modifier le résultat.
+                var repeated = simulationService.playMatch(email, matchId);
+
+                var after = jdbc.query("""
+                                SELECT player_id, goals
+                                FROM career_player_match_stats
+                                WHERE fixture_id = ?
+                                ORDER BY player_id
+                                """,
+                                (row, index) -> row.getLong("player_id") + ":"
+                                                + row.getInt("goals"),
+                                matchId);
+
+                assertEquals(result, repeated);
+                assertEquals(before, after);
         }
 
 }

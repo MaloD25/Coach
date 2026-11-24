@@ -78,6 +78,11 @@ export interface CareerSeasonReport {
     readonly trophies: string[];
 }
 
+export interface CareerPlayerGoals {
+    readonly playerId: number;
+    readonly playerName: string;
+    readonly goals: number;
+}
 
 export function matchRoundLabel(
     match: Pick<CareerNextMatch, 'competitionCode' | 'round'>,
@@ -165,6 +170,19 @@ export class CareerCalendarApi {
             `${this.baseUrl}/seasons/${seasonId}/report`,
         );
     }
+
+    getCurrentSeasonScorers() {
+        return this.http.get<CareerPlayerGoals[]>(
+            `${this.baseUrl}/season/scorers`,
+        );
+    }
+
+    getSeasonScorers(seasonId: number) {
+        return this.http.get<CareerPlayerGoals[]>(
+            `${this.baseUrl}/seasons/${seasonId}/scorers`,
+        );
+    }
+
 
     startNextSeason() {
         return this.auth.initializeCsrf().pipe(
