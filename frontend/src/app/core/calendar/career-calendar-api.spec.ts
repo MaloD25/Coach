@@ -10,6 +10,7 @@ import {
     type CareerNextMatch,
     type CareerSeasonInitialization,
     type CareerSeasonReport,
+    type CareerPlayerGoals,
 } from './career-calendar-api';
 
 describe('CareerCalendarApi', () => {
@@ -187,6 +188,61 @@ describe('CareerCalendarApi', () => {
             seasonId: 43,
             created: true,
         });
+    });
+
+    it('récupère les meilleurs buteurs de la saison actuelle', () => {
+        const scorers: CareerPlayerGoals[] = [
+            {
+                playerId: 15,
+                playerName: 'Attaquant test',
+                goals: 8,
+            },
+            {
+                playerId: 28,
+                playerName: 'Milieu test',
+                goals: 3,
+            },
+        ];
+
+        let result: CareerPlayerGoals[] | undefined;
+
+        api.getCurrentSeasonScorers().subscribe(value => {
+            result = value;
+        });
+
+        httpMock.expectOne({
+            method: 'GET',
+            url: `${baseUrl}/season/scorers`,
+        }).flush(scorers);
+
+        expect(result).toEqual(scorers);
+    });
+
+    it('récupère les buteurs d’une ancienne saison', () => {
+        let result: CareerPlayerGoals[] | undefined;
+
+        api.getSeasonScorers(42).subscribe(value => {
+            result = value;
+        });
+
+        httpMock.expectOne({
+            method: 'GET',
+            url: `${baseUrl}/seasons/42/scorers`,
+        }).flush([
+            {
+                playerId: 15,
+                playerName: 'Attaquant test',
+                goals: 12,
+            },
+        ]);
+
+        expect(result).toEqual([
+            {
+                playerId: 15,
+                playerName: 'Attaquant test',
+                goals: 12,
+            },
+        ]);
     });
 
 });
