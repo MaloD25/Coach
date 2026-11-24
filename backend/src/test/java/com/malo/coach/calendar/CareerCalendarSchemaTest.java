@@ -33,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -769,7 +770,8 @@ class CareerCalendarSchemaTest {
                 mockMvc.perform(get(endpoint + "/season"))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.startsOn").value("2026-08-15"))
-                                .andExpect(jsonPath("$.nextMatch.round").value(1));
+                                .andExpect(jsonPath("$.nextMatch.round").value(1))
+                                .andExpect(jsonPath("$.completed").value(false));
 
                 // On fixe les scores dans la base de test pour atteindre directement la fin.
                 int updated = jdbc.update("""
@@ -788,7 +790,8 @@ class CareerCalendarSchemaTest {
                 mockMvc.perform(get(endpoint + "/season"))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.startsOn").value("2026-08-15"))
-                                .andExpect(jsonPath("$.nextMatch").value(org.hamcrest.Matchers.nullValue()));
+                                .andExpect(jsonPath("$.nextMatch").value(org.hamcrest.Matchers.nullValue()))
+                                .andExpect(jsonPath("$.completed").value(true));
 
                 mockMvc.perform(get(endpoint + "/next-match"))
                                 .andExpect(status().isNoContent());
@@ -1266,4 +1269,405 @@ class CareerCalendarSchemaTest {
 
         private record NextMatch(int round, LocalDate date) {
         }
+
+        @Test
+        void retrievesTheLatestCareerSeasonWithoutDeletingHistory() {
+
+                String email = "career-latest@test.fr";
+
+                User owner = users.saveAndFlush(
+                                new User("career-latest", email, "hashedPassword"));
+
+                Club club = clubs.saveAndFlush(
+                                new Club(owner, "Coach FC", "Coach Arena",
+                                                "Montpellier", "France"));
+
+                var first = seasonService.initializePilotSeason(email);
+
+                LocalDate secondStart = LocalDate.of(2027, 8, 15);
+
+                long secondId = calendar.insertSeason(
+                                club.getId(), secondStart);
+
+                var overview = seasonService.findPilotSeason(email)
+                                .orElseThrow();
+
+                assertEquals(secondStart, overview.startsOn());
+                assertTrue(seasonService.findNextMatch(email).isEmpty());
+
+                // L'ancienne saison reste enregistrée.
+                assertEquals(
+                                first.seasonId(),
+                                calendar.findSeasonId(
+                                                club.getId(),
+                                                LocalDate.of(2026, 8, 15))
+                                                .orElseThrow());
+
+                assertEquals(
+                                secondId,
+                                calendar.findLatestSeason(club.getId())
+                                                .orElseThrow().id());
+        }
+
+        @Test
+        @WithMockUser(username = "next-season@test.fr")
+        void startsNextSeasonOnlyAfterLeagueAndCupAreFinished()
+                        throws Exception {
+
+                String email = "next-season@test.fr";
+
+                User owner = users.saveAndFlush(
+                                new User("next-season", email, "hashedPassword"));
+
+                Club club = clubs.saveAndFlush(
+                                new Club(owner, "Coach FC",
+                                                "Coach Arena", "Montpellier", "France"));
+
+                long firstSeasonId = seasonService.initializePilotSeason(email).seasonId();
+
+                String endpoint = "/api/clubs/me/calendar/season/next";
+
+                // Impossible de passer à la suite avec des matchs à jouer.
+                mockMvc.perform(post(endpoint).with(csrf()))
+                                .andExpect(status().isConflict());
+
+                // Terminer toutes les journées de championnat.
+                finishLeagueRoundsThrough(firstSeasonId, 14);
+
+                // La coupe n'est pas terminée : toujours impossible.
+                mockMvc.perform(post(endpoint).with(csrf()))
+                                .andExpect(status().isConflict());
+
+                // Jouer les trois tours de la coupe.
+                long cupId = findNationalCupId(firstSeasonId);
+
+                cupRounds.playRound(email, cupId, 1);
+                cupRounds.playRound(email, cupId, 2);
+                cupRounds.playRound(email, cupId, 3);
+
+                // La saison 2027/28 peut maintenant être créée.
+                mockMvc.perform(post(endpoint).with(csrf()))
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.created").value(true));
+
+                var latest = calendar.findLatestSeason(club.getId())
+                                .orElseThrow();
+
+                long secondSeasonId = latest.id();
+
+                assertNotEquals(firstSeasonId, secondSeasonId);
+                assertEquals(
+                                LocalDate.of(2027, 8, 15),
+                                latest.startsOn());
+
+                // Le nouveau calendrier comporte 56 matchs de
+                // championnat et 4 quarts de finale de coupe.
+                Long fixtureCount = jdbc.queryForObject("""
+                                SELECT COUNT(*)
+                                FROM career_fixtures
+                                WHERE season_id = ?
+                                """,
+                                Long.class,
+                                secondSeasonId);
+
+                assertEquals(60L, fixtureCount);
+
+                // Le nouveau championnat commence avec zéro match joué.
+                var newStandings = calendar.findPilotLeagueStandings(secondSeasonId);
+
+                assertEquals(8, newStandings.size());
+
+                assertTrue(newStandings.stream()
+                                .allMatch(row -> row.played() == 0));
+
+                // L'ancien classement doit rester intact.
+                var oldStandings = calendar.findPilotLeagueStandings(firstSeasonId);
+
+                assertTrue(oldStandings.stream()
+                                .allMatch(row -> row.played() == 14));
+
+                // Le prochain match doit appartenir à la nouvelle saison.
+                var nextMatch = seasonService.findNextMatch(email)
+                                .orElseThrow();
+
+                assertEquals(1, nextMatch.round());
+                assertEquals(
+                                LocalDate.of(2027, 8, 15),
+                                nextMatch.scheduledOn());
+
+                // Un deuxième appel ne crée pas une troisième saison.
+                mockMvc.perform(post(endpoint).with(csrf()))
+                                .andExpect(status().isConflict());
+
+                assertEquals(
+                                secondSeasonId,
+                                calendar.findLatestSeason(club.getId())
+                                                .orElseThrow()
+                                                .id());
+        }
+
+        @Test
+        @WithMockUser(username = "no-first-season@test.fr")
+        void refusesNextSeasonWhenCareerHasNotStarted()
+                        throws Exception {
+
+                User owner = users.saveAndFlush(
+                                new User(
+                                                "no-first-season",
+                                                "no-first-season@test.fr",
+                                                "hashedPassword"));
+
+                clubs.saveAndFlush(
+                                new Club(
+                                                owner,
+                                                "Coach FC",
+                                                "Coach Arena",
+                                                "Montpellier",
+                                                "France"));
+
+                mockMvc.perform(
+                                post("/api/clubs/me/calendar/season/next")
+                                                .with(csrf()))
+                                .andExpect(status().isConflict());
+        }
+
+        @Test
+        @WithMockUser(username = "season-report@test.fr")
+        void exposesSeasonReportAndPreservesItAfterNextSeason()
+                        throws Exception {
+
+                String email = "season-report@test.fr";
+
+                User owner = users.saveAndFlush(
+                                new User(
+                                                "season-report",
+                                                email,
+                                                "hashedPassword"));
+
+                Club club = clubs.saveAndFlush(
+                                new Club(
+                                                owner,
+                                                "Coach FC",
+                                                "Coach Arena",
+                                                "Montpellier",
+                                                "France"));
+
+                long firstSeasonId = seasonService.initializePilotSeason(email).seasonId();
+
+                String reportUrl = "/api/clubs/me/calendar/season/report";
+
+                // Une saison en cours n'a pas encore de bilan final.
+                mockMvc.perform(get(reportUrl))
+                                .andExpect(status().isConflict());
+
+                // Terminer le championnat.
+                // Le club du joueur gagne tous ses matchs 3-0.
+                int updated = jdbc.update("""
+                                UPDATE career_fixtures f
+                                SET
+                                    home_goals = CASE
+                                        WHEN home.player_controlled THEN 3
+                                        ELSE 0
+                                    END,
+                                    away_goals = CASE
+                                        WHEN away.player_controlled THEN 3
+                                        ELSE 0
+                                    END
+                                FROM career_teams home, career_teams away
+                                WHERE f.season_id = ?
+                                  AND f.cup_slot IS NULL
+                                  AND home.id = f.home_team_id
+                                  AND away.id = f.away_team_id
+                                """,
+                                firstSeasonId);
+
+                assertEquals(56, updated);
+
+                // Terminer la coupe nationale.
+                long cupId = findNationalCupId(firstSeasonId);
+
+                cupRounds.playRound(email, cupId, 1);
+                cupRounds.playRound(email, cupId, 2);
+                cupRounds.playRound(email, cupId, 3);
+
+                // Vérifier les informations du bilan.
+                mockMvc.perform(get(reportUrl))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.seasonId").value(firstSeasonId))
+                                .andExpect(jsonPath("$.startsOn").value("2026-08-15"))
+                                .andExpect(jsonPath("$.clubName").value("Coach FC"))
+                                .andExpect(jsonPath("$.clubLeague.position").value(1))
+                                .andExpect(jsonPath("$.clubLeague.points").value(42))
+                                .andExpect(jsonPath("$.clubLeague.played").value(14))
+                                .andExpect(jsonPath("$.leagueWinner").value("Coach FC"))
+                                .andExpect(jsonPath("$.cup.winner").isString())
+                                .andExpect(jsonPath("$.cup.result").isString())
+                                .andExpect(jsonPath("$.trophies[0]").value("Ligue pilote"));
+
+                // Commencer la saison 2027/28.
+                long secondSeasonId = seasonService.startNextSeason(email).seasonId();
+
+                assertTrue(secondSeasonId != firstSeasonId);
+
+                // Le bilan actuel n'est plus disponible,
+                // car la nouvelle saison est en cours.
+                mockMvc.perform(get(reportUrl))
+                                .andExpect(status().isConflict());
+
+                // MAIS l'ancien bilan reste consultable !
+                mockMvc.perform(get(
+                                "/api/clubs/me/calendar/seasons/"
+                                                + firstSeasonId
+                                                + "/report"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.seasonId").value(firstSeasonId))
+                                .andExpect(jsonPath("$.clubLeague.points").value(42))
+                                .andExpect(jsonPath("$.leagueWinner").value("Coach FC"));
+
+                // Vérifier que le club reste propriétaire des deux saisons.
+                assertTrue(calendar.findSeasonForClub(
+                                club.getId(), firstSeasonId).isPresent());
+
+                assertTrue(calendar.findSeasonForClub(
+                                club.getId(), secondSeasonId).isPresent());
+        }
+
+        @Test
+        @WithMockUser(username = "report-security@test.fr")
+        void refusesAccessToAnotherClubsSeasonReport()
+                        throws Exception {
+
+                User currentUser = users.saveAndFlush(
+                                new User(
+                                                "report-security",
+                                                "report-security@test.fr",
+                                                "hashedPassword"));
+
+                clubs.saveAndFlush(
+                                new Club(
+                                                currentUser,
+                                                "Mon club",
+                                                "Mon stade",
+                                                "Montpellier",
+                                                "France"));
+
+                User otherUser = users.saveAndFlush(
+                                new User(
+                                                "other-report",
+                                                "other-report@test.fr",
+                                                "hashedPassword"));
+
+                clubs.saveAndFlush(
+                                new Club(
+                                                otherUser,
+                                                "Autre club",
+                                                "Autre stade",
+                                                "Lyon",
+                                                "France"));
+
+                long otherSeasonId = seasonService
+                                .initializePilotSeason("other-report@test.fr")
+                                .seasonId();
+
+                mockMvc.perform(get(
+                                "/api/clubs/me/calendar/seasons/"
+                                                + otherSeasonId
+                                                + "/report"))
+                                .andExpect(status().isNotFound());
+        }
+
+        @Test
+        void preservesClubPlayersAndHistoryAcrossSeasons() {
+                String email = "career-persistence@test.fr";
+
+                User owner = users.saveAndFlush(
+                                new User(
+                                                "career-persistence",
+                                                email,
+                                                "hashedPassword"));
+
+                Club club = new Club(
+                                owner,
+                                "Coach FC",
+                                "Coach Arena",
+                                "Montpellier",
+                                "France");
+
+                // Créer deux joueurs appartenant au club.
+                var recruits = players.saveAllAndFlush(List.of(
+                                new Player("Gardien test", "G", (short) 82),
+                                new Player("Attaquant test", "BU", (short) 85)));
+
+                club.applyPackRecruitment(Set.of(), recruits);
+                club = clubs.saveAndFlush(club);
+
+                long clubId = club.getId();
+
+                Set<Long> playersBefore = clubs.findSquadPlayerIds(clubId);
+
+                assertEquals(2, playersBefore.size());
+
+                // Première saison : 2026/27.
+                long firstSeasonId = seasonService.initializePilotSeason(email).seasonId();
+
+                // Terminer le championnat et la coupe.
+                finishLeagueRoundsThrough(firstSeasonId, 14);
+
+                long cupId = findNationalCupId(firstSeasonId);
+
+                cupRounds.playRound(email, cupId, 1);
+                cupRounds.playRound(email, cupId, 2);
+                cupRounds.playRound(email, cupId, 3);
+
+                assertTrue(calendar.isSeasonCompleted(firstSeasonId));
+
+                // Créer la saison suivante.
+                long secondSeasonId = seasonService.startNextSeason(email).seasonId();
+
+                // Les saisons sont distinctes.
+                assertTrue(firstSeasonId != secondSeasonId);
+
+                // Le club conserve exactement ses joueurs.
+                assertEquals(
+                                playersBefore,
+                                clubs.findSquadPlayerIds(clubId));
+
+                // L'ancienne saison est toujours enregistrée.
+                assertEquals(
+                                firstSeasonId,
+                                calendar.findSeasonId(
+                                                clubId,
+                                                LocalDate.of(2026, 8, 15))
+                                                .orElseThrow());
+
+                assertTrue(calendar.isSeasonCompleted(firstSeasonId));
+
+                // Les résultats de 2026/27 sont conservés.
+                var previousStanding = calendar
+                                .findPilotLeagueStandings(firstSeasonId)
+                                .stream()
+                                .filter(CareerLeagueStanding::playerControlled)
+                                .findFirst()
+                                .orElseThrow();
+
+                assertEquals(14, previousStanding.played());
+
+                // La nouvelle saison commence avec zéro match joué.
+                var newStanding = calendar
+                                .findPilotLeagueStandings(secondSeasonId)
+                                .stream()
+                                .filter(CareerLeagueStanding::playerControlled)
+                                .findFirst()
+                                .orElseThrow();
+
+                assertEquals(0, newStanding.played());
+
+                // La saison courante est bien 2027/28.
+                assertEquals(
+                                LocalDate.of(2027, 8, 15),
+                                calendar.findLatestSeason(clubId)
+                                                .orElseThrow()
+                                                .startsOn());
+        }
+
 }

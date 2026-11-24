@@ -1,9 +1,9 @@
 @let view = state();
 @let logoUrl = clubLogoUrl();
 @let monthsLong = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-    'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 @let monthsShort = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin',
-    'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
 <app-private-navbar class="locker-navbar" [clubLogoUrl]="logoUrl" [clubName]="clubName()" />
 
@@ -13,258 +13,266 @@
             <header class="calendar-heading">
                 <h1 class="calendar-title">Calendrier</h1>
                 @if (view.kind === 'ready') {
-                    <span class="season-badge">{{ seasonLabel() }}</span>
+                <span class="season-badge">{{ seasonLabel() }}</span>
                 }
             </header>
 
             @switch (view.kind) {
-                @case ('loading') {
-                    <p class="calendar-panel calendar-feedback" role="status">Chargement du calendrier…</p>
-                }
-                @case ('starting') {
-                    <p class="calendar-panel calendar-feedback" role="status">Création de ta saison…</p>
-                }
-                @case ('no-season') {
-                    <section class="calendar-panel season-panel" aria-labelledby="season-title">
-                        <h2 id="season-title">Ta première saison</h2>
-                        <button type="button" class="calendar-button start-season-button" (click)="startSeason()">
-                            Démarrer la saison
+            @case ('loading') {
+            <p class="calendar-panel calendar-feedback" role="status">Chargement du calendrier…</p>
+            }
+            @case ('starting') {
+            <p class="calendar-panel calendar-feedback" role="status">Création de ta saison…</p>
+            }
+            @case ('no-season') {
+            <section class="calendar-panel season-panel" aria-labelledby="season-title">
+                <h2 id="season-title">Ta première saison</h2>
+                <button type="button" class="calendar-button start-season-button" (click)="startSeason()">
+                    Démarrer la saison
+                </button>
+            </section>
+            }
+            @case ('error') {
+            <section class="calendar-panel calendar-feedback" aria-label="Erreur de chargement">
+                <p role="alert">{{ view.message }}</p>
+                <button type="button" class="calendar-button" (click)="loadNextMatch()">Réessayer</button>
+            </section>
+            }
+            @case ('ready') {
+            <section class="month-panel" aria-labelledby="month-title">
+                <header class="month-navigation">
+                    <button type="button" class="calendar-button month-prev" aria-label="Mois précédent"
+                        (click)="typeof matchDetails.hidePopover === 'function' && matchDetails.hidePopover(); changeMonth(-1)">‹</button>
+                    <h2 id="month-title" aria-live="polite">{{ monthLabel() }}</h2>
+                    <button type="button" class="calendar-button month-next" aria-label="Mois suivant"
+                        (click)="typeof matchDetails.hidePopover === 'function' && matchDetails.hidePopover(); changeMonth(1)">›</button>
+                </header>
+
+                <div class="month-grid">
+                    @for (weekday of weekdays; track weekday) {
+                    <span class="weekday">{{ weekday }}</span>
+                    }
+
+                    @for (day of days(); track day.iso) {
+                    <div class="calendar-day" [class.outside-month]="!day.inMonth"
+                        [class.has-next-match]="day.iso === view.match?.scheduledOn">
+                        <time class="calendar-day-number" [attr.datetime]="day.iso">{{ day.number }}</time>
+
+                        @for (match of day.matches; track match.matchId) {
+                        @let isCup = match.competitionCode === 'NATIONAL_CUP';
+                        @let opponent = match.playerAtHome ? match.awayTeam : match.homeTeam;
+                        @let crestLetters = opponent.trim().split(' ').at(-1)?.slice(0, 2)?.toUpperCase() ?? '–';
+                        @let home = match.homeGoals;
+                        @let away = match.awayGoals;
+
+                        <button type="button" class="calendar-match" popovertarget="calendar-match-details"
+                            popovertargetaction="show" [class.is-next]="view.match?.matchId === match.matchId"
+                            [class.is-cup]="isCup" [class.is-played]="home != null && away != null"
+                            [class.is-selected]="selectedMatch()?.matchId === match.matchId"
+                            [attr.aria-expanded]="selectedMatch()?.matchId === match.matchId"
+                            [attr.aria-label]="match.competitionName + ' contre ' + opponent
+                                                + (home != null && away != null ? ', score ' + home + ' à ' + away : ', match à venir')" (click)="selectedMatch.set(match)">
+                            <small class="calendar-match-competition">
+                                {{ isCup ? 'Coupe' : match.competitionName }}
+                            </small>
+
+                            <span class="calendar-match-line">
+                                <span class="calendar-match-crest" aria-hidden="true">{{ crestLetters }}</span>
+
+                                @if (home != null && away != null) {
+                                <span class="calendar-match-score"
+                                    [class.is-won]="match.playerAtHome ? home > away : away > home"
+                                    [class.is-drawn]="home === away"
+                                    [class.is-lost]="match.playerAtHome ? home < away : away < home">
+                                    {{ home }} – {{ away }}
+                                </span>
+                                } @else {
+                                <span class="calendar-match-score is-pending">–</span>
+                                }
+                            </span>
                         </button>
-                    </section>
-                }
-                @case ('error') {
-                    <section class="calendar-panel calendar-feedback" aria-label="Erreur de chargement">
-                        <p role="alert">{{ view.message }}</p>
-                        <button type="button" class="calendar-button" (click)="loadNextMatch()">Réessayer</button>
-                    </section>
-                }
-                @case ('ready') {
-                    <section class="month-panel" aria-labelledby="month-title">
-                        <header class="month-navigation">
-                            <button type="button" class="calendar-button month-prev" aria-label="Mois précédent"
-                                (click)="typeof matchDetails.hidePopover === 'function' && matchDetails.hidePopover(); changeMonth(-1)">‹</button>
-                            <h2 id="month-title" aria-live="polite">{{ monthLabel() }}</h2>
-                            <button type="button" class="calendar-button month-next" aria-label="Mois suivant"
-                                (click)="typeof matchDetails.hidePopover === 'function' && matchDetails.hidePopover(); changeMonth(1)">›</button>
-                        </header>
-
-                        <div class="month-grid">
-                            @for (weekday of weekdays; track weekday) {
-                                <span class="weekday">{{ weekday }}</span>
-                            }
-
-                            @for (day of days(); track day.iso) {
-                                <div class="calendar-day" [class.outside-month]="!day.inMonth"
-                                    [class.has-next-match]="day.iso === view.match?.scheduledOn">
-                                    <time class="calendar-day-number" [attr.datetime]="day.iso">{{ day.number }}</time>
-
-                                    @for (match of day.matches; track match.matchId) {
-                                        @let isCup = match.competitionCode === 'NATIONAL_CUP';
-                                        @let opponent = match.playerAtHome ? match.awayTeam : match.homeTeam;
-                                        @let crestLetters = opponent.trim().split(' ').at(-1)?.slice(0, 2)?.toUpperCase() ?? '–';
-                                        @let home = match.homeGoals;
-                                        @let away = match.awayGoals;
-
-                                        <button type="button" class="calendar-match"
-                                            popovertarget="calendar-match-details" popovertargetaction="show"
-                                            [class.is-next]="view.match?.matchId === match.matchId"
-                                            [class.is-cup]="isCup"
-                                            [class.is-played]="home != null && away != null"
-                                            [class.is-selected]="selectedMatch()?.matchId === match.matchId"
-                                            [attr.aria-expanded]="selectedMatch()?.matchId === match.matchId"
-                                            [attr.aria-label]="match.competitionName + ' contre ' + opponent
-                                                + (home != null && away != null ? ', score ' + home + ' à ' + away : ', match à venir')"
-                                            (click)="selectedMatch.set(match)">
-                                            <small class="calendar-match-competition">
-                                                {{ isCup ? 'Coupe' : match.competitionName }}
-                                            </small>
-
-                                            <span class="calendar-match-line">
-                                                <span class="calendar-match-crest" aria-hidden="true">{{ crestLetters }}</span>
-
-                                                @if (home != null && away != null) {
-                                                    <span class="calendar-match-score"
-                                                        [class.is-won]="match.playerAtHome ? home > away : away > home"
-                                                        [class.is-drawn]="home === away"
-                                                        [class.is-lost]="match.playerAtHome ? home < away : away < home">
-                                                        {{ home }} – {{ away }}
-                                                    </span>
-                                                } @else {
-                                                    <span class="calendar-match-score is-pending">–</span>
-                                                }
-                                            </span>
-                                        </button>
-                                    }
-                                </div>
-                            }
-                        </div>
-
-                        @if (monthState().kind === 'loading') {
-                            <p class="calendar-feedback" role="status">Chargement des matchs…</p>
-                        } @else if (monthState().kind === 'error') {
-                            <div class="calendar-feedback">
-                                <span role="alert">Impossible de charger ce mois.</span>
-                                <button type="button" class="calendar-button" (click)="reloadMonth()">Réessayer</button>
-                            </div>
                         }
-                    </section>
+                    </div>
+                    }
+                </div>
 
-                    <ul class="calendar-legend" aria-label="Légende du calendrier">
-                        <li><span class="legend-swatch legend-swatch--scheduled" aria-hidden="true"></span> Programmé</li>
-                        <li><span class="legend-swatch legend-swatch--played" aria-hidden="true"></span> Joué</li>
-                        <li><span class="legend-swatch legend-swatch--next" aria-hidden="true"></span> Prochain match</li>
-                        <li><span class="legend-swatch legend-swatch--cup" aria-hidden="true"></span> Coupe</li>
-                    </ul>
+                @if (monthState().kind === 'loading') {
+                <p class="calendar-feedback" role="status">Chargement des matchs…</p>
+                } @else if (monthState().kind === 'error') {
+                <div class="calendar-feedback">
+                    <span role="alert">Impossible de charger ce mois.</span>
+                    <button type="button" class="calendar-button" (click)="reloadMonth()">Réessayer</button>
+                </div>
                 }
+            </section>
+
+            <ul class="calendar-legend" aria-label="Légende du calendrier">
+                <li><span class="legend-swatch legend-swatch--scheduled" aria-hidden="true"></span> Programmé</li>
+                <li><span class="legend-swatch legend-swatch--played" aria-hidden="true"></span> Joué</li>
+                <li><span class="legend-swatch legend-swatch--next" aria-hidden="true"></span> Prochain match</li>
+                <li><span class="legend-swatch legend-swatch--cup" aria-hidden="true"></span> Coupe</li>
+            </ul>
+            }
             }
         </div>
 
         @if (view.kind === 'ready') {
-            <aside class="calendar-sidebar" aria-label="Classement et compétitions">
-                <section class="calendar-panel standings-panel" aria-labelledby="standings-title">
-                    <h2 id="standings-title" class="calendar-panel-heading">Classement · Ligue pilote</h2>
+        <aside class="calendar-sidebar" aria-label="Classement et compétitions">
+            <section class="calendar-panel standings-panel" aria-labelledby="standings-title">
+                <h2 id="standings-title" class="calendar-panel-heading">Classement · Ligue pilote</h2>
 
-                    @let standings = standingsState();
+                @let standings = standingsState();
 
-                    @switch (standings.kind) {
-                        @case ('loading') {
-                            <p role="status">Chargement du classement…</p>
-                        }
-                        @case ('error') {
-                            <p role="alert">Impossible de charger le classement.</p>
-                            <button type="button" class="calendar-button standings-retry" (click)="loadStandings()">
-                                Réessayer
-                            </button>
-                        }
-                        @case ('ready') {
-                            @if (standings.rows.length === 0) {
-                                <p>Aucune équipe classée.</p>
-                            } @else {
-                                <div class="standings-scroll">
-                                    <table class="standings-table" aria-labelledby="standings-title">
-                                        <thead>
-                                            <tr>
-                                                <th scope="col" aria-label="Position">#</th>
-                                                <th scope="col">Club</th>
-                                                <th scope="col" aria-label="Points">Pts</th>
-                                                <th scope="col" aria-label="Matchs joués">J</th>
-                                                <th scope="col" aria-label="Différence de buts">Diff.</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @for (row of standings.rows; track row.teamId) {
-                                                <tr [class.standings-player]="row.playerControlled">
-                                                    <td>{{ row.position }}</td>
-                                                    <th scope="row">
-                                                        <span class="standings-club">
-                                                            @if (row.playerControlled && logoUrl) {
-                                                                <img class="standings-club-logo" [src]="logoUrl"
-                                                                    alt="" width="24" height="24" />
-                                                            }
-                                                            <span>{{ row.teamName }}</span>
-                                                        </span>
-                                                    </th>
-                                                    <td class="standing-points">{{ row.points }}</td>
-                                                    <td>{{ row.played }}</td>
-                                                    <td>{{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}</td>
-                                                </tr>
-                                            }
-                                        </tbody>
-                                    </table>
-                                </div>
+                @switch (standings.kind) {
+                @case ('loading') {
+                <p role="status">Chargement du classement…</p>
+                }
+                @case ('error') {
+                <p role="alert">Impossible de charger le classement.</p>
+                <button type="button" class="calendar-button standings-retry" (click)="loadStandings()">
+                    Réessayer
+                </button>
+                }
+                @case ('ready') {
+                @if (standings.rows.length === 0) {
+                <p>Aucune équipe classée.</p>
+                } @else {
+                <div class="standings-scroll">
+                    <table class="standings-table" aria-labelledby="standings-title">
+                        <thead>
+                            <tr>
+                                <th scope="col" aria-label="Position">#</th>
+                                <th scope="col">Club</th>
+                                <th scope="col" aria-label="Points">Pts</th>
+                                <th scope="col" aria-label="Matchs joués">J</th>
+                                <th scope="col" aria-label="Différence de buts">Diff.</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (row of standings.rows; track row.teamId) {
+                            <tr [class.standings-player]="row.playerControlled">
+                                <td>{{ row.position }}</td>
+                                <th scope="row">
+                                    <span class="standings-club">
+                                        @if (row.playerControlled && logoUrl) {
+                                        <img class="standings-club-logo" [src]="logoUrl" alt="" width="24"
+                                            height="24" />
+                                        }
+                                        <span>{{ row.teamName }}</span>
+                                    </span>
+                                </th>
+                                <td class="standing-points">{{ row.points }}</td>
+                                <td>{{ row.played }}</td>
+                                <td>{{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}</td>
+                            </tr>
                             }
-                        }
-                    }
-                </section>
-
-                <div class="competition-grid">
-                    <section class="calendar-panel competition-panel cup-panel" aria-labelledby="cup-title">
-                        <h2 id="cup-title" class="calendar-panel-heading">Coupe nationale</h2>
-
-                        <div class="competition-card-body">
-                            @if (cupPreview(); as preview) {
-                                @let cupMatch = preview.match;
-                                <p class="competition-badge">{{ matchRoundLabel(cupMatch) }}</p>
-                                <p class="match-teams">{{ cupMatch.homeTeam }} – {{ cupMatch.awayTeam }}</p>
-                                <time [attr.datetime]="cupMatch.scheduledOn">
-                                    {{ cupMatch.scheduledOn | date:'dd/MM/yyyy' }}
-                                </time>
-                            } @else {
-                                <p class="competition-empty">Pas de match de coupe à venir dans ce mois.</p>
-                            }
-                        </div>
-                    </section>
-
-                    <section class="calendar-panel competition-panel europe-panel" aria-labelledby="europe-title">
-                        <h2 id="europe-title" class="calendar-panel-heading">Europe</h2>
-                        <div class="competition-card-body">
-                            <p class="competition-badge">À venir</p>
-                        </div>
-                    </section>
+                        </tbody>
+                    </table>
                 </div>
+                }
+                }
+                }
+            </section>
 
-                <section class="next-match-panel" [class.calendar-panel]="!view.match" aria-label="Prochain match">
-                    @if (view.match; as nextMatch) {
-                        @let matchDay = +nextMatch.scheduledOn.slice(8, 10);
-                        @let matchMonth = +nextMatch.scheduledOn.slice(5, 7) - 1;
-                        @let matchYear = nextMatch.scheduledOn.slice(0, 4);
+            <div class="competition-grid">
+                <section class="calendar-panel competition-panel cup-panel" aria-labelledby="cup-title">
+                    <h2 id="cup-title" class="calendar-panel-heading">Coupe nationale</h2>
 
-                        <button type="button" class="play-match-button"
-                            aria-label="Jouer le prochain match"
-                            aria-describedby="next-match-date next-match-description"
-                            [disabled]="playingMatch()"
-                            (click)="playNextMatch()">
-                            <span class="match-ticket">
-                                <time id="next-match-date" class="ticket-date" [attr.datetime]="nextMatch.scheduledOn"
-                                    [attr.aria-label]="matchDay + ' ' + monthsLong[matchMonth] + ' ' + matchYear">
-                                    <strong>{{ matchDay }}</strong>
-                                    <span>{{ monthsShort[matchMonth] }}</span>
-                                </time>
-
-                                <span id="next-match-description" class="ticket-fixture">
-                                    <span class="ticket-competition">
-                                        {{ nextMatch.competitionName }} · {{ matchRoundLabel(nextMatch, true) }}
-                                    </span>
-                                    <span class="ticket-teams">
-                                        <span>{{ nextMatch.homeTeam }}</span>
-                                        <span class="ticket-team-rule" aria-hidden="true"></span>
-                                        <span>{{ nextMatch.awayTeam }}</span>
-                                    </span>
-                                    <span class="ticket-venue">
-                                        {{ nextMatch.playerAtHome ? 'À domicile' : 'À l’extérieur' }}
-                                    </span>
-                                </span>
-
-                                <span class="ticket-action" aria-hidden="true">
-                                    Jouer
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
-                                        aria-hidden="true" focusable="false">
-                                        <path d="M3 12h17m-7-7 7 7-7 7" />
-                                    </svg>
-                                </span>
-                            </span>
-                        </button>
-
-                        @if (playError()) {
-                            <p class="calendar-feedback" role="alert">{{ playError() }}</p>
+                    <div class="competition-card-body">
+                        @if (cupPreview(); as preview) {
+                        @let cupMatch = preview.match;
+                        <p class="competition-badge">{{ matchRoundLabel(cupMatch) }}</p>
+                        <p class="match-teams">{{ cupMatch.homeTeam }} – {{ cupMatch.awayTeam }}</p>
+                        <time [attr.datetime]="cupMatch.scheduledOn">
+                            {{ cupMatch.scheduledOn | date:'dd/MM/yyyy' }}
+                        </time>
+                        } @else {
+                        <p class="competition-empty">Pas de match de coupe à venir dans ce mois.</p>
                         }
-                    } @else {
-                        <p>Tous les matchs de la saison ont été joués.</p>
-                    }
+                    </div>
                 </section>
-            </aside>
+
+                <section class="calendar-panel competition-panel europe-panel" aria-labelledby="europe-title">
+                    <h2 id="europe-title" class="calendar-panel-heading">Europe</h2>
+                    <div class="competition-card-body">
+                        <p class="competition-badge">À venir</p>
+                    </div>
+                </section>
+            </div>
+
+            <section class="next-match-panel" [class.calendar-panel]="!view.match" aria-label="Prochain match">
+                @if (view.match; as nextMatch) {
+                @let matchDay = +nextMatch.scheduledOn.slice(8, 10);
+                @let matchMonth = +nextMatch.scheduledOn.slice(5, 7) - 1;
+                @let matchYear = nextMatch.scheduledOn.slice(0, 4);
+
+                <button type="button" class="play-match-button" aria-label="Jouer le prochain match"
+                    aria-describedby="next-match-date next-match-description" [disabled]="playingMatch()"
+                    (click)="playNextMatch()">
+                    <span class="match-ticket">
+                        <time id="next-match-date" class="ticket-date" [attr.datetime]="nextMatch.scheduledOn"
+                            [attr.aria-label]="matchDay + ' ' + monthsLong[matchMonth] + ' ' + matchYear">
+                            <strong>{{ matchDay }}</strong>
+                            <span>{{ monthsShort[matchMonth] }}</span>
+                        </time>
+
+                        <span id="next-match-description" class="ticket-fixture">
+                            <span class="ticket-competition">
+                                {{ nextMatch.competitionName }} · {{ matchRoundLabel(nextMatch, true) }}
+                            </span>
+                            <span class="ticket-teams">
+                                <span>{{ nextMatch.homeTeam }}</span>
+                                <span class="ticket-team-rule" aria-hidden="true"></span>
+                                <span>{{ nextMatch.awayTeam }}</span>
+                            </span>
+                            <span class="ticket-venue">
+                                {{ nextMatch.playerAtHome ? 'À domicile' : 'À l’extérieur' }}
+                            </span>
+                        </span>
+
+                        <span class="ticket-action" aria-hidden="true">
+                            Jouer
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                <path d="M3 12h17m-7-7 7 7-7 7" />
+                            </svg>
+                        </span>
+                    </span>
+                </button>
+
+                @if (playError()) {
+                <p class="calendar-feedback" role="alert">{{ playError() }}</p>
+                }
+
+
+                } @else if (view.completed) {
+                <div class="season-completed">
+                    <p>La saison est terminée !</p>
+
+                    <a routerLink="/club/season-report" class="calendar-button season-report-link">
+                        Voir le bilan de saison
+                    </a>
+                </div>
+                } @else {
+                <div class="season-completed">
+                    <p>Tes matchs sont terminés.</p>
+                    <p>Clôture des autres compétitions en cours.</p>
+                </div>
+                }
+
+
+            </section>
+        </aside>
         }
     </div>
 
-    <section #matchDetails id="calendar-match-details" popover="auto"
-        class="selected-match-panel" aria-label="Détails du match"
-        (toggle)="matchDetails.matches(':popover-open') || selectedMatch.set(null)">
+    <section #matchDetails id="calendar-match-details" popover="auto" class="selected-match-panel"
+        aria-label="Détails du match" (toggle)="matchDetails.matches(':popover-open') || selectedMatch.set(null)">
         <div class="match-popover-content">
             <header class="selected-match-header">
                 <h2 class="match-popover-title">
                     @if (selectedMatch(); as match) {
-                        {{ match.competitionName }} · {{ matchRoundLabel(match, true) }}
+                    {{ match.competitionName }} · {{ matchRoundLabel(match, true) }}
                     }
                 </h2>
 
@@ -275,69 +283,68 @@
             </header>
 
             @if (selectedMatch(); as match) {
-                @let homeWords = match.homeTeam.trim().split(' ');
-                @let awayWords = match.awayTeam.trim().split(' ');
-                @let matchDay = +match.scheduledOn.slice(8, 10);
-                @let matchMonth = +match.scheduledOn.slice(5, 7) - 1;
-                @let matchYear = match.scheduledOn.slice(0, 4);
+            @let homeWords = match.homeTeam.trim().split(' ');
+            @let awayWords = match.awayTeam.trim().split(' ');
+            @let matchDay = +match.scheduledOn.slice(8, 10);
+            @let matchMonth = +match.scheduledOn.slice(5, 7) - 1;
+            @let matchYear = match.scheduledOn.slice(0, 4);
 
-                <div class="match-popover-fixture">
-                    <div class="match-popover-team">
-                        @if (match.playerAtHome && logoUrl) {
-                            <img class="match-popover-crest" [src]="logoUrl" alt="" width="44" height="50" />
-                        } @else {
-                            <span class="match-popover-crest crest-monogram"
-                                [class.is-player-crest]="match.playerAtHome" aria-hidden="true">
-                                <span>
-                                    {{ homeWords.length > 1
-                                        ? (homeWords.at(0)?.charAt(0) ?? '') + (homeWords.at(-1)?.charAt(0) ?? '')
-                                        : match.homeTeam.slice(0, 2) }}
-                                </span>
-                            </span>
-                        }
-                        <strong>{{ match.homeTeam }}</strong>
-                    </div>
-
-                    <div class="match-popover-score">
-                        @if (match.homeGoals != null && match.awayGoals != null) {
-                            <strong>{{ match.homeGoals }} – {{ match.awayGoals }}</strong>
-                            @if (match.homePenalties != null && match.awayPenalties != null) {
-                                <small>{{ match.homePenalties }} – {{ match.awayPenalties }} t.a.b.</small>
-                            }
-                        } @else {
-                            <strong aria-label="Match non joué">–</strong>
-                        }
-                    </div>
-
-                    <div class="match-popover-team">
-                        @if (!match.playerAtHome && logoUrl) {
-                            <img class="match-popover-crest" [src]="logoUrl" alt="" width="44" height="50" />
-                        } @else {
-                            <span class="match-popover-crest crest-monogram"
-                                [class.is-player-crest]="!match.playerAtHome" aria-hidden="true">
-                                <span>
-                                    {{ awayWords.length > 1
-                                        ? (awayWords.at(0)?.charAt(0) ?? '') + (awayWords.at(-1)?.charAt(0) ?? '')
-                                        : match.awayTeam.slice(0, 2) }}
-                                </span>
-                            </span>
-                        }
-                        <strong>{{ match.awayTeam }}</strong>
-                    </div>
+            <div class="match-popover-fixture">
+                <div class="match-popover-team">
+                    @if (match.playerAtHome && logoUrl) {
+                    <img class="match-popover-crest" [src]="logoUrl" alt="" width="44" height="50" />
+                    } @else {
+                    <span class="match-popover-crest crest-monogram" [class.is-player-crest]="match.playerAtHome"
+                        aria-hidden="true">
+                        <span>
+                            {{ homeWords.length > 1
+                            ? (homeWords.at(0)?.charAt(0) ?? '') + (homeWords.at(-1)?.charAt(0) ?? '')
+                            : match.homeTeam.slice(0, 2) }}
+                        </span>
+                    </span>
+                    }
+                    <strong>{{ match.homeTeam }}</strong>
                 </div>
 
-                @if (cupOutcomeLabel(match, match); as outcome) {
-                    <p class="match-popover-outcome">{{ outcome }}</p>
-                }
+                <div class="match-popover-score">
+                    @if (match.homeGoals != null && match.awayGoals != null) {
+                    <strong>{{ match.homeGoals }} – {{ match.awayGoals }}</strong>
+                    @if (match.homePenalties != null && match.awayPenalties != null) {
+                    <small>{{ match.homePenalties }} – {{ match.awayPenalties }} t.a.b.</small>
+                    }
+                    } @else {
+                    <strong aria-label="Match non joué">–</strong>
+                    }
+                </div>
 
-                <footer class="match-popover-footer">
-                    <time [attr.datetime]="match.scheduledOn">
-                        {{ matchDay }} {{ monthsLong[matchMonth] }} {{ matchYear }}
-                    </time>
-                    <span>{{ match.playerAtHome ? 'À domicile' : 'À l’extérieur' }}</span>
-                </footer>
+                <div class="match-popover-team">
+                    @if (!match.playerAtHome && logoUrl) {
+                    <img class="match-popover-crest" [src]="logoUrl" alt="" width="44" height="50" />
+                    } @else {
+                    <span class="match-popover-crest crest-monogram" [class.is-player-crest]="!match.playerAtHome"
+                        aria-hidden="true">
+                        <span>
+                            {{ awayWords.length > 1
+                            ? (awayWords.at(0)?.charAt(0) ?? '') + (awayWords.at(-1)?.charAt(0) ?? '')
+                            : match.awayTeam.slice(0, 2) }}
+                        </span>
+                    </span>
+                    }
+                    <strong>{{ match.awayTeam }}</strong>
+                </div>
+            </div>
+
+            @if (cupOutcomeLabel(match, match); as outcome) {
+            <p class="match-popover-outcome">{{ outcome }}</p>
+            }
+
+            <footer class="match-popover-footer">
+                <time [attr.datetime]="match.scheduledOn">
+                    {{ matchDay }} {{ monthsLong[matchMonth] }} {{ matchYear }}
+                </time>
+                <span>{{ match.playerAtHome ? 'À domicile' : 'À l’extérieur' }}</span>
+            </footer>
             }
         </div>
     </section>
 </main>
-

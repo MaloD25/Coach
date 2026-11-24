@@ -26,10 +26,14 @@ describe('ClubCalendar', () => {
         playerAtHome: true,
     };
 
-    function seasonWith(nextMatch: CareerNextMatch | null): CareerSeasonOverview {
+    function seasonWith(
+        nextMatch: CareerNextMatch | null,
+        completed = nextMatch === null,
+    ): CareerSeasonOverview {
         return {
             startsOn: '2026-08-15',
             nextMatch,
+            completed,
         };
     }
 
@@ -108,7 +112,51 @@ describe('ClubCalendar', () => {
         expect(page.querySelector('.ticket-competition')?.textContent).toContain('Ligue pilote · J1');
         expect(page.querySelector('.start-season-button')).toBeNull();
         expect(api.initializeSeason).not.toHaveBeenCalled();
+        expect(page.querySelector('.season-report-link')).toBeNull();
     });
+
+    it('ouvre automatiquement août 2027 pour la deuxième saison', () => {
+        api.getSeasonOverview.mockReturnValue(of({
+            startsOn: '2027-08-15',
+            nextMatch: {
+                ...match,
+                matchId: 200,
+                scheduledOn: '2027-08-15',
+            },
+            completed: false,
+        }));
+
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+
+        // La deuxième saison est correctement identifiée.
+        expect(page.querySelector('.season-badge')?.textContent)
+            .toContain('Saison 2027/28');
+
+        // Le calendrier doit ouvrir août 2027.
+        expect(page.querySelector('#month-title')?.textContent)
+            .toContain('août 2027');
+
+        // Les rencontres de la nouvelle saison sont demandées.
+        expect(api.getMatches)
+            .toHaveBeenCalledWith('2027-08');
+
+        // Le classement est rechargé.
+        expect(api.getStandings)
+            .toHaveBeenCalledTimes(1);
+
+        // Le prochain match appartient à la nouvelle saison.
+        expect(page.querySelector('.next-match-panel time')
+            ?.getAttribute('datetime'))
+            .toBe('2027-08-15');
+
+        // Aucun nouveau calendrier n'est généré depuis Angular.
+        expect(api.initializeSeason)
+            .not.toHaveBeenCalled();
+    });
+
 
     it('charge les matchs du mois choisi sans changer le prochain match', () => {
         api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
@@ -370,8 +418,8 @@ describe('ClubCalendar', () => {
         const page = fixture.nativeElement as HTMLElement;
 
         expect(page.querySelector('#month-title')?.textContent).toContain('août 2026');
-        expect(page.textContent).toContain('Tous les matchs de la saison ont été joués.');
-        expect(page.querySelector('.calendar-match-score')?.textContent)
+        expect(page.textContent).toContain('La saison est terminée !');
+        expect(page.querySelector('.season-report-link')).not.toBeNull(); expect(page.querySelector('.calendar-match-score')?.textContent)
             .toContain('0 – 0');
         expect(page.querySelector('.standings-player .standing-points')?.textContent?.trim())
             .toBe('32');
@@ -424,4 +472,46 @@ describe('ClubCalendar', () => {
         expect(page.querySelector('.match-popover-outcome')?.textContent).toContain('Éliminé');
         expect(page.querySelector('.match-popover-footer')?.textContent).toContain('À l’extérieur');
     });
+
+    it('propose le bilan quand il n’y a plus de prochain match', () => {
+        api.getSeasonOverview.mockReturnValue(
+            of(seasonWith(null))
+        );
+
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+
+        expect(page.querySelector('.play-match-button')).toBeNull();
+
+        const reportLink = page.querySelector<HTMLAnchorElement>(
+            '.season-report-link'
+        );
+
+        expect(reportLink).not.toBeNull();
+        expect(reportLink?.getAttribute('href'))
+            .toBe('/club/season-report');
+    });
+
+    it('masque le bilan tant que la saison n’est pas clôturée', () => {
+        api.getSeasonOverview.mockReturnValue(
+            of(seasonWith(null, false))
+        );
+
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+
+        expect(page.textContent)
+            .toContain('Clôture des autres compétitions en cours.');
+
+        expect(page.querySelector('.season-report-link'))
+            .toBeNull();
+
+        expect(page.querySelector('.play-match-button'))
+            .toBeNull();
+    });
+
 });

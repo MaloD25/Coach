@@ -1,0 +1,154 @@
+<app-private-navbar [clubLogoUrl]="clubLogoUrl()" [clubName]="clubName()" />
+
+<main class="season-report-page">
+    <div class="report-container">
+
+        <a routerLink="/club/calendar" class="report-back">
+            ← Retour au calendrier
+        </a>
+
+        @switch (state()) {
+
+        @case ('loading') {
+        <p class="report-feedback" role="status">
+            Chargement du bilan de saison…
+        </p>
+        }
+
+        @case ('unfinished') {
+        <section class="report-feedback">
+            <h1>La saison est encore en cours</h1>
+            <p>Termine toutes les compétitions avant de consulter ton bilan.</p>
+            <a routerLink="/club/calendar">Retour au calendrier</a>
+        </section>
+        }
+
+        @case ('error') {
+        <section class="report-feedback">
+            <h1>Impossible de charger le bilan</h1>
+            <p role="alert">Une erreur est survenue.</p>
+            <button type="button" (click)="loadReport()">
+                Réessayer
+            </button>
+        </section>
+        }
+
+        @case ('ready') {
+        @if (report(); as summary) {
+
+        <header class="report-hero">
+            <span class="report-eyebrow">
+                SAISON {{ seasonLabel() }}
+            </span>
+
+            <h1>BILAN DE SAISON</h1>
+            <p>{{ summary.clubName }}</p>
+
+            <span class="report-hero-subtitle">
+                Une saison s'achève. Ton histoire continue.
+            </span>
+        </header>
+
+        <div class="report-grid">
+
+            <section class="report-panel" aria-labelledby="league-title">
+                <h2 id="league-title">Championnat</h2>
+
+                <div class="report-ranking">
+                    <strong class="report-rank">
+                        {{ summary.clubLeague.position }}<small>e</small>
+                    </strong>
+                    <span>Classement final</span>
+                </div>
+
+                <div class="report-stats">
+                    <div>
+                        <strong>{{ summary.clubLeague.points }}</strong>
+                        <span>Points</span>
+                    </div>
+                    <div>
+                        <strong>{{ summary.clubLeague.wins }}</strong>
+                        <span>Victoires</span>
+                    </div>
+                    <div>
+                        <strong>{{ summary.clubLeague.draws }}</strong>
+                        <span>Nuls</span>
+                    </div>
+                    <div>
+                        <strong>{{ summary.clubLeague.losses }}</strong>
+                        <span>Défaites</span>
+                    </div>
+                    <div>
+                        <strong>{{ summary.clubLeague.goalsFor }}</strong>
+                        <span>Buts marqués</span>
+                    </div>
+                    <div>
+                        <strong>{{ summary.clubLeague.goalsAgainst }}</strong>
+                        <span>Buts encaissés</span>
+                    </div>
+                </div>
+
+                <p class="report-winner">
+                    Champion : <strong>{{ summary.leagueWinner }}</strong>
+                </p>
+            </section>
+
+            <section class="report-panel" aria-labelledby="cup-title">
+                <h2 id="cup-title">Coupe nationale</h2>
+
+                <div class="report-cup">
+                    <span class="report-cup-symbol" aria-hidden="true">★</span>
+                    <strong>{{ cupResultLabel() }}</strong>
+                    <span>Parcours de ton club</span>
+                </div>
+
+                <p class="report-winner">
+                    Vainqueur : <strong>{{ summary.cup.winner }}</strong>
+                </p>
+            </section>
+
+        </div>
+
+        <section class="report-panel report-trophies" aria-labelledby="trophies-title">
+
+            <h2 id="trophies-title">Palmarès de la saison</h2>
+
+            @if (summary.trophies.length > 0) {
+            <ul class="report-trophy-list">
+                @for (trophy of summary.trophies; track trophy) {
+                <li>
+                    <span aria-hidden="true">★</span>
+                    {{ trophy }}
+                </li>
+                }
+            </ul>
+            } @else {
+            <p>Aucun trophée remporté cette saison.</p>
+            }
+        </section>
+
+
+        <footer class="report-footer">
+            <p>Le bilan est enregistré dans l'histoire de ton club.</p>
+
+            @if (nextSeasonError()) {
+            <p class="report-action-error" role="alert">
+                {{ nextSeasonError() }}
+            </p>
+            }
+
+            <button type="button" class="report-action start-next-season" [disabled]="startingNextSeason()"
+                (click)="startNextSeason()">
+                @if (startingNextSeason()) {
+                Préparation de la saison suivante…
+                } @else {
+                Commencer la saison suivante
+                }
+            </button>
+        </footer>
+
+        }
+        }
+        }
+    </div>
+</main>

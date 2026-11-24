@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { catchError, map, of, Subject, switchMap } from 'rxjs';
 
 import {
@@ -20,7 +20,11 @@ type CalendarState =
     | { kind: 'loading' }
     | { kind: 'no-season' }
     | { kind: 'starting' }
-    | { kind: 'ready'; match: CareerNextMatch | null }
+    | {
+        kind: 'ready';
+        match: CareerNextMatch | null;
+        completed: boolean;
+    }
     | { kind: 'error'; message: string };
 
 type MonthState =
@@ -40,8 +44,7 @@ interface CupPreview {
 
 @Component({
     selector: 'app-club-calendar',
-    imports: [DatePipe, PrivateNavbar],
-    templateUrl: './club-calendar.html',
+    imports: [DatePipe, PrivateNavbar, RouterLink], templateUrl: './club-calendar.html',
     styleUrl: './club-calendar.css',
 })
 export class ClubCalendar implements OnInit {
@@ -276,7 +279,12 @@ export class ClubCalendar implements OnInit {
         this.seasonStartsOn.set(season.startsOn);
 
         const match = season.nextMatch;
-        this.state.set({ kind: 'ready', match });
+
+        this.state.set({
+            kind: 'ready',
+            match,
+            completed: season.completed,
+        });
 
         if (!this.month()) {
             const referenceDate = match?.scheduledOn ?? season.startsOn;

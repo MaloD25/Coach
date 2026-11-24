@@ -18,114 +18,206 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class CareerSeasonService {
 
-    private static final LocalDate PILOT_START = LocalDate.of(2026, 8, 15);
+        private static final LocalDate PILOT_START = LocalDate.of(2026, 8, 15);
 
-    private static final List<String> PILOT_OPPONENTS = List.of(
-            "FC Montferrand",
-            "AS Lormont",
-            "Stade Belval",
-            "AC Rivière",
-            "FC Valmont",
-            "US Port-Saint",
-            "Union Nord");
+        private static final List<String> PILOT_OPPONENTS = List.of(
+                        "FC Montferrand",
+                        "AS Lormont",
+                        "Stade Belval",
+                        "AC Rivière",
+                        "FC Valmont",
+                        "US Port-Saint",
+                        "Union Nord");
 
-    private final ClubRepository clubs;
-    private final CareerCalendarRepository calendar;
-    private final LeagueScheduleGenerator generator = new LeagueScheduleGenerator();
+        private final ClubRepository clubs;
+        private final CareerCalendarRepository calendar;
+        private final LeagueScheduleGenerator generator = new LeagueScheduleGenerator();
 
-    public CareerSeasonService(
-            ClubRepository clubs,
-            CareerCalendarRepository calendar) {
-        this.clubs = clubs;
-        this.calendar = calendar;
-    }
-
-    @Transactional
-    public InitializationResult initializePilotSeason(String ownerEmail) {
-        var club = clubs.findByOwnerEmailForUpdate(ownerEmail)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Club introuvable."));
-
-        var existingSeasonId = calendar.findSeasonId(club.getId(), PILOT_START);
-
-        if (existingSeasonId.isPresent()) {
-            return new InitializationResult(existingSeasonId.get(), false);
+        public CareerSeasonService(
+                        ClubRepository clubs,
+                        CareerCalendarRepository calendar) {
+                this.clubs = clubs;
+                this.calendar = calendar;
         }
 
-        long seasonId = calendar.insertSeason(club.getId(), PILOT_START);
-        long competitionId = calendar.insertCompetition(
-                seasonId, "PILOT_LEAGUE", "Ligue pilote");
+        @Transactional
+        public InitializationResult initializePilotSeason(String ownerEmail) {
 
-        List<Long> teamIds = new ArrayList<>();
-        teamIds.add(calendar.insertTeam(seasonId, club.getName(), true));
+                var club = clubs.findByOwnerEmailForUpdate(ownerEmail)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Club introuvable."));
 
-        for (String opponent : PILOT_OPPONENTS) {
-            teamIds.add(calendar.insertTeam(seasonId, opponent, false));
+                // Si le club possède déjà une saison,
+                // ne jamais réinitialiser sa carrière.
+                var existing = calendar.findLatestSeason(club.getId());
+
+                if (existing.isPresent()) {
+                        return new InitializationResult(
+                                        existing.get().id(),
+                                        false);
+                }
+
+                long seasonId = createSeason(
+                                club.getId(),
+                                club.getName(),
+                                PILOT_START);
+
+                return new InitializationResult(seasonId, true);
         }
 
-        var fixtures = generator.generate(teamIds);
-        calendar.insertFixtures(seasonId, competitionId, PILOT_START, fixtures);
+        @Transactional
+        public InitializationResult startNextSeason(String ownerEmail) {
 
-        var leagueDays = fixtures.stream()
-                .map(fixture -> PILOT_START.plusWeeks(fixture.round() - 1L))
-                .collect(Collectors.toSet());
+                // Le verrou empêche deux requêtes concurrentes
+                // de créer deux saisons différentes.
+                var club = clubs.findByOwnerEmailForUpdate(ownerEmail)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Club introuvable."));
 
-        var quarterFinals = new NationalCupDraw().draw(
-                teamIds,
-                PILOT_START.plusWeeks(3),
-                PILOT_START.plusWeeks(4),
-                leagueDays,
-                ThreadLocalRandom.current());
+                var current = calendar.findLatestSeason(club.getId())
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.CONFLICT,
+                                                "Commence d'abord ta première saison."));
 
-        long cupId = calendar.insertCompetition(seasonId, "NATIONAL_CUP", "Coupe nationale");
-        for (var quarter : quarterFinals) {
-            calendar.insertNationalCupFixture(
-                    seasonId, cupId, 1, quarter.slot(), quarter.scheduledOn(),
-                    quarter.homeTeamId(), quarter.awayTeamId());
+                if (!calendar.isSeasonCompleted(current.id())) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.CONFLICT,
+                                        "La saison actuelle n'est pas encore terminée.");
+                }
+
+                LocalDate nextStart = current.startsOn().plusYears(1);
+
+                long nextSeasonId = createSeason(
+                                club.getId(),
+                                club.getName(),
+                                nextStart);
+
+                return new InitializationResult(nextSeasonId, true);
         }
 
-        return new InitializationResult(seasonId, true);
-    }
+        private long createSeason(
+                        long clubId,
+                        String clubName,
+                        LocalDate startsOn) {
 
-    @Transactional(readOnly = true)
-    public Optional<CareerMatch> findNextMatch(String ownerEmail) {
-        return findPilotSeasonId(ownerEmail)
-                .flatMap(calendar::findFirstPlayerMatch);
-    }
+                long seasonId = calendar.insertSeason(
+                                clubId,
+                                startsOn);
 
-    @Transactional(readOnly = true)
-    public List<CareerMatch> findMatchesInMonth(String ownerEmail, YearMonth month) {
-        return findPilotSeasonId(ownerEmail)
-                .map(seasonId -> calendar.findPlayerMatchesInMonth(seasonId, month))
-                .orElseGet(List::of);
-    }
+                long leagueId = calendar.insertCompetition(
+                                seasonId,
+                                "PILOT_LEAGUE",
+                                "Ligue pilote");
 
-    @Transactional(readOnly = true)
-    public List<CareerLeagueStanding> findPilotLeagueStandings(String ownerEmail) {
-        return findPilotSeasonId(ownerEmail)
-                .map(calendar::findPilotLeagueStandings)
-                .orElseGet(List::of);
-    }
+                List<Long> teamIds = new ArrayList<>();
 
-    @Transactional(readOnly = true)
-    public Optional<SeasonOverview> findPilotSeason(String ownerEmail) {
-        return findPilotSeasonId(ownerEmail)
-                .map(seasonId -> new SeasonOverview(
-                        PILOT_START,
-                        calendar.findFirstPlayerMatch(seasonId).orElse(null)));
-    }
+                teamIds.add(
+                                calendar.insertTeam(
+                                                seasonId,
+                                                clubName,
+                                                true));
 
-    private Optional<Long> findPilotSeasonId(String ownerEmail) {
-        var club = clubs.findByOwner_Email(ownerEmail)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Club introuvable."));
+                for (String opponent : PILOT_OPPONENTS) {
+                        teamIds.add(
+                                        calendar.insertTeam(
+                                                        seasonId,
+                                                        opponent,
+                                                        false));
+                }
 
-        return calendar.findSeasonId(club.getId(), PILOT_START);
-    }
+                var fixtures = generator.generate(teamIds);
 
-    public record InitializationResult(long seasonId, boolean created) {
-    }
+                calendar.insertFixtures(
+                                seasonId,
+                                leagueId,
+                                startsOn,
+                                fixtures);
 
-    public record SeasonOverview(LocalDate startsOn, CareerMatch nextMatch) {
-    }
+                var leagueDays = fixtures.stream()
+                                .map(fixture -> startsOn.plusWeeks(fixture.round() - 1L))
+                                .collect(Collectors.toSet());
+
+                var quarterFinals = new NationalCupDraw().draw(
+                                teamIds,
+                                startsOn.plusWeeks(3),
+                                startsOn.plusWeeks(4),
+                                leagueDays,
+                                ThreadLocalRandom.current());
+
+                long cupId = calendar.insertCompetition(
+                                seasonId,
+                                "NATIONAL_CUP",
+                                "Coupe nationale");
+
+                for (var quarter : quarterFinals) {
+                        calendar.insertNationalCupFixture(
+                                        seasonId,
+                                        cupId,
+                                        1,
+                                        quarter.slot(),
+                                        quarter.scheduledOn(),
+                                        quarter.homeTeamId(),
+                                        quarter.awayTeamId());
+                }
+
+                return seasonId;
+        }
+
+        @Transactional(readOnly = true)
+        public Optional<CareerMatch> findNextMatch(String ownerEmail) {
+                return findCurrentSeason(ownerEmail)
+                                .flatMap(season -> calendar.findFirstPlayerMatch(season.id()));
+        }
+
+        @Transactional(readOnly = true)
+        public List<CareerMatch> findMatchesInMonth(
+                        String ownerEmail,
+                        YearMonth month) {
+
+                return findCurrentSeason(ownerEmail)
+                                .map(season -> calendar.findPlayerMatchesInMonth(
+                                                season.id(), month))
+                                .orElseGet(List::of);
+        }
+
+        @Transactional(readOnly = true)
+        public List<CareerLeagueStanding> findPilotLeagueStandings(
+                        String ownerEmail) {
+
+                return findCurrentSeason(ownerEmail)
+                                .map(season -> calendar.findPilotLeagueStandings(season.id()))
+                                .orElseGet(List::of);
+        }
+
+        @Transactional(readOnly = true)
+        public Optional<SeasonOverview> findPilotSeason(String ownerEmail) {
+                return findCurrentSeason(ownerEmail)
+                                .map(season -> new SeasonOverview(
+                                                season.startsOn(),
+                                                calendar.findFirstPlayerMatch(season.id())
+                                                                .orElse(null),
+                                                calendar.isSeasonCompleted(season.id())));
+        }
+
+        private Optional<CareerCalendarRepository.SeasonIdentity> findCurrentSeason(String ownerEmail) {
+
+                var club = clubs.findByOwner_Email(ownerEmail)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Club introuvable."));
+
+                return calendar.findLatestSeason(club.getId());
+        }
+
+        public record InitializationResult(long seasonId, boolean created) {
+        }
+
+        public record SeasonOverview(
+                        LocalDate startsOn,
+                        CareerMatch nextMatch,
+                        boolean completed) {
+        }
+
 }

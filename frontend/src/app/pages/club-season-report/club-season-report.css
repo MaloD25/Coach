@@ -1,0 +1,219 @@
+:host {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    background: #e5eadb;
+    color: #153b27;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
+.season-report-page {
+    flex: 1;
+    padding: clamp(20px, 4vw, 56px);
+}
+
+.report-container {
+    max-width: 1160px;
+    margin: 0 auto;
+}
+
+.report-back {
+    display: inline-block;
+    margin-bottom: 22px;
+    color: #21583b;
+    text-decoration: none;
+    font-weight: 700;
+}
+
+.report-hero {
+    padding: clamp(30px, 5vw, 64px);
+    text-align: center;
+    border-radius: 24px;
+    background: linear-gradient(140deg, #09502d, #052c1c);
+    color: #fffdf5;
+    box-shadow: 0 12px 36px #153b272e;
+}
+
+.report-eyebrow {
+    color: #f4bb36;
+    font-size: .9rem;
+    font-weight: 850;
+    letter-spacing: .2em;
+}
+
+.report-hero h1 {
+    margin: 14px 0;
+    font-size: clamp(2rem, 5vw, 4rem);
+    font-weight: 900;
+    letter-spacing: -.04em;
+}
+
+.report-hero p {
+    font-size: 1.4rem;
+    font-weight: 700;
+}
+
+.report-hero-subtitle {
+    color: #d4e5d7;
+}
+
+.report-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+    margin-top: 24px;
+}
+
+.report-panel {
+    padding: clamp(20px, 3vw, 32px);
+    border: 1px solid #c4cdb9;
+    border-radius: 18px;
+    background: #faf9f2;
+    box-shadow: 0 4px 16px #153b2714;
+}
+
+.report-panel h2 {
+    margin: 0 0 22px;
+    text-transform: uppercase;
+    font-size: 1.3rem;
+    letter-spacing: .04em;
+}
+
+.report-ranking,
+.report-cup {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin: 26px 0;
+    text-align: center;
+}
+
+.report-rank {
+    font-size: 5rem;
+    line-height: 1;
+    color: #0b663b;
+}
+
+.report-rank small {
+    font-size: 1.3rem;
+}
+
+.report-cup-symbol {
+    color: #c79722;
+    font-size: 5rem;
+}
+
+.report-cup strong {
+    font-size: 1.7rem;
+}
+
+.report-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin: 26px 0;
+}
+
+.report-stats div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    text-align: center;
+}
+
+.report-stats strong {
+    font-size: 1.7rem;
+}
+
+.report-stats span,
+.report-ranking span,
+.report-cup>span:last-child {
+    color: #54705c;
+    font-size: .85rem;
+}
+
+.report-winner {
+    margin: 24px 0 0;
+    padding-top: 18px;
+    border-top: 1px solid #d7dfd0;
+}
+
+.report-trophies {
+    margin-top: 24px;
+}
+
+.report-trophy-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 0;
+    list-style: none;
+}
+
+.report-trophy-list li {
+    padding: 12px 18px;
+    border-radius: 10px;
+    background: #f5e6b7;
+    color: #564018;
+    font-weight: 800;
+}
+
+.report-trophy-list span {
+    margin-right: 8px;
+}
+
+.report-footer {
+    padding: 30px 0;
+    text-align: center;
+}
+
+.report-action,
+.report-feedback button {
+    display: inline-block;
+    padding: 13px 25px;
+    border: 0;
+    border-radius: 10px;
+    background: #08713b;
+    color: white;
+    text-decoration: none;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.report-feedback {
+    padding: 40px;
+    text-align: center;
+}
+
+@media (max-width: 760px) {
+    .report-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .report-stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+.start-next-season {
+    background: linear-gradient(135deg, #08713b, #054b2a);
+    border: 1px solid #d6ba68;
+    box-shadow: 0 5px 16px #153b2726;
+}
+
+.start-next-season:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.report-action-error {
+    color: #9b3025;
+    font-weight: 700;
+}
+
+.start-next-season:hover:not(:disabled) {
+    filter: brightness(1.08);
+}

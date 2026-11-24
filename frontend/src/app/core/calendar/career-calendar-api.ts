@@ -54,7 +54,30 @@ export interface CareerLeagueStanding {
 export interface CareerSeasonOverview {
     readonly startsOn: string;
     readonly nextMatch: CareerNextMatch | null;
+    readonly completed: boolean;
 }
+
+
+export interface CareerSeasonCupReport {
+    readonly winner: string;
+    readonly result:
+    | 'VAINQUEUR'
+    | 'FINALISTE'
+    | 'DEMI_FINALISTE'
+    | 'QUART_DE_FINALISTE'
+    | 'NON_QUALIFIE';
+}
+
+export interface CareerSeasonReport {
+    readonly seasonId: number;
+    readonly startsOn: string;
+    readonly clubName: string;
+    readonly clubLeague: CareerLeagueStanding;
+    readonly leagueWinner: string;
+    readonly cup: CareerSeasonCupReport;
+    readonly trophies: string[];
+}
+
 
 export function matchRoundLabel(
     match: Pick<CareerNextMatch, 'competitionCode' | 'round'>,
@@ -129,6 +152,31 @@ export class CareerCalendarApi {
             ),
         );
     }
+
+
+    getCurrentSeasonReport() {
+        return this.http.get<CareerSeasonReport>(
+            `${this.baseUrl}/season/report`,
+        );
+    }
+
+    getSeasonReport(seasonId: number) {
+        return this.http.get<CareerSeasonReport>(
+            `${this.baseUrl}/seasons/${seasonId}/report`,
+        );
+    }
+
+    startNextSeason() {
+        return this.auth.initializeCsrf().pipe(
+            switchMap(() =>
+                this.http.post<CareerSeasonInitialization>(
+                    `${this.baseUrl}/season/next`,
+                    {},
+                ),
+            ),
+        );
+    }
+
 
     playMatch(matchId: number) {
         return this.auth.initializeCsrf().pipe(
