@@ -770,7 +770,8 @@ class CareerCalendarSchemaTest {
                 mockMvc.perform(get(endpoint + "/season"))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.startsOn").value("2026-08-15"))
-                                .andExpect(jsonPath("$.nextMatch.round").value(1));
+                                .andExpect(jsonPath("$.nextMatch.round").value(1))
+                                .andExpect(jsonPath("$.completed").value(false));
 
                 // On fixe les scores dans la base de test pour atteindre directement la fin.
                 int updated = jdbc.update("""
@@ -789,7 +790,8 @@ class CareerCalendarSchemaTest {
                 mockMvc.perform(get(endpoint + "/season"))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.startsOn").value("2026-08-15"))
-                                .andExpect(jsonPath("$.nextMatch").value(org.hamcrest.Matchers.nullValue()));
+                                .andExpect(jsonPath("$.nextMatch").value(org.hamcrest.Matchers.nullValue()))
+                                .andExpect(jsonPath("$.completed").value(true));
 
                 mockMvc.perform(get(endpoint + "/next-match"))
                                 .andExpect(status().isNoContent());

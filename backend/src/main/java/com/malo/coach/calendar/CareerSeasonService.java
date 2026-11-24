@@ -192,14 +192,13 @@ public class CareerSeasonService {
         }
 
         @Transactional(readOnly = true)
-        public Optional<SeasonOverview> findPilotSeason(
-                        String ownerEmail) {
-
+        public Optional<SeasonOverview> findPilotSeason(String ownerEmail) {
                 return findCurrentSeason(ownerEmail)
                                 .map(season -> new SeasonOverview(
                                                 season.startsOn(),
                                                 calendar.findFirstPlayerMatch(season.id())
-                                                                .orElse(null)));
+                                                                .orElse(null),
+                                                calendar.isSeasonCompleted(season.id())));
         }
 
         private Optional<CareerCalendarRepository.SeasonIdentity> findCurrentSeason(String ownerEmail) {
@@ -215,6 +214,10 @@ public class CareerSeasonService {
         public record InitializationResult(long seasonId, boolean created) {
         }
 
-        public record SeasonOverview(LocalDate startsOn, CareerMatch nextMatch) {
+        public record SeasonOverview(
+                        LocalDate startsOn,
+                        CareerMatch nextMatch,
+                        boolean completed) {
         }
+
 }
