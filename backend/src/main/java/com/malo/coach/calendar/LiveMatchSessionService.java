@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.SplittableRandom;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import com.malo.coach.club.ClubRepository;
 import com.malo.coach.club.SquadPlayerResponse;
@@ -27,6 +29,7 @@ public class LiveMatchSessionService {
     private final ObjectMapper json;
     private final LiveMatchEngine engine = new LiveMatchEngine();
     private final CareerMatchSimulationService results;
+    private final CareerPlayerMatchStatsRepository playerStats;
 
     public LiveMatchSessionService(
             ClubRepository clubs,
@@ -34,13 +37,16 @@ public class LiveMatchSessionService {
             LiveMatchSetupService setup,
             CareerMatchSimulationService results,
             JdbcTemplate jdbc,
-            ObjectMapper json) {
+            ObjectMapper json,
+            CareerPlayerMatchStatsRepository playerStats) {
+
         this.clubs = clubs;
         this.calendar = calendar;
         this.setup = setup;
         this.results = results;
         this.jdbc = jdbc;
         this.json = json;
+        this.playerStats = playerStats;
     }
 
     @Transactional
@@ -164,10 +170,14 @@ public class LiveMatchSessionService {
     }
 
     @Transactional
-    public CareerMatchSimulationService.MatchResult finish(String ownerEmail, long matchId) {
+    public CareerMatchSimulationService.MatchResult finish(
+            String ownerEmail, long matchId) {
+
         lockClubAndFindFixture(ownerEmail, matchId);
 
-        var saved = loadProgress(matchId).orElseThrow(SessionNotStartedException::new);
+        var saved = loadProgress(matchId)
+                .orElseThrow(SessionNotStartedException::new);
+
         var state = saved.state();
 
         if (!state.finished()) {
@@ -175,8 +185,76 @@ public class LiveMatchSessionService {
                     "Le match en direct n'est pas encore terminé.");
         }
 
-        return results.saveLiveResult(
-                ownerEmail, matchId, state.homeGoals(), state.awayGoals());
+        // Le résultat devient officiel.
+        var result = results.saveLiveResult(
+                ownerEmail,
+                matchId,
+                state.homeGoals(),
+                state.awayGoals());
+
+        // Les statistiques sont enregistrées dans la même transaction.
+        savePlayerGoals(matchId, state);
+
+        return result;
+    }
+
+    private void savePlayerGoals(
+            long matchId,
+            LiveMatchEngine.State state) {
+
+        var kickoff = findKickoff(matchId)
+                .orElseThrow(SessionNotStartedException::new);
+
+        // Identifier le côté du véritable club du joueur.
+        var playerSide = kickoff.fixture().playerAtHome()
+                ? LiveMatchEngine.Side.HOME
+                : LiveMatchEngine.Side.AWAY;
+
+        var ownSquad = kickoff.fixture().playerAtHome()
+                ? kickoff.home().squad()
+                : kickoff.away().squad();
+
+        var allowedIds = ownSquad.stream()
+                .map(SquadPlayerResponse::id)
+                .collect(Collectors.toSet());
+
+        // Regrouper les événements GOAL par joueur.
+        Map<Long, Long> goalsByPlayer = state.events().stream()
+                .filter(event -> event.type() == LiveMatchEngine.EventType.GOAL
+                        && event.side() == playerSide)
+                .collect(Collectors.groupingBy(
+                        LiveMatchEngine.Event::playerId,
+                        Collectors.counting()));
+
+        // Vérifier la cohérence avec le score final.
+        int expectedGoals = playerSide == LiveMatchEngine.Side.HOME
+                ? state.homeGoals()
+                : state.awayGoals();
+
+        int countedGoals = goalsByPlayer.values().stream()
+                .mapToInt(Math::toIntExact)
+                .sum();
+
+        if (countedGoals != expectedGoals) {
+            throw new IllegalStateException(
+                    "Les statistiques ne correspondent pas au score du club.");
+        }
+
+        // Enregistrer uniquement les véritables joueurs du club.
+        for (var entry : goalsByPlayer.entrySet()) {
+
+            long playerId = entry.getKey();
+
+            if (!allowedIds.contains(playerId)) {
+                throw new IllegalStateException(
+                        "Un buteur ne fait pas partie de l'effectif du match.");
+            }
+
+            playerStats.saveGoals(
+                    matchId,
+                    playerId,
+                    Math.toIntExact(entry.getValue()));
+        }
     }
 
     private CareerCalendarRepository.PlayableFixture lockClubAndFindFixture(
