@@ -5,6 +5,13 @@ import com.malo.coach.club.ClubService;
 import com.malo.coach.club.SquadPlayerResponse;
 import com.malo.coach.club.LineupFormation;
 import com.malo.coach.club.DefaultLineupSelector;
+import com.malo.coach.club.ClubLineupService;
+import com.malo.coach.club.ClubLineupRepository.LineupSlot;
+import com.malo.coach.club.LineupFormation;
+
+import java.util.Comparator;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,13 +37,18 @@ public class LiveMatchSetupService {
     private final CareerSeasonService seasons;
     private final ClubService clubs;
     private final LiveMatchEngine engine = new LiveMatchEngine();
+    private final ClubLineupService lineups;
 
-    public LiveMatchSetupService(CareerSeasonService seasons, ClubService clubs) {
+    public LiveMatchSetupService(
+            CareerSeasonService seasons,
+            ClubService clubs,
+            ClubLineupService lineups) {
         this.seasons = seasons;
         this.clubs = clubs;
+        this.lineups = lineups;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Setup prepare(String ownerEmail, long matchId) {
         CareerMatch fixture = seasons.findNextMatch(ownerEmail)
                 .filter(match -> match.matchId() == matchId)
@@ -44,8 +56,9 @@ public class LiveMatchSetupService {
 
         List<SquadPlayerResponse> ownSquad = clubs.getMySquad(ownerEmail)
                 .orElseThrow(() -> new IllegalStateException("L'effectif du club est introuvable."));
-        LiveMatchEngine.Lineup ownLineup = selectLineup(ownSquad);
+        var savedSlots = lineups.getOrInitializeMyLineup(ownerEmail);
 
+        LiveMatchEngine.Lineup ownLineup = selectSavedLineup(ownSquad, savedSlots);
         boolean playerAtHome = fixture.playerAtHome();
         String opponent = playerAtHome ? fixture.awayTeam() : fixture.homeTeam();
         List<SquadPlayerResponse> opponentSquad = createOpponentSquad(opponent, ownSquad);
@@ -58,6 +71,67 @@ public class LiveMatchSetupService {
                 engine.start(
                         playerAtHome ? ownLineup : opponentLineup,
                         playerAtHome ? opponentLineup : ownLineup));
+    }
+
+    private static LiveMatchEngine.Lineup selectSavedLineup(
+            List<SquadPlayerResponse> squad,
+            List<LineupSlot> slots) {
+
+        if (slots.size() != LineupFormation.POSITIONS.size()) {
+            throw new IllegalStateException(
+                    "La composition du club doit contenir 11 titulaires.");
+        }
+
+        Map<Long, SquadPlayerResponse> playersById = squad.stream()
+                .collect(Collectors.toMap(
+                        SquadPlayerResponse::id,
+                        player -> player));
+
+        List<LineupSlot> orderedSlots = slots.stream()
+                .sorted(Comparator.comparingInt(LineupSlot::slotIndex))
+                .toList();
+
+        var starterIds = new HashSet<Long>();
+        var starters = new ArrayList<LiveMatchEngine.Player>();
+
+        for (int index = 0; index < orderedSlots.size(); index++) {
+
+            LineupSlot slot = orderedSlots.get(index);
+
+            if (slot.slotIndex() != index) {
+                throw new IllegalStateException(
+                        "Les emplacements de la composition sont invalides.");
+            }
+
+            SquadPlayerResponse player = playersById.get(slot.playerId());
+
+            if (player == null) {
+                throw new IllegalStateException(
+                        "Un titulaire n'appartient plus à l'effectif.");
+            }
+
+            if (!starterIds.add(player.id())) {
+                throw new IllegalStateException(
+                        "Un joueur apparaît plusieurs fois dans le onze.");
+            }
+
+            boolean goalkeeperSlot = index == 10;
+            boolean goalkeeperPlayer = "G".equals(player.position());
+
+            if (goalkeeperSlot != goalkeeperPlayer) {
+                throw new IllegalStateException(
+                        "La position du gardien est invalide.");
+            }
+
+            starters.add(toEnginePlayer(player));
+        }
+
+        var bench = squad.stream()
+                .filter(player -> !starterIds.contains(player.id()))
+                .map(LiveMatchSetupService::toEnginePlayer)
+                .toList();
+
+        return new LiveMatchEngine.Lineup(starters, bench);
     }
 
     private static LiveMatchEngine.Lineup selectLineup(
