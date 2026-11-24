@@ -1576,4 +1576,98 @@ class CareerCalendarSchemaTest {
                                 .andExpect(status().isNotFound());
         }
 
+        @Test
+        void preservesClubPlayersAndHistoryAcrossSeasons() {
+                String email = "career-persistence@test.fr";
+
+                User owner = users.saveAndFlush(
+                                new User(
+                                                "career-persistence",
+                                                email,
+                                                "hashedPassword"));
+
+                Club club = new Club(
+                                owner,
+                                "Coach FC",
+                                "Coach Arena",
+                                "Montpellier",
+                                "France");
+
+                // Créer deux joueurs appartenant au club.
+                var recruits = players.saveAllAndFlush(List.of(
+                                new Player("Gardien test", "G", (short) 82),
+                                new Player("Attaquant test", "BU", (short) 85)));
+
+                club.applyPackRecruitment(Set.of(), recruits);
+                club = clubs.saveAndFlush(club);
+
+                long clubId = club.getId();
+
+                Set<Long> playersBefore = clubs.findSquadPlayerIds(clubId);
+
+                assertEquals(2, playersBefore.size());
+
+                // Première saison : 2026/27.
+                long firstSeasonId = seasonService.initializePilotSeason(email).seasonId();
+
+                // Terminer le championnat et la coupe.
+                finishLeagueRoundsThrough(firstSeasonId, 14);
+
+                long cupId = findNationalCupId(firstSeasonId);
+
+                cupRounds.playRound(email, cupId, 1);
+                cupRounds.playRound(email, cupId, 2);
+                cupRounds.playRound(email, cupId, 3);
+
+                assertTrue(calendar.isSeasonCompleted(firstSeasonId));
+
+                // Créer la saison suivante.
+                long secondSeasonId = seasonService.startNextSeason(email).seasonId();
+
+                // Les saisons sont distinctes.
+                assertTrue(firstSeasonId != secondSeasonId);
+
+                // Le club conserve exactement ses joueurs.
+                assertEquals(
+                                playersBefore,
+                                clubs.findSquadPlayerIds(clubId));
+
+                // L'ancienne saison est toujours enregistrée.
+                assertEquals(
+                                firstSeasonId,
+                                calendar.findSeasonId(
+                                                clubId,
+                                                LocalDate.of(2026, 8, 15))
+                                                .orElseThrow());
+
+                assertTrue(calendar.isSeasonCompleted(firstSeasonId));
+
+                // Les résultats de 2026/27 sont conservés.
+                var previousStanding = calendar
+                                .findPilotLeagueStandings(firstSeasonId)
+                                .stream()
+                                .filter(CareerLeagueStanding::playerControlled)
+                                .findFirst()
+                                .orElseThrow();
+
+                assertEquals(14, previousStanding.played());
+
+                // La nouvelle saison commence avec zéro match joué.
+                var newStanding = calendar
+                                .findPilotLeagueStandings(secondSeasonId)
+                                .stream()
+                                .filter(CareerLeagueStanding::playerControlled)
+                                .findFirst()
+                                .orElseThrow();
+
+                assertEquals(0, newStanding.played());
+
+                // La saison courante est bien 2027/28.
+                assertEquals(
+                                LocalDate.of(2027, 8, 15),
+                                calendar.findLatestSeason(clubId)
+                                                .orElseThrow()
+                                                .startsOn());
+        }
+
 }
