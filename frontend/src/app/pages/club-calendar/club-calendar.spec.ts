@@ -115,6 +115,49 @@ describe('ClubCalendar', () => {
         expect(page.querySelector('.season-report-link')).toBeNull();
     });
 
+    it('ouvre automatiquement août 2027 pour la deuxième saison', () => {
+        api.getSeasonOverview.mockReturnValue(of({
+            startsOn: '2027-08-15',
+            nextMatch: {
+                ...match,
+                matchId: 200,
+                scheduledOn: '2027-08-15',
+            },
+            completed: false,
+        }));
+
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+
+        // La deuxième saison est correctement identifiée.
+        expect(page.querySelector('.season-badge')?.textContent)
+            .toContain('Saison 2027/28');
+
+        // Le calendrier doit ouvrir août 2027.
+        expect(page.querySelector('#month-title')?.textContent)
+            .toContain('août 2027');
+
+        // Les rencontres de la nouvelle saison sont demandées.
+        expect(api.getMatches)
+            .toHaveBeenCalledWith('2027-08');
+
+        // Le classement est rechargé.
+        expect(api.getStandings)
+            .toHaveBeenCalledTimes(1);
+
+        // Le prochain match appartient à la nouvelle saison.
+        expect(page.querySelector('.next-match-panel time')
+            ?.getAttribute('datetime'))
+            .toBe('2027-08-15');
+
+        // Aucun nouveau calendrier n'est généré depuis Angular.
+        expect(api.initializeSeason)
+            .not.toHaveBeenCalled();
+    });
+
+
     it('charge les matchs du mois choisi sans changer le prochain match', () => {
         api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
 
