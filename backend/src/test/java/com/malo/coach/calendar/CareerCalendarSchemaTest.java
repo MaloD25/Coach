@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -1878,6 +1879,84 @@ class CareerCalendarSchemaTest {
                 assertEquals(
                                 firstRanking,
                                 playerMatchStats.findSeasonTopScorers(firstSeasonId));
+        }
+
+        @Test
+        @WithMockUser(username = "scorers-api@test.fr")
+        void exposesScorersForTheCorrectClubAndSeason()
+                        throws Exception {
+
+                long firstSeasonId = createSeason("scorers-api");
+
+                long clubId = clubs.findByOwner_Email("scorers-api@test.fr")
+                                .orElseThrow()
+                                .getId();
+
+                long leagueId = createCompetition(firstSeasonId);
+                long homeId = createTeam(firstSeasonId, "Coach FC", true);
+                long awayId = createTeam(firstSeasonId, "Union Nord", false);
+
+                insertFixture(
+                                firstSeasonId,
+                                leagueId,
+                                1,
+                                SEASON_START,
+                                homeId,
+                                awayId);
+
+                long matchId = calendar.findFirstPlayerMatch(firstSeasonId)
+                                .orElseThrow()
+                                .matchId();
+
+                Player scorer = players.saveAndFlush(
+                                new Player("Buteur API", "BU", (short) 85));
+
+                playerMatchStats.saveGoals(matchId, scorer.getId(), 2);
+
+                String baseUrl = "/api/clubs/me/calendar";
+
+                // Vérifier les statistiques de la saison courante.
+                mockMvc.perform(get(baseUrl + "/season/scorers"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].playerName").value("Buteur API"))
+                                .andExpect(jsonPath("$[0].goals").value(2));
+
+                // Créer une saison suivante sans aucun but.
+                calendar.insertSeason(
+                                clubId,
+                                SEASON_START.plusYears(1));
+
+                mockMvc.perform(get(baseUrl + "/season/scorers"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(0));
+
+                // Les buts de la saison précédente restent disponibles.
+                String historyUrl = baseUrl + "/seasons/"
+                                + firstSeasonId + "/scorers";
+
+                mockMvc.perform(get(historyUrl))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$[0].goals").value(2));
+
+                // Créer un autre propriétaire de club.
+                User otherUser = users.saveAndFlush(
+                                new User(
+                                                "scorers-other",
+                                                "scorers-other@test.fr",
+                                                "hashedPassword"));
+
+                clubs.saveAndFlush(new Club(
+                                otherUser,
+                                "Autre FC",
+                                "Autre stade",
+                                "Lyon",
+                                "France"));
+
+                // Il ne peut pas consulter cette saison.
+                mockMvc.perform(get(historyUrl)
+                                .with(user("scorers-other@test.fr")))
+                                .andExpect(status().isNotFound());
         }
 
 }
