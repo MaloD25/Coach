@@ -108,6 +108,7 @@ describe('ClubCalendar', () => {
         expect(page.querySelector('.ticket-competition')?.textContent).toContain('Ligue pilote · J1');
         expect(page.querySelector('.start-season-button')).toBeNull();
         expect(api.initializeSeason).not.toHaveBeenCalled();
+        expect(page.querySelector('.season-report-link')).toBeNull();
     });
 
     it('charge les matchs du mois choisi sans changer le prochain match', () => {
@@ -424,4 +425,26 @@ describe('ClubCalendar', () => {
         expect(page.querySelector('.match-popover-outcome')?.textContent).toContain('Éliminé');
         expect(page.querySelector('.match-popover-footer')?.textContent).toContain('À l’extérieur');
     });
+
+    it('propose le bilan quand il n’y a plus de prochain match', () => {
+        api.getSeasonOverview.mockReturnValue(
+            of(seasonWith(null))
+        );
+
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+
+        expect(page.querySelector('.play-match-button')).toBeNull();
+
+        const reportLink = page.querySelector<HTMLAnchorElement>(
+            '.season-report-link'
+        );
+
+        expect(reportLink).not.toBeNull();
+        expect(reportLink?.getAttribute('href'))
+            .toBe('/club/season-report');
+    });
+
 });

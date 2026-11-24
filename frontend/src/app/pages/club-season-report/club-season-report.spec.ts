@@ -1,12 +1,13 @@
 
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import {
     CareerCalendarApi,
-    type CareerSeasonReport
+    type CareerSeasonReport,
+    type CareerSeasonInitialization,
 } from '../../core/calendar/career-calendar-api';
 import { ClubApi } from '../../core/club/club-api';
 import { ClubSeasonReport } from './club-season-report';
@@ -42,11 +43,13 @@ describe('ClubSeasonReport', () => {
     const api = {
         getCurrentSeasonReport:
             vi.fn<CareerCalendarApi['getCurrentSeasonReport']>(),
+        startNextSeason:
+            vi.fn<CareerCalendarApi['startNextSeason']>(),
     };
 
     beforeEach(async () => {
         api.getCurrentSeasonReport.mockReset();
-
+        api.startNextSeason.mockReset();
         await TestBed.configureTestingModule({
             imports: [ClubSeasonReport],
             providers: [
@@ -120,4 +123,63 @@ describe('ClubSeasonReport', () => {
         expect(page.textContent).toContain('BILAN DE SAISON');
         expect(api.getCurrentSeasonReport).toHaveBeenCalledTimes(2);
     });
+
+    it('ne démarre la saison suivante qu’une seule fois', async () => {
+        api.getCurrentSeasonReport.mockReturnValue(of(report));
+
+        const creation = new Subject<CareerSeasonInitialization>();
+        api.startNextSeason.mockReturnValue(creation);
+
+        const navigate = vi.spyOn(
+            TestBed.inject(Router),
+            'navigate'
+        ).mockResolvedValue(true);
+
+        const fixture = TestBed.createComponent(ClubSeasonReport);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+        const button = page.querySelector<HTMLButtonElement>(
+            '.start-next-season'
+        )!;
+
+        button.click();
+        button.click();
+        fixture.detectChanges();
+
+        expect(api.startNextSeason).toHaveBeenCalledTimes(1);
+        expect(button.disabled).toBe(true);
+
+        creation.next({ seasonId: 2, created: true });
+        creation.complete();
+
+        await fixture.whenStable();
+
+        expect(navigate).toHaveBeenCalledWith(['/club/calendar']);
+    });
+
+    it('permet de réessayer si la nouvelle saison est refusée', () => {
+        api.getCurrentSeasonReport.mockReturnValue(of(report));
+
+        api.startNextSeason.mockReturnValue(
+            throwError(() => ({ status: 409 }))
+        );
+
+        const fixture = TestBed.createComponent(ClubSeasonReport);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+        const button = page.querySelector<HTMLButtonElement>(
+            '.start-next-season'
+        )!;
+
+        button.click();
+        fixture.detectChanges();
+
+        expect(page.querySelector('[role="alert"]')?.textContent)
+            .toContain('Impossible de démarrer la saison suivante');
+
+        expect(button.disabled).toBe(false);
+    });
+
 });

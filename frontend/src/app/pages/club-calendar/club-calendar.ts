@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { catchError, map, of, Subject, switchMap } from 'rxjs';
 
 import {
@@ -40,8 +40,7 @@ interface CupPreview {
 
 @Component({
     selector: 'app-club-calendar',
-    imports: [DatePipe, PrivateNavbar],
-    templateUrl: './club-calendar.html',
+    imports: [DatePipe, PrivateNavbar, RouterLink], templateUrl: './club-calendar.html',
     styleUrl: './club-calendar.css',
 })
 export class ClubCalendar implements OnInit {

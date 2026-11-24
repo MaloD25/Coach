@@ -5,7 +5,7 @@ import {
     inject, OnInit, signal
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
     CareerCalendarApi,
@@ -29,7 +29,10 @@ export class ClubSeasonReport implements OnInit {
     private readonly destroyRef = inject(DestroyRef);
 
     private readonly club = signal<ClubResponse | null>(null);
+    private readonly router = inject(Router);
 
+    readonly startingNextSeason = signal(false);
+    readonly nextSeasonError = signal('');
     readonly state = signal<ReportState>('loading');
     readonly report = signal<CareerSeasonReport | null>(null);
 
@@ -97,4 +100,42 @@ export class ClubSeasonReport implements OnInit {
                 },
             });
     }
+
+    startNextSeason(): void {
+        if (this.state() !== 'ready' || this.startingNextSeason()) {
+            return;
+        }
+
+        this.startingNextSeason.set(true);
+        this.nextSeasonError.set('');
+
+        this.calendar.startNextSeason()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: () => {
+                    void this.router.navigate(['/club/calendar'])
+                        .then(opened => {
+                            if (!opened) {
+                                this.nextSeasonError.set(
+                                    'La nouvelle saison est créée. Retourne au calendrier.'
+                                );
+                            }
+                        })
+                        .catch(() => {
+                            this.nextSeasonError.set(
+                                'La nouvelle saison est créée, mais la navigation a échoué.'
+                            );
+                        });
+                },
+                error: (error: HttpErrorResponse) => {
+                    this.startingNextSeason.set(false);
+                    this.nextSeasonError.set(
+                        error.status === 409
+                            ? 'Impossible de démarrer la saison suivante pour le moment.'
+                            : 'Une erreur est survenue. Réessaie.'
+                    );
+                },
+            });
+    }
+
 }
