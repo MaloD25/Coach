@@ -71,6 +71,14 @@ public class Club {
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "formation_code", nullable = false, length = 12)
+    private FormationCode formationCode = FormationCode.F433;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tactic_code", nullable = false, length = 32)
+    private TacticCode tacticCode = TacticCode.BALANCED;
+
     protected Club() {
         // Constructeur requis par JPA
     }
@@ -169,6 +177,14 @@ public class Club {
         this.detailColor = detailColor;
     }
 
+    public FormationCode getFormationCode() {
+        return formationCode;
+    }
+
+    public TacticCode getTacticCode() {
+        return tacticCode;
+    }
+
     void addSquadPlayer(Player player) {
         squadPlayers.add(player);
     }
@@ -180,6 +196,19 @@ public class Club {
 
     Set<Player> getSquadPlayers() {
         return Set.copyOf(squadPlayers);
+    }
+
+    public void changeMatchConfiguration(
+            FormationCode formation,
+            TacticCode tactic) {
+
+        this.formationCode = java.util.Objects.requireNonNull(
+                formation,
+                "La formation est obligatoire.");
+
+        this.tacticCode = java.util.Objects.requireNonNull(
+                tactic,
+                "La tactique est obligatoire.");
     }
 
 }
