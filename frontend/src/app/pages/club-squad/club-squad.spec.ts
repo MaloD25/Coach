@@ -302,22 +302,22 @@ describe('ClubSquad', () => {
     });
 
 
-    it('affiche le statut du joueur sélectionné', () => {
+
+    it('affiche le bouton Titulariser uniquement pour un remplaçant', () => {
         respondWithClub();
         respondWithSquad(makeSquad());
 
+        // Sélectionner un titulaire.
         const firstStarter =
             page.querySelector<HTMLButtonElement>('.pitch-player');
 
         firstStarter!.click();
         fixture.detectChanges();
 
-        expect(
-            page.querySelector('.lineup-role')?.textContent?.trim()
-        ).toBe('Titulaire');
-
+        // Un titulaire ne peut pas se titulariser lui-même.
         expect(page.querySelector('.promote-player')).toBeNull();
 
+        // Sélectionner un remplaçant.
         const firstSubstitute =
             page.querySelector<HTMLButtonElement>(
                 'section[aria-labelledby="substitutes-title"] .player-card'
@@ -326,12 +326,13 @@ describe('ClubSquad', () => {
         firstSubstitute!.click();
         fixture.detectChanges();
 
-        expect(
-            page.querySelector('.lineup-role')?.textContent?.trim()
-        ).toBe('Remplaçant');
-
+        // Le bouton est disponible pour un remplaçant.
         expect(page.querySelector('.promote-player')).not.toBeNull();
+
+        // Les anciens badges ont volontairement été retirés.
+        expect(page.querySelector('.lineup-role')).toBeNull();
     });
+
 
     it('indique visuellement le choix du titulaire à remplacer', () => {
         respondWithClub();
