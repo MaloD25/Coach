@@ -127,6 +127,79 @@
             }
         </section>
 
+        <section class="report-panel report-scorers" aria-labelledby="scorers-title">
+
+            <div class="report-scorers-heading">
+                <div>
+                    <p class="report-scorers-eyebrow">
+                        PERFORMANCES INDIVIDUELLES
+                    </p>
+                    <h2 id="scorers-title">Buteurs de ton club</h2>
+                </div>
+
+                <span class="report-scorers-season">
+                    Saison {{ seasonLabel() }}
+                </span>
+            </div>
+
+            @switch (scorersState()) {
+
+            @case ('loading') {
+            <p class="report-scorers-message" role="status">
+                Chargement des buteurs…
+            </p>
+            }
+
+            @case ('error') {
+            <p class="report-scorers-message" role="alert">
+                Impossible de charger les buteurs.
+            </p>
+            }
+
+            @case ('ready') {
+            @if (scorers().length > 0) {
+
+            <ol class="report-scorers-list">
+                @for (
+                scorer of scorers();
+                track scorer.playerId;
+                let i = $index
+                ) {
+                <li class="report-scorer" [class.report-scorer-first]="i === 0">
+
+                    <span class="report-scorer-rank">
+                        {{ i + 1 }}
+                    </span>
+
+                    <span class="report-scorer-name">
+                        {{ scorer.playerName }}
+                    </span>
+
+                    <span class="report-scorer-goals">
+                        <strong>{{ scorer.goals }}</strong>
+                        <small>
+                            {{ scorer.goals === 1 ? 'but' : 'buts' }}
+                        </small>
+                    </span>
+                </li>
+                }
+            </ol>
+
+            } @else {
+            <p class="report-scorers-message">
+                Aucun buteur enregistré pour cette saison.
+            </p>
+            }
+            }
+            }
+
+            <p class="report-scorers-note">
+                Statistiques partielles : seuls les buts attribués
+                lors des matchs en direct sont comptabilisés.
+            </p>
+
+        </section>
+
 
         <footer class="report-footer">
             <p>Le bilan est enregistré dans l'histoire de ton club.</p>
