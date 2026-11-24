@@ -1,0 +1,100 @@
+
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+    Component, computed, DestroyRef,
+    inject, OnInit, signal
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+
+import {
+    CareerCalendarApi,
+    type CareerSeasonReport
+} from '../../core/calendar/career-calendar-api';
+import { ClubApi, type ClubResponse } from '../../core/club/club-api';
+import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
+
+type ReportState = 'loading' | 'ready' | 'unfinished' | 'error';
+
+@Component({
+    selector: 'app-club-season-report',
+    imports: [PrivateNavbar, RouterLink],
+    templateUrl: './club-season-report.html',
+    styleUrl: './club-season-report.css',
+})
+export class ClubSeasonReport implements OnInit {
+
+    private readonly calendar = inject(CareerCalendarApi);
+    private readonly clubs = inject(ClubApi);
+    private readonly destroyRef = inject(DestroyRef);
+
+    private readonly club = signal<ClubResponse | null>(null);
+
+    readonly state = signal<ReportState>('loading');
+    readonly report = signal<CareerSeasonReport | null>(null);
+
+    private readonly clubLogos: Readonly<Record<string, string>> = {
+        lion: '/images/club-creation/logos/logo-01-lion.png',
+        montagne: '/images/club-creation/logos/logo-02-montagne.png',
+        tour: '/images/club-creation/logos/logo-03-tour.png',
+    };
+
+    readonly clubName = computed(() =>
+        this.club()?.name ?? this.report()?.clubName ?? 'Mon club'
+    );
+
+    readonly clubLogoUrl = computed(() => {
+        const logoId = this.club()?.logoId;
+        return logoId ? this.clubLogos[logoId] ?? null : null;
+    });
+
+    readonly seasonLabel = computed(() => {
+        const startsOn = this.report()?.startsOn;
+        if (!startsOn) return '';
+
+        const year = Number(startsOn.slice(0, 4));
+        return `${year}/${String(year + 1).slice(-2)}`;
+    });
+
+    readonly cupResultLabel = computed(() => {
+        switch (this.report()?.cup.result) {
+            case 'VAINQUEUR': return 'Vainqueur';
+            case 'FINALISTE': return 'Finaliste';
+            case 'DEMI_FINALISTE': return 'Demi-finaliste';
+            case 'QUART_DE_FINALISTE': return 'Quart de finaliste';
+            default: return 'Non qualifié';
+        }
+    });
+
+    ngOnInit(): void {
+        this.clubs.getMyClub()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: club => this.club.set(club),
+                error: () => this.club.set(null),
+            });
+
+        this.loadReport();
+    }
+
+    loadReport(): void {
+        if (this.state() === 'loading' && this.report()) return;
+
+        this.state.set('loading');
+        this.report.set(null);
+
+        this.calendar.getCurrentSeasonReport()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: report => {
+                    this.report.set(report);
+                    this.state.set('ready');
+                },
+                error: (error: HttpErrorResponse) => {
+                    this.state.set(
+                        error.status === 409 ? 'unfinished' : 'error'
+                    );
+                },
+            });
+    }
+}
