@@ -85,6 +85,43 @@ public class CareerCalendarRepository {
         .findFirst();
   }
 
+  boolean isSeasonCompleted(long seasonId) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("""
+        SELECT
+            EXISTS (
+                SELECT 1
+                FROM career_fixtures
+                WHERE season_id = ?
+            )
+            AND NOT EXISTS (
+                SELECT 1
+                FROM career_fixtures
+                WHERE season_id = ?
+                  AND (
+                      home_goals IS NULL
+                      OR away_goals IS NULL
+                  )
+            )
+            AND EXISTS (
+                SELECT 1
+                FROM career_fixtures f
+                JOIN career_competitions c
+                  ON c.id = f.competition_id
+                 AND c.season_id = f.season_id
+                WHERE f.season_id = ?
+                  AND c.code = 'NATIONAL_CUP'
+                  AND f.round_no = 3
+                  AND f.cup_slot = 1
+                  AND f.home_goals IS NOT NULL
+                  AND f.away_goals IS NOT NULL
+            )
+        """,
+        Boolean.class,
+        seasonId,
+        seasonId,
+        seasonId));
+  }
+
   Optional<CareerMatch> findFirstPlayerMatch(long seasonId) {
     return jdbc.query(PLAYER_MATCHES_SQL + """
           AND f.home_goals IS NULL

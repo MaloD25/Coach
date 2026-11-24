@@ -38,6 +38,17 @@ public class CareerCalendarController {
         return ResponseEntity.status(status).body(result);
     }
 
+    @PostMapping("/season/next")
+    public ResponseEntity<CareerSeasonService.InitializationResult> startNextSeason(Authentication authentication) {
+
+        var result = seasons.startNextSeason(
+                authentication.getName());
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(result);
+    }
+
     @GetMapping("/season")
     public ResponseEntity<CareerSeasonService.SeasonOverview> getSeason(
             Authentication authentication) {

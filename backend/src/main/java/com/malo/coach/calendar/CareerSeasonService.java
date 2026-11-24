@@ -42,49 +42,127 @@ public class CareerSeasonService {
 
         @Transactional
         public InitializationResult initializePilotSeason(String ownerEmail) {
+
                 var club = clubs.findByOwnerEmailForUpdate(ownerEmail)
                                 .orElseThrow(() -> new ResponseStatusException(
-                                                HttpStatus.NOT_FOUND, "Club introuvable."));
+                                                HttpStatus.NOT_FOUND,
+                                                "Club introuvable."));
 
-                var existingSeasonId = calendar.findSeasonId(club.getId(), PILOT_START);
+                // Si le club possède déjà une saison,
+                // ne jamais réinitialiser sa carrière.
+                var existing = calendar.findLatestSeason(club.getId());
 
-                if (existingSeasonId.isPresent()) {
-                        return new InitializationResult(existingSeasonId.get(), false);
+                if (existing.isPresent()) {
+                        return new InitializationResult(
+                                        existing.get().id(),
+                                        false);
                 }
 
-                long seasonId = calendar.insertSeason(club.getId(), PILOT_START);
-                long competitionId = calendar.insertCompetition(
-                                seasonId, "PILOT_LEAGUE", "Ligue pilote");
+                long seasonId = createSeason(
+                                club.getId(),
+                                club.getName(),
+                                PILOT_START);
+
+                return new InitializationResult(seasonId, true);
+        }
+
+        @Transactional
+        public InitializationResult startNextSeason(String ownerEmail) {
+
+                // Le verrou empêche deux requêtes concurrentes
+                // de créer deux saisons différentes.
+                var club = clubs.findByOwnerEmailForUpdate(ownerEmail)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Club introuvable."));
+
+                var current = calendar.findLatestSeason(club.getId())
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.CONFLICT,
+                                                "Commence d'abord ta première saison."));
+
+                if (!calendar.isSeasonCompleted(current.id())) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.CONFLICT,
+                                        "La saison actuelle n'est pas encore terminée.");
+                }
+
+                LocalDate nextStart = current.startsOn().plusYears(1);
+
+                long nextSeasonId = createSeason(
+                                club.getId(),
+                                club.getName(),
+                                nextStart);
+
+                return new InitializationResult(nextSeasonId, true);
+        }
+
+        private long createSeason(
+                        long clubId,
+                        String clubName,
+                        LocalDate startsOn) {
+
+                long seasonId = calendar.insertSeason(
+                                clubId,
+                                startsOn);
+
+                long leagueId = calendar.insertCompetition(
+                                seasonId,
+                                "PILOT_LEAGUE",
+                                "Ligue pilote");
 
                 List<Long> teamIds = new ArrayList<>();
-                teamIds.add(calendar.insertTeam(seasonId, club.getName(), true));
+
+                teamIds.add(
+                                calendar.insertTeam(
+                                                seasonId,
+                                                clubName,
+                                                true));
 
                 for (String opponent : PILOT_OPPONENTS) {
-                        teamIds.add(calendar.insertTeam(seasonId, opponent, false));
+                        teamIds.add(
+                                        calendar.insertTeam(
+                                                        seasonId,
+                                                        opponent,
+                                                        false));
                 }
 
                 var fixtures = generator.generate(teamIds);
-                calendar.insertFixtures(seasonId, competitionId, PILOT_START, fixtures);
+
+                calendar.insertFixtures(
+                                seasonId,
+                                leagueId,
+                                startsOn,
+                                fixtures);
 
                 var leagueDays = fixtures.stream()
-                                .map(fixture -> PILOT_START.plusWeeks(fixture.round() - 1L))
+                                .map(fixture -> startsOn.plusWeeks(fixture.round() - 1L))
                                 .collect(Collectors.toSet());
 
                 var quarterFinals = new NationalCupDraw().draw(
                                 teamIds,
-                                PILOT_START.plusWeeks(3),
-                                PILOT_START.plusWeeks(4),
+                                startsOn.plusWeeks(3),
+                                startsOn.plusWeeks(4),
                                 leagueDays,
                                 ThreadLocalRandom.current());
 
-                long cupId = calendar.insertCompetition(seasonId, "NATIONAL_CUP", "Coupe nationale");
+                long cupId = calendar.insertCompetition(
+                                seasonId,
+                                "NATIONAL_CUP",
+                                "Coupe nationale");
+
                 for (var quarter : quarterFinals) {
                         calendar.insertNationalCupFixture(
-                                        seasonId, cupId, 1, quarter.slot(), quarter.scheduledOn(),
-                                        quarter.homeTeamId(), quarter.awayTeamId());
+                                        seasonId,
+                                        cupId,
+                                        1,
+                                        quarter.slot(),
+                                        quarter.scheduledOn(),
+                                        quarter.homeTeamId(),
+                                        quarter.awayTeamId());
                 }
 
-                return new InitializationResult(seasonId, true);
+                return seasonId;
         }
 
         @Transactional(readOnly = true)

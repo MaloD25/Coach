@@ -33,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -1304,6 +1305,128 @@ class CareerCalendarSchemaTest {
                                 secondId,
                                 calendar.findLatestSeason(club.getId())
                                                 .orElseThrow().id());
+        }
+
+        @Test
+        @WithMockUser(username = "next-season@test.fr")
+        void startsNextSeasonOnlyAfterLeagueAndCupAreFinished()
+                        throws Exception {
+
+                String email = "next-season@test.fr";
+
+                User owner = users.saveAndFlush(
+                                new User("next-season", email, "hashedPassword"));
+
+                Club club = clubs.saveAndFlush(
+                                new Club(owner, "Coach FC",
+                                                "Coach Arena", "Montpellier", "France"));
+
+                long firstSeasonId = seasonService.initializePilotSeason(email).seasonId();
+
+                String endpoint = "/api/clubs/me/calendar/season/next";
+
+                // Impossible de passer à la suite avec des matchs à jouer.
+                mockMvc.perform(post(endpoint).with(csrf()))
+                                .andExpect(status().isConflict());
+
+                // Terminer toutes les journées de championnat.
+                finishLeagueRoundsThrough(firstSeasonId, 14);
+
+                // La coupe n'est pas terminée : toujours impossible.
+                mockMvc.perform(post(endpoint).with(csrf()))
+                                .andExpect(status().isConflict());
+
+                // Jouer les trois tours de la coupe.
+                long cupId = findNationalCupId(firstSeasonId);
+
+                cupRounds.playRound(email, cupId, 1);
+                cupRounds.playRound(email, cupId, 2);
+                cupRounds.playRound(email, cupId, 3);
+
+                // La saison 2027/28 peut maintenant être créée.
+                mockMvc.perform(post(endpoint).with(csrf()))
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.created").value(true));
+
+                var latest = calendar.findLatestSeason(club.getId())
+                                .orElseThrow();
+
+                long secondSeasonId = latest.id();
+
+                assertNotEquals(firstSeasonId, secondSeasonId);
+                assertEquals(
+                                LocalDate.of(2027, 8, 15),
+                                latest.startsOn());
+
+                // Le nouveau calendrier comporte 56 matchs de
+                // championnat et 4 quarts de finale de coupe.
+                Long fixtureCount = jdbc.queryForObject("""
+                                SELECT COUNT(*)
+                                FROM career_fixtures
+                                WHERE season_id = ?
+                                """,
+                                Long.class,
+                                secondSeasonId);
+
+                assertEquals(60L, fixtureCount);
+
+                // Le nouveau championnat commence avec zéro match joué.
+                var newStandings = calendar.findPilotLeagueStandings(secondSeasonId);
+
+                assertEquals(8, newStandings.size());
+
+                assertTrue(newStandings.stream()
+                                .allMatch(row -> row.played() == 0));
+
+                // L'ancien classement doit rester intact.
+                var oldStandings = calendar.findPilotLeagueStandings(firstSeasonId);
+
+                assertTrue(oldStandings.stream()
+                                .allMatch(row -> row.played() == 14));
+
+                // Le prochain match doit appartenir à la nouvelle saison.
+                var nextMatch = seasonService.findNextMatch(email)
+                                .orElseThrow();
+
+                assertEquals(1, nextMatch.round());
+                assertEquals(
+                                LocalDate.of(2027, 8, 15),
+                                nextMatch.scheduledOn());
+
+                // Un deuxième appel ne crée pas une troisième saison.
+                mockMvc.perform(post(endpoint).with(csrf()))
+                                .andExpect(status().isConflict());
+
+                assertEquals(
+                                secondSeasonId,
+                                calendar.findLatestSeason(club.getId())
+                                                .orElseThrow()
+                                                .id());
+        }
+
+        @Test
+        @WithMockUser(username = "no-first-season@test.fr")
+        void refusesNextSeasonWhenCareerHasNotStarted()
+                        throws Exception {
+
+                User owner = users.saveAndFlush(
+                                new User(
+                                                "no-first-season",
+                                                "no-first-season@test.fr",
+                                                "hashedPassword"));
+
+                clubs.saveAndFlush(
+                                new Club(
+                                                owner,
+                                                "Coach FC",
+                                                "Coach Arena",
+                                                "Montpellier",
+                                                "France"));
+
+                mockMvc.perform(
+                                post("/api/clubs/me/calendar/season/next")
+                                                .with(csrf()))
+                                .andExpect(status().isConflict());
         }
 
 }
