@@ -66,6 +66,25 @@ public class CareerCalendarRepository {
         .findFirst();
   }
 
+  record SeasonIdentity(long id, LocalDate startsOn) {
+  }
+
+  Optional<SeasonIdentity> findLatestSeason(long clubId) {
+    return jdbc.query("""
+        SELECT id, starts_on
+        FROM career_seasons
+        WHERE club_id = ?
+        ORDER BY starts_on DESC, id DESC
+        LIMIT 1
+        """,
+        (row, index) -> new SeasonIdentity(
+            row.getLong("id"),
+            row.getObject("starts_on", LocalDate.class)),
+        clubId)
+        .stream()
+        .findFirst();
+  }
+
   Optional<CareerMatch> findFirstPlayerMatch(long seasonId) {
     return jdbc.query(PLAYER_MATCHES_SQL + """
           AND f.home_goals IS NULL

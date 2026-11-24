@@ -1266,4 +1266,44 @@ class CareerCalendarSchemaTest {
 
         private record NextMatch(int round, LocalDate date) {
         }
+
+        @Test
+        void retrievesTheLatestCareerSeasonWithoutDeletingHistory() {
+
+                String email = "career-latest@test.fr";
+
+                User owner = users.saveAndFlush(
+                                new User("career-latest", email, "hashedPassword"));
+
+                Club club = clubs.saveAndFlush(
+                                new Club(owner, "Coach FC", "Coach Arena",
+                                                "Montpellier", "France"));
+
+                var first = seasonService.initializePilotSeason(email);
+
+                LocalDate secondStart = LocalDate.of(2027, 8, 15);
+
+                long secondId = calendar.insertSeason(
+                                club.getId(), secondStart);
+
+                var overview = seasonService.findPilotSeason(email)
+                                .orElseThrow();
+
+                assertEquals(secondStart, overview.startsOn());
+                assertTrue(seasonService.findNextMatch(email).isEmpty());
+
+                // L'ancienne saison reste enregistrée.
+                assertEquals(
+                                first.seasonId(),
+                                calendar.findSeasonId(
+                                                club.getId(),
+                                                LocalDate.of(2026, 8, 15))
+                                                .orElseThrow());
+
+                assertEquals(
+                                secondId,
+                                calendar.findLatestSeason(club.getId())
+                                                .orElseThrow().id());
+        }
+
 }
