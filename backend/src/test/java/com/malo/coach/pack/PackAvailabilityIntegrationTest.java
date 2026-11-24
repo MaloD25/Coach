@@ -325,6 +325,109 @@ class PackAvailabilityIntegrationTest {
                 assertFalse(squadAfter.contains(departureId));
         }
 
+        @Test
+        @WithMockUser(username = "pack-rollback-lineup@test.fr")
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void rollsBackPackWhenLineupCannotBeRepaired() throws Exception {
+
+                String email = "pack-rollback-lineup@test.fr";
+                Club club = createClub(email);
+
+                // Préparer 30 joueurs, avec un seul gardien.
+                var positions = List.of(
+                                "AG", "BU", "AD", "MC", "MDC", "MOC",
+                                "DG", "DC", "DC", "DD", "G");
+
+                var squad = playerRepository.saveAllAndFlush(
+                                IntStream.range(0, 30)
+                                                .mapToObj(index -> new Player(
+                                                                "Joueur rollback " + index,
+                                                                index < 11 ? positions.get(index) : "DC",
+                                                                (short) 75))
+                                                .toList());
+
+                for (Player player : squad) {
+                        jdbc.update("""
+                                        INSERT INTO club_players (club_id, player_id)
+                                        VALUES (?, ?)
+                                        """, club.getId(), player.getId());
+                }
+
+                // Enregistrer un onze complet.
+                for (int index = 0; index < 11; index++) {
+                        jdbc.update("""
+                                        INSERT INTO club_lineup_slots
+                                            (club_id, slot_index, player_id)
+                                        VALUES (?, ?, ?)
+                                        """,
+                                        club.getId(),
+                                        index,
+                                        squad.get(index).getId());
+                }
+
+                long goalkeeperId = squad.get(10).getId();
+
+                // Créer cinq cartes de pack, sans nouveau gardien.
+                var cards = playerRepository.saveAllAndFlush(
+                                IntStream.range(0, 5)
+                                                .mapToObj(index -> new Player(
+                                                                "Recrue rollback " + index,
+                                                                "BU",
+                                                                (short) 80))
+                                                .toList());
+
+                openings.saveAndFlush(
+                                new PackOpening(club, Instant.now(), 1L, cards));
+
+                long recruitId = cards.getFirst().getId();
+
+                // Tenter d'échanger le seul gardien contre un BU.
+                String body = """
+                                {
+                                  "recruitIds": [%d],
+                                  "departureIds": [%d]
+                                }
+                                """.formatted(recruitId, goalkeeperId);
+
+                mockMvc.perform(post("/api/clubs/me/packs/1/confirm")
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                                .andExpect(status().isConflict());
+
+                // Vérifier que l'effectif est resté intact.
+                var squadAfter = clubs.findSquadPlayerIds(club.getId());
+
+                assertEquals(30, squadAfter.size());
+                assertTrue(squadAfter.contains(goalkeeperId));
+                assertFalse(squadAfter.contains(recruitId));
+
+                // Vérifier que le onze n'a pas été modifié.
+                Long lineupCount = jdbc.queryForObject("""
+                                SELECT COUNT(*)
+                                FROM club_lineup_slots
+                                WHERE club_id = ?
+                                """, Long.class, club.getId());
+
+                assertEquals(11L, lineupCount);
+
+                Long savedGoalkeeper = jdbc.queryForObject("""
+                                SELECT player_id
+                                FROM club_lineup_slots
+                                WHERE club_id = ?
+                                  AND slot_index = 10
+                                """, Long.class, club.getId());
+
+                assertEquals(goalkeeperId, savedGoalkeeper);
+
+                // Le pack doit toujours être en attente de confirmation.
+                var opening = openings
+                                .findByClub_IdAndPackNumber(club.getId(), 1L)
+                                .orElseThrow();
+
+                assertFalse(opening.isConfirmed());
+        }
+
         private Club createClub(String email) {
                 User owner = users.saveAndFlush(
                                 new User(email.substring(0, email.indexOf('@')), email, "hashedPassword"));
@@ -332,4 +435,5 @@ class PackAvailabilityIntegrationTest {
                 return clubs.saveAndFlush(
                                 new Club(owner, "Coach FC", "Coach Arena", "Montpellier", "France"));
         }
+
 }
