@@ -298,7 +298,225 @@ describe('ClubSquad', () => {
         );
 
         expect(pitchNames[0]).toBe('Joueur 12');
-        expect(page.textContent).toContain('Composition enregistrée.');
+        expect(page.textContent).not.toContain('Composition enregistrée.');
+    });
+
+
+    it('affiche le statut du joueur sélectionné', () => {
+        respondWithClub();
+        respondWithSquad(makeSquad());
+
+        const firstStarter =
+            page.querySelector<HTMLButtonElement>('.pitch-player');
+
+        firstStarter!.click();
+        fixture.detectChanges();
+
+        expect(
+            page.querySelector('.lineup-role')?.textContent?.trim()
+        ).toBe('Titulaire');
+
+        expect(page.querySelector('.promote-player')).toBeNull();
+
+        const firstSubstitute =
+            page.querySelector<HTMLButtonElement>(
+                'section[aria-labelledby="substitutes-title"] .player-card'
+            );
+
+        firstSubstitute!.click();
+        fixture.detectChanges();
+
+        expect(
+            page.querySelector('.lineup-role')?.textContent?.trim()
+        ).toBe('Remplaçant');
+
+        expect(page.querySelector('.promote-player')).not.toBeNull();
+    });
+
+    it('indique visuellement le choix du titulaire à remplacer', () => {
+        respondWithClub();
+        respondWithSquad(makeSquad());
+
+        const firstSubstitute =
+            page.querySelector<HTMLButtonElement>(
+                'section[aria-labelledby="substitutes-title"] .player-card'
+            );
+
+        firstSubstitute!.click();
+        fixture.detectChanges();
+
+        page.querySelector<HTMLButtonElement>(
+            '.promote-player'
+        )!.click();
+
+        fixture.detectChanges();
+
+        expect(
+            page.querySelector('.pitch')?.classList.contains(
+                'is-choosing-replacement'
+            )
+        ).toBe(true);
+
+        expect(
+            page.querySelector('.promote-player')?.textContent
+        ).toContain('ANNULER');
+    });
+
+
+    function dragPlayer(source: Element, target: Element): void {
+        source.dispatchEvent(
+            new Event('dragstart', { bubbles: true, cancelable: true })
+        );
+
+        fixture.detectChanges();
+
+        target.dispatchEvent(
+            new Event('dragover', { bubbles: true, cancelable: true })
+        );
+
+        target.dispatchEvent(
+            new Event('drop', { bubbles: true, cancelable: true })
+        );
+
+        fixture.detectChanges();
+    }
+
+    it('permet de glisser un remplaçant sur un titulaire', () => {
+        respondWithClub();
+        respondWithSquad(makeSquad());
+
+        const substitute = page.querySelector<HTMLButtonElement>(
+            'section[aria-labelledby="substitutes-title"] .player-card'
+        )!;
+
+        const starter = page.querySelector<HTMLButtonElement>(
+            '.pitch-player'
+        )!;
+
+        dragPlayer(substitute, starter);
+
+        http.expectOne('/api/auth/csrf').flush(null);
+
+        const request = http.expectOne({
+            method: 'PUT',
+            url: '/api/clubs/me/lineup',
+        });
+
+        expect(request.request.body).toHaveLength(11);
+        expect(request.request.body[0]).toEqual({
+            slotIndex: 0,
+            playerId: 12,
+        });
+
+        request.flush(null, {
+            status: 204,
+            statusText: 'No Content',
+        });
+
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.lineup()[0].playerId).toBe(12);
+        expect(page.querySelector('.pitch-name')?.textContent)
+            .toContain('Joueur 12');
+    });
+
+    it('permet de glisser un titulaire sur un remplaçant', () => {
+        respondWithClub();
+        respondWithSquad(makeSquad());
+
+        const starter = page.querySelector<HTMLButtonElement>(
+            '.pitch-player'
+        )!;
+
+        const substitute = page.querySelector<HTMLButtonElement>(
+            'section[aria-labelledby="substitutes-title"] .player-card'
+        )!;
+
+        dragPlayer(starter, substitute);
+
+        http.expectOne('/api/auth/csrf').flush(null);
+
+        const request = http.expectOne({
+            method: 'PUT',
+            url: '/api/clubs/me/lineup',
+        });
+
+        expect(request.request.body[0]).toEqual({
+            slotIndex: 0,
+            playerId: 12,
+        });
+
+        request.flush(null, {
+            status: 204,
+            statusText: 'No Content',
+        });
+
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.lineup()[0].playerId).toBe(12);
+    });
+
+    it('refuse le glisser-déposer d’un gardien sur un joueur de champ', () => {
+        respondWithClub();
+        respondWithSquad(makeSquad());
+
+        const substitutes = page.querySelectorAll<HTMLButtonElement>(
+            'section[aria-labelledby="substitutes-title"] .player-card'
+        );
+
+        // Le joueur 22 est le deuxième gardien.
+        const goalkeeper = substitutes[10];
+
+        // Le joueur 1 est ailier gauche.
+        const outfieldPlayer = page.querySelector<HTMLButtonElement>(
+            '.pitch-player'
+        )!;
+
+        dragPlayer(goalkeeper, outfieldPlayer);
+
+        // Aucun enregistrement ne doit être déclenché.
+        http.expectNone('/api/auth/csrf');
+        http.expectNone('/api/clubs/me/lineup');
+
+        expect(fixture.componentInstance.lineup()[0].playerId).toBe(1);
+    });
+
+    it('conserve le onze en cas d’erreur pendant le glisser-déposer', () => {
+        respondWithClub();
+        respondWithSquad(makeSquad());
+
+        const substitute = page.querySelector<HTMLButtonElement>(
+            'section[aria-labelledby="substitutes-title"] .player-card'
+        )!;
+
+        const starter = page.querySelector<HTMLButtonElement>(
+            '.pitch-player'
+        )!;
+
+        dragPlayer(substitute, starter);
+
+        http.expectOne('/api/auth/csrf').flush(null);
+
+        const request = http.expectOne({
+            method: 'PUT',
+            url: '/api/clubs/me/lineup',
+        });
+
+        request.flush(
+            { error: 'Erreur serveur' },
+            {
+                status: 500,
+                statusText: 'Internal Server Error',
+            }
+        );
+
+        fixture.detectChanges();
+
+        // La composition initiale est conservée.
+        expect(fixture.componentInstance.lineup()[0].playerId).toBe(1);
+
+        expect(page.querySelector('[role="alert"]')?.textContent)
+            .toContain('Impossible d’enregistrer le changement');
     });
 
 });

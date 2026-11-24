@@ -64,6 +64,7 @@ export class ClubSquad implements OnInit {
     readonly pendingSubstituteId = signal<number | null>(null);
     readonly lineupMessage = signal('');
     readonly lineupError = signal('');
+    readonly draggedPlayerId = signal<number | null>(null);
     readonly clubLogoUrl = computed(() => {
         const logoId = this.club()?.logoId;
         return logoId ? CLUB_LOGOS[logoId] ?? null : null;
@@ -185,45 +186,162 @@ export class ClubSquad implements OnInit {
         );
     }
 
+
     selectPitchPlayer(playerId: number): void {
         const substituteId = this.pendingSubstituteId();
 
+        // Clic normal : afficher simplement les informations du joueur.
         if (substituteId === null) {
             this.selectPlayer(playerId);
             return;
         }
 
+        // Clic après "Titulariser" : effectuer le remplacement.
+        this.swapPlayers(substituteId, playerId);
+    }
+
+    // -------------------------------------------------------
+    // GLISSER-DÉPOSER
+    // -------------------------------------------------------
+
+    onPlayerDragStart(event: DragEvent, playerId: number): void {
         if (this.saving()) {
+            event.preventDefault();
             return;
         }
 
-        const squad = this.players() ?? [];
+        this.draggedPlayerId.set(playerId);
 
-        const incoming = squad.find(player => player.id === substituteId);
-        const outgoing = squad.find(player => player.id === playerId);
+        // Nécessaire pour activer le drag-and-drop natif.
+        if (event.dataTransfer) {
+            event.dataTransfer.setData('text/plain', String(playerId));
+            event.dataTransfer.effectAllowed = 'move';
+        }
+    }
 
-        const targetSlot = this.lineup().find(
-            slot => slot.playerId === playerId
+    onPlayerDragOver(event: DragEvent, targetId: number): void {
+        const sourceId = this.draggedPlayerId();
+
+        if (sourceId === null || !this.canSwap(sourceId, targetId)) {
+            return;
+        }
+
+        // Autoriser le dépôt uniquement sur une cible valide.
+        event.preventDefault();
+
+        if (event.dataTransfer) {
+            event.dataTransfer.dropEffect = 'move';
+        }
+    }
+
+    onPlayerDrop(event: DragEvent, targetId: number): void {
+        const sourceId = this.draggedPlayerId();
+
+        if (sourceId === null || !this.canSwap(sourceId, targetId)) {
+            return;
+        }
+
+        event.preventDefault();
+        this.draggedPlayerId.set(null);
+
+        this.swapPlayers(sourceId, targetId);
+    }
+
+    onPlayerDragEnd(): void {
+        this.draggedPlayerId.set(null);
+    }
+
+    canDropOn(targetId: number): boolean {
+        const sourceId = this.draggedPlayerId();
+
+        return sourceId !== null && this.canSwap(sourceId, targetId);
+    }
+
+    // -------------------------------------------------------
+    // VALIDATION DE L'ÉCHANGE
+    // -------------------------------------------------------
+
+    private canSwap(sourceId: number, targetId: number): boolean {
+        if (this.saving() || sourceId === targetId) {
+            return false;
+        }
+
+        const players = this.players() ?? [];
+        const source = players.find(player => player.id === sourceId);
+        const target = players.find(player => player.id === targetId);
+
+        if (!source || !target) {
+            return false;
+        }
+
+        const sourceSlot = this.lineup().find(
+            slot => slot.playerId === sourceId
         );
 
-        if (!incoming || !outgoing || !targetSlot) {
-            this.lineupError.set('Changement impossible : joueur introuvable.');
-            return;
+        const targetSlot = this.lineup().find(
+            slot => slot.playerId === targetId
+        );
+
+        // Aucun intérêt à échanger deux remplaçants.
+        if (!sourceSlot && !targetSlot) {
+            return false;
         }
 
-        // Un gardien ne peut remplacer qu'un autre gardien.
-        if ((incoming.position === 'G') !== (outgoing.position === 'G')) {
+        // Vérifier le poste que le joueur déplacé va occuper.
+        if (targetSlot) {
+            const goalkeeperSlot = targetSlot.slotIndex === 10;
+            const goalkeeperPlayer = source.position === 'G';
+
+            if (goalkeeperSlot !== goalkeeperPlayer) {
+                return false;
+            }
+        }
+
+        // Vérifier également le poste de l'autre joueur.
+        if (sourceSlot) {
+            const goalkeeperSlot = sourceSlot.slotIndex === 10;
+            const goalkeeperPlayer = target.position === 'G';
+
+            if (goalkeeperSlot !== goalkeeperPlayer) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // -------------------------------------------------------
+    // SAUVEGARDE : COMMUNE AU CLIC ET AU GLISSER-DÉPOSER
+    // -------------------------------------------------------
+
+    private swapPlayers(sourceId: number, targetId: number): void {
+        if (!this.canSwap(sourceId, targetId)) {
             this.lineupError.set(
-                'Un gardien ne peut être échangé qu’avec un autre gardien.'
+                'Échange impossible : vérifie les postes des joueurs.'
             );
             return;
         }
 
-        const updated = this.lineup().map(slot =>
-            slot.slotIndex === targetSlot.slotIndex
-                ? { ...slot, playerId: substituteId }
-                : slot
+        const sourceSlot = this.lineup().find(
+            slot => slot.playerId === sourceId
         );
+
+        const targetSlot = this.lineup().find(
+            slot => slot.playerId === targetId
+        );
+
+        // Construire le nouveau onze sans modifier l'ancien.
+        const updated = this.lineup().map(slot => {
+            if (sourceSlot && slot.slotIndex === sourceSlot.slotIndex) {
+                return { ...slot, playerId: targetId };
+            }
+
+            if (targetSlot && slot.slotIndex === targetSlot.slotIndex) {
+                return { ...slot, playerId: sourceId };
+            }
+
+            return slot;
+        });
 
         this.saving.set(true);
         this.lineupError.set('');
@@ -236,19 +354,29 @@ export class ClubSquad implements OnInit {
             )
             .subscribe({
                 next: () => {
+                    // Modifier le terrain uniquement après validation serveur.
                     this.lineup.set(updated);
-                    this.selectedId.set(substituteId);
+
+                    // Sélectionner le joueur qui vient de prendre la place.
+                    this.selectedId.set(
+                        targetSlot ? sourceId : targetId
+                    );
+
                     this.pendingSubstituteId.set(null);
-                    this.lineupMessage.set('Composition enregistrée.');
+                    this.lineupMessage.set('');
+                    this.lineupError.set('');
                 },
                 error: () => {
+                    // L'ancien onze reste intact en cas d'erreur.
                     this.lineupError.set(
                         'Impossible d’enregistrer le changement. Réessaie.'
                     );
+
                     this.lineupMessage.set('');
                 },
             });
     }
+
 
 
     getTierLabel(tier: SquadPlayerResponse['cardTier']): string {

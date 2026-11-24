@@ -740,3 +740,45 @@ button {
 .lineup-feedback-error {
   color: #a73139;
 }
+
+
+/* ----------------------------------------
+   GLISSER-DÉPOSER DE LA COMPOSITION
+---------------------------------------- */
+
+.pitch-player[draggable="true"],
+.player-card.roster-card-button[draggable="true"] {
+  cursor: grab;
+}
+
+.pitch-player[draggable="true"]:active,
+.player-card.roster-card-button[draggable="true"]:active {
+  cursor: grabbing;
+}
+
+/* Mettre en évidence les joueurs pouvant être échangés. */
+
+.pitch-player.is-drop-target {
+  outline: 2px dashed #f4d971;
+  outline-offset: 3px;
+  background: #ffffff22;
+}
+
+.pitch-player.is-drop-target .pitch-name {
+  background: #f4d971;
+  color: #073b28;
+}
+
+.player-card.roster-card-button.is-drop-target {
+  outline: 3px dashed #d7a320;
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+/* Le bouton et le terrain restent accessibles au clavier. */
+
+.pitch-player:focus-visible,
+.player-card.roster-card-button:focus-visible {
+  outline: 3px solid #f4d971;
+  outline-offset: 3px;
+}
