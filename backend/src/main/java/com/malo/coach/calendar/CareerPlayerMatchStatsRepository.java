@@ -67,6 +67,29 @@ public class CareerPlayerMatchStatsRepository {
                 seasonId);
     }
 
+    List<SimulatedGoalAllocator.Candidate> findClubStartingPlayers(
+            long clubId) {
+
+        return jdbc.query("""
+                SELECT
+                    p.id AS player_id,
+                    p.position
+
+                FROM club_lineup_slots lineup
+
+                JOIN players p
+                  ON p.id = lineup.player_id
+
+                WHERE lineup.club_id = ?
+
+                ORDER BY lineup.slot_index
+                """,
+                (row, index) -> new SimulatedGoalAllocator.Candidate(
+                        row.getLong("player_id"),
+                        row.getString("position")),
+                clubId);
+    }
+
     public record PlayerGoals(
             long playerId,
             String playerName,

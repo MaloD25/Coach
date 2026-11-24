@@ -8,6 +8,7 @@ import com.malo.coach.club.ClubRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.malo.coach.club.ClubLineupService;
 
 @Service
 public class CareerMatchSimulationService {
@@ -17,14 +18,23 @@ public class CareerMatchSimulationService {
     private final ClubRepository clubs;
     private final CareerCalendarRepository calendar;
     private final NationalCupRoundService cupRounds;
+    private final ClubLineupService lineups;
+    private final CareerPlayerMatchStatsRepository playerStats;
+
+    private final SimulatedGoalAllocator goalAllocator = new SimulatedGoalAllocator();
 
     public CareerMatchSimulationService(
             ClubRepository clubs,
             CareerCalendarRepository calendar,
-            NationalCupRoundService cupRounds) {
+            NationalCupRoundService cupRounds,
+            ClubLineupService lineups,
+            CareerPlayerMatchStatsRepository playerStats) {
+
         this.clubs = clubs;
         this.calendar = calendar;
         this.cupRounds = cupRounds;
+        this.lineups = lineups;
+        this.playerStats = playerStats;
     }
 
     @Transactional
@@ -73,11 +83,29 @@ public class CareerMatchSimulationService {
 
         advanceNeutralCupRounds(ownerEmail, fixture.seasonId(), nextMatch.scheduledOn());
 
-        return calendar.findPlayablePlayerFixture(club.getId(), matchId)
-                .filter(played -> played.homeGoals() != null && played.awayGoals() != null)
+        var result = calendar.findPlayablePlayerFixture(
+                club.getId(), matchId)
+                .filter(played -> played.homeGoals() != null
+                        && played.awayGoals() != null)
                 .map(played -> toResult(matchId, played))
                 .orElseThrow(() -> new IllegalStateException(
                         "Le résultat du match est introuvable."));
+
+        if (liveScore == null) {
+
+            int ownGoals = nextMatch.playerAtHome()
+                    ? result.homeGoals()
+                    : result.awayGoals();
+
+            saveSimulatedPlayerGoals(
+                    ownerEmail,
+                    club.getId(),
+                    matchId,
+                    ownGoals);
+        }
+
+        return result;
+
     }
 
     private void playLeagueRound(
@@ -109,6 +137,50 @@ public class CareerMatchSimulationService {
         return new MatchResult(
                 matchId, fixture.round(), fixture.homeGoals(), fixture.awayGoals(),
                 fixture.homePenalties(), fixture.awayPenalties());
+    }
+
+    private void saveSimulatedPlayerGoals(
+            String ownerEmail,
+            long clubId,
+            long matchId,
+            int goals) {
+
+        if (goals < 0) {
+            throw new IllegalArgumentException(
+                    "Le nombre de buts ne peut pas être négatif.");
+        }
+
+        if (goals == 0) {
+            return;
+        }
+
+        // Compatibilité avec les anciennes simulations de test
+        // qui utilisent des clubs sans aucun joueur.
+        if (clubs.findSquadPlayerIds(clubId).isEmpty()) {
+            return;
+        }
+
+        // Récupère ou initialise le onze enregistré.
+        lineups.getOrInitializeMyLineup(ownerEmail);
+
+        var starters = playerStats.findClubStartingPlayers(clubId);
+
+        if (starters.size() != 11) {
+            throw new IllegalStateException(
+                    "La composition doit contenir 11 titulaires.");
+        }
+
+        var allocated = goalAllocator.allocate(
+                starters,
+                goals,
+                ThreadLocalRandom.current());
+
+        for (var entry : allocated.entrySet()) {
+            playerStats.saveGoals(
+                    matchId,
+                    entry.getKey(),
+                    entry.getValue());
+        }
     }
 
     private void advanceNeutralCupRounds(String ownerEmail, long seasonId, LocalDate playedOn) {
