@@ -85,6 +85,25 @@ public class CareerCalendarRepository {
         .findFirst();
   }
 
+  Optional<SeasonIdentity> findSeasonForClub(
+      long clubId,
+      long seasonId) {
+
+    return jdbc.query("""
+        SELECT id, starts_on
+        FROM career_seasons
+        WHERE club_id = ?
+          AND id = ?
+        """,
+        (row, index) -> new SeasonIdentity(
+            row.getLong("id"),
+            row.getObject("starts_on", LocalDate.class)),
+        clubId,
+        seasonId)
+        .stream()
+        .findFirst();
+  }
+
   boolean isSeasonCompleted(long seasonId) {
     return Boolean.TRUE.equals(jdbc.queryForObject("""
         SELECT
