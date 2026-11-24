@@ -54,6 +54,7 @@ export interface CareerLeagueStanding {
 export interface CareerSeasonOverview {
     readonly startsOn: string;
     readonly nextMatch: CareerNextMatch | null;
+    readonly completed: boolean;
 }
 
 

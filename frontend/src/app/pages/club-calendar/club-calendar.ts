@@ -20,7 +20,11 @@ type CalendarState =
     | { kind: 'loading' }
     | { kind: 'no-season' }
     | { kind: 'starting' }
-    | { kind: 'ready'; match: CareerNextMatch | null }
+    | {
+        kind: 'ready';
+        match: CareerNextMatch | null;
+        completed: boolean;
+    }
     | { kind: 'error'; message: string };
 
 type MonthState =
@@ -275,7 +279,12 @@ export class ClubCalendar implements OnInit {
         this.seasonStartsOn.set(season.startsOn);
 
         const match = season.nextMatch;
-        this.state.set({ kind: 'ready', match });
+
+        this.state.set({
+            kind: 'ready',
+            match,
+            completed: season.completed,
+        });
 
         if (!this.month()) {
             const referenceDate = match?.scheduledOn ?? season.startsOn;

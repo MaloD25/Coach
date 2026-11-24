@@ -26,10 +26,14 @@ describe('ClubCalendar', () => {
         playerAtHome: true,
     };
 
-    function seasonWith(nextMatch: CareerNextMatch | null): CareerSeasonOverview {
+    function seasonWith(
+        nextMatch: CareerNextMatch | null,
+        completed = nextMatch === null,
+    ): CareerSeasonOverview {
         return {
             startsOn: '2026-08-15',
             nextMatch,
+            completed,
         };
     }
 
@@ -371,8 +375,8 @@ describe('ClubCalendar', () => {
         const page = fixture.nativeElement as HTMLElement;
 
         expect(page.querySelector('#month-title')?.textContent).toContain('août 2026');
-        expect(page.textContent).toContain('Tous les matchs de la saison ont été joués.');
-        expect(page.querySelector('.calendar-match-score')?.textContent)
+        expect(page.textContent).toContain('La saison est terminée !');
+        expect(page.querySelector('.season-report-link')).not.toBeNull(); expect(page.querySelector('.calendar-match-score')?.textContent)
             .toContain('0 – 0');
         expect(page.querySelector('.standings-player .standing-points')?.textContent?.trim())
             .toBe('32');
@@ -445,6 +449,26 @@ describe('ClubCalendar', () => {
         expect(reportLink).not.toBeNull();
         expect(reportLink?.getAttribute('href'))
             .toBe('/club/season-report');
+    });
+
+    it('masque le bilan tant que la saison n’est pas clôturée', () => {
+        api.getSeasonOverview.mockReturnValue(
+            of(seasonWith(null, false))
+        );
+
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+
+        expect(page.textContent)
+            .toContain('Clôture des autres compétitions en cours.');
+
+        expect(page.querySelector('.season-report-link'))
+            .toBeNull();
+
+        expect(page.querySelector('.play-match-button'))
+            .toBeNull();
     });
 
 });

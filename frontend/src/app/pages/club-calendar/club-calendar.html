@@ -244,15 +244,22 @@
                 <p class="calendar-feedback" role="alert">{{ playError() }}</p>
                 }
 
-                } @else {
+
+                } @else if (view.completed) {
                 <div class="season-completed">
-                    <p>Tous les matchs de la saison ont été joués.</p>
+                    <p>La saison est terminée !</p>
 
                     <a routerLink="/club/season-report" class="calendar-button season-report-link">
                         Voir le bilan de saison
                     </a>
                 </div>
+                } @else {
+                <div class="season-completed">
+                    <p>Tes matchs sont terminés.</p>
+                    <p>Clôture des autres compétitions en cours.</p>
+                </div>
                 }
+
 
             </section>
         </aside>
