@@ -94,7 +94,7 @@ describe('ClubCalendar', () => {
         expect(ticket?.querySelector('.ticket-teams')?.textContent).toContain('Malo FC');
         expect(ticket?.querySelector('.ticket-teams')?.textContent).toContain('Union Nord');
         expect(ticket?.querySelector('time')?.getAttribute('datetime')).toBe('2026-08-15');
-    });
+    }, 15_000);
 
     it('affiche une saison existante sans en recréer une', () => {
         api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));

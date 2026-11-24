@@ -16,6 +16,11 @@ import org.springframework.test.context.DynamicPropertySource;
 import com.malo.coach.catalog.organization.League;
 import com.malo.coach.catalog.organization.RealClub;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
 import java.util.List;
 import org.testcontainers.junit.jupiter.Container;
@@ -31,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers
-@Import(ClubService.class)
+@Import({ ClubService.class, ClubLineupRepository.class })
 class ClubRepositoryTest {
 
         @Container
@@ -52,6 +57,15 @@ class ClubRepositoryTest {
 
         @Autowired
         private EntityManager entityManager;
+
+        @Autowired
+        private JdbcTemplate jdbc;
+
+        @Autowired
+        private ClubLineupRepository lineupRepository;
+
+        @Autowired
+        private PlatformTransactionManager transactionManager;
 
         @Test
         void shouldSaveClubAndFindItByOwner() {
@@ -228,4 +242,120 @@ class ClubRepositoryTest {
                 assertEquals(22, squad.size());
                 assertEquals(drawnIds, responseIds);
         }
+
+        @Test
+        void shouldReadAndReplaceClubLineupSlotsInOrder() {
+                // Créer un utilisateur et deux joueurs
+                User owner = userRepository.saveAndFlush(
+                                new User("LineupManager", "lineup@test.fr", "hashedPassword"));
+
+                Player goalkeeper = new Player("Gardien test", "G", (short) 75);
+                Player striker = new Player("Attaquant test", "BU", (short) 80);
+
+                entityManager.persist(goalkeeper);
+                entityManager.persist(striker);
+
+                // Créer un club possédant ces deux joueurs
+                Club club = new Club(
+                                owner, "Coach FC", "Coach Arena", "Montpellier", "France");
+
+                club.addSquadPlayer(goalkeeper);
+                club.addSquadPlayer(striker);
+                clubRepository.saveAndFlush(club);
+
+                // Enregistrer deux emplacements volontairement dans le désordre
+                jdbc.update("""
+                                INSERT INTO club_lineup_slots (club_id, slot_index, player_id)
+                                VALUES (?, ?, ?), (?, ?, ?)
+                                """,
+                                club.getId(), 10, goalkeeper.getId(),
+                                club.getId(), 1, striker.getId());
+
+                // Vérifier que le repository renvoie les emplacements dans l'ordre
+                var lineup = lineupRepository.findByClubId(club.getId());
+
+                assertEquals(List.of(
+                                new ClubLineupRepository.LineupSlot(1, striker.getId()),
+                                new ClubLineupRepository.LineupSlot(10, goalkeeper.getId())), lineup);
+
+                // Remplacer l'ancienne composition
+                lineupRepository.replaceClubLineup(club.getId(), List.of(
+                                new ClubLineupRepository.LineupSlot(0, goalkeeper.getId()),
+                                new ClubLineupRepository.LineupSlot(9, striker.getId())));
+
+                // Vérifier que les anciens emplacements ont disparu
+                assertEquals(List.of(
+                                new ClubLineupRepository.LineupSlot(0, goalkeeper.getId()),
+                                new ClubLineupRepository.LineupSlot(9, striker.getId())),
+                                lineupRepository.findByClubId(club.getId()));
+        }
+
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void shouldKeepPreviousLineupWhenReplacementFails() {
+
+                // Préparer les données dans une transaction validée.
+                long[] ids = new TransactionTemplate(transactionManager)
+                                .execute(status -> {
+
+                                        User owner = userRepository.saveAndFlush(
+                                                        new User("RollbackManager",
+                                                                        "lineup-rollback@test.fr",
+                                                                        "hashedPassword"));
+
+                                        Player goalkeeper = new Player("Gardien test", "G", (short) 75);
+
+                                        Player striker = new Player("Attaquant test", "BU", (short) 80);
+
+                                        entityManager.persist(goalkeeper);
+                                        entityManager.persist(striker);
+
+                                        Club club = new Club(
+                                                        owner, "Coach FC", "Coach Arena",
+                                                        "Montpellier", "France");
+
+                                        club.addSquadPlayer(goalkeeper);
+                                        club.addSquadPlayer(striker);
+
+                                        clubRepository.saveAndFlush(club);
+                                        entityManager.flush();
+
+                                        jdbc.update("""
+                                                        INSERT INTO club_lineup_slots
+                                                            (club_id, slot_index, player_id)
+                                                        VALUES (?, ?, ?), (?, ?, ?)
+                                                        """,
+                                                        club.getId(), 1, striker.getId(),
+                                                        club.getId(), 10, goalkeeper.getId());
+
+                                        return new long[] {
+                                                        club.getId(),
+                                                        striker.getId()
+                                        };
+                                });
+
+                assertNotNull(ids);
+
+                long clubId = ids[0];
+                long strikerId = ids[1];
+
+                // Conserver la composition initiale.
+                var original = lineupRepository.findByClubId(clubId);
+
+                assertEquals(2, original.size());
+
+                // Tenter d'enregistrer deux fois le même joueur.
+                var invalid = List.of(
+                                new ClubLineupRepository.LineupSlot(1, strikerId),
+                                new ClubLineupRepository.LineupSlot(10, strikerId));
+
+                assertThrows(DataIntegrityViolationException.class,
+                                () -> lineupRepository.replaceClubLineup(
+                                                clubId, invalid));
+
+                // L'ancienne composition doit être intacte.
+                assertEquals(original,
+                                lineupRepository.findByClubId(clubId));
+        }
+
 }

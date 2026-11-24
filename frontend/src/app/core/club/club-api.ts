@@ -2,6 +2,8 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { switchMap } from 'rxjs';
+import { Auth } from '../auth/auth';
 
 export interface CreateClubRequest {
   name: string;
@@ -27,12 +29,16 @@ export interface SquadPlayerResponse {
   overallRating: number;
   cardTier: 'TKT' | 'ROOKIE' | 'TITULAIRE' | 'STAR' | 'GOAT';
 }
-
+export interface LineupSlot {
+  readonly slotIndex: number;
+  readonly playerId: number;
+}
 @Injectable({
   providedIn: 'root',
 })
 export class ClubApi {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(Auth);
   private readonly apiUrl = '/api/clubs';
 
   createClub(data: CreateClubRequest): Observable<ClubResponse> {
@@ -45,5 +51,16 @@ export class ClubApi {
 
   getMySquad(): Observable<SquadPlayerResponse[] | null> {
     return this.http.get<SquadPlayerResponse[] | null>(`${this.apiUrl}/me/squad`);
+  }
+  getMyLineup(): Observable<LineupSlot[]> {
+    return this.http.get<LineupSlot[]>(`${this.apiUrl}/me/lineup`);
+  }
+
+  saveMyLineup(slots: LineupSlot[]): Observable<void> {
+    return this.auth.initializeCsrf().pipe(
+      switchMap(() =>
+        this.http.put<void>(`${this.apiUrl}/me/lineup`, slots)
+      )
+    );
   }
 }
