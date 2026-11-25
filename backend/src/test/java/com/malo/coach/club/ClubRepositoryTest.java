@@ -26,17 +26,24 @@ import java.util.List;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.malo.coach.catalog.player.Player;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers
-@Import({ ClubService.class, ClubLineupRepository.class })
+@Import({
+                ClubService.class,
+                ClubLineupRepository.class,
+                ClubMatchConfigurationService.class
+})
 class ClubRepositoryTest {
 
         @Container
@@ -66,6 +73,9 @@ class ClubRepositoryTest {
 
         @Autowired
         private PlatformTransactionManager transactionManager;
+
+        @Autowired
+        private ClubMatchConfigurationService configurations;
 
         @Test
         void shouldSaveClubAndFindItByOwner() {
@@ -356,6 +366,247 @@ class ClubRepositoryTest {
                 // L'ancienne composition doit être intacte.
                 assertEquals(original,
                                 lineupRepository.findByClubId(clubId));
+        }
+
+        @Test
+        void shouldInitializeAndPersistClubMatchConfiguration() {
+
+                User owner = userRepository.saveAndFlush(
+                                new User(
+                                                "TacticsManager",
+                                                "tactics@test.fr",
+                                                "hashedPassword"));
+
+                Club club = clubRepository.saveAndFlush(
+                                new Club(
+                                                owner,
+                                                "Coach FC",
+                                                "Coach Arena",
+                                                "Montpellier",
+                                                "France"));
+
+                // Vérifier la configuration par défaut.
+                String formation = jdbc.queryForObject("""
+                                SELECT formation_code
+                                FROM clubs
+                                WHERE id = ?
+                                """,
+                                String.class,
+                                club.getId());
+
+                String tactic = jdbc.queryForObject("""
+                                SELECT tactic_code
+                                FROM clubs
+                                WHERE id = ?
+                                """,
+                                String.class,
+                                club.getId());
+
+                assertEquals("F433", formation);
+                assertEquals("BALANCED", tactic);
+
+                // Simuler un changement de configuration.
+                int updated = jdbc.update("""
+                                UPDATE clubs
+                                SET formation_code = ?,
+                                    tactic_code = ?
+                                WHERE id = ?
+                                """,
+                                "F352",
+                                "FAST_COUNTER",
+                                club.getId());
+
+                assertEquals(1, updated);
+
+                // Vérifier que la modification est enregistrée.
+                var saved = jdbc.queryForMap(
+                                "SELECT formation_code, tactic_code FROM clubs WHERE id = ?",
+                                club.getId());
+
+                assertEquals("F352", saved.get("formation_code"));
+                assertEquals("FAST_COUNTER", saved.get("tactic_code"));
+        }
+
+        @Test
+        void shouldPersistMatchConfigurationThroughJpa() {
+
+                User owner = userRepository.saveAndFlush(
+                                new User(
+                                                "FormationManager",
+                                                "formation-manager@test.fr",
+                                                "hashedPassword"));
+
+                Club club = new Club(
+                                owner,
+                                "Coach FC",
+                                "Coach Arena",
+                                "Montpellier",
+                                "France");
+
+                clubRepository.saveAndFlush(club);
+
+                // Vérifier la configuration initiale.
+                assertEquals(FormationCode.F433, club.getFormationCode());
+                assertEquals(TacticCode.BALANCED, club.getTacticCode());
+
+                // Changer les choix du club.
+                club.changeMatchConfiguration(
+                                FormationCode.F352,
+                                TacticCode.FAST_COUNTER);
+
+                clubRepository.saveAndFlush(club);
+
+                // Vider le cache JPA pour forcer une relecture en base.
+                entityManager.clear();
+
+                Club reloaded = clubRepository
+                                .findByOwner_Id(owner.getId())
+                                .orElseThrow();
+
+                assertEquals(
+                                FormationCode.F352,
+                                reloaded.getFormationCode());
+
+                assertEquals(
+                                TacticCode.FAST_COUNTER,
+                                reloaded.getTacticCode());
+        }
+
+        @Test
+        void shouldSaveFormationAndTactic() {
+
+                String email = "configuration@test.fr";
+
+                User owner = userRepository.saveAndFlush(
+                                new User(
+                                                "ConfigurationManager",
+                                                email,
+                                                "hashedPassword"));
+
+                clubRepository.saveAndFlush(new Club(
+                                owner,
+                                "Coach FC",
+                                "Coach Arena",
+                                "Montpellier",
+                                "France"));
+
+                // Vérifier les valeurs par défaut.
+                var initial = configurations.getConfiguration(email);
+
+                assertEquals(FormationCode.F433, initial.formationCode());
+                assertEquals(TacticCode.BALANCED, initial.tacticCode());
+
+                // Changer uniquement la tactique.
+                var request = new ClubMatchConfigurationService.MatchConfiguration(
+                                FormationCode.F433,
+                                TacticCode.HIGH_PRESS);
+
+                configurations.updateConfiguration(email, request);
+
+                entityManager.flush();
+                entityManager.clear();
+
+                // Vérifier que la tactique a bien été sauvegardée.
+                var saved = configurations.getConfiguration(email);
+
+                assertEquals(FormationCode.F433, saved.formationCode());
+                assertEquals(TacticCode.HIGH_PRESS, saved.tacticCode());
+
+                // Changer maintenant la formation ET la tactique.
+                var newConfiguration = new ClubMatchConfigurationService.MatchConfiguration(
+                                FormationCode.F352,
+                                TacticCode.FAST_COUNTER);
+
+                configurations.updateConfiguration(email, newConfiguration);
+
+                entityManager.flush();
+                entityManager.clear();
+
+                // Vérifier que les nouveaux choix sont enregistrés en base.
+                var updated = configurations.getConfiguration(email);
+
+                assertEquals(FormationCode.F352, updated.formationCode());
+                assertEquals(TacticCode.FAST_COUNTER, updated.tacticCode());
+
+                // La configuration relue doit correspondre exactement
+                // à celle demandée par l'utilisateur.
+                assertEquals(newConfiguration, updated);
+        }
+
+        @Test
+        void shouldKeepSameLineupWhenFormationChanges() {
+
+                String email = "formation-lineup@test.fr";
+
+                User owner = userRepository.saveAndFlush(
+                                new User(
+                                                "LineupFormationManager",
+                                                email,
+                                                "hashedPassword"));
+
+                // Créer onze joueurs avec leurs postes.
+                var positions = List.of(
+                                "AG", "BU", "AD",
+                                "MC", "MDC", "MOC",
+                                "DG", "DC", "DC", "DD",
+                                "G");
+
+                var squad = IntStream.range(0, positions.size())
+                                .mapToObj(index -> new Player(
+                                                "Joueur formation " + index,
+                                                positions.get(index),
+                                                (short) 80))
+                                .toList();
+
+                squad.forEach(entityManager::persist);
+                entityManager.flush();
+
+                // Créer le club et lui attribuer ces joueurs.
+                Club club = new Club(
+                                owner,
+                                "Coach FC",
+                                "Coach Arena",
+                                "Montpellier",
+                                "France");
+
+                club.applyPackRecruitment(Set.of(), squad);
+                clubRepository.saveAndFlush(club);
+
+                // Enregistrer la composition initiale en 4-3-3.
+                var initialSlots = IntStream.range(0, 11)
+                                .mapToObj(index -> new ClubLineupRepository.LineupSlot(
+                                                index,
+                                                squad.get(index).getId()))
+                                .toList();
+
+                lineupRepository.replaceClubLineup(
+                                club.getId(),
+                                initialSlots);
+
+                var before = lineupRepository.findByClubId(
+                                club.getId());
+
+                // Passer du 4-3-3 au 3-5-2.
+                var configuration = new ClubMatchConfigurationService.MatchConfiguration(
+                                FormationCode.F352,
+                                TacticCode.FAST_COUNTER);
+
+                configurations.updateConfiguration(email, configuration);
+
+                entityManager.flush();
+                entityManager.clear();
+
+                // La nouvelle formation est bien enregistrée.
+                assertEquals(
+                                configuration,
+                                configurations.getConfiguration(email));
+
+                // Mais les onze emplacements sont strictement inchangés.
+                var after = lineupRepository.findByClubId(
+                                club.getId());
+
+                assertEquals(11, after.size());
+                assertEquals(before, after);
         }
 
 }

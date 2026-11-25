@@ -1,13 +1,22 @@
 /* Fond du vestiaire et navigation */
 
+
 :host {
   display: block;
   min-height: 100dvh;
   color: #073b28;
   font-family: system-ui, sans-serif;
+
   --coach-navbar-background: transparent;
-  background: #e7f0df url('/images/background-locker-room.png') center center / cover no-repeat;
+
+  background-color: #e7f0df;
+  background-image: url('/images/background-locker-room.png');
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
+
 
 .locker-room {
   padding: clamp(10px, 2dvh, 22px) clamp(12px, 4vw, 68px);
@@ -307,11 +316,9 @@ button {
 
   border-radius: 0;
 
-  background: repeating-linear-gradient(
-    180deg,
-    #075735 0 12.5%,
-    #0b603c 12.5% 25%
-  );
+  background: repeating-linear-gradient(180deg,
+      #075735 0 12.5%,
+      #0b603c 12.5% 25%);
 }
 
 
@@ -526,11 +533,9 @@ button {
   border: 1px solid #bc8e16;
   border-radius: 0;
 
-  background: linear-gradient(
-    180deg,
-    #daa221 0%,
-    #bb8212 100%
-  );
+  background: linear-gradient(180deg,
+      #daa221 0%,
+      #bb8212 100%);
 
   color: #fff;
   font-size: 1rem;
@@ -781,4 +786,335 @@ button {
 .player-card.roster-card-button:focus-visible {
   outline: 3px solid #f4d971;
   outline-offset: 3px;
+}
+
+/* Sélection des formations */
+
+.formation-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.formation-choice {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  min-width: 0;
+  padding: 12px 8px;
+
+  border: 2px solid #b7c9af;
+  border-radius: 10px;
+
+  background: #faf8ed;
+  color: #073b28;
+  cursor: pointer;
+}
+
+.formation-choice:hover:not(:disabled) {
+  border-color: #087345;
+  background: #f0f8e9;
+}
+
+.formation-choice.is-selected {
+  border-color: #087345;
+  background: #e1ebd9;
+}
+
+.formation-choice:disabled {
+  cursor: wait;
+}
+
+.formation-choice strong {
+  font-size: 1.2rem;
+  font-weight: 900;
+}
+
+.formation-preview {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1.35 / 1;
+  padding: 8px 5px;
+
+  border: 1px solid #ffffff66;
+  border-radius: 5px;
+
+  background: repeating-linear-gradient(180deg,
+      #075735 0 25%,
+      #0b603c 25% 50%);
+}
+
+.formation-preview-line {
+  display: flex;
+  justify-content: space-evenly;
+  align-items: center;
+}
+
+.formation-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #f9f7eb;
+  border: 1px solid #073b28;
+}
+
+.formation-choice-status {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.formation-feedback {
+  margin-top: 12px;
+  color: #075735;
+  font-weight: 800;
+  text-align: center;
+}
+
+.formation-error {
+  color: #a73139;
+}
+
+@media (max-width: 1200px) {
+  .formation-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .formation-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+/* ----------------------------------------
+   SÉLECTION DES TACTIQUES
+---------------------------------------- */
+
+.tactic-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tactic-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  min-width: 0;
+  min-height: 175px;
+  padding: 12px;
+
+  border: 2px solid #b7c9af;
+  border-radius: 14px;
+
+  background: #faf8ed;
+  color: #073b28;
+
+  text-align: left;
+  cursor: pointer;
+}
+
+.tactic-choice:hover:not(:disabled) {
+  border-color: #087345;
+  background: #f0f8e9;
+}
+
+.tactic-choice.is-selected {
+  border-color: #087345;
+  background: #e1ebd9;
+  box-shadow: 0 0 0 2px #08734522;
+}
+
+.tactic-choice:disabled {
+  cursor: wait;
+}
+
+.tactic-choice-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  width: 100%;
+  padding: 10px;
+
+  border-radius: 7px;
+  background: #075735;
+  color: white;
+}
+
+.tactic-choice-header strong {
+  font-size: 0.85rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.tactic-check {
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+
+  border-radius: 50%;
+  background: #18dbb4;
+  color: #073b28;
+
+  font-size: 1.1rem;
+  font-weight: 900;
+}
+
+.tactic-choice-description {
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 1200px) {
+  .tactic-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .tactic-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ----------------------------------------
+   DESIGN FINAL DES CARTES TACTIQUES
+---------------------------------------- */
+
+.tactic-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 12px;
+}
+
+.tactic-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  width: 100%;
+  height: 100%;
+  min-height: 225px;
+  padding: 8px;
+
+  border: 1px solid #458569;
+  border-radius: 16px;
+
+  background: #faf5e7;
+  color: #073b28;
+  text-align: left;
+}
+
+.tactic-choice.is-selected {
+  border: 2px solid #00a85b;
+  background: #e7f1db;
+  box-shadow: 0 0 12px #00bc704d;
+}
+
+.tactic-choice-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+
+  min-height: 42px;
+  padding: 7px 10px;
+
+  border-radius: 9px;
+  background: #005332;
+  color: #fff;
+}
+
+.tactic-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tactic-icon {
+  flex-shrink: 0;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.tactic-title strong {
+  font-size: clamp(0.7rem, 1vw, 0.95rem);
+  line-height: 1.15;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.tactic-choice-body {
+  display: grid;
+  grid-template-columns: minmax(0, 43%) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  width: 100%;
+}
+
+.tactic-preview {
+  display: block;
+  width: 100%;
+  height: 155px;
+  border-radius: 8px;
+  background: #075735;
+}
+
+.tactic-pitch-lines {
+  fill: none;
+  stroke: #d5e8d880;
+  stroke-width: 1.3;
+}
+
+.tactic-arrows {
+  fill: none;
+  stroke: #20efb5;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tactic-highlight {
+  fill: #1edb9a66;
+  stroke: #20efb5;
+  stroke-width: 1.5;
+}
+
+.tactic-markers {
+  fill: #f9f7eb;
+  stroke: #075735;
+  stroke-width: 1;
+}
+
+.tactic-choice-description {
+  font-size: clamp(0.72rem, 0.85vw, 0.85rem);
+  line-height: 1.45;
+  color: #102d22;
+}
+
+@media (max-width: 1200px) {
+  .tactic-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .tactic-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tactic-choice {
+    min-height: 190px;
+  }
 }

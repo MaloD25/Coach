@@ -99,6 +99,13 @@ describe('ClubSquad', () => {
                 method: 'GET',
                 url: '/api/clubs/me/lineup',
             }).flush(slots);
+            http.expectOne({
+                method: 'GET',
+                url: '/api/clubs/me/match-configuration',
+            }).flush({
+                formationCode: 'F433',
+                tacticCode: 'BALANCED',
+            });
         }
 
         fixture.detectChanges();
@@ -217,8 +224,19 @@ describe('ClubSquad', () => {
             playerId: index === 0 ? 12 : index + 1,
         }));
 
+
         http.expectOne('/api/clubs/me/lineup').flush(slots);
+
+        // Répondre également à la nouvelle requête de configuration.
+        http.expectOne(
+            '/api/clubs/me/match-configuration'
+        ).flush({
+            formationCode: 'F433',
+            tacticCode: 'BALANCED',
+        });
+
         fixture.detectChanges();
+
 
         const pitchNames = Array.from(
             page.querySelectorAll('.pitch-name'),
@@ -518,6 +536,175 @@ describe('ClubSquad', () => {
 
         expect(page.querySelector('[role="alert"]')?.textContent)
             .toContain('Impossible d’enregistrer le changement');
+    });
+
+    it('affiche le 3-5-2 sans modifier les titulaires', () => {
+
+        respondWithClub();
+
+        const players = makeSquad();
+
+        http.expectOne('/api/clubs/me/squad').flush(players);
+
+        const slots = players.slice(0, 11).map((player, index) => ({
+            slotIndex: index,
+            playerId: player.id,
+        }));
+
+        http.expectOne('/api/clubs/me/lineup').flush(slots);
+
+        http.expectOne(
+            '/api/clubs/me/match-configuration'
+        ).flush({
+            formationCode: 'F352',
+            tacticCode: 'BALANCED',
+        });
+
+        fixture.detectChanges();
+
+        // Le bon dispositif est affiché.
+        expect(page.querySelector('.tactics-board h2')?.textContent)
+            .toContain('3-5-2');
+
+        // Deux attaquants, cinq milieux, trois défenseurs, un gardien.
+        const lineSizes = Array.from(
+            page.querySelectorAll('.pitch-line'),
+            line => line.querySelectorAll('.pitch-player').length
+        );
+
+        expect(lineSizes).toEqual([2, 5, 3, 1]);
+
+        // Les 11 titulaires et leurs emplacements sont inchangés.
+        expect(fixture.componentInstance.lineup()).toEqual(slots);
+
+        // Aucun enregistrement automatique du onze.
+        http.expectNone({
+            method: 'PUT',
+            url: '/api/clubs/me/lineup',
+        });
+    });
+
+    it('change de formation sans modifier le onze', () => {
+
+        respondWithClub();
+        respondWithSquad(makeSquad());
+
+        const initialLineup = [
+            ...fixture.componentInstance.lineup()
+        ];
+
+        // Ouvrir l'onglet Formation.
+        const tabs = page.querySelectorAll<HTMLButtonElement>(
+            '.locker-tabs button'
+        );
+
+        tabs[1].click();
+        fixture.detectChanges();
+
+        expect(page.querySelectorAll('.formation-choice'))
+            .toHaveLength(8);
+
+        // Sélectionner le 3-5-2.
+        const formationButton = page.querySelector<HTMLButtonElement>(
+            '.formation-choice:nth-child(6)'
+        )!;
+
+        formationButton.click();
+
+        // Initialisation CSRF.
+        http.expectOne('/api/auth/csrf').flush(null);
+
+        const request = http.expectOne({
+            method: 'PUT',
+            url: '/api/clubs/me/match-configuration',
+        });
+
+        expect(request.request.body).toEqual({
+            formationCode: 'F352',
+            tacticCode: 'BALANCED',
+        });
+
+        // Le onze ne doit pas être sauvegardé à nouveau.
+        http.expectNone('/api/clubs/me/lineup');
+
+        request.flush({
+            formationCode: 'F352',
+            tacticCode: 'BALANCED',
+        });
+
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.formation().label)
+            .toBe('3-5-2');
+
+        expect(fixture.componentInstance.lineup())
+            .toEqual(initialLineup);
+
+        expect(page.querySelector('.tactics-board h2')?.textContent)
+            .toContain('3-5-2');
+    });
+
+    it('sauvegarde la tactique sans changer la formation ni le onze', () => {
+
+        respondWithClub();
+        respondWithSquad(makeSquad());
+
+        const initialLineup = [
+            ...fixture.componentInstance.lineup()
+        ];
+
+        // Ouvrir l'onglet Tactiques.
+        const tabs = page.querySelectorAll<HTMLButtonElement>(
+            '.locker-tabs button'
+        );
+
+        tabs[2].click();
+        fixture.detectChanges();
+
+        expect(page.querySelectorAll('.tactic-choice'))
+            .toHaveLength(6);
+
+        // Sélectionner Pressing intense.
+        const tacticButton = page.querySelector<HTMLButtonElement>(
+            '[data-tactic-code="HIGH_PRESS"]'
+        )!;
+
+        tacticButton.click();
+
+        // Initialisation CSRF.
+        http.expectOne('/api/auth/csrf').flush(null);
+
+        const request = http.expectOne({
+            method: 'PUT',
+            url: '/api/clubs/me/match-configuration',
+        });
+
+        expect(request.request.body).toEqual({
+            formationCode: 'F433',
+            tacticCode: 'HIGH_PRESS',
+        });
+
+        request.flush({
+            formationCode: 'F433',
+            tacticCode: 'HIGH_PRESS',
+        });
+
+        fixture.detectChanges();
+
+        // La tactique a changé.
+        expect(fixture.componentInstance.matchConfiguration()?.tacticCode)
+            .toBe('HIGH_PRESS');
+
+        // La formation reste identique.
+        expect(fixture.componentInstance.formation().label)
+            .toBe('4-3-3');
+
+        // Les titulaires sont conservés.
+        expect(fixture.componentInstance.lineup())
+            .toEqual(initialLineup);
+
+        // Aucun changement de composition n'a été envoyé.
+        http.expectNone('/api/clubs/me/lineup');
     });
 
 });

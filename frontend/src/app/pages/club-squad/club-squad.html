@@ -25,6 +25,7 @@
 
         <!-- PARTIE GAUCHE : EFFECTIF -->
 
+
         <div class="roster">
 
             <header class="page-heading">
@@ -36,19 +37,24 @@
 
             <div class="locker-tabs" role="group" aria-label="Sections du vestiaire">
 
-                <span class="locker-tab-current">
+                <button type="button" [class.locker-tab-current]="activeTab() === 'squad'"
+                    [attr.aria-pressed]="activeTab() === 'squad'" (click)="activeTab.set('squad')">
                     Mon effectif
-                </span>
+                </button>
 
-                <button type="button" disabled>
+                <button type="button" [class.locker-tab-current]="activeTab() === 'formation'"
+                    [attr.aria-pressed]="activeTab() === 'formation'" (click)="activeTab.set('formation')">
                     Formation
                 </button>
 
-                <button type="button" disabled>
+                <button type="button" [class.locker-tab-current]="activeTab() === 'tactics'"
+                    [attr.aria-pressed]="activeTab() === 'tactics'" (click)="activeTab.set('tactics')">
                     Tactiques
                 </button>
 
             </div>
+
+            @if (activeTab() === 'squad') {
 
             <!-- TITULAIRES -->
 
@@ -63,8 +69,8 @@
 
                     @for (player of starters(); track player.id) {
                     <ng-container [ngTemplateOutlet]="compactPlayerCard" [ngTemplateOutletContext]="{
-                                        $implicit: player
-                                    }" />
+                            $implicit: player
+                        }" />
                     }
 
                 </div>
@@ -83,33 +89,265 @@
                 <div class="player-grid">
 
                     @for (player of substitutes(); track player.id) {
+
                     <ng-container [ngTemplateOutlet]="compactPlayerCard" [ngTemplateOutletContext]="{
-                                        $implicit: player
-                                    }" />
+                            $implicit: player
+                        }" />
 
                     } @empty {
+
                     <p class="message">
                         Aucun remplaçant disponible.
                     </p>
+
                     }
 
                 </div>
 
             </section>
 
+            } @else if (activeTab() === 'formation') {
+
+            <!-- FORMATIONS -->
+
+            <section class="formation-selector" aria-labelledby="formation-title">
+
+                <h2 id="formation-title" class="section-title">
+                    Choisir ma formation
+                </h2>
+
+                <div class="formation-grid">
+
+                    @for (option of formationOptions; track option.code) {
+
+                    <button type="button" class="formation-choice"
+                        [class.is-selected]="matchConfiguration()?.formationCode === option.code"
+                        [attr.aria-pressed]="matchConfiguration()?.formationCode === option.code"
+                        [disabled]="savingConfiguration() || !matchConfiguration()"
+                        (click)="selectFormation(option.code)">
+
+                        <strong>{{ option.label }}</strong>
+
+                        <span class="formation-preview"
+                            [style.grid-template-rows]="'repeat(' + option.lines.length + ', 1fr)'" aria-hidden="true">
+
+                            @for (line of option.lines; track $index) {
+
+                            <span class="formation-preview-line">
+
+                                @for (position of line; track $index) {
+                                <span class="formation-dot"></span>
+                                }
+
+                            </span>
+
+                            }
+
+                        </span>
+
+                        <span class="formation-choice-status">
+                            {{
+                            matchConfiguration()?.formationCode === option.code
+                            ? 'Formation active'
+                            : 'Sélectionner'
+                            }}
+                        </span>
+
+                    </button>
+
+                    }
+
+                </div>
+
+                @if (savingConfiguration()) {
+
+                <p class="formation-feedback" role="status">
+                    Enregistrement de la formation…
+                </p>
+
+                }
+
+                @if (configurationError()) {
+
+                <p class="formation-feedback formation-error" role="alert">
+                    {{ configurationError() }}
+                </p>
+
+                }
+
+
+            </section>
+
+            } @else {
+
+            <!-- TACTIQUES -->
+
+            <section class="tactic-selector" aria-labelledby="tactic-title">
+
+                <h2 id="tactic-title" class="section-title">
+                    Choisir une tactique
+                </h2>
+
+                <div class="tactic-grid">
+
+                    @for (option of tacticOptions; track option.code) {
+
+                    <button type="button" class="tactic-choice" [attr.data-tactic-code]="option.code"
+                        [class.is-selected]="matchConfiguration()?.tacticCode === option.code"
+                        [attr.aria-pressed]="matchConfiguration()?.tacticCode === option.code"
+                        [disabled]="savingConfiguration() || !matchConfiguration()" (click)="selectTactic(option.code)">
+
+
+                        <span class="tactic-choice-header">
+
+                            <span class="tactic-title">
+                                <span class="tactic-icon" aria-hidden="true">
+                                    {{ option.symbol }}
+                                </span>
+
+                                <strong>{{ option.label }}</strong>
+                            </span>
+
+                            @if (matchConfiguration()?.tacticCode === option.code) {
+                            <span class="tactic-check" aria-hidden="true">
+                                ✓
+                            </span>
+                            }
+
+                        </span>
+
+                        <span class="tactic-choice-body">
+
+                            <svg class="tactic-preview" viewBox="0 0 120 150" aria-hidden="true">
+
+                                <!-- LIGNES DU TERRAIN -->
+
+                                <g class="tactic-pitch-lines">
+
+                                    <rect x="4" y="4" width="112" height="142" rx="4" />
+
+                                    <path d="M4 75H116
+                     M34 4V25H86V4
+                     M34 146V125H86V146" />
+
+                                    <circle cx="60" cy="75" r="18" />
+
+                                </g>
+
+                                <!-- MOUVEMENTS SELON LA TACTIQUE -->
+
+                                @if (option.code === 'HIGH_PRESS') {
+
+                                <g class="tactic-arrows">
+                                    <path d="M30 75V30 M24 38L30 30L36 38" />
+                                    <path d="M60 75V30 M54 38L60 30L66 38" />
+                                    <path d="M90 75V30 M84 38L90 30L96 38" />
+                                </g>
+
+                                } @else if (option.code === 'COMPACT_DEFENSE') {
+
+                                <g class="tactic-highlight">
+                                    <rect x="14" y="92" width="92" height="32" rx="5" />
+                                </g>
+
+                                } @else if (option.code === 'WING_PLAY') {
+
+                                <g class="tactic-arrows">
+                                    <path d="M17 112V42 M11 50L17 42L23 50" />
+                                    <path d="M103 112V42 M97 50L103 42L109 50" />
+                                </g>
+
+                                } @else if (option.code === 'PATIENT_POSSESSION') {
+
+                                <g class="tactic-arrows">
+                                    <path d="M41 68
+                         A23 23 0 1 1 79 87" />
+                                    <path d="M71 84L79 87L80 79" />
+                                </g>
+
+                                } @else if (option.code === 'FAST_COUNTER') {
+
+                                <g class="tactic-arrows">
+                                    <path d="M35 113V36 M29 44L35 36L41 44" />
+                                    <path d="M60 113V28 M54 36L60 28L66 36" />
+                                    <path d="M85 113V36 M79 44L85 36L91 44" />
+                                </g>
+
+                                } @else {
+
+                                <g class="tactic-arrows">
+                                    <circle cx="60" cy="75" r="25" />
+                                </g>
+
+                                }
+
+                                <!-- JOUEURS -->
+
+                                <g class="tactic-markers">
+                                    <circle cx="30" cy="52" r="5" />
+                                    <circle cx="60" cy="47" r="5" />
+                                    <circle cx="90" cy="52" r="5" />
+
+                                    <circle cx="30" cy="80" r="5" />
+                                    <circle cx="60" cy="80" r="5" />
+                                    <circle cx="90" cy="80" r="5" />
+
+                                    <circle cx="20" cy="111" r="5" />
+                                    <circle cx="47" cy="111" r="5" />
+                                    <circle cx="73" cy="111" r="5" />
+                                    <circle cx="100" cy="111" r="5" />
+
+                                    <circle cx="60" cy="135" r="5" />
+                                </g>
+
+                            </svg>
+
+                            <span class="tactic-choice-description">
+                                {{ option.description }}
+                            </span>
+
+                        </span>
+
+
+                    </button>
+
+                    }
+
+                </div>
+
+                @if (savingConfiguration()) {
+                <p class="formation-feedback" role="status">
+                    Enregistrement de la tactique…
+                </p>
+                }
+
+                @if (configurationError()) {
+                <p class="formation-feedback formation-error" role="alert">
+                    {{ configurationError() }}
+                </p>
+                }
+
+            </section>
+
+            }
+
         </div>
+
+
 
         <!-- PARTIE DROITE : FORMATION -->
 
         <aside class="tactics-board" aria-label="Composition et fiche joueur">
 
             <h2>
-                Mon onze <span>· 4-3-3</span>
+                Mon onze <span>· {{ formation().label }}</span>
             </h2>
 
             <!-- TERRAIN -->
 
-            <div class="pitch" role="group" aria-label="Composition en 4-3-3" [class.is-choosing-replacement]="
+            <div class="pitch" role="group" [attr.aria-label]="'Composition en ' + formation().label"
+                [style.grid-template-rows]="'repeat(' + formation().lines.length + ', minmax(0, 1fr))'"
+                [class.is-choosing-replacement]="
                             pendingSubstituteId() !== null
                         ">
 

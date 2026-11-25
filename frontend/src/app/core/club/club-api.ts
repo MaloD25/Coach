@@ -33,6 +33,30 @@ export interface LineupSlot {
   readonly slotIndex: number;
   readonly playerId: number;
 }
+
+export type FormationCode =
+  | 'F433'
+  | 'F4231'
+  | 'F442'
+  | 'F451'
+  | 'F343'
+  | 'F352'
+  | 'F532'
+  | 'F4141';
+
+export type TacticCode =
+  | 'HIGH_PRESS'
+  | 'COMPACT_DEFENSE'
+  | 'WING_PLAY'
+  | 'PATIENT_POSSESSION'
+  | 'FAST_COUNTER'
+  | 'BALANCED';
+
+export interface ClubMatchConfiguration {
+  readonly formationCode: FormationCode;
+  readonly tacticCode: TacticCode;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -60,6 +84,25 @@ export class ClubApi {
     return this.auth.initializeCsrf().pipe(
       switchMap(() =>
         this.http.put<void>(`${this.apiUrl}/me/lineup`, slots)
+      )
+    );
+  }
+
+  getMyMatchConfiguration(): Observable<ClubMatchConfiguration> {
+    return this.http.get<ClubMatchConfiguration>(
+      `${this.apiUrl}/me/match-configuration`
+    );
+  }
+
+  saveMyMatchConfiguration(
+    configuration: ClubMatchConfiguration
+  ): Observable<ClubMatchConfiguration> {
+    return this.auth.initializeCsrf().pipe(
+      switchMap(() =>
+        this.http.put<ClubMatchConfiguration>(
+          `${this.apiUrl}/me/match-configuration`,
+          configuration
+        )
       )
     );
   }

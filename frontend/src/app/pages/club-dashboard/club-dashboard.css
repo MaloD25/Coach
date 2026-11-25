@@ -1,514 +1,1381 @@
+/* =========================================
+   COACH — DASHBOARD V2
+   Mise en page sur le fond personnalisé
+========================================= */
+
 :host {
     display: block;
-    min-height: 100vh;
-    background-color: #f6f4ed;
-    background-image: url('/images/background-dashboard.png');
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
+    width: 100%;
+    min-height: 100dvh;
+
     color: #073e2c;
-    font-family: Arial, Helvetica, sans-serif;
-    box-sizing: border-box;
+    background-color: #c99361;
+
+    font-family: 'Inter', Arial, sans-serif;
+
     --coach-navbar-background: transparent;
 }
 
-* {
+:host,
+:host * {
     box-sizing: border-box;
 }
 
-/* =====================================
-   STRUCTURE DU DASHBOARD
-===================================== */
+/* =========================================
+   SCÈNE ET NAVIGATION
+========================================= */
+
+.dashboard-scene {
+    position: relative;
+    isolation: isolate;
+
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+
+    margin: 0;
+    overflow: hidden;
+
+    background-color: #c99361;
+    background-image: url('/images/background-dashboard-v2.png');
+    background-position: center;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+}
+
+.dashboard-navbar {
+    position: absolute;
+    inset: 0 0 auto 0;
+    z-index: 5;
+}
 
 .dashboard-content {
-    height: calc(100dvh - 64px);
+    position: absolute;
+    inset: 0;
+    z-index: 1;
 
-    padding: 12px 16px 14px;
-
-    display: grid;
-    grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr);
-
-    gap: 12px;
-    min-height: 0;
+    pointer-events: none;
 }
+
+/* =========================================
+   POSITIONNEMENT DES CINQ ZONES
+========================================= */
+
+/* Stade et étagère des packs */
 
 .dashboard-top {
+    position: absolute;
+
+    top: 10.6%;
+    left: 6.4%;
+
+    width: 90.2%;
+    height: 41%;
+
     display: grid;
-    grid-template-columns: minmax(0, 1.95fr) minmax(0, 1fr);
-    gap: 12px;
+    grid-template-columns:
+        minmax(0, 1.61fr) minmax(0, 1fr);
+
+    gap: 1.1%;
+
+    min-width: 0;
     min-height: 0;
+
+    pointer-events: auto;
 }
+
+/* Les trois dossiers inférieurs */
 
 .dashboard-bottom {
+    position: absolute;
+
+    top: 54%;
+    left: 4.5%;
+
+    width: 92%;
+    height: 35.5%;
+
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
+    grid-template-columns:
+        minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.15fr);
+
+    gap: 1.2%;
+
+    min-width: 0;
     min-height: 0;
+
+    pointer-events: auto;
 }
 
-/* =====================================
-   STYLES COMMUNS
-===================================== */
+/* Le PNG possède déjà les cadres décoratifs */
 
 .next-match-card,
 .next-pack-card,
 .dashboard-panel {
-    border-radius: 20px;
-    overflow: hidden;
+    position: relative;
+
     min-width: 0;
     min-height: 0;
 
-    border: 1px solid #d0d6cd;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+
+    overflow: hidden;
 }
 
-/* =====================================
+/* =========================================
    PROCHAIN MATCH
-===================================== */
+========================================= */
 
 .next-match-card {
-    position: relative;
-
-    background-image:
-        linear-gradient(to bottom,
-            rgba(0, 15, 18, 0.28),
-            rgba(0, 15, 18, 0.2)),
-        url('/images/background-match.png');
-
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-
-    color: white;
+    color: #fff;
 }
 
 .match-overlay {
-    height: 100%;
-
-    padding: 10px 18px;
-
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    gap: 2px;
+
+    width: 100%;
+    height: 100%;
+
+    padding: 10px 4% 12px;
+    gap: 6px;
 
     text-align: center;
 }
 
-.next-match-card h2,
-.next-pack-card h2 {
-    margin: 0;
-    text-align: center;
-    font-size: clamp(19px, 2.2vw, 32px);
-    font-style: italic;
-    font-weight: 900;
-    letter-spacing: 2px;
-}
+/* Titre */
 
 .next-match-card h2 {
-    text-shadow: 0 3px 8px rgba(0, 0, 0, 0.7);
-}
-
-.match-teams {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: clamp(18px, 4vw, 70px);
+
+    gap: clamp(8px, 1.5vw, 25px);
+
     width: 100%;
+    margin: 0;
+
+    color: #fff7e9;
+
+    font-family: 'Barlow Condensed', Arial, sans-serif;
+    font-size: clamp(23px, 2.45vw, 43px);
+    font-weight: 900;
+    font-style: italic;
+    line-height: 1.1;
+
+    text-shadow: 0 3px 6px #0009;
+    white-space: nowrap;
+}
+
+.next-match-card h2::before,
+.next-match-card h2::after {
+    content: '';
+
+    width: clamp(25px, 5vw, 85px);
+    height: 1px;
+
+    background: #c99b50;
+}
+
+/* Équipes */
+
+.match-teams {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 1fr) auto minmax(0, 1fr);
+
+    align-items: center;
+    justify-items: center;
+
+    width: 86%;
+    gap: clamp(8px, 2vw, 35px);
+}
+
+/* Un seul club si aucun match n'est disponible */
+
+.match-teams-empty {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+}
+
+.match-teams-empty .team {
+    max-width: 300px;
 }
 
 .team {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    justify-content: center;
+
+    width: 100%;
     min-width: 0;
+
+    gap: 7px;
 }
 
 .team-emblem {
-    width: clamp(38px, 5vw, 70px);
-    aspect-ratio: 1;
-
     display: flex;
     align-items: center;
     justify-content: center;
 
-    background: #075132;
-    border: 3px solid #f7e9c9;
-    border-radius: 22%;
+    width: clamp(45px, 5vw, 82px);
+    aspect-ratio: 1;
+
+    flex-shrink: 0;
+
+    border: 3px solid #fff0d1;
+    border-radius: 20%;
+
+    background: #193d5b;
+    color: #fff;
 
     font-family: Georgia, serif;
-    font-size: clamp(19px, 2.5vw, 34px);
+    font-size: clamp(22px, 2.6vw, 40px);
     font-weight: 900;
+}
+
+.club-team-emblem {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.dashboard-club-logo {
+    display: block;
+
+    width: 100%;
+    height: 100%;
+
+    object-fit: contain;
+
+    filter: drop-shadow(0 3px 5px #0008);
+}
+
+.team-logo-placeholder {
+    display: grid;
+    place-items: center;
+
+    width: 100%;
+    height: 100%;
+
+    border-radius: 50%;
+
+    background: #075735;
+    color: #fff;
 }
 
 .opponent-emblem {
-    background: #183b54;
+    background: #173b59;
 }
 
 .team h3 {
+    width: 100%;
     margin: 0;
-    font-size: clamp(13px, 1.6vw, 23px);
-    font-weight: 900;
+
+    color: #fff;
+
+    font-family: 'Barlow Condensed', Arial, sans-serif;
+    font-size: clamp(14px, 1.6vw, 27px);
+    font-weight: 800;
+    line-height: 1.12;
+
+    text-align: center;
+    text-shadow: 0 2px 5px #000b;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
-    text-shadow: 0 2px 6px black;
 }
 
 .match-versus {
-    font-size: clamp(18px, 2.3vw, 32px);
+    color: #fff7e9;
+
+    font-family: 'Barlow Condensed', Arial, sans-serif;
+    font-size: clamp(23px, 2.6vw, 44px);
     font-style: italic;
     font-weight: 900;
+
+    text-shadow: 0 3px 6px #000b;
+}
+
+/* Informations du match */
+
+.match-details {
+    display: grid;
+    justify-items: center;
+
+    width: 100%;
+    gap: 3px;
 }
 
 .match-details p {
-    margin: 4px 0;
-    font-size: clamp(11px, 1vw, 15px);
-    letter-spacing: 1px;
-    text-shadow: 0 2px 5px black;
+    margin: 0;
+
+    color: #f4f1ea;
+
+    font-size: clamp(11px, 1vw, 17px);
+    line-height: 1.3;
+
+    text-align: center;
+    text-shadow: 0 2px 5px #000;
 }
+
+/* Bouton du match */
 
 .match-button {
-    padding: 10px 28px;
-    border: 1px solid #d6cba9;
-    border-radius: 12px;
-
-    background: #f7efda;
-    color: #073e2c;
-
-    font-size: clamp(12px, 1.3vw, 18px);
-    font-weight: 900;
-}
-
-.match-button:disabled,
-.pack-button:disabled {
-    cursor: not-allowed;
-    opacity: 0.8;
-}
-
-/* =====================================
-   PROCHAIN PACK
-===================================== */
-
-.next-pack-card {
-    position: relative;
-    padding: 16px;
-
-    background-image: url('/images/background-pack-dashboard.png');
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-
-    display: flex;
-    flex-direction: column;
-}
-
-.next-pack-card h2 {
-    color: #073e2c;
-}
-
-.pack-layout {
-    flex: 1;
-    min-height: 0;
-
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-}
-
-.pack-information {
-    width: 48%;
-
-    display: flex;
-    flex-direction: column;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+
+    gap: 12px;
+
+    min-width: min(60%, 310px);
+    min-height: 40px;
+
+    padding: 7px 18px;
+
+    border: 1px solid #d5b887;
+    border-radius: 11px;
+
+    background: #fff0d3;
+    color: #075735;
+
+    font-family: 'Barlow Condensed', Arial, sans-serif;
+    font-size: clamp(17px, 1.65vw, 28px);
+    font-style: italic;
+    font-weight: 900;
+
+    text-decoration: none;
+    white-space: nowrap;
+
+    box-shadow: 0 3px 6px #0004;
+
+    transition: transform 0.15s ease;
+}
+
+.match-button:hover {
+    transform: translateY(-2px);
+}
+
+.match-button span {
+    font-size: 1.15em;
+}
+
+/* =========================================
+   PROCHAIN PACK
+========================================= */
+
+/* Titre centré dans le bandeau vert */
+
+.next-pack-card h2 {
+    position: absolute;
+
+    top: 5%;
+    left: 48%;
+    transform: translateX(-50%);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: clamp(8px, 1vw, 16px);
+
+    width: 82%;
+    height: 13%;
+
+    margin: 0;
+
+    color: #fff4de;
+
+    font-family: 'Barlow Condensed', Arial, sans-serif;
+    font-size: clamp(22px, 2.35vw, 41px);
+    font-style: italic;
+    font-weight: 900;
+    line-height: 1;
+
+    text-align: center;
+    text-shadow: 0 2px 5px #00391d88;
+
+    white-space: nowrap;
+}
+
+.next-pack-card h2::before,
+.next-pack-card h2::after {
+    content: '';
+
+    flex-shrink: 0;
+
+    width: clamp(16px, 2vw, 35px);
+    height: 1px;
+
+    background: #fff4debb;
+}
+
+/* L'étagère et le ticket existent dans le PNG */
+
+.pack-layout {
+    position: absolute;
+    inset: 0;
+}
+
+/*
+ * Ticket situé dans la partie droite de l'étagère.
+ *
+ * Le centre du ticket est à environ 70% de
+ * la largeur du panneau, et non à 50%.
+ */
+
+.pack-information {
+    position: absolute;
+
+    top: 37%;
+    left: 67%;
+    transform: translateX(-50%);
+
+    width: 40%;
+    height: 51%;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+
+    min-width: 0;
+    gap: 4px;
 
     text-align: center;
 }
 
 .pack-timer {
-    padding: 8px 14px;
-    border-radius: 12px;
-
-    background: #cbd9b9;
-    color: #073e2c;
-
-    font-size: clamp(22px, 3vw, 42px);
-    font-weight: 900;
-}
-
-.pack-information p {
+    width: 100%;
     margin: 0;
-    font-size: clamp(11px, 1vw, 15px);
+
+    color: #005332;
+
+    font-family: 'Barlow Condensed', Arial, sans-serif;
+    font-size: clamp(32px, 3.4vw, 60px);
+    font-weight: 900;
+    line-height: 1;
+
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    text-align: center;
 }
 
-.pack-demo {
-    opacity: 0.65;
-    font-size: 11px !important;
+.pack-timer-error {
+    opacity: 0.6;
 }
+
+.pack-description,
+.pack-information p {
+    width: 100%;
+    margin: 0;
+
+    color: #163c2c;
+
+    font-size: clamp(10px, 0.88vw, 15px);
+    font-weight: 700;
+    line-height: 1.18;
+
+    text-align: center;
+}
+
+.pack-feedback {
+    color: #9b2828 !important;
+    font-size: clamp(8px, 0.65vw, 11px) !important;
+    line-height: 1.1 !important;
+}
+
+/* Le bouton se place sur la bande verte du ticket */
 
 .pack-button {
-    padding: 12px 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    min-height: 32px;
+
+    margin-top: auto;
+    margin-bottom: 0;
+
+    padding: 3px;
+
     border: 0;
-    border-radius: 10px;
+    background: transparent;
 
-    background: #005331;
-    color: white;
+    color: #fff9e9;
 
-    font-weight: 800;
-    font-size: clamp(10px, 1vw, 14px);
+    font-family: 'Barlow Condensed', Arial, sans-serif;
+    font-size: clamp(13px, 1.35vw, 22px);
+    font-weight: 900;
+    line-height: 1;
+
+    text-align: center;
+    text-decoration: none;
+    white-space: nowrap;
+
+    transition: filter 0.15s ease;
 }
 
-/* =====================================
+.pack-button:hover {
+    filter: brightness(1.3);
+}
+
+/* =========================================
    PANNEAUX INFÉRIEURS
-===================================== */
+========================================= */
+
+/*
+ * Le padding supérieur donne de l'espace aux
+ * titres sans déplacer les cadres du PNG.
+ */
 
 .dashboard-panel {
-    background: rgba(251, 249, 243, 0.90);
-    padding: 14px 16px;
-
     display: flex;
     flex-direction: column;
-    gap: 10px;
+
+    gap: 4px;
+
+    padding:
+        clamp(22px, 3.3dvh, 32px) clamp(9px, 1.2vw, 21px) 7px;
 }
+
+/* Titres communs */
 
 .dashboard-panel h2 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: clamp(8px, 1vw, 16px);
+
+    flex-shrink: 0;
+
+    width: 100%;
     margin: 0;
-    padding-bottom: 6px;
 
-    border-bottom: 1px solid #89aa99;
-    color: #073e2c;
+    color: #005332;
 
-    font-size: clamp(15px, 1.5vw, 23px);
+    font-family: 'Barlow Condensed', Arial, sans-serif;
+    font-size: clamp(20px, 2vw, 35px);
+    font-style: italic;
     font-weight: 900;
+    line-height: 1.05;
+
+    text-align: center;
+    text-shadow: 0 1px 1px #fff6dc;
+
+    white-space: nowrap;
 }
+
+/* Doubles lignes de chaque côté des titres */
+
+.dashboard-panel h2::before,
+.dashboard-panel h2::after {
+    content: '';
+
+    flex-shrink: 0;
+
+    width: clamp(18px, 2.6vw, 45px);
+    height: 6px;
+
+    border-top: 2px solid #087249;
+    border-bottom: 1px solid #087249;
+}
+
+/* Liens communs des panneaux */
 
 .panel-action {
-    display: block;
-    margin-top: auto;
-    text-align: right;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 
-    color: #006037;
+    align-self: center;
+
+    gap: 8px;
+
+    margin-top: auto;
+    padding: 2px 8px;
+
+    border-bottom: 2px solid #0a6a43;
+
+    color: #005332;
+
+    font-family: 'Barlow Condensed', Arial, sans-serif;
+    font-size: clamp(15px, 1.3vw, 23px);
+    font-style: italic;
     font-weight: 900;
-    font-size: clamp(11px, 1.1vw, 15px);
+    line-height: 1.1;
+
+    text-align: center;
+    text-decoration: none;
+    white-space: nowrap;
+
+    flex-shrink: 0;
 }
 
-/* EFFECTIF */
+a.panel-action:hover {
+    color: #00915a;
+}
+
+.panel-action-disabled {
+    cursor: default;
+}
+
+/* =========================================
+   MON EFFECTIF
+========================================= */
+
+/* Le titre reste dans le dossier */
+
+.squad-panel h2 {
+    margin-bottom: 1px;
+}
 
 .squad-content {
-    flex: 1;
-    min-height: 0;
+    position: relative;
 
     display: grid;
-    grid-template-columns: 1.2fr 0.9fr;
-    gap: 12px;
+    grid-template-columns:
+        minmax(0, 42%) minmax(0, 34%) minmax(0, 24%);
+
+    align-items: center;
+
+    flex: 1;
+
+    min-width: 0;
+    min-height: 0;
+
+    gap: 0;
+    padding: 0 0 3px;
 }
+
+/* Mini terrain */
 
 .mini-pitch {
     position: relative;
+
+    width: 100%;
+    height: min(100%, 19dvh);
     min-height: 0;
+
     overflow: hidden;
 
-    border: 3px solid #e0d7b7;
-    border-radius: 8px;
+    border: 3px solid #e9d9b5;
+    border-radius: 9px;
 
     background: repeating-linear-gradient(0deg,
-            #075b27 0%,
-            #075b27 20%,
-            #096d30 20%,
-            #096d30 40%);
+            #075735 0 20%,
+            #0b603c 20% 40%);
+
+    box-shadow: 0 3px 6px #0004;
 }
 
 .mini-pitch::before {
-    content: "";
+    content: '';
+
     position: absolute;
-    inset: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.8);
+    inset: 7px;
+
+    border: 1px solid #ffffffa6;
+}
+
+.mini-pitch::after {
+    content: '';
+
+    position: absolute;
+
+    left: 35%;
+    right: 35%;
+    top: 7px;
+
+    height: 17%;
+
+    border: 1px solid #ffffff88;
+    border-top: 0;
 }
 
 .pitch-center {
     position: absolute;
+
     top: 50%;
     left: 0;
+
     width: 100%;
-    border-top: 1px solid white;
+    height: 1px;
+
+    background: #ffffff80;
+}
+
+.pitch-center::after {
+    content: '';
+
+    position: absolute;
+
+    left: 50%;
+    top: 50%;
+
+    width: 23%;
+    aspect-ratio: 1;
+
+    border: 1px solid #ffffff80;
+    border-radius: 50%;
+
+    transform: translate(-50%, -50%);
 }
 
 .player {
     position: absolute;
-    width: 12px;
-    height: 12px;
-    background: #f9ecd0;
-    border: 1px solid #173d24;
+    z-index: 1;
+
+    width: clamp(7px, 0.8vw, 13px);
+    aspect-ratio: 1;
+
+    border: 1px solid #17412d;
     border-radius: 50%;
+
+    background: #fff4da;
+
     transform: translate(-50%, -50%);
 }
 
-.p1 {
-    left: 50%;
-    top: 90%;
+/* =========================================
+   CARTE DU MEILLEUR JOUEUR
+========================================= */
+
+app-player-card.featured-player-card {
+    display: block;
+
+    position: relative;
+    z-index: 2;
+
+    justify-self: center;
+    align-self: center;
+
+    width: min(100%, 120px, 13dvh);
+    min-width: 0;
+    max-width: none;
+
+    transform: rotate(-5deg);
+    transform-origin: center;
+
+    filter: drop-shadow(0 4px 6px #0004);
 }
 
-.p2 {
-    left: 15%;
-    top: 72%;
+/*
+ * Ajustement local du nom dans PlayerCard.
+ * On évite que "MBAPPÉ" soit coupé en plusieurs
+ * fragments sur une carte aussi étroite.
+ *
+ * ::ng-deep est limité à cette page.
+ * À terme, un format "dashboard-mini" dédié
+ * serait plus propre dans PlayerCard.
+ */
+
+
+
+/* Cas d'un effectif vide */
+
+.featured-player-placeholder {
+    display: grid;
+    place-items: center;
+
+    justify-self: center;
+    align-self: center;
+
+    width: min(100%, 112px, 12dvh);
+    aspect-ratio: 4 / 7;
+
+    padding: 8px;
+
+    border: 2px dashed #bca77c;
+    border-radius: 9px;
+
+    background: #f5e9d1dd;
+    color: #806d46;
+
+    font-family: 'Barlow Condensed', Arial, sans-serif;
+    font-size: clamp(10px, 0.85vw, 14px);
+    font-weight: 800;
+
+    text-align: center;
 }
 
-.p3 {
-    left: 38%;
-    top: 72%;
-}
-
-.p4 {
-    left: 62%;
-    top: 72%;
-}
-
-.p5 {
-    left: 85%;
-    top: 72%;
-}
-
-.p6 {
-    left: 25%;
-    top: 48%;
-}
-
-.p7 {
-    left: 50%;
-    top: 48%;
-}
-
-.p8 {
-    left: 75%;
-    top: 48%;
-}
-
-.p9 {
-    left: 20%;
-    top: 20%;
-}
-
-.p10 {
-    left: 50%;
-    top: 20%;
-}
-
-.p11 {
-    left: 80%;
-    top: 20%;
-}
+/* Formation et compteur */
 
 .squad-information {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     justify-content: center;
-    gap: 8px;
+
+    gap: 9px;
+
+    min-width: 0;
+    padding-top: 6px;
+
+    text-align: center;
 }
 
 .formation {
-    padding: 7px 14px;
-    background: #dbe5ca;
+    padding: 7px 8px;
+
     border-radius: 10px;
-    font-size: 21px;
+
+    background: #dcebcf;
+    color: #005332;
+
+    font-family: 'Barlow Condensed', Arial, sans-serif;
+    font-size: clamp(16px, 1.5vw, 26px);
+    font-weight: 900;
+
+    white-space: nowrap;
 }
 
-.squad-information p {
-    margin: 0;
-    font-size: 15px;
-}
-
-.demo-label {
-    font-size: 10px;
-    color: #6e8072;
-}
-
-/* CALENDRIER */
-
-.calendar-content {
+.squad-count-value {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    align-items: center;
+
+    gap: 1px;
+    margin: 0;
+
+    font-size: clamp(12px, 1.15vw, 19px);
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.squad-count-value span {
+    font-size: 0.9em;
+    font-weight: 500;
+}
+
+.squad-feedback {
+    margin: 0;
+
+    color: #a52727;
+
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+}
+
+/*
+ * Gérer l'équipe est placé sous le mini-terrain,
+ * et non centré sous la carte du joueur.
+ */
+
+.squad-panel .panel-action {
+    position: relative;
+    z-index: 4;
+
+    align-self: flex-start;
+
+    margin-top: 2px;
+    margin-left: 7px;
+
+    font-size: clamp(17px, 1.57vw, 27px);
+}
+
+/* =========================================
+   CALENDRIER
+========================================= */
+
+.calendar-panel h2 {
+    margin-bottom: 3px;
+}
+
+.calendar-content {
+    display: grid;
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+
+    flex: 1;
+    min-height: 0;
+
+    gap: 5px;
+    padding: 1px 0;
 }
 
 .calendar-event {
-    display: flex;
+    display: grid;
+    grid-template-columns:
+        minmax(27px, 0.55fr) minmax(0, 2.6fr) minmax(42px, 0.7fr);
+
     align-items: center;
-    gap: 12px;
 
-    padding: 12px;
-    border: 1px solid #deded4;
-    border-radius: 12px;
-    background: #f7f5ec;
+    gap: 5px;
+
+    min-width: 0;
+    min-height: 0;
+
+    padding: 4px 7px;
+
+    border: 1px solid #e4d1ad;
+    border-radius: 6px;
+
+    background: #fff2dccc;
+    color: #26372c;
+
+    text-decoration: none;
 }
 
-.calendar-event p {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 700;
+a.calendar-event:hover {
+    background: #fff9e9;
+    border-color: #80a38a;
 }
 
-/* VIE DU CLUB */
+.calendar-round {
+    color: #007045;
+
+    font-size: clamp(11px, 0.9vw, 16px);
+    text-align: center;
+    white-space: nowrap;
+}
+
+.calendar-team {
+    min-width: 0;
+
+    font-family: 'Barlow Condensed', Arial, sans-serif;
+    font-size: clamp(12px, 1.1vw, 19px);
+    font-weight: 800;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.calendar-date {
+    padding-left: 5px;
+
+    border-left: 1px solid #dcc9a6;
+
+    color: #18372b;
+
+    font-size: clamp(10px, 0.8vw, 14px);
+    font-weight: 800;
+
+    text-align: center;
+    white-space: nowrap;
+}
+
+/* =========================================
+   VIE DU CLUB
+========================================= */
+
+.club-panel h2 {
+    margin-bottom: 3px;
+}
+
+/* Maillot à gauche, actualités à droite */
 
 .club-content {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    position: relative;
+
+    display: grid;
+    grid-template-columns:
+        minmax(0, 0.35fr) minmax(0, 0.65fr);
+
+    align-items: center;
+
+    flex: 1;
     min-height: 0;
+
+    gap: 8px;
+    padding: 2px 0;
 }
 
-.club-banner {
-    min-height: 55px;
-    padding: 10px;
+/* Véritable maillot du club */
 
+.club-shirt-preview {
     display: flex;
     align-items: center;
     justify-content: center;
 
-    border-radius: 10px;
-    background: linear-gradient(135deg, #073e2c, #25825c);
-    color: white;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
 
-    font-family: Georgia, serif;
-    font-size: 13px;
-    font-weight: 900;
+    overflow: hidden;
+}
+
+.club-shirt-preview app-kit-preview {
+  display: block;
+  width: min(100%, 17dvh, 150px);
+  min-width: 0;
+
+  filter: drop-shadow(1px 3px 2px rgb(72 46 20 / 24%));
+}
+
+/* Affichage temporaire sans club */
+
+.club-shirt-placeholder {
+    display: grid;
+    place-items: center;
+
+    width: min(100%, 13dvh, 120px);
+    aspect-ratio: 1;
+
+    color: #075735;
+    font-size: clamp(35px, 5vw, 65px);
+}
+
+/* Actualités */
+
+.club-news-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 0;
+    min-height: 80px;
+
+    padding: 7px 9px;
+
+    border: 1px solid #e2c79d;
+    border-radius: 8px;
+
+    background: #fff3dcf2;
+    box-shadow: 0 3px 6px #74512321;
 }
 
 .news-category {
-    align-self: flex-start;
-    padding: 3px 10px;
-    border-radius: 20px;
-    background: #dce6cc;
-    font-size: 10px;
-    font-weight: 800;
+    padding: 3px 12px;
+
+    border-radius: 999px;
+
+    background: #005332;
+    color: #fff;
+
+    font-family: 'Barlow Condensed', Arial, sans-serif;
+    font-size: clamp(10px, 0.85vw, 14px);
+    font-weight: 900;
 }
 
-.club-content p {
+.news-content {
+    display: flex;
+    align-items: center;
+
+    gap: 8px;
+
+    width: 100%;
+    margin-top: 7px;
+}
+
+.news-icon {
+    flex-shrink: 0;
+    font-size: clamp(17px, 1.3vw, 24px);
+}
+
+.news-content p {
     margin: 0;
-    font-size: 13px;
-    font-weight: 700;
+
+    color: #152b21;
+
+    font-family: 'Barlow Condensed', Arial, sans-serif;
+    font-size: clamp(13px, 1.1vw, 19px);
+    font-weight: 800;
+    line-height: 1.15;
 }
 
-/* =====================================
-   RESPONSIVE
-===================================== */
+/* Nom du club */
 
-@media (max-width: 1000px) {
-    .dashboard-content {
+.club-banner {
+    position: absolute;
+
+    bottom: 0;
+    left: 3%;
+
+    max-width: 35%;
+
+    padding: 3px 6px;
+
+    border-radius: 5px;
+
+    background: #fff3dddc;
+    color: #075735;
+
+    font-family: 'Barlow Condensed', Arial, sans-serif;
+    font-size: clamp(10px, 0.7vw, 13px);
+    font-weight: 800;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Sponsors, finances, objectifs */
+
+.club-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    align-items: center;
+    flex-shrink: 0;
+
+    min-height: 33px;
+
+    border: 1px solid #e1c9a2;
+    border-radius: 7px;
+
+    background: #fff1d9d9;
+}
+
+.club-shortcuts>span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 4px;
+
+    min-width: 0;
+    padding: 4px 3px;
+
+    color: #173c2b;
+
+    font-family: 'Barlow Condensed', Arial, sans-serif;
+    font-size: clamp(10px, 0.82vw, 15px);
+    font-weight: 900;
+
+    white-space: nowrap;
+}
+
+.club-shortcuts>span:not(:last-child) {
+    border-right: 1px solid #66957b;
+}
+
+.club-shortcuts>span>span {
+    font-size: 1.2em;
+}
+
+/* =========================================
+   ERREURS ET ACCESSIBILITÉ
+========================================= */
+
+.dashboard-error {
+    position: absolute;
+
+    top: 8%;
+    left: 25%;
+    right: 25%;
+
+    z-index: 10;
+
+    margin: 0;
+    padding: 10px 16px;
+
+    border: 1px solid #e5abab;
+    border-radius: 8px;
+
+    background: #fff0f0;
+    color: #922222;
+
+    font-weight: 700;
+    text-align: center;
+}
+
+.dashboard-scene a:focus-visible {
+    outline: 3px solid #00a568;
+    outline-offset: 3px;
+}
+
+/* =========================================
+   TYPOGRAPHIE — AFFICHE ET PAPIER IMPRIMÉ
+========================================= */
+
+/* Titres sportifs : une ombre plus courte les rapproche du support. */
+.next-match-card h2,
+.next-pack-card h2 {
+    color: #fff2d9;
+    letter-spacing: 0.015em;
+    text-shadow: 0 1px 2px rgb(0 24 16 / 45%);
+}
+
+/* Sur les dossiers crème, une encre vert foncé suffit. */
+.dashboard-panel h2 {
+    color: #164632;
+    letter-spacing: 0.015em;
+    text-shadow: none;
+}
+
+/* Calendrier et actualité : typographie de programme de match. */
+.calendar-team,
+.news-content p {
+    font-family: Georgia, 'Times New Roman', serif;
+    color: #283a2d;
+}
+
+.calendar-team {
+    font-size: clamp(13px, 0.95vw, 17px);
+    font-weight: 400;
+    line-height: 1.2;
+}
+
+.news-content p {
+    font-size: clamp(14px, 1vw, 18px);
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: left;
+}
+
+/* Petite légende imprimée sous le 3/3 ou le chrono. */
+.pack-description,
+.pack-information p {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: 400;
+    line-height: 1.2;
+}
+
+/* Petites étiquettes : lettres moins épaisses et un peu plus espacées. */
+.news-category,
+.club-shortcuts>span {
+    font-family: 'Inter', Arial, sans-serif;
+    font-size: clamp(10px, 0.7vw, 12px);
+    font-weight: 700;
+    letter-spacing: 0.045em;
+}
+
+/* =========================================
+   RESPONSIVE TABLETTE / MOBILE
+========================================= */
+
+/*
+ * On conserve la scène plein écran sur PC.
+ * En dessous de 1100px, les cartes passent
+ * à une disposition classique.
+ */
+
+@media (max-width: 1100px) {
+
+    .dashboard-scene {
         height: auto;
-        min-height: calc(100dvh - 64px);
-        grid-template-rows: auto auto;
+        min-height: 100dvh;
+
+        overflow: visible;
+
+        background-size: cover;
+        background-position: center top;
     }
 
-    .dashboard-top {
-        min-height: 340px;
+    .dashboard-navbar {
+        position: relative;
     }
 
+    .dashboard-content {
+        position: relative;
+        inset: auto;
+
+        display: grid;
+        gap: 14px;
+
+        padding: 16px;
+
+        pointer-events: auto;
+    }
+
+    .dashboard-top,
     .dashboard-bottom {
-        min-height: 230px;
+        position: static;
+
+        width: 100%;
+        height: auto;
+
+        display: grid;
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+
+        gap: 14px;
+    }
+
+    .next-match-card,
+    .next-pack-card,
+    .dashboard-panel {
+        min-height: 290px;
+
+        border: 1px solid #dac49c;
+        border-radius: 16px;
+    }
+
+    .next-match-card {
+        background:
+            linear-gradient(#00191e44, #00191e44),
+            url('/images/background-match.png') center / cover no-repeat;
+    }
+
+    .next-pack-card,
+    .dashboard-panel {
+        background: #fff2dbed;
+    }
+
+    .next-pack-card h2 {
+        position: static;
+        transform: none;
+
+        width: 100%;
+        height: auto;
+
+        padding: 12px;
+
+        color: #075735;
+        text-shadow: none;
+    }
+
+    .pack-layout {
+        position: relative;
+        inset: auto;
+
+        height: 210px;
+    }
+
+    .pack-information {
+        position: static;
+        transform: none;
+
+        width: 65%;
+        height: 100%;
+
+        margin-left: auto;
+        padding: 12px;
+
+        border-radius: 12px;
+        background: #f8dfb2;
+    }
+
+    .pack-button {
+        background: #005332;
+    }
+
+    .dashboard-panel {
+        padding: 16px;
+    }
+
+    .dashboard-bottom .club-panel {
+        grid-column: 1 / -1;
+    }
+
+    app-player-card.featured-player-card {
+        width: min(100%, 110px);
+    }
+
+    .club-shirt-preview app-kit-preview {
+        width: min(100%, 145px);
+    }
+
+    .dashboard-error {
+        position: relative;
+
+        top: auto;
+        left: auto;
+        right: auto;
+
+        margin: 12px 16px 0;
     }
 }
 
@@ -519,160 +1386,102 @@
         grid-template-columns: 1fr;
     }
 
-    .next-match-card,
-    .next-pack-card {
-        min-height: 330px;
-    }
-
-    .dashboard-panel {
-        min-height: 220px;
-    }
-}
-
-@media (min-width: 1001px) and (max-height: 750px) {
-    .dashboard-content {
-        grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr);
-        gap: 10px;
-        padding: 10px 14px;
-    }
-
-    .dashboard-top,
-    .dashboard-bottom {
-        gap: 10px;
-    }
-
-    .dashboard-panel {
-        padding: 8px 12px;
-        gap: 5px;
-    }
-
-    .dashboard-panel h2 {
-        font-size: 16px;
-        padding-bottom: 3px;
+    .dashboard-bottom .club-panel {
+        grid-column: auto;
     }
 
     .match-overlay {
-        padding: 8px 14px;
+        padding: 16px 12px;
     }
 
-    .team-emblem {
-        width: 48px;
+    .team h3 {
+        white-space: normal;
     }
 
-    .pack-information {
-        gap: 4px;
+    .dashboard-panel h2 {
+        font-size: 28px;
     }
 
-    .calendar-event {
-        padding: 6px 8px;
+    .squad-content {
+        min-height: 190px;
     }
 
-    .club-banner {
-        min-height: 40px;
+    .mini-pitch {
+        height: 180px;
+    }
+
+    .calendar-team {
+        font-size: 17px;
+    }
+
+    .squad-panel .panel-action {
+        align-self: center;
+        margin-left: 0;
     }
 }
-
-
-.dashboard-club-logo {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    padding: 3px;
+/* Carte du meilleur joueur sur l'accueil */
+:host(.featured-player-card) .card {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 7;
+  box-sizing: border-box;
+  padding: 0;
 }
 
-.dashboard-error {
-    margin: 12px 16px 0;
-    padding: 12px 16px;
-    border: 1px solid #e6aaaa;
-    border-radius: 10px;
-    background: #fff0f0;
-    color: #9a2424;
-    font-weight: 600;
+/* Rareté en haut de la carte */
+:host(.featured-player-card) .card-header {
+  position: absolute;
+  top: 5%;
+  left: 7%;
+  right: 7%;
+  margin: 0;
+  padding: 0 0 4%;
+  border-bottom: 1px solid currentColor;
+  font-size: 11px;
+  line-height: 1.1;
 }
 
-/* BLASON DU CLUB — PROCHAIN MATCH */
-
-.team-emblem.club-team-emblem {
-    width: clamp(72px, 7vw, 100px);
-    aspect-ratio: 1;
-
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    padding: 0;
+/* Grande note entre la rareté et le poste */
+:host(.featured-player-card) .card-rating {
+  position: absolute;
+  top: 41%;
+  left: 7%;
+  margin: 0;
+  transform: translateY(-50%);
+  font-size: 46cqi;
+  line-height: 1;
 }
 
-.dashboard-club-logo {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    padding: 0;
-
-    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));
+/* Poste juste au-dessus du filet qui sépare le nom */
+:host(.featured-player-card) .card-position {
+  position: absolute;
+  left: 7%;
+  bottom: 22%;
+  margin: 0;
+  padding: 2px 5px;
+  font-size: 10px;
+  line-height: 1;
 }
 
-/* =====================================
-   COACH — TYPOGRAPHIE DU DASHBOARD
-===================================== */
+/* Zone réservée au nom en bas de la carte */
+:host(.featured-player-card) .card-name {
+  position: absolute;
+  top: 81%;
+  left: 7%;
+  right: 7%;
+  margin: 0;
+  min-height: 0;
+  padding: 4px 0 0;
+  border-top: 1px solid currentColor;
 
-/* Textes classiques */
-:host {
-    font-family: 'Inter', Arial, sans-serif;
-}
-
-/* Titres et éléments sportifs */
-.next-match-card h2,
-.next-pack-card h2,
-.dashboard-panel h2,
-.team h3,
-.match-versus,
-.pack-timer,
-.formation,
-.club-banner {
-    font-family: 'Barlow Condensed', Arial, sans-serif;
-}
-
-/* Titres des panneaux */
-.dashboard-panel h2 {
-    font-weight: 800;
-    letter-spacing: 0.8px;
-}
-
-/* Titres principaux */
-.next-match-card h2,
-.next-pack-card h2 {
-    font-weight: 900;
-    letter-spacing: 2px;
-}
-
-/* Noms des équipes */
-.team h3 {
-    font-weight: 800;
-    letter-spacing: 0.6px;
-}
-
-/* Nom du club */
-.club-banner {
-    font-size: 18px;
-    font-weight: 800;
-    letter-spacing: 0.8px;
-}
-
-/* Boutons et actions */
-.match-button,
-.pack-button,
-.panel-action {
-    font-family: 'Inter', Arial, sans-serif;
-    font-weight: 800;
-}
-
-/* Informations secondaires */
-.match-details,
-.pack-information p,
-.squad-information,
-.calendar-content,
-.club-content p {
-    font-family: 'Inter', Arial, sans-serif;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: clamp(9px, 10cqi, 12px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: normal;
 }

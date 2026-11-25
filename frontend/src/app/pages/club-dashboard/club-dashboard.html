@@ -1,157 +1,500 @@
-<app-private-navbar [clubLogoUrl]="clubLogoUrl()" [clubName]="club()?.name ?? 'Mon club'" />
+<div class="dashboard-scene">
 
-@if (errorMessage()) {
-<p class="dashboard-error" role="alert">{{ errorMessage() }}</p>
-}
+  <!-- =====================================
+       BARRE DE NAVIGATION
+  ===================================== -->
 
-<main class="dashboard-content">
-  <section class="dashboard-top">
-    <article class="next-match-card">
-      <div class="match-overlay">
-        <h2>PROCHAIN MATCH</h2>
+  <app-private-navbar class="dashboard-navbar" [clubLogoUrl]="clubLogoUrl()" [clubName]="club()?.name ?? 'Mon club'" />
 
-        @let match = nextMatch();
+  @if (errorMessage()) {
+  <p class="dashboard-error" role="alert">
+    {{ errorMessage() }}
+  </p>
+  }
 
-        <div class="match-teams">
-          @for (side of ['home', 'away']; track side) {
-          @let isHome = side === 'home';
-          @let isClubTeam = match ? match.playerAtHome === isHome : isHome;
+  <main class="dashboard-content">
 
-          @if (!isHome) {
-          <span class="match-versus">VS</span>
-          }
+    <!-- =====================================
+         PARTIE SUPÉRIEURE
+    ===================================== -->
 
-          <div class="team">
-            @if (isClubTeam) {
-            <div class="team-emblem club-team-emblem">
-              @if (clubLogoUrl(); as logoUrl) {
-              <img class="dashboard-club-logo" [src]="logoUrl" [alt]="'Blason de ' + (club()?.name ?? 'Mon club')" />
+    <section class="dashboard-top" aria-label="Prochain match et prochain pack">
+
+      <!-- PROCHAIN MATCH -->
+
+      <article class="next-match-card">
+
+        <div class="match-overlay">
+
+          <h2>PROCHAIN MATCH</h2>
+
+          @let match = nextMatch();
+
+          <div class="match-teams" [class.match-teams-empty]="!match">
+
+            @for (side of ['home', 'away']; track side) {
+
+            @let isHome = side === 'home';
+            @let isClubTeam = match
+            ? match.playerAtHome === isHome
+            : isHome;
+
+            @if (match && !isHome) {
+            <span class="match-versus">VS</span>
+            }
+            @if (match || isHome) {
+            <div class="team">
+
+              @if (isClubTeam) {
+
+              <div class="team-emblem club-team-emblem">
+
+                @if (clubLogoUrl(); as logoUrl) {
+
+                <img class="dashboard-club-logo" [src]="logoUrl" [alt]="'Blason de ' + (club()?.name ?? 'Mon club')" />
+
+                } @else {
+
+                <span class="team-logo-placeholder">
+                  {{ club() ? 'C' : '—' }}
+                </span>
+
+                }
+
+              </div>
+
               } @else {
-              {{ club() ? 'C' : '—' }}
+
+              <div class="team-emblem opponent-emblem" aria-hidden="true">
+                FC
+              </div>
+
               }
+
+              <h3>
+                @if (match) {
+                {{ isHome ? match.homeTeam : match.awayTeam }}
+                } @else if (isClubTeam) {
+                {{ club()?.name ?? (loading() ? 'Chargement…' : 'Club indisponible') }}
+                } @else {
+                —
+                }
+              </h3>
+
             </div>
-            } @else {
-            <div class="team-emblem opponent-emblem" aria-hidden="true">FC</div>
+
             }
 
-            <h3>
-              @if (match) {
-              {{ isHome ? match.homeTeam : match.awayTeam }}
-              } @else if (isClubTeam) {
-              {{ club()?.name ?? (loading() ? 'Chargement…' : 'Club indisponible') }}
-              } @else {
-              —
-              }
-            </h3>
-          </div>
-          }
-        </div>
+            }
 
-        <div class="match-details">
-          @if (matchLoading()) {
-          <p role="status">Chargement du prochain match…</p>
-          } @else if (matchError()) {
-          <p role="alert">{{ matchError() }}</p>
-          } @else if (match) {
-          <p>{{ match.competitionName }} · Journée {{ match.round }}</p>
-          <p>
-            {{ match.scheduledOn | date:'dd/MM/yyyy' }}
-            · {{ match.playerAtHome ? 'À domicile' : 'À l’extérieur' }}
-          </p>
+          </div>
+
+          <!-- INFORMATIONS DU MATCH -->
+
+          <div class="match-details">
+
+            @if (matchLoading()) {
+
+            <p role="status">
+              Chargement du prochain match…
+            </p>
+
+            } @else if (matchError()) {
+
+            <p role="alert">
+              {{ matchError() }}
+            </p>
+
+            } @else if (match) {
+
+            <p>
+              {{ match.competitionName }}
+              ·
+              {{ match.competitionCode === 'NATIONAL_CUP'
+              ? 'Tour ' + match.round
+              : 'Journée ' + match.round }}
+            </p>
+
+            <p>
+              {{ match.scheduledOn | date:'dd/MM/yyyy' }}
+              ·
+              {{ match.playerAtHome ? 'À domicile' : 'À l’extérieur' }}
+            </p>
+
+            } @else {
+
+            <p>Aucun prochain match programmé.</p>
+
+            }
+
+          </div>
+
+          <!-- BOUTON DU MATCH -->
+
+          @if (match) {
+
+          <a class="match-button" [routerLink]="['/club/match', match.matchId]">
+            PROCHAIN MATCH
+            <span aria-hidden="true">→</span>
+          </a>
+
           } @else {
-          <p>Aucun prochain match programmé.</p>
+
+          <a class="match-button" routerLink="/club/calendar">
+            VOIR LE CALENDRIER
+            <span aria-hidden="true">→</span>
+          </a>
+
           }
+
         </div>
 
-        @if (match) {
-        <a class="match-button" [routerLink]="['/club/match', match.matchId]">
-          PROCHAIN MATCH →
-        </a>
-        }
-      </div>
-    </article>
+      </article>
 
-    <article class="next-pack-card">
-      <h2>PROCHAIN PACK</h2>
-      <div class="pack-layout">
+      <!-- =====================================
+           PROCHAIN PACK
+      ===================================== -->
+
+      <article class="next-pack-card">
+
+        <h2>PROCHAIN PACK</h2>
+
         <div class="pack-layout">
+
           <div class="pack-information">
-            <div class="pack-timer">08:42</div>
 
-            <p>Un pack toutes les 20 min</p>
-            <p class="pack-demo">Aperçu de démonstration</p>
+            <!-- VRAI CHRONOMÈTRE -->
 
-            <button type="button" class="pack-button" disabled>
+            @if (packLoading() && !packAvailability()) {
+
+            <div class="pack-timer" role="status">
+              --:--
+            </div>
+
+            } @else if (packError() && !packAvailability()) {
+
+            <div class="pack-timer pack-timer-error">
+              --:--
+            </div>
+
+            } @else {
+
+            <div class="pack-timer" role="timer" [attr.aria-label]="'État des packs : ' + packCountdown()">
+              {{ packCountdown() }}
+            </div>
+
+            }
+
+            <!-- INFORMATIONS -->
+
+            <p class="pack-description">
+              {{ packStatusText() }}
+            </p>
+
+            @if (packError()) {
+            <p class="pack-feedback" role="alert">
+              {{ packError() }}
+            </p>
+            }
+
+            <!-- ACCÈS À LA PAGE PACKS -->
+
+            <a class="pack-button" routerLink="/club/packs">
               OUVRIR MES PACKS
-            </button>
+            </a>
+
           </div>
-        </div>
-      </div>
-    </article>
-  </section>
 
-  <section class="dashboard-bottom">
-    <article class="dashboard-panel">
-      <h2>MON EFFECTIF</h2>
-
-      <div class="squad-content">
-        <div class="mini-pitch" aria-label="Illustration d'une formation 4-3-3">
-          <div class="pitch-center"></div>
-          <span class="player p1"></span>
-          <span class="player p2"></span>
-          <span class="player p3"></span>
-          <span class="player p4"></span>
-          <span class="player p5"></span>
-          <span class="player p6"></span>
-          <span class="player p7"></span>
-          <span class="player p8"></span>
-          <span class="player p9"></span>
-          <span class="player p10"></span>
-          <span class="player p11"></span>
         </div>
 
-        <div class="squad-information">
-          <strong class="formation">4-3-3</strong>
-          <p>22 / 30 joueurs</p>
-          <span class="demo-label">Effectif fictif</span>
-          <span class="panel-action">GÉRER L'ÉQUIPE →</span>
+      </article>
+
+    </section>
+
+    <!-- =====================================
+         PARTIE INFÉRIEURE
+    ===================================== -->
+
+    <section class="dashboard-bottom" aria-label="Gestion de mon club">
+
+      <!-- =====================================
+           MON EFFECTIF
+      ===================================== -->
+
+      <article class="dashboard-panel squad-panel">
+
+        <h2>MON EFFECTIF</h2>
+
+        <div class="squad-content">
+
+          <!-- MINI-TERRAIN DYNAMIQUE -->
+
+          <div class="mini-pitch" [attr.aria-label]="'Illustration de la formation ' + formation().label">
+
+            <div class="pitch-center"></div>
+
+            @for (marker of miniPitchMarkers(); track $index) {
+
+            <span class="player" [style.left.%]="marker.left" [style.top.%]="marker.top" aria-hidden="true"></span>
+
+            }
+
+          </div>
+
+          <!-- MEILLEUR JOUEUR DU CLUB -->
+
+          @if (bestPlayer(); as player) {
+
+          <app-player-card class="featured-player-card" [player]="player" />
+
+          } @else {
+
+          <div class="featured-player-placeholder">
+
+            @if (squadLoading()) {
+            <span>Chargement…</span>
+            } @else if (squadError()) {
+            <span>Indisponible</span>
+            } @else {
+            <span>Aucun joueur</span>
+            }
+
+          </div>
+
+          }
+
+          <!-- INFORMATIONS DE L'EFFECTIF -->
+
+          <div class="squad-information">
+
+            <strong class="formation">
+              {{ formation().label }}
+            </strong>
+
+            @if (squadLoading()) {
+
+            <p class="squad-count-value">
+              -- / 30
+              <span>joueurs</span>
+            </p>
+
+            } @else if (squadError()) {
+
+            <p class="squad-count-value">
+              —
+              <span>Indisponible</span>
+            </p>
+
+            } @else {
+
+            <p class="squad-count-value">
+              {{ squad().length }} / 30
+              <span>joueurs</span>
+            </p>
+
+            }
+
+          </div>
+
         </div>
-      </div>
-    </article>
 
-    <article class="dashboard-panel">
-      <h2>CALENDRIER</h2>
+        @if (squadError()) {
+        <p class="squad-feedback" role="alert">
+          {{ squadError() }}
+        </p>
+        }
 
-      <div class="calendar-content">
-        <div class="calendar-event">
-          <span>⚽</span>
-          <p>Prochain match de ligue</p>
+        <a class="panel-action" routerLink="/club/squad">
+          GÉRER L'ÉQUIPE
+          <span aria-hidden="true">→</span>
+        </a>
+
+      </article>
+
+      <!-- =====================================
+           CALENDRIER
+      ===================================== -->
+
+      <article class="dashboard-panel calendar-panel">
+
+        <h2>CALENDRIER</h2>
+
+        <div class="calendar-content">
+
+          @if (nextMatch(); as calendarMatch) {
+
+          <a class="calendar-event" [routerLink]="['/club/match', calendarMatch.matchId]">
+
+            <span class="calendar-round">
+              {{ calendarMatch.competitionCode === 'NATIONAL_CUP'
+              ? '🏆'
+              : 'J' + calendarMatch.round }}
+            </span>
+
+            <span class="calendar-team">
+              {{ calendarMatch.playerAtHome
+              ? calendarMatch.awayTeam
+              : calendarMatch.homeTeam }}
+            </span>
+
+            <span class="calendar-date">
+              {{ calendarMatch.scheduledOn | date:'dd/MM' }}
+            </span>
+
+          </a>
+
+          } @else {
+
+          <div class="calendar-event">
+
+            <span class="calendar-round">—</span>
+
+            <span class="calendar-team">
+              {{ matchLoading()
+              ? 'Chargement du calendrier…'
+              : 'Aucun match programmé' }}
+            </span>
+
+            <span class="calendar-date">—</span>
+
+          </div>
+
+          }
+
+          <!-- ACCÈS AU CHAMPIONNAT -->
+
+          <a class="calendar-event" routerLink="/club/calendar">
+
+            <span class="calendar-round">
+              ⚽
+            </span>
+
+            <span class="calendar-team">
+              Programme du championnat
+            </span>
+
+            <span class="calendar-date">
+              VOIR
+            </span>
+
+          </a>
+
+          <!-- ACCÈS À LA COUPE -->
+
+          <a class="calendar-event" routerLink="/club/calendar">
+
+            <span class="calendar-round">
+              🏆
+            </span>
+
+            <span class="calendar-team">
+              Coupe nationale
+            </span>
+
+            <span class="calendar-date">
+              VOIR
+            </span>
+
+          </a>
+
         </div>
 
-        <div class="calendar-event">
-          <span>🏆</span>
-          <p>Prochaine rencontre de coupe</p>
-        </div>
-      </div>
+        <a class="panel-action" routerLink="/club/calendar">
+          VOIR LE CALENDRIER
+          <span aria-hidden="true">→</span>
+        </a>
 
-      <a class="panel-action" routerLink="/club/calendar">VOIR LE CALENDRIER →</a>
-    </article>
+      </article>
 
-    <article class="dashboard-panel">
-      <h2>VIE DU CLUB</h2>
+      <!-- =====================================
+           VIE DU CLUB
+      ===================================== -->
 
-      <div class="club-content">
-        <div class="club-banner">
-          <span>
+      <article class="dashboard-panel club-panel">
+
+        <h2>VIE DU CLUB</h2>
+
+        <div class="club-content">
+
+          <!-- VÉRITABLE MAILLOT DU CLUB -->
+
+          <div class="club-shirt-preview">
+
+            @if (club(); as currentClub) {
+
+            <app-kit-preview [primary]="currentClub.primaryColor" [secondary]="currentClub.secondaryColor"
+              [details]="currentClub.detailColor" [logoId]="currentClub.logoId" />
+
+            } @else {
+
+            <div class="club-shirt-placeholder">
+              <span aria-hidden="true">👕</span>
+            </div>
+
+            }
+
+          </div>
+
+          <!-- ACTUALITÉS -->
+
+          <div class="club-news-card">
+
+            <span class="news-category">
+              ACTUALITÉS
+            </span>
+
+            <div class="news-content">
+
+              <span class="news-icon" aria-hidden="true">
+                📣
+              </span>
+
+              <p>
+                Bienvenue dans ton aventure de manager !
+              </p>
+
+            </div>
+
+          </div>
+
+          <!-- NOM DU CLUB -->
+
+          <div class="club-banner">
             {{ club()?.name ?? (loading() ? 'Chargement...' : 'Club indisponible') }}
-          </span>
+          </div>
+
         </div>
 
-        <span class="news-category">ACTUALITÉS</span>
-        <p>Bienvenue dans ton aventure de manager !</p>
-      </div>
+        <!-- INFORMATIONS FUTURES DU CLUB -->
 
-      <span class="panel-action">GÉRER LE CLUB →</span>
-    </article>
-  </section>
-</main>
+        <div class="club-shortcuts">
+
+          <span>
+            <span aria-hidden="true">🤝</span>
+            SPONSORS
+          </span>
+
+          <span>
+            <span aria-hidden="true">▥</span>
+            FINANCES
+          </span>
+
+          <span>
+            <span aria-hidden="true">⛨</span>
+            OBJECTIFS
+          </span>
+
+        </div>
+
+        <span class="panel-action panel-action-disabled">
+          GÉRER LE CLUB
+          <span aria-hidden="true">→</span>
+        </span>
+
+      </article>
+
+    </section>
+
+  </main>
+
+</div>
