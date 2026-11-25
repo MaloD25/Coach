@@ -1118,3 +1118,138 @@ button {
     min-height: 190px;
   }
 }
+
+/* ---------------------------------------
+   BOUTON RETIRER LE JOUEUR
+--------------------------------------- */
+
+.remove-player {
+  border: 1px solid #a73139;
+  color: #a73139;
+  background: #fff9f5;
+  cursor: pointer;
+}
+
+.remove-player:hover:not(:disabled) {
+  color: #ffffff;
+  background: #a73139;
+}
+
+.remove-player:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+
+/* ---------------------------------------
+   FENÊTRE DE CONFIRMATION
+--------------------------------------- */
+
+.remove-player-dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  margin: auto;
+  padding: 0;
+
+  border: 2px solid #0b5036;
+  border-radius: 14px;
+
+  background: #fff8e9;
+  color: #073b28;
+
+  box-shadow: 0 20px 70px #00000070;
+}
+
+.remove-player-dialog::backdrop {
+  background: #061f19b8;
+}
+
+.removal-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+
+  padding: 30px 26px;
+  text-align: center;
+}
+
+.removal-icon {
+  display: grid;
+  place-items: center;
+
+  width: 52px;
+  height: 52px;
+
+  border: 2px solid #a73139;
+  border-radius: 50%;
+
+  color: #a73139;
+  font-size: 32px;
+  font-weight: 900;
+}
+
+.removal-content h2 {
+  margin: 0;
+
+  color: #075735;
+  font-size: clamp(20px, 2vw, 27px);
+  font-weight: 950;
+}
+
+.removal-content p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.removal-warning {
+  color: #866b48;
+  font-size: 13px;
+}
+
+.removal-error {
+  color: #a73139;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.removal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 10px;
+
+  width: 100%;
+  margin-top: 9px;
+}
+
+.removal-actions button {
+  padding: 12px 8px;
+
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 900;
+
+  cursor: pointer;
+}
+
+.removal-cancel {
+  border: 1px solid #0b5036;
+  color: #0b5036;
+  background: transparent;
+}
+
+.removal-confirm {
+  border: 1px solid #a73139;
+  color: white;
+  background: #a73139;
+}
+
+.removal-confirm:hover:not(:disabled) {
+  background: #85242c;
+}
+
+.removal-actions button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}

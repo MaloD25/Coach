@@ -76,6 +76,17 @@ export class ClubApi {
   getMySquad(): Observable<SquadPlayerResponse[] | null> {
     return this.http.get<SquadPlayerResponse[] | null>(`${this.apiUrl}/me/squad`);
   }
+
+  removePlayer(playerId: number): Observable<void> {
+    return this.auth.initializeCsrf().pipe(
+      switchMap(() =>
+        this.http.delete<void>(
+          `${this.apiUrl}/me/squad/${playerId}`
+        )
+      )
+    );
+  }
+
   getMyLineup(): Observable<LineupSlot[]> {
     return this.http.get<LineupSlot[]>(`${this.apiUrl}/me/lineup`);
   }
