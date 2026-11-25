@@ -215,6 +215,50 @@ public class CareerCalendarRepository {
         """, Long.class, seasonId, competitionId, round);
   }
 
+  record RoundMatch(
+      long fixtureId,
+      String homeTeam,
+      String awayTeam,
+      boolean homePlayerControlled,
+      boolean awayPlayerControlled) {
+  }
+
+  List<RoundMatch> findRoundMatches(
+      long seasonId,
+      long competitionId,
+      int round) {
+
+    return jdbc.query("""
+        SELECT
+            f.id AS fixture_id,
+            home.name AS home_team,
+            away.name AS away_team,
+            home.player_controlled AS home_player,
+            away.player_controlled AS away_player
+        FROM career_fixtures f
+        JOIN career_teams home
+          ON home.id = f.home_team_id
+         AND home.season_id = f.season_id
+        JOIN career_teams away
+          ON away.id = f.away_team_id
+         AND away.season_id = f.season_id
+        WHERE f.season_id = ?
+          AND f.competition_id = ?
+          AND f.round_no = ?
+          AND f.cup_slot IS NULL
+        ORDER BY f.id
+        """,
+        (row, index) -> new RoundMatch(
+            row.getLong("fixture_id"),
+            row.getString("home_team"),
+            row.getString("away_team"),
+            row.getBoolean("home_player"),
+            row.getBoolean("away_player")),
+        seasonId,
+        competitionId,
+        round);
+  }
+
   int saveFixtureScore(long fixtureId, int homeGoals, int awayGoals) {
     return jdbc.update("""
         UPDATE career_fixtures

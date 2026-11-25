@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 
 import com.malo.coach.club.ClubRepository;
 import com.malo.coach.club.SquadPlayerResponse;
+import com.malo.coach.club.LineupFormation;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -145,10 +146,35 @@ public class LiveMatchSessionService {
         }
 
         LiveMatchEngine.State updated;
+
         try {
-            updated = engine.substitute(state, side, outgoingId, incomingId);
+            // Identifier l'équipe concernée par le remplacement.
+            Team team = side == LiveMatchEngine.Side.HOME
+                    ? kickoff.home()
+                    : kickoff.away();
+
+            var currentLineup = side == LiveMatchEngine.Side.HOME
+                    ? state.home()
+                    : state.away();
+
+            // Calculer la note selon le poste occupé.
+            var effectiveIncoming = effectiveIncomingFor(
+                    team,
+                    currentLineup,
+                    outgoingId,
+                    incomingId);
+
+            // Le moteur effectue le remplacement.
+            updated = engine.substitute(
+                    state,
+                    side,
+                    outgoingId,
+                    incomingId,
+                    effectiveIncoming);
+
         } catch (IllegalArgumentException exception) {
-            throw new InvalidSubstitutionException(exception.getMessage());
+            throw new InvalidSubstitutionException(
+                    exception.getMessage());
         }
 
         saveProgress(matchId, new Progress(saved.seed(), updated));
@@ -295,17 +321,98 @@ public class LiveMatchSessionService {
         }, matchId).stream().findFirst();
     }
 
-    private static LiveMatchEngine.Lineup toLineup(Team team) {
+    static LiveMatchEngine.Player effectiveIncomingFor(
+            Team team,
+            LiveMatchEngine.Lineup lineup,
+            long outgoingId,
+            long incomingId) {
+
+        // Anciennes sessions : conserver l'ancien comportement.
+        if (team.assignedPositions() == null) {
+            return null;
+        }
+
+        var assignedPositions = team.assignedPositions();
+        var starters = lineup.starters();
+
+        if (assignedPositions.size() != starters.size()) {
+            throw new IllegalStateException(
+                    "Les postes sauvegardés sont incohérents.");
+        }
+
+        // Retrouver l'emplacement du joueur sortant.
+        int slotIndex = -1;
+
+        for (int index = 0; index < starters.size(); index++) {
+            if (starters.get(index).id() == outgoingId) {
+                slotIndex = index;
+                break;
+            }
+        }
+
+        if (slotIndex == -1) {
+            throw new IllegalArgumentException(
+                    "Le joueur sortant n'est pas sur le terrain.");
+        }
+
+        // Récupérer les informations d'origine du remplaçant.
+        var incoming = team.squad().stream()
+                .filter(player -> player.id() == incomingId)
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Le remplaçant est introuvable."));
+
+        String assignedPosition = assignedPositions.get(slotIndex);
+
+        // Gardien de secours : conserver la pénalité d'urgence
+        // déjà prévue dans LiveMatchEngine.
+        if ("G".equals(assignedPosition)
+                && !"G".equals(incoming.position())) {
+            return null;
+        }
+
+        return LiveMatchSetupService.toEnginePlayer(
+                incoming,
+                assignedPosition);
+    }
+
+    static LiveMatchEngine.Lineup toLineup(Team team) {
+
         var players = team.squad().stream()
                 .map(LiveMatchSetupService::toEnginePlayer)
                 .toList();
 
-        var starters = team.starterIds().stream()
-                .map(id -> players.stream()
-                        .filter(player -> player.id() == id)
-                        .findFirst()
-                        .orElseThrow())
-                .toList();
+        List<LiveMatchEngine.Player> starters;
+
+        if (team.effectiveStarters() != null) {
+
+            // Nouvelles sessions : restaurer les notes
+            // et rôles effectifs du coup d'envoi.
+            starters = team.effectiveStarters();
+
+            if (starters.size() != team.starterIds().size()) {
+                throw new IllegalStateException(
+                        "La composition sauvegardée est incohérente.");
+            }
+
+            for (int index = 0; index < starters.size(); index++) {
+                if (starters.get(index).id() != team.starterIds().get(index)) {
+                    throw new IllegalStateException(
+                            "Les titulaires sauvegardés ne correspondent pas.");
+                }
+            }
+
+        } else {
+
+            // Compatibilité avec les anciennes sessions
+            // qui ne stockaient que les identifiants.
+            starters = team.starterIds().stream()
+                    .map(id -> players.stream()
+                            .filter(player -> player.id() == id)
+                            .findFirst()
+                            .orElseThrow())
+                    .toList();
+        }
 
         var bench = players.stream()
                 .filter(player -> !team.starterIds().contains(player.id()))
@@ -342,25 +449,93 @@ public class LiveMatchSessionService {
             int awayGoals) {
 
         private static Kickoff from(LiveMatchSetupService.Setup ready) {
+
             var state = ready.state();
+
+            // Le club du joueur utilise sa formation sauvegardée.
+            // L'IA utilise actuellement la formation 4-3-3.
+            List<String> homePositions = ready.fixture().playerAtHome()
+                    ? ready.playerAssignedPositions()
+                    : LineupFormation.POSITIONS;
+
+            List<String> awayPositions = ready.fixture().playerAtHome()
+                    ? LineupFormation.POSITIONS
+                    : ready.playerAssignedPositions();
 
             return new Kickoff(
                     ready.fixture(),
-                    Team.from(ready.homeSquad(), state.home()),
-                    Team.from(ready.awaySquad(), state.away()),
+                    Team.from(
+                            ready.homeSquad(),
+                            state.home(),
+                            homePositions),
+                    Team.from(
+                            ready.awaySquad(),
+                            state.away(),
+                            awayPositions),
                     state.minute(),
                     state.homeGoals(),
                     state.awayGoals());
         }
+
     }
 
-    public record Team(List<SquadPlayerResponse> squad, List<Long> starterIds) {
+    public record Team(
+            List<SquadPlayerResponse> squad,
+            List<Long> starterIds,
+            List<LiveMatchEngine.Player> effectiveStarters,
+            List<String> assignedPositions) {
 
-        private static Team from(
-                List<SquadPlayerResponse> squad, LiveMatchEngine.Lineup lineup) {
+        // Compatibilité avec les anciennes sessions.
+        public Team(
+                List<SquadPlayerResponse> squad,
+                List<Long> starterIds) {
+            this(squad, starterIds, null, null);
+        }
+
+        public Team(
+                List<SquadPlayerResponse> squad,
+                List<Long> starterIds,
+                List<LiveMatchEngine.Player> effectiveStarters) {
+            this(squad, starterIds, effectiveStarters, null);
+        }
+
+        public Team {
+            squad = List.copyOf(squad);
+            starterIds = List.copyOf(starterIds);
+
+            if (effectiveStarters != null) {
+                effectiveStarters = List.copyOf(effectiveStarters);
+            }
+
+            if (assignedPositions != null) {
+                assignedPositions = List.copyOf(assignedPositions);
+            }
+        }
+
+        static Team from(
+                List<SquadPlayerResponse> squad,
+                LiveMatchEngine.Lineup lineup) {
+            return from(squad, lineup, null);
+        }
+
+        static Team from(
+                List<SquadPlayerResponse> squad,
+                LiveMatchEngine.Lineup lineup,
+                List<String> assignedPositions) {
+
+            if (assignedPositions != null
+                    && assignedPositions.size() != 11) {
+                throw new IllegalArgumentException(
+                        "La formation doit contenir 11 postes.");
+            }
+
             return new Team(
                     squad,
-                    lineup.starters().stream().map(LiveMatchEngine.Player::id).toList());
+                    lineup.starters().stream()
+                            .map(LiveMatchEngine.Player::id)
+                            .toList(),
+                    lineup.starters(),
+                    assignedPositions);
         }
     }
 

@@ -8,6 +8,9 @@ import com.malo.coach.auth.User;
 import com.malo.coach.auth.UserRepository;
 import com.malo.coach.club.Club;
 import com.malo.coach.club.ClubRepository;
+import com.malo.coach.club.ClubLineupService;
+import com.malo.coach.club.ClubLineupRepository.LineupSlot;
+import com.malo.coach.club.LineupFormation;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -97,6 +100,8 @@ class CareerCalendarSchemaTest {
         private ObjectMapper json;
         @Autowired
         private CareerPlayerMatchStatsRepository playerMatchStats;
+        @Autowired
+        private ClubLineupService lineups;
 
         @Test
         void storesAndReadsTheFullPilotLeagueSchedule() {
@@ -383,8 +388,7 @@ class CareerCalendarSchemaTest {
                 User owner = users.saveAndFlush(
                                 new User("calendar-concurrent-play", email, "hashedPassword"));
 
-                clubs.saveAndFlush(
-                                new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
+                createPlayableClub(owner, "calendar-concurrent-play");
 
                 long seasonId = seasonService.initializePilotSeason(email).seasonId();
                 long matchId = calendar.findFirstPlayerMatch(seasonId).orElseThrow().matchId();
@@ -453,8 +457,7 @@ class CareerCalendarSchemaTest {
                 User owner = users.saveAndFlush(
                                 new User("calendar-play-api", email, "hashedPassword"));
 
-                clubs.saveAndFlush(
-                                new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
+                createPlayableClub(owner, "calendar-play-api");
 
                 long seasonId = seasonService.initializePilotSeason(email).seasonId();
                 long matchId = calendar.findFirstPlayerMatch(seasonId).orElseThrow().matchId();
@@ -1059,8 +1062,7 @@ class CareerCalendarSchemaTest {
                 User owner = users.saveAndFlush(
                                 new User("cup-after-elimination", email, "hashedPassword"));
 
-                clubs.saveAndFlush(
-                                new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
+                createPlayableClub(owner, "cup-after-elimination");
 
                 long seasonId = seasonService.initializePilotSeason(email).seasonId();
                 long cupId = findNationalCupId(seasonId);
@@ -1298,6 +1300,35 @@ class CareerCalendarSchemaTest {
                                 SELECT id FROM career_competitions
                                 WHERE season_id = ? AND code = 'NATIONAL_CUP'
                                 """, Long.class, seasonId);
+        }
+
+        private void createPlayableClub(User owner, String key) {
+
+                var positions = List.of(
+                                "AG", "BU", "AD",
+                                "MC", "MDC", "MOC",
+                                "DG", "DC", "DC", "DD",
+                                "G");
+
+                // Deux joueurs par emplacement : 22 joueurs au total.
+                var squad = players.saveAllAndFlush(
+                                IntStream.range(0, 22)
+                                                .mapToObj(index -> new Player(
+                                                                key + " Joueur " + index,
+                                                                positions.get(index % positions.size()),
+                                                                (short) 80))
+                                                .toList());
+
+                Club club = new Club(
+                                owner,
+                                "Malo FC",
+                                "Coach Arena",
+                                "Montpellier",
+                                "France");
+
+                club.applyPackRecruitment(Set.of(), squad);
+
+                clubs.saveAndFlush(club);
         }
 
         private long createSeason(String key) {
@@ -2178,6 +2209,223 @@ class CareerCalendarSchemaTest {
 
                 assertEquals(result, repeated);
                 assertEquals(before, after);
+        }
+
+        @Test
+        @WithMockUser(username = "live-resume-ratings@test.fr")
+        void persistsEffectiveRatingsAcrossTwoLiveSubstitutions()
+                        throws Exception {
+
+                String email = "live-resume-ratings@test.fr";
+
+                User owner = users.saveAndFlush(
+                                new User("live-resume-ratings", email, "hashedPassword"));
+
+                Club club = new Club(
+                                owner, "Coach FC", "Coach Arena",
+                                "Montpellier", "France");
+
+                // 11 titulaires, puis deux remplaçants :
+                // un AD noté 90 et un MC noté 84.
+                var squad = players.saveAllAndFlush(
+                                IntStream.range(0, 13)
+                                                .mapToObj(index -> {
+                                                        String position = index < 11
+                                                                        ? LineupFormation.POSITIONS.get(index)
+                                                                        : index == 11 ? "AD" : "MC";
+
+                                                        short rating = (short) (index == 11 ? 90
+                                                                        : index == 12 ? 84 : 80);
+
+                                                        return new Player(
+                                                                        "Joueur test " + index,
+                                                                        position,
+                                                                        rating);
+                                                })
+                                                .toList());
+
+                club.applyPackRecruitment(Set.of(), squad);
+                clubs.saveAndFlush(club);
+
+                // Imposer un onze connu et reproductible.
+                lineups.saveMyLineup(
+                                email,
+                                IntStream.range(0, 11)
+                                                .mapToObj(index -> new LineupSlot(
+                                                                index,
+                                                                squad.get(index).getId()))
+                                                .toList());
+
+                long seasonId = seasonService.initializePilotSeason(email).seasonId();
+
+                var fixture = calendar.findFirstPlayerMatch(seasonId)
+                                .orElseThrow();
+
+                long matchId = fixture.matchId();
+
+                String liveUrl = "/api/clubs/me/calendar/matches/"
+                                + matchId + "/live";
+
+                String side = fixture.playerAtHome()
+                                ? "home"
+                                : "away";
+
+                String ownLineupPath = fixture.playerAtHome()
+                                ? "$.homeLineup"
+                                : "$.awayLineup";
+
+                long originalId = squad.get(3).getId();
+                long wingerId = squad.get(11).getId();
+                long midfielderId = squad.get(12).getId();
+
+                // 1. Démarrer le match.
+                mockMvc.perform(post(liveUrl).with(csrf()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.minute").value(0));
+
+                // Vérifier que le poste MC est sauvegardé.
+                String kickoffJson = jdbc.queryForObject("""
+                                SELECT kickoff::text
+                                FROM career_live_match_sessions
+                                WHERE fixture_id = ?
+                                """, String.class, matchId);
+
+                var kickoff = json.readTree(kickoffJson);
+
+                assertEquals(
+                                "MC",
+                                kickoff.path(side)
+                                                .path("assignedPositions")
+                                                .get(3).asText());
+
+                // 2. Avancer jusqu'à la 15e minute.
+                mockMvc.perform(post(liveUrl + "/advance")
+                                .with(csrf())
+                                .contentType("application/json")
+                                .content("{\"targetMinute\":15}"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.minute").value(15));
+
+                // 3. Premier remplacement : MC 80 -> AD 90.
+                String firstBody = """
+                                {
+                                    "expectedMinute": 15,
+                                    "outgoingPlayerId": %d,
+                                    "incomingPlayerId": %d
+                                }
+                                """.formatted(originalId, wingerId);
+
+                mockMvc.perform(post(liveUrl + "/substitutions")
+                                .with(csrf())
+                                .contentType("application/json")
+                                .content(firstBody))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath(
+                                                ownLineupPath + ".starterIds[3]")
+                                                .value(wingerId));
+
+                // Vérifier la note réellement enregistrée en base.
+                String firstProgressJson = jdbc.queryForObject("""
+                                SELECT progress::text
+                                FROM career_live_match_sessions
+                                WHERE fixture_id = ?
+                                """, String.class, matchId);
+
+                var firstProgress = json.readTree(firstProgressJson);
+
+                assertEquals(
+                                78,
+                                firstProgress.path("state")
+                                                .path(side)
+                                                .path("starters")
+                                                .get(3)
+                                                .path("rating")
+                                                .asInt());
+
+                // 4. Recharger le match depuis PostgreSQL.
+                mockMvc.perform(get(liveUrl + "/progress"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.minute").value(15))
+                                .andExpect(jsonPath(
+                                                ownLineupPath + ".starterIds[3]")
+                                                .value(wingerId));
+
+                // 5. Avancer jusqu'à la 30e minute.
+                mockMvc.perform(post(liveUrl + "/advance")
+                                .with(csrf())
+                                .contentType("application/json")
+                                .content("{\"targetMinute\":30}"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.minute").value(30));
+
+                // 6. Deuxième remplacement : AD 90 -> MC 84.
+                String secondBody = """
+                                {
+                                    "expectedMinute": 30,
+                                    "outgoingPlayerId": %d,
+                                    "incomingPlayerId": %d
+                                }
+                                """.formatted(wingerId, midfielderId);
+
+                mockMvc.perform(post(liveUrl + "/substitutions")
+                                .with(csrf())
+                                .contentType("application/json")
+                                .content(secondBody))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath(
+                                                ownLineupPath + ".starterIds[3]")
+                                                .value(midfielderId));
+
+                // 7. Vérifier le deuxième état sauvegardé.
+                String secondProgressJson = jdbc.queryForObject("""
+                                SELECT progress::text
+                                FROM career_live_match_sessions
+                                WHERE fixture_id = ?
+                                """, String.class, matchId);
+
+                var secondProgress = json.readTree(secondProgressJson);
+
+                assertEquals(
+                                84,
+                                secondProgress.path("state")
+                                                .path(side)
+                                                .path("starters")
+                                                .get(3)
+                                                .path("rating")
+                                                .asInt());
+
+                // 8. Terminer le match.
+                String finalResponse = mockMvc.perform(
+                                post(liveUrl + "/advance")
+                                                .with(csrf())
+                                                .contentType("application/json")
+                                                .content("{\"targetMinute\":90}"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.finished").value(true))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
+
+                var finalProgress = json.readTree(finalResponse);
+
+                mockMvc.perform(post(liveUrl + "/finish")
+                                .with(csrf()))
+                                .andExpect(status().isOk());
+
+                // 9. Le résultat doit être officiellement enregistré.
+                var storedScore = jdbc.queryForMap("""
+                                SELECT home_goals, away_goals
+                                FROM career_fixtures
+                                WHERE id = ?
+                                """, matchId);
+
+                assertEquals(
+                                finalProgress.path("homeGoals").asInt(),
+                                storedScore.get("home_goals"));
+
+                assertEquals(
+                                finalProgress.path("awayGoals").asInt(),
+                                storedScore.get("away_goals"));
         }
 
 }

@@ -14,6 +14,9 @@ final class LiveMatchEngine {
     private static final int MAX_SUBSTITUTIONS = 5;
     private static final int EMERGENCY_KEEPER_PENALTY = 55;
 
+    private static final double BASE_SHOT_CHANCE = 0.071;
+    private static final double HOME_ADVANTAGE = 0.004;
+
     State start(Lineup home, Lineup away) {
         return new State(0, home, away, List.of());
     }
@@ -29,8 +32,12 @@ final class LiveMatchEngine {
 
         int target = state.minute() + Math.min(minutes, FULL_TIME - state.minute());
         List<Event> events = new ArrayList<>(state.events());
-        double homeChance = chanceToShoot(state.home(), state.away());
-        double awayChance = chanceToShoot(state.away(), state.home());
+
+        double homeChance = chanceToShoot(
+                state.home(), state.away(), true);
+
+        double awayChance = chanceToShoot(
+                state.away(), state.home(), false);
 
         for (int minute = state.minute() + 1; minute <= target; minute++) {
             double initiative = random.nextDouble();
@@ -44,10 +51,32 @@ final class LiveMatchEngine {
         return new State(target, state.home(), state.away(), events);
     }
 
-    State substitute(State state, Side side, long outgoingId, long incomingId) {
-        Objects.requireNonNull(side, "Le côté du remplacement est obligatoire.");
+    State substitute(
+            State state,
+            Side side,
+            long outgoingId,
+            long incomingId) {
+
+        // Conserver le comportement actuel pour les
+        // anciennes utilisations du moteur.
+        return substitute(
+                state, side, outgoingId, incomingId, null);
+    }
+
+    State substitute(
+            State state,
+            Side side,
+            long outgoingId,
+            long incomingId,
+            Player effectiveIncoming) {
+
+        Objects.requireNonNull(
+                side,
+                "Le côté du remplacement est obligatoire.");
+
         if (state.finished()) {
-            throw new IllegalStateException("Le match est terminé.");
+            throw new IllegalStateException(
+                    "Le match est terminé.");
         }
 
         if (state.substitutionsRemaining(side) == 0) {
@@ -55,10 +84,23 @@ final class LiveMatchEngine {
                     "Les cinq remplacements de cette équipe ont déjà été utilisés.");
         }
 
-        Lineup current = side == Side.HOME ? state.home() : state.away();
-        Lineup updated = current.replace(outgoingId, incomingId);
+        Lineup current = side == Side.HOME
+                ? state.home()
+                : state.away();
+
+        Lineup updated = current.replace(
+                outgoingId,
+                incomingId,
+                effectiveIncoming);
+
         List<Event> events = new ArrayList<>(state.events());
-        events.add(new Event(state.minute(), side, EventType.SUBSTITUTION, outgoingId, incomingId));
+
+        events.add(new Event(
+                state.minute(),
+                side,
+                EventType.SUBSTITUTION,
+                outgoingId,
+                incomingId));
 
         return new State(
                 state.minute(),
@@ -67,18 +109,78 @@ final class LiveMatchEngine {
                 events);
     }
 
-    private double chanceToShoot(Lineup attacking, Lineup defending) {
+    private double chanceToShoot(
+            Lineup attacking,
+            Lineup defending,
+            boolean atHome) {
+
         double attack = averageRating(attacking.attackers());
-        double defence = averageRating(defending.starters().stream()
-                .filter(player -> player.role() == Role.DEFENDER || player.id() == defending.goalkeeperId())
-                .toList());
-        return Math.clamp(0.085 + (attack - defence) * 0.0012, 0.035, 0.16);
+
+        double defence = averageRating(
+                defending.starters().stream()
+                        .filter(player -> player.role() == Role.DEFENDER
+                                || player.id() == defending.goalkeeperId())
+                        .toList());
+
+        double homeAdjustment = atHome ? HOME_ADVANTAGE : -HOME_ADVANTAGE;
+
+        return Math.clamp(
+                BASE_SHOT_CHANCE
+                        + homeAdjustment
+                        + (attack - defence) * 0.0012,
+                0.035,
+                0.16);
+    }
+
+    static Player selectShooter(
+            List<Player> attackers,
+            RandomGenerator random) {
+
+        Objects.requireNonNull(attackers);
+        Objects.requireNonNull(random);
+
+        if (attackers.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Aucun tireur disponible.");
+        }
+
+        int totalWeight = attackers.stream()
+                .mapToInt(LiveMatchEngine::shooterWeight)
+                .sum();
+
+        int draw = random.nextInt(totalWeight);
+
+        for (Player attacker : attackers) {
+
+            draw -= shooterWeight(attacker);
+
+            if (draw < 0) {
+                return attacker;
+            }
+        }
+
+        throw new IllegalStateException(
+                "Impossible de sélectionner un tireur.");
+    }
+
+    private static int shooterWeight(Player player) {
+
+        int roleWeight = switch (player.role()) {
+            case FORWARD -> 6;
+            case MIDFIELDER -> 3;
+            case DEFENDER -> 1;
+            case GOALKEEPER -> 1;
+        };
+
+        int ratingFactor = player.rating() + 20;
+
+        return roleWeight * ratingFactor * ratingFactor;
     }
 
     private Event resolveShot(
             int minute, Side side, Lineup attacking, Lineup defending, RandomGenerator random) {
         List<Player> attackers = attacking.attackers();
-        Player shooter = attackers.get(random.nextInt(attackers.size()));
+        Player shooter = selectShooter(attackers, random);
         Player goalkeeper = defending.goalkeeper();
         int keeperRating = goalkeeper.role() == Role.GOALKEEPER
                 ? goalkeeper.rating()
@@ -182,25 +284,56 @@ final class LiveMatchEngine {
                     : preferred;
         }
 
-        private Lineup replace(long outgoingId, long incomingId) {
+        private Lineup replace(
+                long outgoingId,
+                long incomingId,
+                Player effectiveIncoming) {
+
+            // Le joueur doit réellement être sur le banc.
             Player incoming = bench.stream()
                     .filter(player -> player.id() == incomingId)
                     .findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("L'entrant doit être sur le banc."));
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "L'entrant doit être sur le banc."));
+
+            // Vérifier que la note effective correspond
+            // bien au joueur que nous souhaitons faire entrer.
+            if (effectiveIncoming != null
+                    && effectiveIncoming.id() != incomingId) {
+
+                throw new IllegalArgumentException(
+                        "La note effective ne correspond pas au remplaçant.");
+            }
+
+            Player playerToInsert = effectiveIncoming != null
+                    ? effectiveIncoming
+                    : incoming;
+
             List<Player> updatedStarters = new ArrayList<>(starters);
 
             for (int index = 0; index < updatedStarters.size(); index++) {
+
                 if (updatedStarters.get(index).id() == outgoingId) {
-                    updatedStarters.set(index, incoming);
+
+                    updatedStarters.set(index, playerToInsert);
+
                     List<Player> updatedBench = bench.stream()
                             .filter(player -> player.id() != incomingId)
                             .toList();
-                    long nextGoalkeeperId = outgoingId == goalkeeperId ? incomingId : goalkeeperId;
-                    return new Lineup(updatedStarters, updatedBench, nextGoalkeeperId);
+
+                    long nextGoalkeeperId = outgoingId == goalkeeperId
+                            ? incomingId
+                            : goalkeeperId;
+
+                    return new Lineup(
+                            updatedStarters,
+                            updatedBench,
+                            nextGoalkeeperId);
                 }
             }
 
-            throw new IllegalArgumentException("Le sortant doit être sur le terrain.");
+            throw new IllegalArgumentException(
+                    "Le sortant doit être sur le terrain.");
         }
     }
 

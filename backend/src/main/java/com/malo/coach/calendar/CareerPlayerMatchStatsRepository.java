@@ -71,22 +71,24 @@ public class CareerPlayerMatchStatsRepository {
             long clubId) {
 
         return jdbc.query("""
-                SELECT
-                    p.id AS player_id,
-                    p.position
+                            SELECT
+                p.id AS player_id,
+                p.position,
+                p.overall_rating
 
-                FROM club_lineup_slots lineup
+                            FROM club_lineup_slots lineup
 
-                JOIN players p
-                  ON p.id = lineup.player_id
+                            JOIN players p
+                              ON p.id = lineup.player_id
 
-                WHERE lineup.club_id = ?
+                            WHERE lineup.club_id = ?
 
-                ORDER BY lineup.slot_index
-                """,
+                            ORDER BY lineup.slot_index
+                            """,
                 (row, index) -> new SimulatedGoalAllocator.Candidate(
                         row.getLong("player_id"),
-                        row.getString("position")),
+                        row.getString("position"),
+                        row.getInt("overall_rating")),
                 clubId);
     }
 
