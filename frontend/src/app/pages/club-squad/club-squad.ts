@@ -9,8 +9,7 @@ import {
     InjectionToken,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, forkJoin, map, of, switchMap } from 'rxjs';
-
+import { finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import {
     ClubApi,
     ClubResponse,
@@ -70,6 +69,9 @@ export class ClubSquad implements OnInit {
         return FORMATION_LAYOUTS[code];
     });
     readonly saving = signal(false);
+    readonly playerToRemove = signal<SquadPlayerResponse | null>(null);
+    readonly removingPlayer = signal(false);
+    readonly removalError = signal('');
     readonly pendingSubstituteId = signal<number | null>(null);
     readonly lineupMessage = signal('');
     readonly lineupError = signal('');
@@ -265,6 +267,87 @@ export class ClubSquad implements OnInit {
 
     selectPlayer(id: number): void {
         this.selectedId.set(id);
+    }
+
+    openRemovalConfirmation(
+        player: SquadPlayerResponse,
+        dialog: HTMLDialogElement
+    ): void {
+        if (this.saving() || this.savingConfiguration() || this.removingPlayer()) {
+            return;
+        }
+
+        this.playerToRemove.set(player);
+        this.removalError.set('');
+        dialog.showModal();
+    }
+
+    confirmPlayerRemoval(dialog: HTMLDialogElement): void {
+        const player = this.playerToRemove();
+
+        if (!player || this.removingPlayer()) {
+            return;
+        }
+
+        this.removingPlayer.set(true);
+        this.removalError.set('');
+        this.lineupError.set('');
+
+        let removedOnServer = false;
+
+        this.clubApi.removePlayer(player.id)
+            .pipe(
+                tap(() => {
+                    removedOnServer = true;
+                }),
+
+                // Recharger l'effectif et le onze après suppression.
+                switchMap(() => forkJoin({
+                    players: this.clubApi.getMySquad(),
+                    lineup: this.clubApi.getMyLineup(),
+                })),
+
+                takeUntilDestroyed(this.destroyRef),
+
+                finalize(() => this.removingPlayer.set(false)),
+            )
+            .subscribe({
+                next: ({ players, lineup }) => {
+                    this.players.set(players ?? []);
+                    this.lineup.set(lineup);
+
+                    // Réinitialiser la sélection.
+                    this.selectedId.set(null);
+                    this.pendingSubstituteId.set(null);
+                    this.draggedPlayerId.set(null);
+
+                    this.lineupMessage.set(
+                        `${player.name} a été retiré de ton effectif.`
+                    );
+
+                    dialog.close();
+                },
+
+                error: () => {
+                    if (removedOnServer) {
+                        // Le DELETE a réussi, mais le rechargement a échoué.
+                        dialog.close();
+                        this.lineupError.set(
+                            'Le joueur a été retiré, mais le rechargement a échoué. Actualise la page.'
+                        );
+                    } else {
+                        // Le backend a refusé la suppression.
+                        this.removalError.set(
+                            'Impossible de retirer ce joueur. Vérifie que ton club conserve assez de joueurs et de gardiens.'
+                        );
+                    }
+                },
+            });
+    }
+
+    onRemovalDialogClosed(): void {
+        this.playerToRemove.set(null);
+        this.removalError.set('');
     }
 
 
