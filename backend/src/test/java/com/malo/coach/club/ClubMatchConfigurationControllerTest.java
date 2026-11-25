@@ -24,8 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(SecurityConfig.class)
 class ClubMatchConfigurationControllerTest {
 
-    private static final String URL =
-            "/api/clubs/me/match-configuration";
+    private static final String URL = "/api/clubs/me/match-configuration";
 
     private static final String EMAIL = "coach@test.fr";
 

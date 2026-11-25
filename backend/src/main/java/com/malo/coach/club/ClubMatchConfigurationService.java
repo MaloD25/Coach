@@ -45,13 +45,6 @@ public class ClubMatchConfigurationService {
                         HttpStatus.NOT_FOUND,
                         "Club introuvable."));
 
-        // Le changement de formation sera activé lorsque
-        // les emplacements du onze seront adaptables.
-        if (club.getFormationCode() != request.formationCode()) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Le changement de formation n'est pas encore disponible.");
-        }
 
         club.changeMatchConfiguration(
                 request.formationCode(),

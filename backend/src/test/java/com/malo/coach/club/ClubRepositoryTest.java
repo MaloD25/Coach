@@ -32,6 +32,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.malo.coach.catalog.player.Player;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -472,7 +473,7 @@ class ClubRepositoryTest {
         }
 
         @Test
-        void shouldSaveTacticWithoutChangingFormation() {
+        void shouldSaveFormationAndTactic() {
 
                 String email = "configuration@test.fr";
 
@@ -505,28 +506,107 @@ class ClubRepositoryTest {
                 entityManager.flush();
                 entityManager.clear();
 
-                // Le changement doit avoir été sauvegardé.
+                // Vérifier que la tactique a bien été sauvegardée.
                 var saved = configurations.getConfiguration(email);
 
                 assertEquals(FormationCode.F433, saved.formationCode());
                 assertEquals(TacticCode.HIGH_PRESS, saved.tacticCode());
 
-                // Refuser provisoirement un changement de formation.
-                var invalidRequest = new ClubMatchConfigurationService.MatchConfiguration(
+                // Changer maintenant la formation ET la tactique.
+                var newConfiguration = new ClubMatchConfigurationService.MatchConfiguration(
                                 FormationCode.F352,
                                 TacticCode.FAST_COUNTER);
 
-                var exception = assertThrows(
-                                ResponseStatusException.class,
-                                () -> configurations.updateConfiguration(
-                                                email, invalidRequest));
+                configurations.updateConfiguration(email, newConfiguration);
 
-                assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+                entityManager.flush();
+                entityManager.clear();
 
-                // Le refus ne doit pas modifier la configuration.
+                // Vérifier que les nouveaux choix sont enregistrés en base.
+                var updated = configurations.getConfiguration(email);
+
+                assertEquals(FormationCode.F352, updated.formationCode());
+                assertEquals(TacticCode.FAST_COUNTER, updated.tacticCode());
+
+                // La configuration relue doit correspondre exactement
+                // à celle demandée par l'utilisateur.
+                assertEquals(newConfiguration, updated);
+        }
+
+        @Test
+        void shouldKeepSameLineupWhenFormationChanges() {
+
+                String email = "formation-lineup@test.fr";
+
+                User owner = userRepository.saveAndFlush(
+                                new User(
+                                                "LineupFormationManager",
+                                                email,
+                                                "hashedPassword"));
+
+                // Créer onze joueurs avec leurs postes.
+                var positions = List.of(
+                                "AG", "BU", "AD",
+                                "MC", "MDC", "MOC",
+                                "DG", "DC", "DC", "DD",
+                                "G");
+
+                var squad = IntStream.range(0, positions.size())
+                                .mapToObj(index -> new Player(
+                                                "Joueur formation " + index,
+                                                positions.get(index),
+                                                (short) 80))
+                                .toList();
+
+                squad.forEach(entityManager::persist);
+                entityManager.flush();
+
+                // Créer le club et lui attribuer ces joueurs.
+                Club club = new Club(
+                                owner,
+                                "Coach FC",
+                                "Coach Arena",
+                                "Montpellier",
+                                "France");
+
+                club.applyPackRecruitment(Set.of(), squad);
+                clubRepository.saveAndFlush(club);
+
+                // Enregistrer la composition initiale en 4-3-3.
+                var initialSlots = IntStream.range(0, 11)
+                                .mapToObj(index -> new ClubLineupRepository.LineupSlot(
+                                                index,
+                                                squad.get(index).getId()))
+                                .toList();
+
+                lineupRepository.replaceClubLineup(
+                                club.getId(),
+                                initialSlots);
+
+                var before = lineupRepository.findByClubId(
+                                club.getId());
+
+                // Passer du 4-3-3 au 3-5-2.
+                var configuration = new ClubMatchConfigurationService.MatchConfiguration(
+                                FormationCode.F352,
+                                TacticCode.FAST_COUNTER);
+
+                configurations.updateConfiguration(email, configuration);
+
+                entityManager.flush();
+                entityManager.clear();
+
+                // La nouvelle formation est bien enregistrée.
                 assertEquals(
-                                saved,
+                                configuration,
                                 configurations.getConfiguration(email));
+
+                // Mais les onze emplacements sont strictement inchangés.
+                var after = lineupRepository.findByClubId(
+                                club.getId());
+
+                assertEquals(11, after.size());
+                assertEquals(before, after);
         }
 
 }
