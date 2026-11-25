@@ -170,6 +170,150 @@ class LiveMatchEngineTest {
                 () -> engine.substitute(atLimit, Side.HOME, 7, 17));
     }
 
+    @Test
+    void higherRatedForwardShootsMoreOften() {
+
+        var attackers = List.of(
+                new Player(1L, Role.FORWARD, 90),
+                new Player(2L, Role.FORWARD, 70));
+
+        var random = new Random(2026);
+
+        int strongShots = 0;
+        int weakShots = 0;
+
+        for (int i = 0; i < 10_000; i++) {
+
+            var shooter = LiveMatchEngine.selectShooter(
+                    attackers, random);
+
+            if (shooter.id() == 1L) {
+                strongShots++;
+            } else {
+                weakShots++;
+            }
+        }
+
+        assertEquals(10_000, strongShots + weakShots);
+
+        assertTrue(
+                strongShots > weakShots * 1.25,
+                "Le meilleur attaquant doit tirer plus souvent.");
+    }
+
+    @Test
+    void forwardShootsMoreOftenThanMidfielderAtSameRating() {
+
+        var attackers = List.of(
+                new Player(1L, Role.FORWARD, 80),
+                new Player(2L, Role.MIDFIELDER, 80));
+
+        var random = new Random(2026);
+
+        int forwardShots = 0;
+        int midfielderShots = 0;
+
+        for (int i = 0; i < 10_000; i++) {
+
+            var shooter = LiveMatchEngine.selectShooter(
+                    attackers, random);
+
+            if (shooter.id() == 1L) {
+                forwardShots++;
+            } else {
+                midfielderShots++;
+            }
+        }
+
+        assertTrue(
+                forwardShots > midfielderShots * 1.5,
+                "L'attaquant doit être privilégié.");
+    }
+
+    @Test
+    void strongerGoalkeeperConcedesFewerGoalsAndSavesMoreShots() {
+
+        var attackingTeam = lineup(0, 75);
+
+        var weakKeeperTeam = lineupWithGoalkeeperRating(100, 55);
+
+        var strongKeeperTeam = lineupWithGoalkeeperRating(100, 95);
+
+        var weakRandom = new Random(2026);
+        var strongRandom = new Random(2026);
+
+        int weakGoalsConceded = 0;
+        int strongGoalsConceded = 0;
+
+        long weakSaves = 0;
+        long strongSaves = 0;
+
+        int simulations = 3000;
+
+        for (int i = 0; i < simulations; i++) {
+
+            // Match contre le gardien noté 55.
+            var weakResult = engine.advance(
+                    engine.start(attackingTeam, weakKeeperTeam),
+                    90,
+                    weakRandom);
+
+            // Match contre le gardien noté 95.
+            var strongResult = engine.advance(
+                    engine.start(attackingTeam, strongKeeperTeam),
+                    90,
+                    strongRandom);
+
+            weakGoalsConceded += weakResult.homeGoals();
+
+            strongGoalsConceded += strongResult.homeGoals();
+
+            weakSaves += weakResult.events().stream()
+                    .filter(event -> event.type() == EventType.SAVE
+                            && event.side() == Side.AWAY)
+                    .count();
+
+            strongSaves += strongResult.events().stream()
+                    .filter(event -> event.type() == EventType.SAVE
+                            && event.side() == Side.AWAY)
+                    .count();
+        }
+
+        // Le meilleur gardien doit encaisser moins de buts.
+        assertTrue(
+                strongGoalsConceded < weakGoalsConceded * 0.75,
+                "Le gardien noté 95 doit encaisser nettement moins de buts.");
+
+        // Comparer le pourcentage d'arrêts sur les tirs cadrés.
+        double weakSaveRate = (double) weakSaves
+                / (weakSaves + weakGoalsConceded);
+
+        double strongSaveRate = (double) strongSaves
+                / (strongSaves + strongGoalsConceded);
+
+        assertTrue(
+                strongSaveRate > weakSaveRate + 0.08,
+                "Le meilleur gardien doit avoir un meilleur taux d'arrêts.");
+    }
+
+    private static Lineup lineupWithGoalkeeperRating(
+            long offset,
+            int goalkeeperRating) {
+
+        var original = lineup(offset, 75);
+
+        var starters = new ArrayList<>(original.starters());
+
+        starters.set(
+                0,
+                new Player(
+                        offset + 1,
+                        Role.GOALKEEPER,
+                        goalkeeperRating));
+
+        return new Lineup(starters, original.bench());
+    }
+
     private static Lineup lineup(long offset, int forwardRating) {
         List<Player> starters = new ArrayList<>();
         starters.add(new Player(offset + 1, Role.GOALKEEPER, 75));
@@ -200,4 +344,69 @@ class LiveMatchEngineTest {
             }
         };
     }
+
+    @Test
+    void substitutionUsesEffectiveRatingWithoutChangingOriginalPlayer() {
+
+        var kickoff = engine.start(
+                lineup(0, 75),
+                lineup(100, 75));
+
+        // Joueur 12 : attaquant noté 90 sur le banc.
+        // Il entre au milieu avec une note effective de 78.
+        var effectiveIncoming = new Player(
+                12L,
+                Role.MIDFIELDER,
+                78);
+
+        var updated = engine.substitute(
+                kickoff,
+                Side.HOME,
+                2L,
+                12L,
+                effectiveIncoming);
+
+        var newStarter = updated.home()
+                .starters()
+                .get(1);
+
+        assertEquals(12L, newStarter.id());
+        assertEquals(78, newStarter.rating());
+        assertEquals(Role.MIDFIELDER, newStarter.role());
+
+        // Le joueur original sur le banc était noté 90.
+        assertEquals(
+                90,
+                kickoff.home().bench().getFirst().rating());
+
+        // L'ancien état du match reste inchangé.
+        assertEquals(
+                75,
+                kickoff.home().starters().get(1).rating());
+
+        assertTrue(updated.home().bench().isEmpty());
+    }
+
+    @Test
+    void refusesEffectiveRatingForAnotherPlayer() {
+
+        var kickoff = engine.start(
+                lineup(0, 75),
+                lineup(100, 75));
+
+        var wrongPlayer = new Player(
+                999L,
+                Role.MIDFIELDER,
+                78);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.substitute(
+                        kickoff,
+                        Side.HOME,
+                        2L,
+                        12L,
+                        wrongPlayer));
+    }
+
 }

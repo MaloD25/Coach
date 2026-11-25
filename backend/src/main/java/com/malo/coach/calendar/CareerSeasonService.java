@@ -20,15 +20,6 @@ public class CareerSeasonService {
 
         private static final LocalDate PILOT_START = LocalDate.of(2026, 8, 15);
 
-        private static final List<String> PILOT_OPPONENTS = List.of(
-                        "FC Montferrand",
-                        "AS Lormont",
-                        "Stade Belval",
-                        "AC Rivière",
-                        "FC Valmont",
-                        "US Port-Saint",
-                        "Union Nord");
-
         private final ClubRepository clubs;
         private final CareerCalendarRepository calendar;
         private final LeagueScheduleGenerator generator = new LeagueScheduleGenerator();
@@ -119,7 +110,7 @@ public class CareerSeasonService {
                                                 clubName,
                                                 true));
 
-                for (String opponent : PILOT_OPPONENTS) {
+                for (String opponent : PilotOpponentCatalog.names()) {
                         teamIds.add(
                                         calendar.insertTeam(
                                                         seasonId,

@@ -33,7 +33,7 @@ final class SimulatedGoalAllocator {
         }
 
         int totalWeight = starters.stream()
-                .mapToInt(candidate -> weight(candidate.position()))
+                .mapToInt(this::weight)
                 .sum();
 
         if (totalWeight <= 0) {
@@ -48,8 +48,7 @@ final class SimulatedGoalAllocator {
             int draw = random.nextInt(totalWeight);
 
             for (Candidate candidate : starters) {
-                draw -= weight(candidate.position());
-
+                draw -= weight(candidate);
                 if (draw < 0) {
                     result.merge(
                             candidate.playerId(),
@@ -63,8 +62,9 @@ final class SimulatedGoalAllocator {
         return Map.copyOf(result);
     }
 
-    private int weight(String position) {
-        return switch (position) {
+    private int weight(Candidate candidate) {
+
+        int positionWeight = switch (candidate.position()) {
             case "BU" -> 6;
             case "AG", "AD" -> 5;
             case "MOC" -> 4;
@@ -73,17 +73,36 @@ final class SimulatedGoalAllocator {
             case "DC", "DG", "DD" -> 1;
             case "G" -> 0;
             default -> throw new IllegalArgumentException(
-                    "Poste inconnu : " + position);
+                    "Poste inconnu : " + candidate.position());
         };
+
+        // La note individuelle influence la probabilité
+        // d'être désigné comme buteur.
+        int ratingFactor = candidate.overallRating() + 20;
+
+        return positionWeight * ratingFactor * ratingFactor;
     }
 
-    record Candidate(long playerId, String position) {
+    record Candidate(
+            long playerId,
+            String position,
+            int overallRating) {
+
         Candidate {
             if (playerId <= 0) {
                 throw new IllegalArgumentException(
                         "Identifiant de joueur invalide.");
             }
-            Objects.requireNonNull(position);
+
+            Objects.requireNonNull(
+                    position,
+                    "Le poste est obligatoire.");
+
+            if (overallRating < 0 || overallRating > 100) {
+                throw new IllegalArgumentException(
+                        "La note doit être comprise entre 0 et 100.");
+            }
         }
     }
+
 }

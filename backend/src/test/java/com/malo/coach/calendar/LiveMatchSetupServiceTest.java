@@ -6,6 +6,9 @@ import com.malo.coach.club.ClubLineupService;
 import com.malo.coach.club.ClubLineupRepository.LineupSlot;
 import com.malo.coach.club.ClubService;
 import com.malo.coach.club.SquadPlayerResponse;
+import com.malo.coach.club.ClubTeamStrengthService;
+import com.malo.coach.club.TeamStrengthCalculator;
+import com.malo.coach.club.FormationCode;
 
 import org.junit.jupiter.api.Test;
 
@@ -19,333 +22,497 @@ import static org.mockito.Mockito.*;
 
 class LiveMatchSetupServiceTest {
 
-    private static final String OWNER = "coach@example.test";
-    private static final long MATCH_ID = 42L;
+        private static final String OWNER = "coach@example.test";
+        private static final long MATCH_ID = 42L;
 
-    private final CareerSeasonService seasons =
-            mock(CareerSeasonService.class);
+        private final CareerSeasonService seasons = mock(CareerSeasonService.class);
 
-    private final ClubService clubs =
-            mock(ClubService.class);
+        private final ClubService clubs = mock(ClubService.class);
 
-    private final ClubLineupService lineups =
-            mock(ClubLineupService.class);
+        private final ClubLineupService lineups = mock(ClubLineupService.class);
 
-    private final LiveMatchSetupService setup =
-            new LiveMatchSetupService(seasons, clubs, lineups);
+        private final ClubTeamStrengthService teamStrength = mock(ClubTeamStrengthService.class);
 
-    // -------------------------------------------------------
-    // DONNÉES COMMUNES AUX TESTS
-    // -------------------------------------------------------
+        // Important : créer le service APRÈS tous ses mocks.
+        private final LiveMatchSetupService setup = new LiveMatchSetupService(
+                        seasons,
+                        clubs,
+                        lineups,
+                        teamStrength);
 
-    private void givenOwnSquadAndLineup(
-            List<SquadPlayerResponse> squad,
-            List<Long> starterIds) {
+        // -------------------------------------------------------
+        // DONNÉES COMMUNES AUX TESTS
+        // -------------------------------------------------------
 
-        when(clubs.getMySquad(OWNER))
-                .thenReturn(Optional.of(squad));
+        private void givenOwnSquadAndLineup(
+                        List<SquadPlayerResponse> squad,
+                        List<Long> starterIds) {
 
-        List<LineupSlot> slots = IntStream
-                .range(0, starterIds.size())
-                .mapToObj(index -> new LineupSlot(
-                        index,
-                        starterIds.get(index)))
-                .toList();
+                when(clubs.getMySquad(OWNER))
+                                .thenReturn(Optional.of(squad));
 
-        when(lineups.getOrInitializeMyLineup(OWNER))
-                .thenReturn(slots);
-    }
+                List<LineupSlot> slots = IntStream
+                                .range(0, starterIds.size())
+                                .mapToObj(index -> new LineupSlot(
+                                                index,
+                                                starterIds.get(index)))
+                                .toList();
 
-    private static CareerMatch fixture(
-            String code,
-            String name,
-            boolean playerAtHome) {
+                when(lineups.getOrInitializeMyLineup(OWNER))
+                                .thenReturn(slots);
 
-        return new CareerMatch(
-                MATCH_ID,
-                code,
-                name,
-                1,
-                LocalDate.of(2026, 9, 9),
-                playerAtHome ? "Mon Club" : "Union Nord",
-                playerAtHome ? "Union Nord" : "Mon Club",
-                playerAtHome,
-                null,
-                null,
-                null,
-                null);
-    }
+                var starters = IntStream.range(0, starterIds.size())
+                                .mapToObj(index -> {
 
-    private static SquadPlayerResponse player(
-            long id,
-            String position) {
+                                        long playerId = starterIds.get(index);
 
-        return new SquadPlayerResponse(
-                id,
-                "Joueur " + id,
-                position,
-                (short) 80,
-                CardTier.TITULAIRE);
-    }
+                                        var player = squad.stream()
+                                                        .filter(candidate -> candidate.id() == playerId)
+                                                        .findFirst()
+                                                        .orElseThrow();
 
-    private static List<SquadPlayerResponse> ownSquad() {
+                                        return new TeamStrengthCalculator.Starter(
+                                                        index,
+                                                        player.id(),
+                                                        player.position(),
+                                                        player.overallRating());
+                                })
+                                .toList();
 
-        return List.of(
-                player(1, "AG"),
-                player(2, "BU"),
-                player(3, "AD"),
-                player(4, "MC"),
-                player(5, "MDC"),
-                player(6, "MOC"),
-                player(7, "DG"),
-                player(8, "DC"),
-                player(9, "DC"),
-                player(10, "DD"),
-                player(11, "G"),
-                player(12, "G"),
-                player(13, "DC"));
-    }
+                var strength = TeamStrengthCalculator.calculate(
+                                FormationCode.F433,
+                                starters);
 
-    // -------------------------------------------------------
-    // TEST 1 : MATCH À DOMICILE
-    // -------------------------------------------------------
+                when(teamStrength.calculateForClub(OWNER))
+                                .thenReturn(strength);
 
-    @Test
-    void preparesALeagueMatchWithTheRealSquadAtHome() {
+        }
 
-        var own = ownSquad();
+        private static CareerMatch fixture(
+                        String code,
+                        String name,
+                        boolean playerAtHome) {
 
-        var match = fixture(
-                "PILOT_LEAGUE",
-                "Ligue pilote",
-                true);
+                return new CareerMatch(
+                                MATCH_ID,
+                                code,
+                                name,
+                                1,
+                                LocalDate.of(2026, 9, 9),
+                                playerAtHome ? "Mon Club" : "Union Nord",
+                                playerAtHome ? "Union Nord" : "Mon Club",
+                                playerAtHome,
+                                null,
+                                null,
+                                null,
+                                null);
+        }
 
-        when(seasons.findNextMatch(OWNER))
-                .thenReturn(Optional.of(match));
+        private static SquadPlayerResponse player(
+                        long id,
+                        String position) {
 
-        givenOwnSquadAndLineup(own, List.of(
-                1L, 2L, 3L,
-                4L, 5L, 6L,
-                7L, 8L, 9L, 10L,
-                11L));
+                return new SquadPlayerResponse(
+                                id,
+                                "Joueur " + id,
+                                position,
+                                (short) 80,
+                                CardTier.TITULAIRE);
+        }
 
-        var ready = setup.prepare(OWNER, MATCH_ID);
+        private static List<SquadPlayerResponse> ownSquad() {
 
-        assertEquals(match, ready.fixture());
-        assertEquals(own, ready.homeSquad());
+                return List.of(
+                                player(1, "AG"),
+                                player(2, "BU"),
+                                player(3, "AD"),
+                                player(4, "MC"),
+                                player(5, "MDC"),
+                                player(6, "MOC"),
+                                player(7, "DG"),
+                                player(8, "DC"),
+                                player(9, "DC"),
+                                player(10, "DD"),
+                                player(11, "G"),
+                                player(12, "G"),
+                                player(13, "DC"));
+        }
 
-        assertEquals(
-                11,
-                ready.state().home().starters().size());
+        // -------------------------------------------------------
+        // TEST 1 : MATCH À DOMICILE
+        // -------------------------------------------------------
 
-        assertEquals(
-                List.of(12L, 13L),
-                ready.state().home().bench().stream()
-                        .map(LiveMatchEngine.Player::id)
-                        .toList());
+        @Test
+        void preparesALeagueMatchWithTheRealSquadAtHome() {
 
-        assertEquals(22, ready.awaySquad().size());
+                var own = ownSquad();
 
-        assertTrue(
-                ready.awaySquad().stream().noneMatch(bot ->
-                        own.stream().anyMatch(
-                                player -> player.id().equals(bot.id()))));
-
-        assertEquals(0, ready.state().minute());
-        assertTrue(ready.state().events().isEmpty());
-    }
-
-    // -------------------------------------------------------
-    // TEST 2 : MATCH À L'EXTÉRIEUR
-    // -------------------------------------------------------
-
-    @Test
-    void putsTheRealSquadOnTheAwaySideForACupFixture() {
-
-        var own = ownSquad();
-
-        var match = fixture(
-                "NATIONAL_CUP",
-                "Coupe nationale",
-                false);
-
-        when(seasons.findNextMatch(OWNER))
-                .thenReturn(Optional.of(match));
-
-        givenOwnSquadAndLineup(own, List.of(
-                1L, 2L, 3L,
-                4L, 5L, 6L,
-                7L, 8L, 9L, 10L,
-                11L));
-
-        var ready = setup.prepare(OWNER, MATCH_ID);
-
-        assertEquals(own, ready.awaySquad());
-
-        assertEquals(
-                11L,
-                ready.state().away().starters().getLast().id());
-
-        assertEquals(
-                11,
-                ready.state().home().starters().size());
-
-        assertEquals(
-                ready.homeSquad(),
-                setup.prepare(OWNER, MATCH_ID).homeSquad());
-    }
-
-    // -------------------------------------------------------
-    // TEST 3 : MATCH NON AUTORISÉ
-    // -------------------------------------------------------
-
-    @Test
-    void refusesARequestForAMatchThatIsNotNext() {
-
-        when(seasons.findNextMatch(OWNER))
-                .thenReturn(Optional.of(
-                        fixture(
+                var match = fixture(
                                 "PILOT_LEAGUE",
                                 "Ligue pilote",
-                                true)));
+                                true);
 
-        assertThrows(
-                CareerMatchSimulationService.MatchNotPlayableException.class,
-                () -> setup.prepare(OWNER, MATCH_ID + 1));
+                when(seasons.findNextMatch(OWNER))
+                                .thenReturn(Optional.of(match));
 
-        verifyNoInteractions(clubs, lineups);
-    }
+                givenOwnSquadAndLineup(own, List.of(
+                                1L, 2L, 3L,
+                                4L, 5L, 6L,
+                                7L, 8L, 9L, 10L,
+                                11L));
 
-    // -------------------------------------------------------
-    // TEST 4 : ABSENCE D'UN POSTE NATUREL
-    // -------------------------------------------------------
+                var ready = setup.prepare(OWNER, MATCH_ID);
 
-    @Test
-    void fillsAMissingPositionFromTheBenchAndKeepsTheNaturalStarters() {
+                assertEquals(match, ready.fixture());
+                assertEquals(own, ready.homeSquad());
 
-        var own = ownSquad().stream()
-                .filter(player -> !player.position().equals("DD"))
-                .toList();
+                assertEquals(
+                                11,
+                                ready.state().home().starters().size());
 
-        when(seasons.findNextMatch(OWNER))
-                .thenReturn(Optional.of(
-                        fixture(
-                                "PILOT_LEAGUE",
-                                "Ligue pilote",
-                                true)));
+                assertEquals(
+                                List.of(12L, 13L),
+                                ready.state().home().bench().stream()
+                                                .map(LiveMatchEngine.Player::id)
+                                                .toList());
 
-        // Le défenseur central 13 occupe l'emplacement DD.
-        givenOwnSquadAndLineup(own, List.of(
-                1L, 2L, 3L,
-                4L, 5L, 6L,
-                7L, 8L, 9L, 13L,
-                11L));
+                assertEquals(22, ready.awaySquad().size());
 
-        var lineup = setup.prepare(
-                OWNER,
-                MATCH_ID).state().home();
+                assertTrue(
+                                ready.awaySquad().stream().noneMatch(bot -> own.stream().anyMatch(
+                                                player -> player.id().equals(bot.id()))));
 
-        assertEquals(11, lineup.starters().size());
+                assertEquals(0, ready.state().minute());
+                assertTrue(ready.state().events().isEmpty());
+        }
 
-        assertEquals(
-                13L,
-                lineup.starters().get(9).id());
+        // -------------------------------------------------------
+        // TEST 2 : MATCH À L'EXTÉRIEUR
+        // -------------------------------------------------------
 
-        assertEquals(
-                11L,
-                lineup.starters().getLast().id());
+        @Test
+        void putsTheRealSquadOnTheAwaySideForACupFixture() {
 
-        assertEquals(
-                List.of(12L),
-                lineup.bench().stream()
-                        .map(LiveMatchEngine.Player::id)
-                        .toList());
-    }
+                var own = ownSquad();
 
-    // -------------------------------------------------------
-    // TEST 5 : UTILISATION DES TITULAIRES SAUVEGARDÉS
-    // -------------------------------------------------------
-
-    @Test
-    void usesSavedStartersInsteadOfAutomaticSelection() {
-
-        var own = ownSquad();
-
-        when(seasons.findNextMatch(OWNER))
-                .thenReturn(Optional.of(
-                        fixture(
-                                "PILOT_LEAGUE",
-                                "Ligue pilote",
-                                true)));
-
-        // Le joueur 13 remplace le joueur 8.
-        // Le gardien 12 remplace le gardien 11.
-        givenOwnSquadAndLineup(own, List.of(
-                1L, 2L, 3L,
-                4L, 5L, 6L,
-                7L, 13L, 9L, 10L,
-                12L));
-
-        var ready = setup.prepare(OWNER, MATCH_ID);
-
-        var starterIds = ready.state().home().starters().stream()
-                .map(LiveMatchEngine.Player::id)
-                .toList();
-
-        assertEquals(
-                List.of(
-                        1L, 2L, 3L,
-                        4L, 5L, 6L,
-                        7L, 13L, 9L, 10L,
-                        12L),
-                starterIds);
-
-        var benchIds = ready.state().home().bench().stream()
-                .map(LiveMatchEngine.Player::id)
-                .toList();
-
-        assertEquals(
-                List.of(8L, 11L),
-                benchIds);
-
-        verify(lineups).getOrInitializeMyLineup(OWNER);
-    }
-
-    // -------------------------------------------------------
-    // TEST 6 : COMPOSITION SAUVEGARDÉE À L'EXTÉRIEUR
-    // -------------------------------------------------------
-
-    @Test
-    void usesSavedLineupWhenPlayingAway() {
-
-        var own = ownSquad();
-
-        when(seasons.findNextMatch(OWNER))
-                .thenReturn(Optional.of(
-                        fixture(
+                var match = fixture(
                                 "NATIONAL_CUP",
                                 "Coupe nationale",
-                                false)));
+                                false);
 
-        // Le deuxième gardien est titulaire.
-        givenOwnSquadAndLineup(own, List.of(
-                1L, 2L, 3L,
-                4L, 5L, 6L,
-                7L, 8L, 9L, 10L,
-                12L));
+                when(seasons.findNextMatch(OWNER))
+                                .thenReturn(Optional.of(match));
 
-        var ready = setup.prepare(OWNER, MATCH_ID);
+                givenOwnSquadAndLineup(own, List.of(
+                                1L, 2L, 3L,
+                                4L, 5L, 6L,
+                                7L, 8L, 9L, 10L,
+                                11L));
 
-        var awayStarters = ready.state().away().starters().stream()
-                .map(LiveMatchEngine.Player::id)
-                .toList();
+                var ready = setup.prepare(OWNER, MATCH_ID);
 
-        assertEquals(12L, awayStarters.getLast());
+                assertEquals(own, ready.awaySquad());
 
-        assertFalse(awayStarters.contains(11L));
+                assertEquals(
+                                11L,
+                                ready.state().away().starters().getLast().id());
 
-        assertEquals(
-                11,
-                ready.state().home().starters().size());
-    }
+                assertEquals(
+                                11,
+                                ready.state().home().starters().size());
+
+                assertEquals(
+                                ready.homeSquad(),
+                                setup.prepare(OWNER, MATCH_ID).homeSquad());
+        }
+
+        // -------------------------------------------------------
+        // TEST 3 : MATCH NON AUTORISÉ
+        // -------------------------------------------------------
+
+        @Test
+        void refusesARequestForAMatchThatIsNotNext() {
+
+                when(seasons.findNextMatch(OWNER))
+                                .thenReturn(Optional.of(
+                                                fixture(
+                                                                "PILOT_LEAGUE",
+                                                                "Ligue pilote",
+                                                                true)));
+
+                assertThrows(
+                                CareerMatchSimulationService.MatchNotPlayableException.class,
+                                () -> setup.prepare(OWNER, MATCH_ID + 1));
+
+                verifyNoInteractions(clubs, lineups);
+        }
+
+        // -------------------------------------------------------
+        // TEST 4 : ABSENCE D'UN POSTE NATUREL
+        // -------------------------------------------------------
+
+        @Test
+        void fillsAMissingPositionFromTheBenchAndKeepsTheNaturalStarters() {
+
+                var own = ownSquad().stream()
+                                .filter(player -> !player.position().equals("DD"))
+                                .toList();
+
+                when(seasons.findNextMatch(OWNER))
+                                .thenReturn(Optional.of(
+                                                fixture(
+                                                                "PILOT_LEAGUE",
+                                                                "Ligue pilote",
+                                                                true)));
+
+                // Le défenseur central 13 occupe l'emplacement DD.
+                givenOwnSquadAndLineup(own, List.of(
+                                1L, 2L, 3L,
+                                4L, 5L, 6L,
+                                7L, 8L, 9L, 13L,
+                                11L));
+
+                var lineup = setup.prepare(
+                                OWNER,
+                                MATCH_ID).state().home();
+
+                assertEquals(11, lineup.starters().size());
+
+                assertEquals(
+                                13L,
+                                lineup.starters().get(9).id());
+
+                assertEquals(
+                                11L,
+                                lineup.starters().getLast().id());
+
+                assertEquals(
+                                List.of(12L),
+                                lineup.bench().stream()
+                                                .map(LiveMatchEngine.Player::id)
+                                                .toList());
+        }
+
+        // -------------------------------------------------------
+        // TEST 5 : UTILISATION DES TITULAIRES SAUVEGARDÉS
+        // -------------------------------------------------------
+
+        @Test
+        void usesSavedStartersInsteadOfAutomaticSelection() {
+
+                var own = ownSquad();
+
+                when(seasons.findNextMatch(OWNER))
+                                .thenReturn(Optional.of(
+                                                fixture(
+                                                                "PILOT_LEAGUE",
+                                                                "Ligue pilote",
+                                                                true)));
+
+                // Le joueur 13 remplace le joueur 8.
+                // Le gardien 12 remplace le gardien 11.
+                givenOwnSquadAndLineup(own, List.of(
+                                1L, 2L, 3L,
+                                4L, 5L, 6L,
+                                7L, 13L, 9L, 10L,
+                                12L));
+
+                var ready = setup.prepare(OWNER, MATCH_ID);
+
+                var starterIds = ready.state().home().starters().stream()
+                                .map(LiveMatchEngine.Player::id)
+                                .toList();
+
+                assertEquals(
+                                List.of(
+                                                1L, 2L, 3L,
+                                                4L, 5L, 6L,
+                                                7L, 13L, 9L, 10L,
+                                                12L),
+                                starterIds);
+
+                var benchIds = ready.state().home().bench().stream()
+                                .map(LiveMatchEngine.Player::id)
+                                .toList();
+
+                assertEquals(
+                                List.of(8L, 11L),
+                                benchIds);
+
+                verify(lineups).getOrInitializeMyLineup(OWNER);
+        }
+
+        // -------------------------------------------------------
+        // TEST 6 : COMPOSITION SAUVEGARDÉE À L'EXTÉRIEUR
+        // -------------------------------------------------------
+
+        @Test
+        void usesSavedLineupWhenPlayingAway() {
+
+                var own = ownSquad();
+
+                when(seasons.findNextMatch(OWNER))
+                                .thenReturn(Optional.of(
+                                                fixture(
+                                                                "NATIONAL_CUP",
+                                                                "Coupe nationale",
+                                                                false)));
+
+                // Le deuxième gardien est titulaire.
+                givenOwnSquadAndLineup(own, List.of(
+                                1L, 2L, 3L,
+                                4L, 5L, 6L,
+                                7L, 8L, 9L, 10L,
+                                12L));
+
+                var ready = setup.prepare(OWNER, MATCH_ID);
+
+                var awayStarters = ready.state().away().starters().stream()
+                                .map(LiveMatchEngine.Player::id)
+                                .toList();
+
+                assertEquals(12L, awayStarters.getLast());
+
+                assertFalse(awayStarters.contains(11L));
+
+                assertEquals(
+                                11,
+                                ready.state().home().starters().size());
+        }
+
+        @Test
+        void generatesStableOpponentRatings() {
+
+                when(seasons.findNextMatch(OWNER))
+                                .thenReturn(Optional.of(
+                                                fixture(
+                                                                "PILOT_LEAGUE",
+                                                                "Ligue pilote",
+                                                                true)));
+
+                givenOwnSquadAndLineup(
+                                ownSquad(),
+                                IntStream.rangeClosed(1, 11)
+                                                .mapToObj(index -> (long) index)
+                                                .toList());
+
+                var first = setup.prepare(OWNER, MATCH_ID);
+                var second = setup.prepare(OWNER, MATCH_ID);
+
+                // Le même club conserve les mêmes joueurs.
+                assertEquals(first.awaySquad(), second.awaySquad());
+
+                assertEquals(22, first.awaySquad().size());
+
+                // Union Nord possède une référence de 77.
+                // Ses titulaires doivent être notés entre 73 et 81.
+                var starters = first.awaySquad().subList(0, 11);
+
+                assertTrue(starters.stream()
+                                .allMatch(player -> player.overallRating() >= 73
+                                                && player.overallRating() <= 81));
+
+                // Ses remplaçants sont notés entre 67 et 75.
+                var substitutes = first.awaySquad().subList(11, 22);
+
+                assertTrue(substitutes.stream()
+                                .allMatch(player -> player.overallRating() >= 67
+                                                && player.overallRating() <= 75));
+        }
+
+        @Test
+        void strongerOpponentHasHigherAverageRating() {
+
+                givenOwnSquadAndLineup(
+                                ownSquad(),
+                                IntStream.rangeClosed(1, 11)
+                                                .mapToObj(index -> (long) index)
+                                                .toList());
+
+                // Premier match contre FC Valmont.
+                when(seasons.findNextMatch(OWNER))
+                                .thenReturn(Optional.of(
+                                                fixtureAgainst("FC Valmont")));
+
+                var strong = setup.prepare(OWNER, MATCH_ID);
+
+                // Deuxième match contre AS Lormont.
+                when(seasons.findNextMatch(OWNER))
+                                .thenReturn(Optional.of(
+                                                fixtureAgainst("AS Lormont")));
+
+                var weak = setup.prepare(OWNER, MATCH_ID);
+
+                double strongAverage = strong.state().away()
+                                .starters().stream()
+                                .mapToInt(LiveMatchEngine.Player::rating)
+                                .average()
+                                .orElseThrow();
+
+                double weakAverage = weak.state().away()
+                                .starters().stream()
+                                .mapToInt(LiveMatchEngine.Player::rating)
+                                .average()
+                                .orElseThrow();
+
+                assertTrue(
+                                strongAverage > weakAverage,
+                                "FC Valmont doit être plus fort que l'AS Lormont.");
+        }
+
+        @Test
+        void appliesPositionPenaltyDuringLiveMatchSetup() {
+
+                var own = ownSquad();
+
+                when(seasons.findNextMatch(OWNER))
+                                .thenReturn(Optional.of(
+                                                fixture(
+                                                                "PILOT_LEAGUE",
+                                                                "Ligue pilote",
+                                                                true)));
+
+                // Le joueur 3 (AD) occupe le poste AG.
+                // Le joueur 1 (AG) occupe le poste AD.
+                givenOwnSquadAndLineup(own, List.of(
+                                3L, 2L, 1L,
+                                4L, 5L, 6L,
+                                7L, 8L, 9L, 10L,
+                                11L));
+
+                var ready = setup.prepare(OWNER, MATCH_ID);
+
+                var starters = ready.state().home().starters();
+
+                assertEquals(3L, starters.get(0).id());
+
+                // AD aligné AG : une pénalité d'un point.
+                assertEquals(79, starters.get(0).rating());
+
+                // Le joueur à son poste naturel garde sa note.
+                assertEquals(80, starters.get(1).rating());
+
+                // L'autre ailier subit également une pénalité.
+                assertTrue(starters.get(2).rating() < 80);
+
+                assertEquals(11, starters.size());
+        }
+
+        private static CareerMatch fixtureAgainst(String opponent) {
+
+                return new CareerMatch(
+                                MATCH_ID,
+                                "PILOT_LEAGUE",
+                                "Ligue pilote",
+                                1,
+                                LocalDate.of(2026, 9, 9),
+                                "Mon Club",
+                                opponent,
+                                true,
+                                null,
+                                null,
+                                null,
+                                null);
+        }
+
 }

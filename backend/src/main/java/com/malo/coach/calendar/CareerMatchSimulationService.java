@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 import com.malo.coach.club.ClubRepository;
+import com.malo.coach.club.ClubTeamStrengthService;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,19 +23,24 @@ public class CareerMatchSimulationService {
     private final CareerPlayerMatchStatsRepository playerStats;
 
     private final SimulatedGoalAllocator goalAllocator = new SimulatedGoalAllocator();
+    private final ClubTeamStrengthService teamStrength;
+
+    private final MatchScoreSimulator scoreSimulator = new MatchScoreSimulator();
 
     public CareerMatchSimulationService(
             ClubRepository clubs,
             CareerCalendarRepository calendar,
             NationalCupRoundService cupRounds,
             ClubLineupService lineups,
-            CareerPlayerMatchStatsRepository playerStats) {
+            CareerPlayerMatchStatsRepository playerStats,
+            ClubTeamStrengthService teamStrength) {
 
         this.clubs = clubs;
         this.calendar = calendar;
         this.cupRounds = cupRounds;
         this.lineups = lineups;
         this.playerStats = playerStats;
+        this.teamStrength = teamStrength;
     }
 
     @Transactional
@@ -70,7 +76,8 @@ public class CareerMatchSimulationService {
                 .orElseThrow(MatchNotPlayableException::new);
 
         switch (fixture.competitionCode()) {
-            case "PILOT_LEAGUE" -> playLeagueRound(fixture, liveScore);
+            case "PILOT_LEAGUE" ->
+                playLeagueRound(ownerEmail, fixture, liveScore);
             case "NATIONAL_CUP" -> {
                 if (liveScore == null) {
                     cupRounds.playRound(ownerEmail, fixture.competitionId(), fixture.round());
@@ -109,24 +116,95 @@ public class CareerMatchSimulationService {
     }
 
     private void playLeagueRound(
-            CareerCalendarRepository.PlayableFixture fixture, CareerFixtureScore liveScore) {
-        List<Long> roundFixtureIds = calendar.findRoundFixtureIds(
-                fixture.seasonId(), fixture.competitionId(), fixture.round());
+            String ownerEmail,
+            CareerCalendarRepository.PlayableFixture fixture,
+            CareerFixtureScore liveScore) {
 
-        if (roundFixtureIds.size() != PILOT_FIXTURES_PER_ROUND) {
-            throw new IllegalStateException("La journée pilote est incomplète.");
+        // Récupérer les quatre rencontres de la journée.
+        var matches = calendar.findRoundMatches(
+                fixture.seasonId(),
+                fixture.competitionId(),
+                fixture.round());
+
+        if (matches.size() != PILOT_FIXTURES_PER_ROUND) {
+            throw new IllegalStateException(
+                    "La journée pilote est incomplète.");
         }
 
-        if (liveScore != null && !roundFixtureIds.contains(liveScore.fixtureId())) {
-            throw new IllegalStateException("Le match du direct ne fait pas partie de cette journée.");
+        // Une journée doit contenir exactement un match
+        // impliquant le club du joueur.
+        long playerMatches = matches.stream()
+                .filter(match -> match.homePlayerControlled()
+                        || match.awayPlayerControlled())
+                .count();
+
+        if (playerMatches != 1) {
+            throw new IllegalStateException(
+                    "La journée doit contenir un match du joueur.");
         }
 
-        for (long fixtureId : roundFixtureIds) {
-            boolean isLiveFixture = liveScore != null && fixtureId == liveScore.fixtureId();
-            int homeGoals = isLiveFixture ? liveScore.homeGoals() : rollGoals();
-            int awayGoals = isLiveFixture ? liveScore.awayGoals() : rollGoals();
+        // En direct, vérifier que le score transmis correspond
+        // bien à la rencontre du joueur.
+        if (liveScore != null && matches.stream()
+                .noneMatch(match -> match.fixtureId() == liveScore.fixtureId()
+                        && (match.homePlayerControlled()
+                                || match.awayPlayerControlled()))) {
 
-            if (calendar.saveFixtureScore(fixtureId, homeGoals, awayGoals) != 1) {
+            throw new IllegalStateException(
+                    "Le score du direct ne correspond pas au match du joueur.");
+        }
+
+        // Pour un match rapide, calculer la puissance
+        // à partir de la véritable composition enregistrée.
+        // En direct, le score du joueur est déjà connu.
+        double ownStrength = liveScore == null
+                ? teamStrength.calculateForClub(ownerEmail)
+                        .averageRating()
+                : Double.NaN;
+
+        for (var match : matches) {
+
+            boolean isLiveFixture = liveScore != null
+                    && match.fixtureId() == liveScore.fixtureId();
+
+            int homeGoals;
+            int awayGoals;
+
+            if (isLiveFixture) {
+
+                // Ne jamais recalculer un score joué en direct.
+                homeGoals = liveScore.homeGoals();
+                awayGoals = liveScore.awayGoals();
+
+            } else {
+
+                // Déterminer la puissance des deux équipes.
+                double homeStrength = match.homePlayerControlled()
+                        ? ownStrength
+                        : PilotOpponentCatalog.ratingFor(
+                                match.homeTeam());
+
+                double awayStrength = match.awayPlayerControlled()
+                        ? ownStrength
+                        : PilotOpponentCatalog.ratingFor(
+                                match.awayTeam());
+
+                // Simuler le résultat selon les puissances.
+                var score = scoreSimulator.simulate(
+                        homeStrength,
+                        awayStrength,
+                        ThreadLocalRandom.current());
+
+                homeGoals = score.homeGoals();
+                awayGoals = score.awayGoals();
+            }
+
+            // Enregistrer chaque résultat en base.
+            if (calendar.saveFixtureScore(
+                    match.fixtureId(),
+                    homeGoals,
+                    awayGoals) != 1) {
+
                 throw new IllegalStateException(
                         "Impossible d'enregistrer tous les scores de la journée.");
             }
@@ -203,10 +281,6 @@ public class CareerMatchSimulationService {
             cupRounds.playRound(ownerEmail, round.competitionId(), round.round());
             pending = calendar.findNextPendingNationalCupRound(seasonId);
         }
-    }
-
-    private int rollGoals() {
-        return ThreadLocalRandom.current().nextInt(4);
     }
 
     public record MatchResult(
