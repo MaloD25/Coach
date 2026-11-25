@@ -9,20 +9,23 @@ import {
     InjectionToken,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, map, of, switchMap } from 'rxjs';
+import { finalize, forkJoin, map, of, switchMap } from 'rxjs';
 
-import { ClubApi, ClubResponse, LineupSlot, SquadPlayerResponse } from '../../core/club/club-api';
+import {
+    ClubApi,
+    ClubResponse,
+    ClubMatchConfiguration,
+    FormationCode,
+    TacticCode,
+    LineupSlot,
+    SquadPlayerResponse,
+} from '../../core/club/club-api';
 import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
 import { PlayerCard } from '../../shared/components/player-card/player-card';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
 import { loadKitImage, renderClassicKit } from '../../shared/kit/kit-renderer';
-
-const FORMATION = [
-    ['AG', 'BU', 'AD'],
-    ['MC', 'MDC', 'MOC'],
-    ['DG', 'DC', 'DC', 'DD'],
-    ['G'],
-] as const;
+import { FORMATION_LAYOUTS } from './formation-layouts';
+import { TACTIC_OPTIONS } from './tactic-options';
 
 const CLUB_LOGOS: Readonly<Record<string, string>> = {
     lion: '/images/club-creation/logos/logo-01-lion.png',
@@ -60,6 +63,12 @@ export class ClubSquad implements OnInit {
     readonly club = signal<ClubResponse | null>(null);
     readonly homeKitImage = signal<string | null>(null);
     readonly lineup = signal<LineupSlot[]>([]);
+    readonly matchConfiguration = signal<ClubMatchConfiguration | null>(null);
+
+    readonly formation = computed(() => {
+        const code = this.matchConfiguration()?.formationCode ?? 'F433';
+        return FORMATION_LAYOUTS[code];
+    });
     readonly saving = signal(false);
     readonly pendingSubstituteId = signal<number | null>(null);
     readonly lineupMessage = signal('');
@@ -81,17 +90,16 @@ export class ClubSquad implements OnInit {
 
         let slotIndex = 0;
 
-        return FORMATION.map(line =>
-            line.map(position => {
-                const playerId = playersBySlot.get(slotIndex++);
+        return this.formation().lines.map(line => line.map(position => {
+            const playerId = playersBySlot.get(slotIndex++);
 
-                return {
-                    position,
-                    player: playerId === undefined
-                        ? null
-                        : playersById.get(playerId) ?? null,
-                };
-            })
+            return {
+                position,
+                player: playerId === undefined
+                    ? null
+                    : playersById.get(playerId) ?? null,
+            };
+        })
         );
     });
 
@@ -113,6 +121,18 @@ export class ClubSquad implements OnInit {
         ?? null,
     );
 
+    readonly activeTab = signal<'squad' | 'formation' | 'tactics'>('squad');
+    readonly savingConfiguration = signal(false);
+    readonly configurationError = signal('');
+    readonly tacticOptions = TACTIC_OPTIONS;
+    readonly formationOptions = (
+        Object.keys(FORMATION_LAYOUTS) as FormationCode[]
+    ).map(code => ({
+        code,
+        label: FORMATION_LAYOUTS[code].label,
+        lines: FORMATION_LAYOUTS[code].lines,
+    }));
+
     ngOnInit(): void {
         this.clubApi.getMyClub()
             .pipe(takeUntilDestroyed(this.destroyRef))
@@ -129,25 +149,37 @@ export class ClubSquad implements OnInit {
 
         this.clubApi.getMySquad()
             .pipe(
+
                 switchMap(players => {
+
                     if (!players?.length) {
                         return of({
                             players,
                             slots: [] as LineupSlot[],
+                            configuration: null as ClubMatchConfiguration | null,
                         });
                     }
 
-                    return this.clubApi.getMyLineup().pipe(
-                        map(slots => ({ players, slots }))
+                    return forkJoin({
+                        slots: this.clubApi.getMyLineup(),
+                        configuration: this.clubApi.getMyMatchConfiguration(),
+                    }).pipe(
+                        map(({ slots, configuration }) => ({
+                            players,
+                            slots,
+                            configuration,
+                        }))
                     );
                 }),
+
                 takeUntilDestroyed(this.destroyRef),
                 finalize(() => this.loading.set(false)),
             )
             .subscribe({
-                next: ({ players, slots }) => {
+                next: ({ players, slots, configuration }) => {
                     this.players.set(players);
                     this.lineup.set(slots);
+                    this.matchConfiguration.set(configuration);
                 },
                 error: () => {
                     this.errorMessage.set(
@@ -156,6 +188,80 @@ export class ClubSquad implements OnInit {
                 },
             });
     }
+
+
+    selectFormation(code: FormationCode): void {
+
+        const current = this.matchConfiguration();
+
+        if (!current
+            || this.savingConfiguration()
+            || current.formationCode === code) {
+            return;
+        }
+
+        this.configurationError.set('');
+        this.savingConfiguration.set(true);
+
+        const updated: ClubMatchConfiguration = {
+            ...current,
+            formationCode: code,
+        };
+
+        this.clubApi.saveMyMatchConfiguration(updated)
+            .pipe(
+                takeUntilDestroyed(this.destroyRef),
+                finalize(() => this.savingConfiguration.set(false)),
+            )
+            .subscribe({
+                next: saved => {
+                    // Le terrain change uniquement après
+                    // confirmation de la sauvegarde.
+                    this.matchConfiguration.set(saved);
+                },
+                error: () => {
+                    this.configurationError.set(
+                        'Impossible de sauvegarder la formation. Réessaie.'
+                    );
+                },
+            });
+    }
+
+    selectTactic(code: TacticCode): void {
+
+        const current = this.matchConfiguration();
+
+        if (!current
+            || this.savingConfiguration()
+            || current.tacticCode === code) {
+            return;
+        }
+
+        this.configurationError.set('');
+        this.savingConfiguration.set(true);
+
+        const updated: ClubMatchConfiguration = {
+            ...current,
+            tacticCode: code,
+        };
+
+        this.clubApi.saveMyMatchConfiguration(updated)
+            .pipe(
+                takeUntilDestroyed(this.destroyRef),
+                finalize(() => this.savingConfiguration.set(false)),
+            )
+            .subscribe({
+                next: saved => {
+                    this.matchConfiguration.set(saved);
+                },
+                error: () => {
+                    this.configurationError.set(
+                        'Impossible de sauvegarder la tactique. Réessaie.'
+                    );
+                },
+            });
+    }
+
 
     selectPlayer(id: number): void {
         this.selectedId.set(id);

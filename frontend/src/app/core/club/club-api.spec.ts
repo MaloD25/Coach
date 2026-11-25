@@ -9,7 +9,8 @@ import {
 import {
   ClubApi,
   ClubResponse,
-  CreateClubRequest
+  CreateClubRequest,
+  ClubMatchConfiguration
 } from './club-api';
 
 describe('ClubApi', () => {
@@ -125,4 +126,62 @@ describe('ClubApi', () => {
 
     expect(receivedError?.status).toBe(500);
   });
+
+  it('récupère la formation et la tactique du club', () => {
+
+    const configuration: ClubMatchConfiguration = {
+      formationCode: 'F433',
+      tacticCode: 'BALANCED'
+    };
+
+    let response: ClubMatchConfiguration | undefined;
+
+    service.getMyMatchConfiguration().subscribe(result => {
+      response = result;
+    });
+
+    const request = httpMock.expectOne(
+      '/api/clubs/me/match-configuration'
+    );
+
+    expect(request.request.method).toBe('GET');
+
+    request.flush(configuration);
+
+    expect(response).toEqual(configuration);
+  });
+
+  it('sauvegarde la formation et la tactique du club', () => {
+
+    const configuration: ClubMatchConfiguration = {
+      formationCode: 'F352',
+      tacticCode: 'FAST_COUNTER'
+    };
+
+    let response: ClubMatchConfiguration | undefined;
+
+    service.saveMyMatchConfiguration(configuration)
+      .subscribe(result => {
+        response = result;
+      });
+
+    // Initialisation de la protection CSRF.
+    const csrfRequest = httpMock.expectOne('/api/auth/csrf');
+
+    expect(csrfRequest.request.method).toBe('GET');
+    csrfRequest.flush(null);
+
+    // Sauvegarde de la configuration.
+    const request = httpMock.expectOne(
+      '/api/clubs/me/match-configuration'
+    );
+
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual(configuration);
+
+    request.flush(configuration);
+
+    expect(response).toEqual(configuration);
+  });
+
 });
