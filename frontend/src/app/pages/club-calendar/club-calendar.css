@@ -77,6 +77,21 @@
     text-transform: uppercase;
 }
 
+.calendar-panel,
+.club-panel {
+    padding-top: 14px;
+}
+
+.calendar-panel h2,
+.club-panel h2 {
+    transform: translateY(8px);
+}
+
+.calendar-content,
+.club-content {
+    margin-top: 12px;
+}
+
 .calendar-title {
     display: flex;
     align-items: center;
