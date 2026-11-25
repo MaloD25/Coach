@@ -180,7 +180,7 @@ describe('ClubSquad', () => {
         expect(dialog.querySelector('app-player-card .card-name')?.textContent?.trim())
             .toBe(selectedName);
         expect(page.querySelector<HTMLButtonElement>('.remove-player')?.disabled)
-            .toBe(true);
+            .toBe(false);
     });
 
     it('affiche un message pour un club sans effectif', () => {
@@ -705,6 +705,144 @@ describe('ClubSquad', () => {
 
         // Aucun changement de composition n'a été envoyé.
         http.expectNone('/api/clubs/me/lineup');
+    });
+
+    it('annule le retrait sans supprimer le joueur', () => {
+        respondWithClub();
+        respondWithSquad(makeSquad());
+
+        const dialog = page.querySelector<HTMLDialogElement>(
+            '.remove-player-dialog'
+        )!;
+
+        const showModal = vi.fn();
+
+        const close = vi.fn(() => {
+            dialog.dispatchEvent(new Event('close'));
+        });
+
+        Object.defineProperty(dialog, 'showModal', {
+            value: showModal,
+        });
+
+        Object.defineProperty(dialog, 'close', {
+            value: close,
+        });
+
+        // Ouvrir la confirmation.
+        page.querySelector<HTMLButtonElement>(
+            '.remove-player'
+        )!.click();
+
+        fixture.detectChanges();
+
+        expect(showModal).toHaveBeenCalledTimes(1);
+        expect(dialog.textContent).toContain('Joueur 1');
+
+        // Annuler le retrait.
+        dialog.querySelector<HTMLButtonElement>(
+            '.removal-cancel'
+        )!.click();
+
+        fixture.detectChanges();
+
+        expect(close).toHaveBeenCalledTimes(1);
+
+        // Aucun appel HTTP de suppression.
+        http.expectNone('/api/clubs/me/squad/1');
+
+        // Le joueur est toujours présent.
+        expect(
+            fixture.componentInstance.players()?.length
+        ).toBe(22);
+    });
+
+    it('retire un remplaçant après confirmation et actualise l’effectif', () => {
+        const players = makeSquad();
+
+        respondWithClub();
+        respondWithSquad(players);
+
+        // Sélectionner le premier remplaçant : joueur 12.
+        const substitutes = page.querySelectorAll<HTMLButtonElement>(
+            'section[aria-labelledby="substitutes-title"] .player-card'
+        );
+
+        substitutes[0].click();
+        fixture.detectChanges();
+
+        const dialog = page.querySelector<HTMLDialogElement>(
+            '.remove-player-dialog'
+        )!;
+
+        const showModal = vi.fn();
+        const close = vi.fn();
+
+        Object.defineProperty(dialog, 'showModal', {
+            value: showModal,
+        });
+
+        Object.defineProperty(dialog, 'close', {
+            value: close,
+        });
+
+        // Ouvrir la confirmation.
+        page.querySelector<HTMLButtonElement>(
+            '.remove-player'
+        )!.click();
+
+        fixture.detectChanges();
+
+        expect(showModal).toHaveBeenCalledTimes(1);
+        expect(dialog.textContent).toContain('Joueur 12');
+
+        // Confirmer.
+        dialog.querySelector<HTMLButtonElement>(
+            '.removal-confirm'
+        )!.click();
+
+        // Protection CSRF.
+        http.expectOne('/api/auth/csrf').flush(null);
+
+        // Suppression réelle via l'API.
+        const request = http.expectOne(
+            '/api/clubs/me/squad/12'
+        );
+
+        expect(request.request.method).toBe('DELETE');
+
+        request.flush(null, {
+            status: 204,
+            statusText: 'No Content',
+        });
+
+        // Le composant recharge les données.
+        http.expectOne('/api/clubs/me/squad')
+            .flush(players.filter(player => player.id !== 12));
+
+        http.expectOne('/api/clubs/me/lineup')
+            .flush(players.slice(0, 11).map((player, index) => ({
+                slotIndex: index,
+                playerId: player.id,
+            })));
+
+        fixture.detectChanges();
+
+        expect(
+            fixture.componentInstance.players()?.length
+        ).toBe(21);
+
+        expect(
+            fixture.componentInstance.players()?.some(
+                player => player.id === 12
+            )
+        ).toBe(false);
+
+        expect(
+            fixture.componentInstance.lineup().length
+        ).toBe(11);
+
+        expect(close).toHaveBeenCalledTimes(1);
     });
 
 });

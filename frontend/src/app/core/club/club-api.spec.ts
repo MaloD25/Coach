@@ -184,4 +184,35 @@ describe('ClubApi', () => {
     expect(response).toEqual(configuration);
   });
 
+  it('retire un joueur de l’effectif avec protection CSRF', () => {
+    let completed = false;
+
+    service.removePlayer(42).subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    // Vérifier que la protection CSRF est initialisée.
+    const csrfRequest = httpMock.expectOne('/api/auth/csrf');
+
+    expect(csrfRequest.request.method).toBe('GET');
+    csrfRequest.flush(null);
+
+    // Vérifier la requête de suppression.
+    const request = httpMock.expectOne(
+      '/api/clubs/me/squad/42'
+    );
+
+    expect(request.request.method).toBe('DELETE');
+
+    // Le backend confirme la suppression.
+    request.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+
+    expect(completed).toBe(true);
+  });
+
 });

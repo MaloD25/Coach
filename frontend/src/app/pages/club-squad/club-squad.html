@@ -483,10 +483,13 @@
                         VOIR LA CARTE
                     </button>
 
-                    <button type="button" class="remove-player" disabled
-                        title="Le retrait de joueurs sera disponible plus tard">
+
+                    <button type="button" class="remove-player"
+                        [disabled]="saving() || savingConfiguration() || removingPlayer()"
+                        (click)="openRemovalConfirmation(player, removePlayerDialog)">
                         RETIRER LE JOUEUR
                     </button>
+
 
                 </div>
 
@@ -557,11 +560,67 @@
 
         <form method="dialog" class="player-card-dialog-actions">
 
-            <button type="submit" class="close-player-card">
-                Fermer
-            </button>
-
         </form>
+
+    </dialog>
+
+    <!-- CONFIRMATION DU RETRAIT D'UN JOUEUR -->
+
+    <dialog #removePlayerDialog class="remove-player-dialog" aria-labelledby="remove-player-title"
+        aria-describedby="remove-player-description" (close)="onRemovalDialogClosed()"
+        (cancel)="removingPlayer() && $event.preventDefault()">
+
+        @if (playerToRemove(); as player) {
+
+        <div class="removal-content">
+
+            <div class="removal-icon" aria-hidden="true">
+                !
+            </div>
+
+            <h2 id="remove-player-title">
+                RETIRER LE JOUEUR ?
+            </h2>
+
+            <p id="remove-player-description">
+                Es-tu sûr de vouloir retirer
+                <strong>{{ player.name }}</strong>
+                de ton effectif ?
+            </p>
+
+            <p class="removal-warning">
+                Cette action est définitive pour ton club.
+                Le joueur pourra toutefois être obtenu
+                à nouveau dans un pack.
+            </p>
+
+            @if (removalError()) {
+            <p class="removal-error" role="alert">
+                {{ removalError() }}
+            </p>
+            }
+
+            <div class="removal-actions">
+
+                <button type="button" class="removal-cancel" [disabled]="removingPlayer()"
+                    (click)="removePlayerDialog.close()">
+                    ANNULER
+                </button>
+
+                <button type="button" class="removal-confirm" [disabled]="removingPlayer()"
+                    (click)="confirmPlayerRemoval(removePlayerDialog)">
+                    {{
+                    removingPlayer()
+                    ? 'SUPPRESSION...'
+                    : 'CONFIRMER LE RETRAIT'
+                    }}
+                </button>
+
+            </div>
+
+        </div>
+
+        }
 
     </dialog>
 
