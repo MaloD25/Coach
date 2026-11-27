@@ -1187,11 +1187,239 @@
 
 .replacement-drawer {
   padding: 0.25rem 1rem 1.5rem;
-  background: #e7d7b4 url('/images/match-replacements-bg.png')
-    center / cover no-repeat;
+  background: #e7d7b4 url('/images/match-replacements-bg.png') center / cover no-repeat;
 }
 
-.replacement-drawer > .replacement-panel {
+.replacement-drawer>.replacement-panel {
   max-width: 42rem;
   margin-inline: auto;
+}
+
+/* === Composition adverse === */
+
+.opponent-button {
+  white-space: nowrap;
+}
+
+.opponent-dialog {
+  width: min(760px, calc(100vw - 24px));
+  max-height: 92dvh;
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid #bea77a;
+  border-radius: 18px;
+  color: #173c2b;
+  background: #f7efdc;
+  box-shadow: 0 25px 90px #071d17a6;
+}
+
+.opponent-dialog::backdrop {
+  background: #071d17c9;
+  backdrop-filter: blur(5px);
+}
+
+.opponent-dialog-content {
+  padding: clamp(14px, 2.5vw, 26px);
+}
+
+.opponent-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.opponent-eyebrow {
+  margin: 0 0 5px;
+  color: #647261;
+  font-size: 0.7rem;
+  font-weight: 850;
+  letter-spacing: 0.16em;
+}
+
+.opponent-dialog-header h2 {
+  margin: 0;
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  font-weight: 900;
+}
+
+.opponent-description {
+  margin: 5px 0 0;
+  color: #637362;
+  font-size: 0.85rem;
+}
+
+.opponent-dialog-close {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border: 1px solid #c5b18c;
+  border-radius: 10px;
+  background: #fff7e7;
+  color: #173c2b;
+  font-size: 1.65rem;
+  cursor: pointer;
+}
+
+.opponent-field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 20px;
+  min-height: 485px;
+  padding: 25px 14px;
+  overflow: hidden;
+  border: 2px solid #125437;
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg,
+      transparent 49.8%,
+      #ffffff60 50%,
+      transparent 50.2%),
+    repeating-linear-gradient(180deg,
+      #196b47 0 64px,
+      #216f4d 64px 128px);
+}
+
+.opponent-field::before {
+  position: absolute;
+  inset: 12px;
+  border: 1px solid #ffffff7c;
+  border-radius: 4px;
+  pointer-events: none;
+  content: '';
+}
+
+.opponent-field-line {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-around;
+  gap: 6px;
+}
+
+.opponent-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: min(130px, 23%);
+  min-width: 0;
+  text-align: center;
+}
+
+.opponent-player-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 76px;
+  border: 1px solid #d6bd85;
+  border-radius: 9px;
+  background: linear-gradient(150deg, #fff8df, #eed6a4);
+  box-shadow: 0 5px 12px #071e1766;
+}
+
+.opponent-player-position {
+  color: #597362;
+  font-size: 0.72rem;
+  font-weight: 850;
+}
+
+.opponent-player-rating {
+  color: #113d29;
+  font-size: 2rem;
+  font-weight: 950;
+  line-height: 1.1;
+}
+
+.opponent-player-name {
+  max-width: 100%;
+  color: #fff8e8;
+  font-size: 0.79rem;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 3px #001c12;
+}
+
+.opponent-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px solid #cfbd9d;
+  border-radius: 10px;
+  font-weight: 750;
+}
+
+.opponent-dialog-footer strong {
+  font-size: 1.6rem;
+  color: #135a3c;
+}
+
+.opponent-dialog-close:focus-visible,
+.opponent-button:focus-visible {
+  outline: 3px solid #168a58;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .opponent-field {
+    min-height: 430px;
+    gap: 12px;
+    padding: 18px 8px;
+  }
+
+  .opponent-player-card {
+    width: 52px;
+    height: 60px;
+  }
+
+  .opponent-player-rating {
+    font-size: 1.5rem;
+  }
+
+  .opponent-player-name {
+    font-size: 0.65rem;
+  }
+}
+
+/* Commentaires tactiques et phases de jeu */
+
+
+/* Narration radio : plus discrète que les temps forts */
+
+.feed-item[data-kind='radio'] {
+  background: transparent;
+}
+
+.feed-item[data-kind='radio'] .event-text {
+  color: #45574c;
+  font-size: 0.9rem;
+  font-weight: 450;
+}
+
+.feed-item[data-kind='radio'] .event-kind {
+  color: #52705c;
+  font-weight: 750;
+}
+
+/* Réactions du commentateur après un but */
+
+.feed-item[data-kind='reaction'] .event-text {
+  color: #315f49;
+  font-weight: 650;
+}
+
+.feed-item[data-kind='reaction'] .event-kind {
+  color: #315f49;
+  font-weight: 800;
 }

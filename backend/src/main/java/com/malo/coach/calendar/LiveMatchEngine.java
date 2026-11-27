@@ -10,15 +10,31 @@ import java.util.random.RandomGenerator;
 /** Simule le match du joueur, sans dépendre du calendrier ni de la base. */
 final class LiveMatchEngine {
 
-    private static final int FULL_TIME = 90;
+    private static final int REGULATION_END = 90;
+    private static final int MIN_MATCH_END = 93;
+    private static final int MAX_MATCH_END = 99;
     private static final int MAX_SUBSTITUTIONS = 5;
     private static final int EMERGENCY_KEEPER_PENALTY = 55;
 
     private static final double BASE_SHOT_CHANCE = 0.071;
     private static final double HOME_ADVANTAGE = 0.004;
+    private static final double NON_GOAL_SAVE_RATE = 0.30;
 
     State start(Lineup home, Lineup away) {
-        return new State(0, home, away, List.of());
+        // Compatibilité avec les tests et anciennes utilisations.
+        return start(home, away, REGULATION_END);
+    }
+
+    State start(Lineup home, Lineup away, Integer endMinute) {
+        if (endMinute != REGULATION_END
+                && (endMinute < MIN_MATCH_END
+                        || endMinute > MAX_MATCH_END)) {
+            throw new IllegalArgumentException(
+                    "La fin du match doit être entre 93 et 99 minutes.");
+        }
+
+        return new State(
+                0, home, away, List.of(), endMinute);
     }
 
     State advance(State state, int minutes, RandomGenerator random) {
@@ -30,7 +46,9 @@ final class LiveMatchEngine {
             return state;
         }
 
-        int target = state.minute() + Math.min(minutes, FULL_TIME - state.minute());
+        int target = state.minute() + Math.min(
+                minutes,
+                state.endMinute() - state.minute());
         List<Event> events = new ArrayList<>(state.events());
 
         double homeChance = chanceToShoot(
@@ -48,7 +66,12 @@ final class LiveMatchEngine {
             }
         }
 
-        return new State(target, state.home(), state.away(), events);
+        return new State(
+                target,
+                state.home(),
+                state.away(),
+                events,
+                state.endMinute());
     }
 
     State substitute(
@@ -106,7 +129,9 @@ final class LiveMatchEngine {
                 state.minute(),
                 side == Side.HOME ? updated : state.home(),
                 side == Side.AWAY ? updated : state.away(),
-                events);
+                events,
+                state.endMinute());
+
     }
 
     private double chanceToShoot(
@@ -193,9 +218,19 @@ final class LiveMatchEngine {
         if (outcome < chanceToScore) {
             return new Event(minute, side, EventType.GOAL, shooter.id(), null);
         }
-        if (outcome < 0.86) {
-            return new Event(minute, side.opposite(), EventType.SAVE, goalkeeper.id(), null);
+
+        double saveThreshold = chanceToScore
+                + (1.0 - chanceToScore) * NON_GOAL_SAVE_RATE;
+
+        if (outcome < saveThreshold) {
+            return new Event(
+                    minute,
+                    side.opposite(),
+                    EventType.SAVE,
+                    goalkeeper.id(),
+                    null);
         }
+
         return new Event(minute, side, EventType.SHOT, shooter.id(), null);
     }
 
@@ -340,9 +375,23 @@ final class LiveMatchEngine {
     record Event(int minute, Side side, EventType type, long playerId, Long incomingPlayerId) {
     }
 
-    record State(int minute, Lineup home, Lineup away, List<Event> events) {
+    record State(
+            int minute,
+            Lineup home,
+            Lineup away,
+            List<Event> events,
+            int endMinute) {
+        // Les anciens appels utilisent la fin réglementaire.
+        State(
+                int minute,
+                Lineup home,
+                Lineup away,
+                List<Event> events) {
+            this(minute, home, away, events, REGULATION_END);
+        }
+
         State {
-            if (minute < 0 || minute > FULL_TIME) {
+            if (minute < 0 || minute > endMinute) {
                 throw new IllegalArgumentException("Minute de match invalide.");
             }
             Objects.requireNonNull(home, "L'équipe à domicile est obligatoire.");
@@ -351,7 +400,7 @@ final class LiveMatchEngine {
         }
 
         boolean finished() {
-            return minute == FULL_TIME;
+            return minute == endMinute;
         }
 
         int homeGoals() {

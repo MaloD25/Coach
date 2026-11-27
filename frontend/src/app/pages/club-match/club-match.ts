@@ -3,7 +3,10 @@ import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize, interval, map, of, switchMap, tap, type Observable } from 'rxjs';
-
+import {
+  generateGoalReactions,
+  type GoalReaction,
+} from './live-match-goal-reactions';
 import {
   cupOutcomeLabel,
   type CareerMatchResult,
@@ -17,7 +20,11 @@ import {
 import { ClubApi, type ClubResponse, type SquadPlayerResponse } from '../../core/club/club-api';
 import { PlayerCard } from '../../shared/components/player-card/player-card';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
-
+import {
+  generateRadioComments,
+  type RadioComment,
+} from './live-match-radio-narrator';
+import { describeAttempt } from './live-match-shot-commentary';
 type MatchPageState =
   | { kind: 'loading' }
   | { kind: 'ready'; match: CareerNextMatch }
@@ -45,8 +52,11 @@ type Highlight = SubstitutionEvent | (EventBase & {
   readonly player: SquadPlayerResponse;
 });
 
-type MatchEvent = (EventBase & { readonly kind: 'play' }) | Highlight;
-
+type MatchEvent =
+  | (EventBase & { readonly kind: 'play' })
+  | Highlight
+  | RadioComment
+  | GoalReaction;
 const CLUB_LOGO_IMAGES: Readonly<Partial<Record<string, string>>> = {
   lion: '/images/club-creation/logos/logo-01-lion.png',
   montagne: '/images/club-creation/logos/logo-02-montagne.png',
@@ -93,6 +103,15 @@ export class ClubMatch implements OnInit {
   readonly sides = ['home', 'away'] as const;
 
   readonly minute = computed(() => this.progress()?.minute ?? 0);
+
+  readonly endMinute = computed(
+    () => this.kickoff()?.endMinute ?? 90
+  );
+
+  readonly stoppageMinutes = computed(
+    () => Math.max(0, this.endMinute() - 90)
+  );
+
   readonly homeGoals = computed(() => this.official()?.homeGoals ?? this.progress()?.homeGoals ?? 0);
   readonly awayGoals = computed(() => this.official()?.awayGoals ?? this.progress()?.awayGoals ?? 0);
   readonly regulationFinished = computed(() => this.progress()?.finished ?? false);
@@ -110,12 +129,16 @@ export class ClubMatch implements OnInit {
     return fixture && result ? cupOutcomeLabel(fixture, result) : '';
   });
 
+
   readonly eventLabels: Record<MatchEvent['kind'], string> = {
-    play: 'Tir',
+    play: 'Tir non cadré',
     goal: 'But',
     save: 'Arrêt',
     substitution: 'Remplacement',
+    radio: 'Action de jeu',
+    reaction: 'Réaction',
   };
+
 
   readonly myLineup = computed(() => {
     const kickoff = this.kickoff();
@@ -142,6 +165,85 @@ export class ClubMatch implements OnInit {
     };
   });
 
+  readonly opponentTeam = computed(() => {
+    const kickoff = this.kickoff();
+    const progress = this.progress();
+
+    if (!kickoff || !progress) return null;
+
+    // L'adversaire est du côté opposé à notre club.
+    const opponentAtHome = !kickoff.fixture.playerAtHome;
+
+    const team = opponentAtHome
+      ? kickoff.home
+      : kickoff.away;
+
+    const lineup = opponentAtHome
+      ? progress.homeLineup
+      : progress.awayLineup;
+
+    const playersById = new Map(
+      team.squad.map(player => [player.id, player])
+    );
+
+    // Récupérer uniquement les 11 joueurs sur le terrain.
+    const starters = lineup.starterIds.flatMap(id => {
+      const player = playersById.get(id);
+      return player ? [player] : [];
+    });
+
+    const averageRating = starters.length
+      ? Math.round(
+        starters.reduce(
+          (sum, player) => sum + player.overallRating,
+          0
+        ) / starters.length
+      )
+      : null;
+
+    return {
+      name: opponentAtHome
+        ? kickoff.fixture.homeTeam
+        : kickoff.fixture.awayTeam,
+      starters,
+      averageRating,
+    };
+  });
+
+  readonly opponentLines = computed(() => {
+    const starters = this.opponentTeam()?.starters ?? [];
+
+    // Composition adverse actuelle : 4-3-3.
+    return [
+      starters.slice(0, 3),   // Attaque
+      starters.slice(3, 6),   // Milieu
+      starters.slice(6, 10),  // Défense
+      starters.slice(10, 11), // Gardien
+    ];
+  });
+
+  private wasPausedBeforeOpponentDialog = false;
+
+  openOpponentDialog(dialog: HTMLDialogElement): void {
+    if (!this.opponentTeam() || dialog.open) return;
+
+    // Mémoriser l'état du match.
+    this.wasPausedBeforeOpponentDialog = this.paused();
+
+    // Le match ne doit pas avancer pendant la consultation.
+    this.paused.set(true);
+
+    dialog.showModal();
+  }
+
+  onOpponentDialogClosed(): void {
+    // Retrouver l'état précédent.
+    if (!this.regulationFinished()) {
+      this.paused.set(this.wasPausedBeforeOpponentDialog);
+    }
+  }
+
+
   readonly commentary = computed(() => {
     const kickoff = this.kickoff();
     const progress = this.progress();
@@ -152,7 +254,7 @@ export class ClubMatch implements OnInit {
       away: new Map(kickoff.away.squad.map(player => [player.id, player])),
     };
 
-    return progress.events.flatMap((event, index): MatchEvent[] => {
+    const realEvents = progress.events.flatMap((event, index): MatchEvent[] => {
       const side: Side = event.side === 'HOME' ? 'home' : 'away';
       const player = teams[side].get(event.playerId);
       if (!player) return [];
@@ -162,10 +264,35 @@ export class ClubMatch implements OnInit {
       switch (event.type) {
         case 'GOAL':
           return [{ ...base, kind: 'goal', player, text: `${player.name} marque !` }];
+
         case 'SAVE':
-          return [{ ...base, kind: 'save', player, text: `${player.name} repousse le tir.` }];
+          return [{
+            ...base,
+            kind: 'save',
+            player,
+            text: describeAttempt(
+              'SAVE',
+              player.name,
+              kickoff.fixture.matchId,
+              event.minute,
+              index
+            ),
+          }];
+
+
         case 'SHOT':
-          return [{ ...base, kind: 'play', text: `${player.name} tente sa chance, sans marquer.` }];
+          return [{
+            ...base,
+            kind: 'play',
+            text: describeAttempt(
+              'SHOT',
+              player.name,
+              kickoff.fixture.matchId,
+              event.minute,
+              index
+            ),
+          }];
+
         case 'SUBSTITUTION': {
           const incoming = event.incomingPlayerId == null
             ? undefined
@@ -180,8 +307,26 @@ export class ClubMatch implements OnInit {
           }] : [];
         }
       }
+
     }).reverse();
+
+    const radioEvents = generateRadioComments(
+      kickoff,
+      progress
+    );
+
+    const goalReactions = generateGoalReactions(
+      kickoff,
+      progress
+    );
+
+    return [...goalReactions, ...realEvents, ...radioEvents]
+      .sort((a, b) => b.minute - a.minute);
+
   });
+
+
+
 
   readonly substitution = computed(() =>
     this.commentary().find((event): event is SubstitutionEvent => event.kind === 'substitution'));
@@ -223,8 +368,8 @@ export class ClubMatch implements OnInit {
       stats.set(event.player.id, row);
     }
 
-    const points = (row: { goals: number; saves: number }) => row.goals * 3 + row.saves * 2;
-    const winner = [...stats.values()].sort((a, b) => points(b) - points(a) || b.goals - a.goals)[0];
+    const points = (row: { goals: number; saves: number }) =>
+      row.goals * 8 + row.saves; const winner = [...stats.values()].sort((a, b) => points(b) - points(a) || b.goals - a.goals)[0];
     if (!winner) return null;
 
     const reason = [
@@ -309,8 +454,17 @@ export class ClubMatch implements OnInit {
 
     this.runProgress(
       matchId,
-      progress.finished ? of(progress) : this.live.advance(matchId, 90),
-    );
+      progress.finished
+        ? of(progress)
+        : this.live.advance(matchId, this.endMinute()),);
+  }
+
+  formatMatchMinute(minute: number): string {
+    if (minute <= 90) {
+      return `${minute}′`;
+    }
+
+    return `90+${minute - 90}′`;
   }
 
   crestLetters(teamName: string): string {
@@ -324,22 +478,32 @@ export class ClubMatch implements OnInit {
       .toUpperCase();
   }
 
+
   private highlightFor(side: Side): Highlight | undefined {
     if (this.finished()) return undefined;
 
     return this.commentary().find((event): event is Highlight =>
-      event.side === side && event.kind !== 'play' &&
-      this.minute() - event.minute < (event.kind === 'save' ? 4 : 6),
+      event.side === side &&
+      (
+        event.kind === 'goal' ||
+        event.kind === 'save' ||
+        event.kind === 'substitution'
+      ) &&
+      this.minute() - event.minute <
+      (event.kind === 'save' ? 4 : 6)
     );
   }
+
 
   private startClock(): void {
     interval(1000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       const matchId = this.kickoff()?.fixture.matchId;
       if (!matchId || this.paused() || this.busy() || this.regulationFinished()) return;
 
-      const targetMinute = Math.min(90, this.minute() + this.speed());
-      this.runProgress(matchId, this.live.advance(matchId, targetMinute));
+      const targetMinute = Math.min(
+        this.endMinute(),
+        this.minute() + this.speed()
+      ); this.runProgress(matchId, this.live.advance(matchId, targetMinute));
     });
   }
 

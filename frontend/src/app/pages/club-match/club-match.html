@@ -42,7 +42,16 @@
             <span class="score-team-name">{{ match.homeTeam }}</span>
           </div>
           <div class="score-readout">
-            <span class="score-minute">{{ finished() ? 'Fin du match' : minute() + '′' }}</span>
+
+            <span class="score-minute">
+              {{ finished() ? 'Fin du match' : formatMatchMinute(minute()) }}
+            </span>
+
+            @if (minute() >= 90 && stoppageMinutes() > 0 && !finished()) {
+            <span class="score-minute">
+              Temps additionnel +{{ stoppageMinutes() }}
+            </span>
+            }
             <span class="score-numbers">{{ homeGoals() }} <span>–</span> {{ awayGoals() }}</span>
             @if (shootout(); as penalties) {
             <span class="score-minute">Tirs au but {{ penalties.home }} – {{ penalties.away }}</span>
@@ -65,8 +74,7 @@
               <strong>{{ row.player.name }}</strong>
               <span class="scorer-minutes">
                 @for (goalMinute of row.minutes; track $index; let last = $last) {
-                {{ goalMinute }}′{{ last ? '' : ', ' }}
-                }
+                {{ formatMatchMinute(goalMinute) }}{{ last ? '' : ', ' }} }
               </span>
             </li>
             }
@@ -78,8 +86,7 @@
               <strong>{{ row.player.name }}</strong>
               <span class="scorer-minutes">
                 @for (goalMinute of row.minutes; track $index; let last = $last) {
-                {{ goalMinute }}′{{ last ? '' : ', ' }}
-                }
+                {{ formatMatchMinute(goalMinute) }}{{ last ? '' : ', ' }} }
               </span>
             </li>
             }
@@ -88,12 +95,85 @@
         </div>
       </div>
 
+
       <div class="broadcast-meta">
-        <a class="button button--paper back-link" routerLink="/club">
-          <span aria-hidden="true">←</span> Retour
-        </a>
+        <button class="button button--paper opponent-button" type="button" (click)="openOpponentDialog(opponentDialog)">
+          Voir l'équipe adverse
+        </button>
       </div>
+
     </section>
+
+    <dialog #opponentDialog class="opponent-dialog" aria-labelledby="opponent-dialog-title"
+      (close)="onOpponentDialogClosed()">
+
+      @if (opponentTeam(); as opponent) {
+      <div class="opponent-dialog-content">
+
+        <header class="opponent-dialog-header">
+          <div>
+            <p class="opponent-eyebrow">
+              RAPPORT D'AVANT-MATCH
+            </p>
+
+            <h2 id="opponent-dialog-title">
+              {{ opponent.name }}
+            </h2>
+
+            <p class="opponent-description">
+              Onze titulaire · Formation 4-3-3
+            </p>
+          </div>
+
+          <button type="button" class="opponent-dialog-close" aria-label="Fermer la composition adverse"
+            (click)="opponentDialog.close()">
+            ×
+          </button>
+        </header>
+
+        <div class="opponent-field" aria-label="Composition adverse">
+
+          @for (line of opponentLines(); track $index) {
+          <div class="opponent-field-line">
+
+            @for (player of line; track player.id) {
+            <div class="opponent-player">
+
+              <div class="opponent-player-card">
+                <span class="opponent-player-position">
+                  {{ player.position }}
+                </span>
+
+                <strong class="opponent-player-rating">
+                  {{ player.overallRating }}
+                </strong>
+              </div>
+
+              <span class="opponent-player-name">
+                {{ player.name }}
+              </span>
+
+            </div>
+            }
+
+          </div>
+          }
+
+        </div>
+
+        <footer class="opponent-dialog-footer">
+          <span>
+            Note moyenne de l'équipe
+          </span>
+
+          <strong>
+            {{ opponent.averageRating ?? '–' }}
+          </strong>
+        </footer>
+
+      </div>
+      }
+    </dialog>
 
     @if (!finished()) {
     <div class="control-bar" role="group" aria-label="Commandes du direct">
@@ -152,12 +232,15 @@
         <ol class="match-feed" aria-live="polite" aria-relevant="additions">
           @for (event of commentary(); track event.id) {
           <li class="feed-item" [attr.data-kind]="event.kind">
-            <span class="event-minute">{{ event.minute }}′</span>
-            <span class="sr-only">{{ ' · ' }}</span>
+            <span class="event-minute">{{ formatMatchMinute(event.minute) }}</span> <span class="sr-only">{{ ' · '
+              }}</span>
             <span class="sr-only">{{ event.side === 'home' ? match.homeTeam : match.awayTeam }}</span>
             <span class="sr-only">{{ ' · ' }}</span>
             <span class="event-text">{{ event.text }}</span>
-            <span class="event-kind eyebrow">{{ eventLabels[event.kind] }}</span>
+
+            <span class="event-kind eyebrow">
+              {{ event.kind === 'radio' ? event.label : eventLabels[event.kind] }}
+            </span>
             <span class="event-side" aria-hidden="true">{{ event.side === 'home' ? 'DOM' : 'EXT' }}</span>
           </li>
           } @empty {
@@ -196,7 +279,7 @@
           @for (event of [highlight]; track event.id) {
           @if (event.kind === 'substitution') {
           <div class="highlight highlight--change">
-            <p class="highlight-ribbon">Remplacement · {{ event.minute }}′</p>
+            <p class="highlight-ribbon">Remplacement · {{ formatMatchMinute(event.minute) }}</p>
             <div class="swap-cards">
               <div class="swap-card swap-card--out">
                 <span class="swap-label">↙ Sortant</span>
@@ -211,7 +294,7 @@
           } @else {
           <div class="highlight" [class.highlight--goal]="event.kind === 'goal'"
             [class.highlight--save]="event.kind === 'save'">
-            <p class="highlight-ribbon">{{ eventLabels[event.kind] }} · {{ event.minute }}′</p>
+            <p class="highlight-ribbon">{{ eventLabels[event.kind] }} · {{ formatMatchMinute(event.minute) }}</p>
             <app-player-card class="highlight-card" [player]="event.player" />
           </div>
           }

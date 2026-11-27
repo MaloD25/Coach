@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { switchMap, type Observable } from 'rxjs';
 
 import { Auth } from '../auth/auth';
-import type { SquadPlayerResponse } from '../club/club-api';
+import type { SquadPlayerResponse, TacticCode } from '../club/club-api';
 import type { CareerCalendarMatch, CareerMatchResult } from './career-calendar-api';
 
 export interface LiveMatchTeam {
@@ -18,6 +18,8 @@ export interface LiveMatchKickoff {
     readonly minute: number;
     readonly homeGoals: number;
     readonly awayGoals: number;
+    readonly tacticCode?: TacticCode;
+    readonly endMinute?: number;
 }
 
 export interface LiveMatchLineup {

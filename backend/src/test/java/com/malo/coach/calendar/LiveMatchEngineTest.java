@@ -46,8 +46,7 @@ class LiveMatchEngineTest {
     @Test
     void attributesAGoalToTheShooterAndASaveToTheOpposingKeeper() {
         var kickoff = engine.start(lineup(0, 75), lineup(100, 75));
-        var firstTwo = engine.advance(kickoff, 2, scriptedRandom(0.01, 0.5, 0.01, 0.10));
-
+        var firstTwo = engine.advance(kickoff, 2, scriptedRandom(0.01, 0.30, 0.01, 0.10));
         assertEquals(2, firstTwo.events().size());
         var save = firstTwo.events().get(0);
         assertEquals(1, save.minute());

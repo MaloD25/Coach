@@ -86,12 +86,10 @@
 .club-panel h2 {
     transform: translateY(8px);
 }
-
 .calendar-content,
 .club-content {
     margin-top: 12px;
 }
-
 .calendar-title {
     display: flex;
     align-items: center;

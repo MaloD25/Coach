@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
+import java.time.DayOfWeek;
+import java.time.temporal.TemporalAdjusters;
 
 import com.malo.coach.club.ClubRepository;
 
@@ -120,20 +122,26 @@ public class CareerSeasonService {
 
                 var fixtures = generator.generate(teamIds);
 
+                // Le championnat commence le premier samedi
+                // à partir de la date de début de saison.
+                LocalDate firstLeagueMatchDay = startsOn.with(
+                                TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY));
+
                 calendar.insertFixtures(
                                 seasonId,
                                 leagueId,
-                                startsOn,
+                                firstLeagueMatchDay,
                                 fixtures);
 
                 var leagueDays = fixtures.stream()
-                                .map(fixture -> startsOn.plusWeeks(fixture.round() - 1L))
+                                .map(fixture -> firstLeagueMatchDay.plusWeeks(
+                                                fixture.round() - 1L))
                                 .collect(Collectors.toSet());
 
                 var quarterFinals = new NationalCupDraw().draw(
                                 teamIds,
-                                startsOn.plusWeeks(3),
-                                startsOn.plusWeeks(4),
+                                firstLeagueMatchDay.plusWeeks(3),
+                                firstLeagueMatchDay.plusWeeks(4),
                                 leagueDays,
                                 ThreadLocalRandom.current());
 
