@@ -408,4 +408,746 @@ class LiveMatchEngineTest {
                         wrongPlayer));
     }
 
+    @Test
+    void dismissesAPlayerWithoutReturningHimToTheBench() {
+
+        var original = lineup(0, 75);
+
+        var updated = original.dismiss(2L);
+
+        assertEquals(10, updated.starters().size());
+
+        assertFalse(updated.starters().stream()
+                .anyMatch(player -> player.id() == 2L));
+
+        assertFalse(updated.bench().stream()
+                .anyMatch(player -> player.id() == 2L));
+
+        assertEquals(original.bench(), updated.bench());
+
+        // L'état original reste intact.
+        assertEquals(11, original.starters().size());
+
+        assertEquals(
+                original.goalkeeperId(),
+                updated.goalkeeperId());
+    }
+
+    @Test
+    void refusesToDismissAnInactivePlayer() {
+
+        var original = lineup(0, 75);
+
+        var updated = original.dismiss(2L);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> updated.dismiss(2L));
+
+        // Le joueur 12 est sur le banc.
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> original.dismiss(12L));
+
+        // Le joueur 999 n'existe pas dans l'équipe.
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> original.dismiss(999L));
+    }
+
+    @Test
+    void assignsANewGoalkeeperWhenTheCurrentOneIsDismissed() {
+
+        var original = lineup(0, 75);
+
+        long dismissedKeeperId = original.goalkeeperId();
+
+        var updated = original.dismiss(dismissedKeeperId);
+
+        assertEquals(10, updated.starters().size());
+
+        assertTrue(
+                updated.goalkeeperId() != dismissedKeeperId);
+
+        assertTrue(updated.starters().stream()
+                .anyMatch(player -> player.id() == updated.goalkeeperId()));
+
+        assertEquals(original.bench(), updated.bench());
+    }
+
+    @Test
+    void refusesToStartAMatchWithFewerThanElevenPlayers() {
+
+        var reducedHome = lineup(0, 75).dismiss(2L);
+
+        var away = lineup(100, 75);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.start(reducedHome, away));
+    }
+
+    @Test
+    void supportsSevenActivePlayersButNotFewer() {
+
+        var reduced = lineup(0, 75)
+                .dismiss(2L)
+                .dismiss(3L)
+                .dismiss(4L)
+                .dismiss(5L);
+
+        assertEquals(7, reduced.starters().size());
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> reduced.dismiss(6L));
+    }
+
+    @Test
+    void firstYellowCardDoesNotDismissThePlayer() {
+
+        var kickoff = engine.start(
+                lineup(0, 75),
+                lineup(100, 75));
+
+        var updated = engine.advanceWithCard(
+                kickoff,
+                Side.HOME,
+                2L,
+                EventType.YELLOW_CARD);
+
+        assertEquals(1, updated.minute());
+        assertEquals(11, updated.home().starters().size());
+
+        assertEquals(1,
+                updated.yellowCardsFor(Side.HOME, 2L));
+
+        assertFalse(updated.isDismissed(Side.HOME, 2L));
+
+        assertEquals(
+                EventType.YELLOW_CARD,
+                updated.events().getLast().type());
+
+        assertEquals(2L,
+                updated.events().getLast().playerId());
+
+        assertEquals(5,
+                updated.substitutionsRemaining(Side.HOME));
+
+        assertEquals(0,
+                kickoff.yellowCardsFor(Side.HOME, 2L));
+    }
+
+    @Test
+    void secondYellowCardDismissesThePlayerExactlyOnce() {
+
+        var kickoff = engine.start(
+                lineup(0, 75),
+                lineup(100, 75));
+
+        var firstYellow = engine.advanceWithCard(
+                kickoff,
+                Side.HOME,
+                2L,
+                EventType.YELLOW_CARD);
+
+        var secondYellow = engine.advanceWithCard(
+                firstYellow,
+                Side.HOME,
+                2L,
+                EventType.YELLOW_CARD);
+
+        assertEquals(2, secondYellow.minute());
+
+        assertEquals(10,
+                secondYellow.home().starters().size());
+
+        assertEquals(11,
+                secondYellow.away().starters().size());
+
+        assertEquals(2,
+                secondYellow.yellowCardsFor(Side.HOME, 2L));
+
+        assertTrue(secondYellow.isDismissed(Side.HOME, 2L));
+
+        assertEquals(
+                EventType.SECOND_YELLOW_CARD,
+                secondYellow.events().getLast().type());
+
+        assertEquals(2, secondYellow.events().size());
+
+        assertEquals(1L, secondYellow.events().stream()
+                .filter(event -> event.type() == EventType.SECOND_YELLOW_CARD
+                        || event.type() == EventType.RED_CARD)
+                .count());
+
+        assertEquals(5,
+                secondYellow.substitutionsRemaining(Side.HOME));
+    }
+
+    @Test
+    void directRedCardImmediatelyDismissesThePlayer() {
+
+        var kickoff = engine.start(
+                lineup(0, 75),
+                lineup(100, 75));
+
+        var updated = engine.advanceWithCard(
+                kickoff,
+                Side.AWAY,
+                102L,
+                EventType.RED_CARD);
+
+        assertEquals(10, updated.away().starters().size());
+        assertEquals(11, updated.home().starters().size());
+
+        assertTrue(updated.isDismissed(Side.AWAY, 102L));
+
+        assertEquals(0,
+                updated.yellowCardsFor(Side.AWAY, 102L));
+
+        assertEquals(
+                EventType.RED_CARD,
+                updated.events().getLast().type());
+
+        assertEquals(Side.AWAY,
+                updated.events().getLast().side());
+
+        assertEquals(102L,
+                updated.events().getLast().playerId());
+    }
+
+    @Test
+    void directRedAfterYellowRemainsADirectRedCard() {
+
+        var kickoff = engine.start(
+                lineup(0, 75),
+                lineup(100, 75));
+
+        var warned = engine.advanceWithCard(
+                kickoff,
+                Side.HOME,
+                2L,
+                EventType.YELLOW_CARD);
+
+        var dismissed = engine.advanceWithCard(
+                warned,
+                Side.HOME,
+                2L,
+                EventType.RED_CARD);
+
+        assertEquals(1,
+                dismissed.yellowCardsFor(Side.HOME, 2L));
+
+        assertTrue(dismissed.isDismissed(Side.HOME, 2L));
+
+        assertEquals(
+                EventType.RED_CARD,
+                dismissed.events().getLast().type());
+
+        assertEquals(10,
+                dismissed.home().starters().size());
+    }
+
+    @Test
+    void refusesToSanctionOrReplaceADismissedPlayer() {
+
+        var kickoff = engine.start(
+                lineup(0, 75),
+                lineup(100, 75));
+
+        var dismissed = engine.advanceWithCard(
+                kickoff,
+                Side.HOME,
+                2L,
+                EventType.RED_CARD);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.advanceWithCard(
+                        dismissed,
+                        Side.HOME,
+                        2L,
+                        EventType.YELLOW_CARD));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.substitute(
+                        dismissed,
+                        Side.HOME,
+                        2L,
+                        12L));
+    }
+
+    @Test
+    void refusesInvalidDisciplinaryEvents() {
+
+        var kickoff = engine.start(
+                lineup(0, 75),
+                lineup(100, 75));
+
+        // Le joueur 12 est sur le banc.
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.advanceWithCard(
+                        kickoff,
+                        Side.HOME,
+                        12L,
+                        EventType.YELLOW_CARD));
+
+        // Le deuxième jaune doit être déterminé par le moteur.
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.advanceWithCard(
+                        kickoff,
+                        Side.HOME,
+                        2L,
+                        EventType.SECOND_YELLOW_CARD));
+
+        // Un but n'est pas un événement disciplinaire.
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.advanceWithCard(
+                        kickoff,
+                        Side.HOME,
+                        2L,
+                        EventType.GOAL));
+
+        var finished = engine.advance(
+                kickoff,
+                90,
+                new Random(42));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> engine.advanceWithCard(
+                        finished,
+                        Side.HOME,
+                        2L,
+                        EventType.RED_CARD));
+    }
+
+    @Test
+    void generatesAYellowCardDuringSimulation() {
+
+        var kickoff = engine.start(
+                lineup(0, 75),
+                lineup(100, 75));
+
+        var updated = engine.advance(
+                kickoff,
+                1,
+                scriptedRandom(0.97));
+
+        assertEquals(1, updated.minute());
+        assertEquals(1, updated.events().size());
+
+        assertEquals(
+                EventType.YELLOW_CARD,
+                updated.events().getFirst().type());
+
+        assertEquals(11, updated.home().starters().size());
+
+        assertEquals(1,
+                updated.yellowCardsFor(Side.HOME, 1L));
+    }
+
+    @Test
+    void generatesADirectRedCardDuringSimulation() {
+
+        var kickoff = engine.start(
+                lineup(0, 75),
+                lineup(100, 75));
+
+        var updated = engine.advance(
+                kickoff,
+                1,
+                scriptedRandom(0.999));
+
+        assertEquals(1, updated.minute());
+
+        assertEquals(
+                EventType.RED_CARD,
+                updated.events().getFirst().type());
+
+        assertEquals(10, updated.home().starters().size());
+
+        assertTrue(updated.isDismissed(Side.HOME, 1L));
+
+        assertEquals(11, updated.away().starters().size());
+    }
+
+    @Test
+    void dismissesAPlayerAfterTwoYellowCardsAndContinuesPlaying() {
+
+        var kickoff = engine.start(
+                lineup(0, 75),
+                lineup(100, 75));
+
+        var updated = engine.advance(
+                kickoff,
+                3,
+                scriptedRandom(
+                        0.97,
+                        0.97,
+                        0.01,
+                        0.10));
+
+        assertEquals(3, updated.minute());
+        assertEquals(3, updated.events().size());
+
+        assertEquals(
+                EventType.YELLOW_CARD,
+                updated.events().get(0).type());
+
+        assertEquals(
+                EventType.SECOND_YELLOW_CARD,
+                updated.events().get(1).type());
+
+        assertEquals(
+                EventType.GOAL,
+                updated.events().get(2).type());
+
+        assertEquals(10, updated.home().starters().size());
+
+        assertTrue(updated.isDismissed(Side.HOME, 1L));
+
+        assertTrue(
+                updated.events().get(2).playerId() != 1L);
+
+        assertEquals(1, updated.homeGoals());
+    }
+
+    @Test
+    void generatesCardsDuringStoppageTime() {
+
+        var kickoff = engine.start(
+                lineup(0, 75),
+                lineup(100, 75),
+                96);
+
+        var beforeEnd = new LiveMatchEngine.State(
+                95,
+                kickoff.home(),
+                kickoff.away(),
+                kickoff.events(),
+                kickoff.endMinute());
+
+        var updated = engine.advance(
+                beforeEnd,
+                1,
+                scriptedRandom(0.97));
+
+        assertEquals(96, updated.minute());
+        assertTrue(updated.finished());
+
+        assertEquals(
+                EventType.YELLOW_CARD,
+                updated.events().getLast().type());
+
+        assertEquals(
+                96,
+                updated.events().getLast().minute());
+    }
+
+    @Test
+    void continuesSimulationWhenAnotherDismissalIsNotSupported() {
+
+        var kickoff = engine.start(
+                lineup(0, 75),
+                lineup(100, 75));
+
+        var current = kickoff;
+
+        for (long playerId = 2; playerId <= 5; playerId++) {
+
+            current = engine.advanceWithCard(
+                    current,
+                    Side.HOME,
+                    playerId,
+                    EventType.RED_CARD);
+        }
+
+        assertEquals(7, current.home().starters().size());
+
+        var updated = engine.advance(
+                current,
+                1,
+                scriptedRandom(0.999));
+
+        assertEquals(5, updated.minute());
+        assertEquals(7, updated.home().starters().size());
+        assertEquals(4, updated.events().size());
+    }
+
+    @Test
+    void numericalDisadvantageReducesAttackingChances() {
+
+        var kickoff = engine.start(
+                lineup(0, 75),
+                lineup(100, 75));
+
+        var reduced = engine.advanceWithCard(
+                kickoff,
+                Side.HOME,
+                3L,
+                EventType.RED_CARD);
+
+        var normal = engine.advance(
+                kickoff,
+                1,
+                scriptedRandom(0.07, 0.10));
+
+        var disadvantaged = engine.advance(
+                reduced,
+                1,
+                scriptedRandom(0.07, 0.10));
+
+        assertEquals(1, normal.homeGoals());
+
+        assertEquals(0, disadvantaged.homeGoals());
+        assertEquals(1, disadvantaged.awayGoals());
+
+        assertEquals(10,
+                disadvantaged.home().starters().size());
+    }
+
+    @Test
+    void numericalAdvantageIncreasesAttackingChances() {
+
+        var kickoff = engine.start(
+                lineup(0, 75),
+                lineup(100, 75));
+
+        var reducedAway = engine.advanceWithCard(
+                kickoff,
+                Side.AWAY,
+                103L,
+                EventType.RED_CARD);
+
+        var normal = engine.advance(
+                kickoff,
+                1,
+                scriptedRandom(0.085, 0.10));
+
+        var advantaged = engine.advance(
+                reducedAway,
+                1,
+                scriptedRandom(0.085, 0.10));
+
+        assertEquals(0, normal.homeGoals());
+        assertEquals(1, normal.awayGoals());
+
+        assertEquals(1, advantaged.homeGoals());
+        assertEquals(0, advantaged.awayGoals());
+    }
+
+    @Test
+    void equalReducedLineupsHaveNoNumericalAdvantage() {
+
+        var kickoff = engine.start(
+                lineup(0, 75),
+                lineup(100, 75));
+
+        var homeDismissal = engine.advanceWithCard(
+                kickoff,
+                Side.HOME,
+                3L,
+                EventType.RED_CARD);
+
+        var bothDismissals = engine.advanceWithCard(
+                homeDismissal,
+                Side.AWAY,
+                103L,
+                EventType.RED_CARD);
+
+        var normal = engine.advance(
+                kickoff,
+                1,
+                scriptedRandom(0.07, 0.10));
+
+        var reduced = engine.advance(
+                bothDismissals,
+                1,
+                scriptedRandom(0.07, 0.10));
+
+        assertEquals(10, reduced.home().starters().size());
+        assertEquals(10, reduced.away().starters().size());
+
+        assertEquals(normal.homeGoals(), reduced.homeGoals());
+        assertEquals(normal.awayGoals(), reduced.awayGoals());
+    }
+
+    @Test
+    void numericalDisadvantageReducesOffensiveOpportunities() {
+
+        var kickoff = engine.start(
+                lineup(0, 75),
+                lineup(100, 75));
+
+        var reduced = engine.advanceWithCard(
+                kickoff,
+                Side.HOME,
+                3L,
+                EventType.RED_CARD);
+
+        int normalHomeGoals = 0;
+        int normalAwayGoals = 0;
+
+        int reducedHomeGoals = 0;
+        int reducedAwayGoals = 0;
+
+        int simulations = 10_000;
+
+        for (int i = 0; i < simulations; i++) {
+
+            double initiative = (i + 0.5) / simulations;
+
+            var normalResult = engine.advance(
+                    kickoff,
+                    1,
+                    scriptedRandom(initiative, 0.10));
+
+            var reducedResult = engine.advance(
+                    reduced,
+                    1,
+                    scriptedRandom(initiative, 0.10));
+
+            normalHomeGoals += normalResult.homeGoals();
+            normalAwayGoals += normalResult.awayGoals();
+
+            reducedHomeGoals += reducedResult.homeGoals();
+            reducedAwayGoals += reducedResult.awayGoals();
+        }
+
+        assertTrue(
+                reducedHomeGoals < normalHomeGoals * 0.85,
+                "L'équipe en infériorité doit attaquer moins souvent.");
+
+        assertTrue(
+                reducedAwayGoals > normalAwayGoals * 1.20,
+                "L'équipe en supériorité doit attaquer davantage.");
+    }
+
+    @Test
+    void disciplinaryEventsRemainBalancedAcrossCompleteMatches() {
+
+        int simulations = 3000;
+
+        long yellowCards = 0;
+        long secondYellowCards = 0;
+        long directRedCards = 0;
+
+        long matchesWithDismissal = 0;
+
+        long homeGoals = 0;
+        long awayGoals = 0;
+
+        var random = new Random(2026);
+
+        for (int i = 0; i < simulations; i++) {
+
+            var kickoff = engine.start(
+                    lineup(0, 75),
+                    lineup(100, 75),
+                    96);
+
+            var result = engine.advance(
+                    kickoff,
+                    96,
+                    random);
+
+            assertTrue(result.finished());
+
+            homeGoals += result.homeGoals();
+            awayGoals += result.awayGoals();
+
+            boolean hasDismissal = false;
+
+            for (var event : result.events()) {
+
+                switch (event.type()) {
+
+                    case YELLOW_CARD -> yellowCards++;
+
+                    case SECOND_YELLOW_CARD -> {
+                        yellowCards++;
+                        secondYellowCards++;
+                        hasDismissal = true;
+                    }
+
+                    case RED_CARD -> {
+                        directRedCards++;
+                        hasDismissal = true;
+                    }
+
+                    default -> {
+                        // Aucun événement disciplinaire.
+                    }
+                }
+            }
+
+            if (hasDismissal) {
+                matchesWithDismissal++;
+            }
+        }
+
+        double averageYellows = (double) yellowCards / simulations;
+
+        double averageSecondYellows = (double) secondYellowCards / simulations;
+
+        double averageDirectReds = (double) directRedCards / simulations;
+
+        double averageDismissals = averageSecondYellows + averageDirectReds;
+
+        double dismissalMatchPercentage = 100.0 * matchesWithDismissal / simulations;
+
+        double averageHomeGoals = (double) homeGoals / simulations;
+
+        double averageAwayGoals = (double) awayGoals / simulations;
+
+        System.getLogger(LiveMatchEngineTest.class.getName())
+                .log(
+                        System.Logger.Level.INFO,
+                        String.format(
+                                java.util.Locale.ROOT,
+                                """
+
+                                        ===== EQUILIBRAGE DU MOTEUR COACH =====
+                                        Matchs simules : %d
+                                        Jaunes par match : %.3f
+                                        Deuxiemes jaunes par match : %.3f
+                                        Rouges directs par match : %.3f
+                                        Expulsions par match : %.3f
+                                        Matchs avec expulsion : %.2f %%
+                                        Buts domicile par match : %.3f
+                                        Buts exterieur par match : %.3f
+                                        Buts totaux par match : %.3f
+                                        ======================================
+                                        """,
+                                simulations,
+                                averageYellows,
+                                averageSecondYellows,
+                                averageDirectReds,
+                                averageDismissals,
+                                dismissalMatchPercentage,
+                                averageHomeGoals,
+                                averageAwayGoals,
+                                averageHomeGoals + averageAwayGoals));
+
+        assertTrue(
+                averageYellows >= 3.9
+                        && averageYellows <= 5.0,
+                "Le nombre moyen de cartons jaunes est desequilibre.");
+
+        assertTrue(
+                averageDirectReds >= 0.13
+                        && averageDirectReds <= 0.25,
+                "Le nombre moyen de rouges directs est desequilibre.");
+
+        assertTrue(
+                averageSecondYellows >= 0.15
+                        && averageSecondYellows <= 0.55,
+                "Le nombre moyen de deuxiemes jaunes est desequilibre.");
+    }
 }
