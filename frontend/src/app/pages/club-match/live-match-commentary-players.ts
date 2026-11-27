@@ -40,28 +40,39 @@ export function playersOnPitchAt(
   // Partir des titulaires du coup d'envoi.
   const playerIds = [...team.starterIds];
 
-  // Rejouer uniquement les changements déjà effectués.
+  // Rejouer les changements jusqu'à la minute demandée.
   for (const event of events) {
 
     if (
-      event.type !== 'SUBSTITUTION' ||
       event.side !== eventSide ||
-      event.minute > minute ||
-      event.incomingPlayerId == null
+      event.minute > minute
     ) {
       continue;
     }
 
     const index = playerIds.indexOf(event.playerId);
 
-    if (
-      index === -1 ||
-      playerIds.includes(event.incomingPlayerId)
-    ) {
+    if (index === -1) {
       continue;
     }
 
-    playerIds[index] = event.incomingPlayerId;
+    // Un joueur expulsé quitte définitivement le terrain.
+    if (
+      event.type === 'RED_CARD' ||
+      event.type === 'SECOND_YELLOW_CARD'
+    ) {
+      playerIds.splice(index, 1);
+      continue;
+    }
+
+    // Rejouer les remplacements.
+    if (
+      event.type === 'SUBSTITUTION' &&
+      event.incomingPlayerId != null &&
+      !playerIds.includes(event.incomingPlayerId)
+    ) {
+      playerIds[index] = event.incomingPlayerId;
+    }
   }
 
   const playersById = new Map(

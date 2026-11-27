@@ -121,7 +121,8 @@
             </h2>
 
             <p class="opponent-description">
-              Onze titulaire · Formation 4-3-3
+              {{ opponent.starters.length }} joueurs sur le terrain
+              · Formation initiale 4-3-3
             </p>
           </div>
 
@@ -134,29 +135,72 @@
         <div class="opponent-field" aria-label="Composition adverse">
 
           @for (line of opponentLines(); track $index) {
+
           <div class="opponent-field-line">
 
-            @for (player of line; track player.id) {
+            @for (slot of line; track slot.index) {
+
+            @if (slot.player; as player) {
+
             <div class="opponent-player">
 
               <div class="opponent-player-card">
+
                 <span class="opponent-player-position">
-                  {{ player.position }}
+                  {{ slot.position }}
                 </span>
 
                 <strong class="opponent-player-rating">
                   {{ player.overallRating }}
                 </strong>
+
               </div>
 
               <span class="opponent-player-name">
+
                 {{ player.name }}
+
+                @if (cardFor(
+                match.playerAtHome ? 'away' : 'home',
+                player.id
+                ) === 'yellow-card') {
+
+                <span title="Carton jaune" aria-label="Carton jaune">🟨</span>
+
+                }
+
               </span>
 
             </div>
+
+            } @else {
+
+            <div class="opponent-player opponent-player--vacant">
+
+              <div class="opponent-player-card">
+
+                <span class="opponent-player-position">
+                  {{ slot.position }}
+                </span>
+
+                <strong class="opponent-player-rating">
+                  🟥
+                </strong>
+
+              </div>
+
+              <span class="opponent-player-name">
+                Poste vacant
+              </span>
+
+            </div>
+
+            }
+
             }
 
           </div>
+
           }
 
         </div>
@@ -293,9 +337,22 @@
           </div>
           } @else {
           <div class="highlight" [class.highlight--goal]="event.kind === 'goal'"
-            [class.highlight--save]="event.kind === 'save'">
-            <p class="highlight-ribbon">{{ eventLabels[event.kind] }} · {{ formatMatchMinute(event.minute) }}</p>
+            [class.highlight--save]="event.kind === 'save'" [attr.data-kind]="event.kind">
+
+            <p class="highlight-ribbon">
+              {{ eventLabels[event.kind] }} · {{ formatMatchMinute(event.minute) }}
+            </p>
+
             <app-player-card class="highlight-card" [player]="event.player" />
+
+            @if (event.kind === 'yellow-card'
+            || event.kind === 'second-yellow-card'
+            || event.kind === 'red-card') {
+
+            <span class="disciplinary-symbol" [attr.data-card]="event.kind" aria-hidden="true">
+            </span>
+            }
+
           </div>
           }
           }
@@ -345,7 +402,20 @@
         <span>Sortant</span>
         <select #outgoing>
           @for (player of myLineup().starters; track player.id) {
-          <option [value]="player.id">{{ player.name }} · {{ player.position }}</option>
+
+          <option [value]="player.id">
+
+            {{ player.name }} · {{ player.position }}
+
+            @if (cardFor(
+            view.match.playerAtHome ? 'home' : 'away',
+            player.id
+            ) === 'yellow-card') {
+            · 🟨 Carton jaune
+            }
+
+          </option>
+
           }
         </select>
       </label>

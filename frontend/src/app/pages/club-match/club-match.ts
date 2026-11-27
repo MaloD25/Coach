@@ -34,6 +34,13 @@ type MatchPageState =
 type MatchSpeed = 1 | 2 | 4;
 type Side = 'home' | 'away';
 
+const OPPONENT_FORMATION = [
+  'AG', 'BU', 'AD',
+  'MC', 'MDC', 'MOC',
+  'DG', 'DC', 'DC', 'DD',
+  'G',
+] as const;
+
 interface EventBase {
   readonly id: string;
   readonly minute: number;
@@ -47,10 +54,19 @@ type SubstitutionEvent = EventBase & {
   readonly incoming: SquadPlayerResponse;
 };
 
-type Highlight = SubstitutionEvent | (EventBase & {
+type Highlight = SubstitutionEvent | CardEvent | (EventBase & {
   readonly kind: 'goal' | 'save';
   readonly player: SquadPlayerResponse;
 });
+
+type CardEvent = EventBase & {
+  readonly kind:
+  | 'yellow-card'
+  | 'second-yellow-card'
+  | 'red-card';
+
+  readonly player: SquadPlayerResponse;
+};
 
 type MatchEvent =
   | (EventBase & { readonly kind: 'play' })
@@ -137,6 +153,9 @@ export class ClubMatch implements OnInit {
     substitution: 'Remplacement',
     radio: 'Action de jeu',
     reaction: 'Réaction',
+    'yellow-card': 'Carton jaune',
+    'second-yellow-card': 'Deuxième carton jaune',
+    'red-card': 'Carton rouge',
   };
 
 
@@ -211,14 +230,99 @@ export class ClubMatch implements OnInit {
   });
 
   readonly opponentLines = computed(() => {
-    const starters = this.opponentTeam()?.starters ?? [];
 
-    // Composition adverse actuelle : 4-3-3.
+    const kickoff = this.kickoff();
+    const progress = this.progress();
+
+    if (!kickoff || !progress) return [];
+
+    const opponentAtHome = !kickoff.fixture.playerAtHome;
+
+    const team = opponentAtHome
+      ? kickoff.home
+      : kickoff.away;
+
+    const lineup = opponentAtHome
+      ? progress.homeLineup
+      : progress.awayLineup;
+
+    const eventSide = opponentAtHome
+      ? 'HOME'
+      : 'AWAY';
+
+    // Conserver les emplacements de départ.
+    const slotIds: (number | null)[] = [
+      ...team.starterIds
+    ];
+
+    // Rejouer les changements de composition.
+    for (const event of progress.events) {
+
+      if (event.side !== eventSide) {
+        continue;
+      }
+
+      const index = slotIds.indexOf(event.playerId);
+
+      if (index === -1) {
+        continue;
+      }
+
+      if (
+        event.type === 'RED_CARD' ||
+        event.type === 'SECOND_YELLOW_CARD'
+      ) {
+        slotIds[index] = null;
+      }
+
+      if (
+        event.type === 'SUBSTITUTION' &&
+        event.incomingPlayerId != null
+      ) {
+        slotIds[index] = event.incomingPlayerId;
+      }
+    }
+
+    // Si le gardien a été expulsé, placer son successeur
+    // dans l'emplacement réservé au gardien.
+    if (
+      slotIds[10] === null &&
+      lineup.goalkeeperId != null
+    ) {
+
+      const keeperIndex = slotIds.indexOf(
+        lineup.goalkeeperId
+      );
+
+      if (keeperIndex !== -1) {
+        slotIds[10] = lineup.goalkeeperId;
+        slotIds[keeperIndex] = null;
+      }
+    }
+
+    const playersById = new Map(
+      team.squad.map(player => [player.id, player])
+    );
+
+    const activeIds = new Set(lineup.starterIds);
+
+    const slots = slotIds.map((id, index) => ({
+
+      index,
+
+      position: OPPONENT_FORMATION[index],
+
+      player: id != null && activeIds.has(id)
+        ? playersById.get(id) ?? null
+        : null,
+
+    }));
+
     return [
-      starters.slice(0, 3),   // Attaque
-      starters.slice(3, 6),   // Milieu
-      starters.slice(6, 10),  // Défense
-      starters.slice(10, 11), // Gardien
+      slots.slice(0, 3),
+      slots.slice(3, 6),
+      slots.slice(6, 10),
+      slots.slice(10, 11),
     ];
   });
 
@@ -292,7 +396,29 @@ export class ClubMatch implements OnInit {
               index
             ),
           }];
+        case 'YELLOW_CARD':
+          return [{
+            ...base,
+            kind: 'yellow-card',
+            player,
+            text: `${player.name} reçoit un carton jaune.`,
+          }];
 
+        case 'SECOND_YELLOW_CARD':
+          return [{
+            ...base,
+            kind: 'second-yellow-card',
+            player,
+            text: `Deuxième carton jaune pour ${player.name} ! Il est expulsé.`,
+          }];
+
+        case 'RED_CARD':
+          return [{
+            ...base,
+            kind: 'red-card',
+            player,
+            text: `Carton rouge direct pour ${player.name} ! Son équipe poursuit le match en infériorité numérique.`,
+          }];
         case 'SUBSTITUTION': {
           const incoming = event.incomingPlayerId == null
             ? undefined
@@ -478,8 +604,46 @@ export class ClubMatch implements OnInit {
       .toUpperCase();
   }
 
+  cardFor(
+    side: Side,
+    playerId: number
+  ): CardEvent['kind'] | null {
 
+    const eventSide = side === 'home'
+      ? 'HOME'
+      : 'AWAY';
+
+    const events = this.progress()?.events ?? [];
+
+    // Parcourir les événements du plus récent au plus ancien.
+    for (let index = events.length - 1; index >= 0; index--) {
+
+      const event = events[index];
+
+      if (
+        event.side !== eventSide ||
+        event.playerId !== playerId
+      ) {
+        continue;
+      }
+
+      switch (event.type) {
+
+        case 'YELLOW_CARD':
+          return 'yellow-card';
+
+        case 'SECOND_YELLOW_CARD':
+          return 'second-yellow-card';
+
+        case 'RED_CARD':
+          return 'red-card';
+      }
+    }
+
+    return null;
+  }
   private highlightFor(side: Side): Highlight | undefined {
+
     if (this.finished()) return undefined;
 
     return this.commentary().find((event): event is Highlight =>
@@ -487,7 +651,10 @@ export class ClubMatch implements OnInit {
       (
         event.kind === 'goal' ||
         event.kind === 'save' ||
-        event.kind === 'substitution'
+        event.kind === 'substitution' ||
+        event.kind === 'yellow-card' ||
+        event.kind === 'second-yellow-card' ||
+        event.kind === 'red-card'
       ) &&
       this.minute() - event.minute <
       (event.kind === 'save' ? 4 : 6)

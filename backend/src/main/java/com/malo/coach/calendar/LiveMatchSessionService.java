@@ -735,12 +735,28 @@ public class LiveMatchSessionService {
             LineupView awayLineup) {
     }
 
-    public record LineupView(List<Long> starterIds, List<Long> benchIds, int substitutionsRemaining) {
-        private static LineupView from(LiveMatchEngine.Lineup lineup, int substitutionsRemaining) {
+    public record LineupView(
+            List<Long> starterIds,
+            List<Long> benchIds,
+            int substitutionsRemaining,
+            Long goalkeeperId) {
+
+        private static LineupView from(
+                LiveMatchEngine.Lineup lineup,
+                int substitutionsRemaining) {
+
             return new LineupView(
-                    lineup.starters().stream().map(LiveMatchEngine.Player::id).toList(),
-                    lineup.bench().stream().map(LiveMatchEngine.Player::id).toList(),
-                    substitutionsRemaining);
+                    lineup.starters().stream()
+                            .map(LiveMatchEngine.Player::id)
+                            .toList(),
+
+                    lineup.bench().stream()
+                            .map(LiveMatchEngine.Player::id)
+                            .toList(),
+
+                    substitutionsRemaining,
+
+                    lineup.goalkeeperId());
         }
     }
 

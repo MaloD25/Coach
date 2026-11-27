@@ -427,5 +427,284 @@ describe('ClubMatch', () => {
     expect(component.finished()).toBe(true);
   });
 
+  it.each([
+    ['YELLOW_CARD', 'yellow-card'],
+    ['SECOND_YELLOW_CARD', 'second-yellow-card'],
+    ['RED_CARD', 'red-card'],
+  ] as const)(
+    'affiche une animation pour %s',
+    (type, kind) => {
 
+      live.getProgress.mockReturnValueOnce(of({
+        ...at(15),
+        events: [{
+          minute: 15,
+          side: 'HOME',
+          type,
+          playerId: 3,
+          incomingPlayerId: null,
+        }],
+        homeLineup: {
+          starterIds: type === 'YELLOW_CARD' ? [3] : [],
+          benchIds: [12],
+          substitutionsRemaining: 5,
+        },
+      }));
+
+      const component = open();
+
+      expect(component.homeHighlight()?.kind).toBe(kind);
+
+      expect(component.awayHighlight()).toBeUndefined();
+
+      const element = fixture.nativeElement as HTMLElement;
+
+      const highlight = element.querySelector(
+        `.highlight[data-kind="${kind}"]`
+      );
+
+      expect(highlight).not.toBeNull();
+
+      expect(
+        highlight?.querySelector('app-player-card')
+      ).not.toBeNull();
+
+      expect(
+        highlight?.querySelector('.disciplinary-symbol')
+      ).not.toBeNull();
+    }
+  );
+  it('affiche un carton adverse du côté extérieur', () => {
+
+    live.getProgress.mockReturnValueOnce(of({
+      ...at(15),
+      events: [{
+        minute: 15,
+        side: 'AWAY',
+        type: 'YELLOW_CARD',
+        playerId: 101,
+        incomingPlayerId: null,
+      }],
+    }));
+
+    const component = open();
+
+    expect(component.homeHighlight()).toBeUndefined();
+
+    expect(component.awayHighlight()?.kind)
+      .toBe('yellow-card');
+  });
+  it('retire le temps fort disciplinaire après six minutes', () => {
+
+    live.getProgress.mockReturnValueOnce(of({
+      ...at(16),
+      events: [{
+        minute: 10,
+        side: 'HOME',
+        type: 'YELLOW_CARD',
+        playerId: 3,
+        incomingPlayerId: null,
+      }],
+    }));
+
+    const component = open();
+
+    expect(component.homeHighlight()).toBeUndefined();
+
+    // Le commentaire reste néanmoins dans l'historique.
+    expect(
+      component.commentary().some(
+        event => event.kind === 'yellow-card'
+      )
+    ).toBe(true);
+  });
+  it('affiche un commentaire mais aucune carte pour un tir seul', () => {
+
+    live.getProgress.mockReturnValueOnce(of({
+      ...at(15),
+      events: [{
+        minute: 15,
+        side: 'HOME',
+        type: 'SHOT',
+        playerId: 3,
+        incomingPlayerId: null,
+      }],
+    }));
+
+    const component = open();
+
+    expect(
+      component.commentary().some(
+        event => event.kind === 'play'
+      )
+    ).toBe(true);
+
+    expect(component.homeHighlight()).toBeUndefined();
+
+    expect(component.awayHighlight()).toBeUndefined();
+
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(
+      element.querySelector('.highlight-card')
+    ).toBeNull();
+  });
+  function fullOpponentKickoff(): LiveMatchKickoff {
+
+    const positions = [
+      'AG', 'BU', 'AD',
+      'MC', 'MDC', 'MOC',
+      'DG', 'DC', 'DC', 'DD',
+      'G',
+    ];
+
+    const squad = positions.map((position, index) => ({
+      ...kickoff.away.squad[0],
+      id: 101 + index,
+      name: `Adversaire ${index + 1}`,
+      position,
+    }));
+
+    return {
+      ...kickoff,
+      away: {
+        starterIds: squad.map(player => player.id),
+        squad,
+      },
+    };
+  }
+  it.each([
+    'RED_CARD',
+    'SECOND_YELLOW_CARD',
+  ] as const)(
+    'conserve les emplacements après %s',
+    type => {
+
+      const matchKickoff = fullOpponentKickoff();
+
+      live.start.mockReturnValueOnce(of(matchKickoff));
+
+      live.getProgress.mockReturnValueOnce(of({
+        ...at(15),
+
+        events: [{
+          minute: 15,
+          side: 'AWAY',
+          type,
+          playerId: 102,
+          incomingPlayerId: null,
+        }],
+
+        awayLineup: {
+          starterIds: matchKickoff.away.starterIds
+            .filter(id => id !== 102),
+
+          benchIds: [],
+          substitutionsRemaining: 5,
+          goalkeeperId: 111,
+        },
+      }));
+
+      const component = open();
+
+      const lines = component.opponentLines();
+
+      expect(component.opponentTeam()?.starters)
+        .toHaveLength(10);
+
+      expect(lines.map(line => line.length))
+        .toEqual([3, 3, 4, 1]);
+
+      expect(lines[0][1].player).toBeNull();
+
+      // Le premier milieu reste au milieu.
+      expect(lines[1][0].player?.id).toBe(104);
+
+      // Le gardien conserve son emplacement.
+      expect(lines[3][0].player?.id).toBe(111);
+
+      expect(
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('.opponent-player--vacant')
+      ).not.toBeNull();
+    }
+  );
+  it('affiche le gardien de secours après une expulsion', () => {
+
+    const matchKickoff = fullOpponentKickoff();
+
+    live.start.mockReturnValueOnce(of(matchKickoff));
+
+    live.getProgress.mockReturnValueOnce(of({
+      ...at(15),
+
+      events: [{
+        minute: 15,
+        side: 'AWAY',
+        type: 'RED_CARD',
+        playerId: 111,
+        incomingPlayerId: null,
+      }],
+
+      awayLineup: {
+        starterIds: matchKickoff.away.starterIds
+          .filter(id => id !== 111),
+
+        benchIds: [],
+        substitutionsRemaining: 5,
+        goalkeeperId: 108,
+      },
+    }));
+
+    const component = open();
+
+    const lines = component.opponentLines();
+
+    // Le défenseur 108 devient gardien.
+    expect(lines[3][0].player?.id).toBe(108);
+
+    expect(lines[3][0].position).toBe('G');
+
+    // Son ancien emplacement devient vacant.
+    expect(lines[2][1].player).toBeNull();
+
+    expect(component.opponentTeam()?.starters)
+      .toHaveLength(10);
+  });
+  it('identifie les cartons jaunes sans retirer les joueurs avertis', () => {
+
+    live.getProgress.mockReturnValueOnce(of({
+      ...at(15),
+
+      events: [{
+        minute: 15,
+        side: 'HOME',
+        type: 'YELLOW_CARD',
+        playerId: 3,
+        incomingPlayerId: null,
+      }],
+    }));
+
+    const component = open();
+
+    expect(component.cardFor('home', 3))
+      .toBe('yellow-card');
+
+    expect(component.cardFor('away', 3))
+      .toBeNull();
+
+    expect(component.myLineup().starters)
+      .toHaveLength(1);
+
+    component.toggleReplacements();
+
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(
+      element.querySelector('#match-replacements select')
+        ?.textContent
+    ).toContain('Carton jaune');
+  });
 });
