@@ -6,6 +6,7 @@ import java.util.SplittableRandom;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.HashMap;
 
 import com.malo.coach.club.ClubRepository;
 import com.malo.coach.club.SquadPlayerResponse;
@@ -172,14 +173,11 @@ public class LiveMatchSessionService {
                     ? kickoff.home()
                     : kickoff.away();
 
-            var currentLineup = side == LiveMatchEngine.Side.HOME
-                    ? state.home()
-                    : state.away();
-
-            // Calculer la note selon le poste occupé.
+            // Calculer la note selon le poste réellement occupé.
             var effectiveIncoming = effectiveIncomingFor(
                     team,
-                    currentLineup,
+                    state,
+                    side,
                     outgoingId,
                     incomingId);
 
@@ -346,7 +344,8 @@ public class LiveMatchSessionService {
 
     static LiveMatchEngine.Player effectiveIncomingFor(
             Team team,
-            LiveMatchEngine.Lineup lineup,
+            LiveMatchEngine.State state,
+            LiveMatchEngine.Side side,
             long outgoingId,
             long incomingId) {
 
@@ -355,48 +354,116 @@ public class LiveMatchSessionService {
             return null;
         }
 
-        var assignedPositions = team.assignedPositions();
-        var starters = lineup.starters();
+        var lineup = side == LiveMatchEngine.Side.HOME
+                ? state.home()
+                : state.away();
 
-        if (assignedPositions.size() != starters.size()) {
-            throw new IllegalStateException(
-                    "Les postes sauvegardés sont incohérents.");
-        }
+        var positionsByPlayer = activePositions(team, state, side);
 
-        // Retrouver l'emplacement du joueur sortant.
-        int slotIndex = -1;
+        String assignedPosition = positionsByPlayer.get(outgoingId);
 
-        for (int index = 0; index < starters.size(); index++) {
-            if (starters.get(index).id() == outgoingId) {
-                slotIndex = index;
-                break;
-            }
-        }
-
-        if (slotIndex == -1) {
+        if (assignedPosition == null) {
             throw new IllegalArgumentException(
                     "Le joueur sortant n'est pas sur le terrain.");
         }
 
-        // Récupérer les informations d'origine du remplaçant.
         var incoming = team.squad().stream()
                 .filter(player -> player.id() == incomingId)
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Le remplaçant est introuvable."));
 
-        String assignedPosition = assignedPositions.get(slotIndex);
+        // Prendre en compte le gardien actuellement désigné,
+        // y compris après une expulsion.
+        if (outgoingId == lineup.goalkeeperId()) {
 
-        // Gardien de secours : conserver la pénalité d'urgence
-        // déjà prévue dans LiveMatchEngine.
-        if ("G".equals(assignedPosition)
-                && !"G".equals(incoming.position())) {
-            return null;
+            if (!"G".equals(incoming.position())) {
+                return null;
+            }
+
+            return LiveMatchSetupService.toEnginePlayer(
+                    incoming,
+                    "G");
         }
 
         return LiveMatchSetupService.toEnginePlayer(
                 incoming,
                 assignedPosition);
+    }
+
+    private static Map<Long, String> activePositions(
+            Team team,
+            LiveMatchEngine.State state,
+            LiveMatchEngine.Side side) {
+
+        Map<Long, String> positions = new HashMap<>();
+
+        if (team.starterIds().size() != team.assignedPositions().size()) {
+
+            throw new IllegalStateException(
+                    "La formation initiale est incohérente.");
+        }
+
+        // Reconstituer la formation au coup d'envoi.
+        for (int index = 0; index < team.starterIds().size(); index++) {
+
+            positions.put(
+                    team.starterIds().get(index),
+                    team.assignedPositions().get(index));
+        }
+
+        // Rejouer les événements dans leur ordre chronologique.
+        for (var event : state.events()) {
+
+            if (event.side() != side) {
+                continue;
+            }
+
+            switch (event.type()) {
+
+                case SUBSTITUTION -> {
+
+                    String position = positions.remove(
+                            event.playerId());
+
+                    if (position == null
+                            || event.incomingPlayerId() == null) {
+
+                        throw new IllegalStateException(
+                                "Historique des remplacements incohérent.");
+                    }
+
+                    positions.put(
+                            event.incomingPlayerId(),
+                            position);
+                }
+
+                case RED_CARD, SECOND_YELLOW_CARD ->
+                    positions.remove(event.playerId());
+
+                default -> {
+                    // Les autres événements ne changent pas la formation.
+                }
+            }
+        }
+
+        var lineup = side == LiveMatchEngine.Side.HOME
+                ? state.home()
+                : state.away();
+
+        // Vérifier la cohérence avec les joueurs actifs du moteur.
+        if (positions.size() != lineup.starters().size()
+                || lineup.starters().stream()
+                        .anyMatch(player -> !positions.containsKey(player.id()))) {
+
+            throw new IllegalStateException(
+                    "Les postes actifs sont incohérents.");
+        }
+
+        // Le gardien désigné peut avoir changé après une expulsion.
+        positions.put(lineup.goalkeeperId(), "G");
+
+        return positions;
     }
 
     static LiveMatchEngine.Lineup toLineup(Team team) {
@@ -668,12 +735,28 @@ public class LiveMatchSessionService {
             LineupView awayLineup) {
     }
 
-    public record LineupView(List<Long> starterIds, List<Long> benchIds, int substitutionsRemaining) {
-        private static LineupView from(LiveMatchEngine.Lineup lineup, int substitutionsRemaining) {
+    public record LineupView(
+            List<Long> starterIds,
+            List<Long> benchIds,
+            int substitutionsRemaining,
+            Long goalkeeperId) {
+
+        private static LineupView from(
+                LiveMatchEngine.Lineup lineup,
+                int substitutionsRemaining) {
+
             return new LineupView(
-                    lineup.starters().stream().map(LiveMatchEngine.Player::id).toList(),
-                    lineup.bench().stream().map(LiveMatchEngine.Player::id).toList(),
-                    substitutionsRemaining);
+                    lineup.starters().stream()
+                            .map(LiveMatchEngine.Player::id)
+                            .toList(),
+
+                    lineup.bench().stream()
+                            .map(LiveMatchEngine.Player::id)
+                            .toList(),
+
+                    substitutionsRemaining,
+
+                    lineup.goalkeeperId());
         }
     }
 

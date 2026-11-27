@@ -1290,3 +1290,54 @@
   color: #315f49;
   font-weight: 800;
 }
+
+[data-kind='yellow-card'] {
+  --card-color: #eac331;
+  --card-ink: #473700;
+}
+
+:is([data-kind='red-card'], [data-kind='second-yellow-card']) {
+  --card-color: #ac3030;
+  --card-ink: #fff5dd;
+}
+
+.highlight[data-kind$='-card'] .highlight-ribbon {
+  background: var(--card-color);
+  color: var(--card-ink);
+  animation: ribbon-in .35s ease-out both;
+}
+
+.highlight[data-kind$='-card'] .highlight-card {
+  animation: save-card-in .3s ease-out both;
+}
+
+.disciplinary-symbol {
+  position: absolute;
+  z-index: 3;
+  right: 12%;
+  bottom: 18%;
+  width: 20px;
+  height: 29px;
+  border: 2px solid #fff5dd;
+  border-radius: 3px;
+  background: var(--card-color);
+  transform: rotate(12deg);
+  box-shadow: 2px 4px 8px #0004;
+}
+
+.disciplinary-symbol[data-card='second-yellow-card'] {
+  box-shadow: -11px -6px #eac331, 2px 4px 8px #0004;
+}
+
+.feed-item[data-kind$='-card'] {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--card-color) 20%, transparent), transparent);
+}
+
+.feed-item[data-kind$='-card'] .event-minute::after {
+  background: var(--card-color);
+}
+
+.opponent-player--vacant .opponent-player-card {
+  opacity: .55;
+  border-style: dashed;
+}

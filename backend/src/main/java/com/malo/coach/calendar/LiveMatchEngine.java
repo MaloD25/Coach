@@ -14,11 +14,16 @@ final class LiveMatchEngine {
     private static final int MIN_MATCH_END = 93;
     private static final int MAX_MATCH_END = 99;
     private static final int MAX_SUBSTITUTIONS = 5;
+    private static final int STARTING_PLAYERS = 11;
+    private static final int MIN_PLAYERS = 7;
     private static final int EMERGENCY_KEEPER_PENALTY = 55;
 
     private static final double BASE_SHOT_CHANCE = 0.071;
     private static final double HOME_ADVANTAGE = 0.004;
     private static final double NON_GOAL_SAVE_RATE = 0.30;
+    private static final double YELLOW_CARD_CHANCE = 0.045;
+    private static final double RED_CARD_CHANCE = 0.002;
+    private static final double NUMERICAL_ADVANTAGE_FACTOR = 1.25;
 
     State start(Lineup home, Lineup away) {
         // Compatibilité avec les tests et anciennes utilisations.
@@ -26,9 +31,18 @@ final class LiveMatchEngine {
     }
 
     State start(Lineup home, Lineup away, Integer endMinute) {
+
+        if (home.starters().size() != STARTING_PLAYERS
+                || away.starters().size() != STARTING_PLAYERS) {
+
+            throw new IllegalArgumentException(
+                    "Chaque équipe doit commencer avec 11 joueurs.");
+        }
+
         if (endMinute != REGULATION_END
                 && (endMinute < MIN_MATCH_END
                         || endMinute > MAX_MATCH_END)) {
+
             throw new IllegalArgumentException(
                     "La fin du match doit être entre 93 et 99 minutes.");
         }
@@ -38,10 +52,16 @@ final class LiveMatchEngine {
     }
 
     State advance(State state, int minutes, RandomGenerator random) {
+
         if (minutes < 1) {
-            throw new IllegalArgumentException("L'avance doit être d'au moins une minute.");
+            throw new IllegalArgumentException(
+                    "L'avance doit être d'au moins une minute.");
         }
-        Objects.requireNonNull(random, "Le générateur aléatoire est obligatoire.");
+
+        Objects.requireNonNull(
+                random,
+                "Le générateur aléatoire est obligatoire.");
+
         if (state.finished()) {
             return state;
         }
@@ -49,7 +69,21 @@ final class LiveMatchEngine {
         int target = state.minute() + Math.min(
                 minutes,
                 state.endMinute() - state.minute());
-        List<Event> events = new ArrayList<>(state.events());
+
+        State current = state;
+
+        while (current.minute() < target) {
+            current = advanceOneMinute(current, random);
+        }
+
+        return current;
+    }
+
+    private State advanceOneMinute(
+            State state,
+            RandomGenerator random) {
+
+        int minute = state.minute() + 1;
 
         double homeChance = chanceToShoot(
                 state.home(), state.away(), true);
@@ -57,17 +91,51 @@ final class LiveMatchEngine {
         double awayChance = chanceToShoot(
                 state.away(), state.home(), false);
 
-        for (int minute = state.minute() + 1; minute <= target; minute++) {
-            double initiative = random.nextDouble();
-            if (initiative < homeChance) {
-                events.add(resolveShot(minute, Side.HOME, state.home(), state.away(), random));
-            } else if (initiative < homeChance + awayChance) {
-                events.add(resolveShot(minute, Side.AWAY, state.away(), state.home(), random));
-            }
+        double initiative = random.nextDouble();
+
+        // Carton rouge direct.
+        if (initiative >= 1.0 - RED_CARD_CHANCE) {
+
+            return advanceDisciplinaryMinute(
+                    state,
+                    EventType.RED_CARD,
+                    random);
+        }
+
+        // Carton jaune, éventuellement suivi d'une expulsion.
+        if (initiative >= 1.0
+                - RED_CARD_CHANCE
+                - YELLOW_CARD_CHANCE) {
+
+            return advanceDisciplinaryMinute(
+                    state,
+                    EventType.YELLOW_CARD,
+                    random);
+        }
+
+        List<Event> events = new ArrayList<>(state.events());
+
+        if (initiative < homeChance) {
+
+            events.add(resolveShot(
+                    minute,
+                    Side.HOME,
+                    state.home(),
+                    state.away(),
+                    random));
+
+        } else if (initiative < homeChance + awayChance) {
+
+            events.add(resolveShot(
+                    minute,
+                    Side.AWAY,
+                    state.away(),
+                    state.home(),
+                    random));
         }
 
         return new State(
-                target,
+                minute,
                 state.home(),
                 state.away(),
                 events,
@@ -134,6 +202,124 @@ final class LiveMatchEngine {
 
     }
 
+    private State advanceDisciplinaryMinute(
+            State state,
+            EventType cardType,
+            RandomGenerator random) {
+
+        // Choisir l'équipe sanctionnée.
+        Side side = random.nextInt(2) == 0
+                ? Side.HOME
+                : Side.AWAY;
+
+        Lineup lineup = side == Side.HOME
+                ? state.home()
+                : state.away();
+
+        List<Player> candidates = lineup.starters();
+
+        // Protection provisoire : éviter de descendre sous
+        // les sept joueurs autorisés par notre modèle.
+        if (lineup.starters().size() == MIN_PLAYERS) {
+
+            candidates = cardType == EventType.RED_CARD
+                    ? List.of()
+                    : candidates.stream()
+                            .filter(player -> state.yellowCardsFor(
+                                    side, player.id()) == 0)
+                            .toList();
+        }
+
+        // Aucun joueur éligible à cette sanction.
+        if (candidates.isEmpty()) {
+
+            return new State(
+                    state.minute() + 1,
+                    state.home(),
+                    state.away(),
+                    state.events(),
+                    state.endMinute());
+        }
+
+        Player player = candidates.get(
+                random.nextInt(candidates.size()));
+
+        return advanceWithCard(
+                state,
+                side,
+                player.id(),
+                cardType);
+    }
+
+    State advanceWithCard(
+            State state,
+            Side side,
+            long playerId,
+            EventType cardType) {
+
+        Objects.requireNonNull(side);
+        Objects.requireNonNull(cardType);
+
+        if (state.finished()) {
+            throw new IllegalStateException(
+                    "Le match est terminé.");
+        }
+
+        if (cardType != EventType.YELLOW_CARD
+                && cardType != EventType.RED_CARD) {
+
+            throw new IllegalArgumentException(
+                    "Le carton doit être jaune ou rouge.");
+        }
+
+        Lineup current = side == Side.HOME
+                ? state.home()
+                : state.away();
+
+        boolean onPitch = current.starters().stream()
+                .anyMatch(player -> player.id() == playerId);
+
+        if (!onPitch || state.isDismissed(side, playerId)) {
+
+            throw new IllegalArgumentException(
+                    "Le joueur sanctionné doit être sur le terrain.");
+        }
+
+        EventType effectiveCard = cardType;
+
+        // Un deuxième carton jaune provoque une expulsion.
+        if (cardType == EventType.YELLOW_CARD
+                && state.yellowCardsFor(side, playerId) >= 1) {
+
+            effectiveCard = EventType.SECOND_YELLOW_CARD;
+        }
+
+        boolean dismissal = effectiveCard == EventType.RED_CARD
+                || effectiveCard == EventType.SECOND_YELLOW_CARD;
+
+        Lineup updated = dismissal
+                ? current.dismiss(playerId)
+                : current;
+
+        int minute = state.minute() + 1;
+
+        List<Event> events = new ArrayList<>(state.events());
+
+        events.add(new Event(
+                minute,
+                side,
+                effectiveCard,
+                playerId,
+                null));
+
+        return new State(
+                minute,
+                side == Side.HOME ? updated : state.home(),
+                side == Side.AWAY ? updated : state.away(),
+                events,
+                state.endMinute());
+    }
+
     private double chanceToShoot(
             Lineup attacking,
             Lineup defending,
@@ -147,14 +333,27 @@ final class LiveMatchEngine {
                                 || player.id() == defending.goalkeeperId())
                         .toList());
 
-        double homeAdjustment = atHome ? HOME_ADVANTAGE : -HOME_ADVANTAGE;
+        double homeAdjustment = atHome
+                ? HOME_ADVANTAGE
+                : -HOME_ADVANTAGE;
 
-        return Math.clamp(
+        double baseChance = Math.clamp(
                 BASE_SHOT_CHANCE
                         + homeAdjustment
                         + (attack - defence) * 0.0012,
                 0.035,
                 0.16);
+
+        // Différence du nombre de joueurs sur le terrain.
+        int numericalDifference = attacking.starters().size()
+                - defending.starters().size();
+
+        // Appliquer l'avantage ou le désavantage numérique.
+        double numericalFactor = Math.pow(
+                NUMERICAL_ADVANTAGE_FACTOR,
+                numericalDifference);
+
+        return baseChance * numericalFactor;
     }
 
     static Player selectShooter(
@@ -252,7 +451,13 @@ final class LiveMatchEngine {
     }
 
     enum EventType {
-        GOAL, SAVE, SHOT, SUBSTITUTION
+        GOAL,
+        SAVE,
+        SHOT,
+        SUBSTITUTION,
+        YELLOW_CARD,
+        SECOND_YELLOW_CARD,
+        RED_CARD
     }
 
     record Player(long id, Role role, int rating) {
@@ -273,8 +478,11 @@ final class LiveMatchEngine {
             starters = List.copyOf(starters);
             bench = List.copyOf(bench);
 
-            if (starters.size() != 11) {
-                throw new IllegalArgumentException("Le onze doit contenir 11 joueurs.");
+            if (starters.size() < MIN_PLAYERS
+                    || starters.size() > STARTING_PLAYERS) {
+
+                throw new IllegalArgumentException(
+                        "Une équipe doit contenir entre 7 et 11 joueurs actifs.");
             }
 
             // Au coup d'envoi ou dans une ancienne sauvegarde sans goalkeeperId.
@@ -317,6 +525,45 @@ final class LiveMatchEngine {
             return preferred.isEmpty()
                     ? starters.stream().filter(player -> player.id() != goalkeeperId).toList()
                     : preferred;
+        }
+
+        Lineup dismiss(long playerId) {
+
+            boolean onPitch = starters.stream()
+                    .anyMatch(player -> player.id() == playerId);
+
+            if (!onPitch) {
+                throw new IllegalArgumentException(
+                        "Le joueur expulsé doit être sur le terrain.");
+            }
+
+            if (starters.size() <= MIN_PLAYERS) {
+                throw new IllegalStateException(
+                        "L'équipe ne peut pas poursuivre avec moins de 7 joueurs.");
+            }
+
+            List<Player> remainingStarters = starters.stream()
+                    .filter(player -> player.id() != playerId)
+                    .toList();
+
+            long nextGoalkeeperId = goalkeeperId;
+
+            // Si le gardien est expulsé, désigner un nouveau gardien.
+            if (playerId == goalkeeperId) {
+
+                Player replacementKeeper = remainingStarters.stream()
+                        .max(java.util.Comparator
+                                .comparing((Player player) -> player.role() == Role.GOALKEEPER)
+                                .thenComparingInt(Player::rating))
+                        .orElseThrow();
+
+                nextGoalkeeperId = replacementKeeper.id();
+            }
+
+            return new Lineup(
+                    remainingStarters,
+                    bench,
+                    nextGoalkeeperId);
         }
 
         private Lineup replace(
@@ -409,6 +656,25 @@ final class LiveMatchEngine {
 
         int awayGoals() {
             return goalsFor(Side.AWAY);
+        }
+
+        int yellowCardsFor(Side side, long playerId) {
+
+            return (int) events.stream()
+                    .filter(event -> event.side() == side)
+                    .filter(event -> event.playerId() == playerId)
+                    .filter(event -> event.type() == EventType.YELLOW_CARD
+                            || event.type() == EventType.SECOND_YELLOW_CARD)
+                    .count();
+        }
+
+        boolean isDismissed(Side side, long playerId) {
+
+            return events.stream()
+                    .filter(event -> event.side() == side)
+                    .filter(event -> event.playerId() == playerId)
+                    .anyMatch(event -> event.type() == EventType.RED_CARD
+                            || event.type() == EventType.SECOND_YELLOW_CARD);
         }
 
         int substitutionsRemaining(Side side) {

@@ -131,10 +131,14 @@ class LiveMatchSessionSnapshotTest {
                                 lineup,
                                 LineupFormation.POSITIONS);
 
-                // Le joueur 4 occupe l'emplacement MC.
+                var engine = new LiveMatchEngine();
+
+                var state = engine.start(lineup, lineup);
+
                 var effectiveIncoming = LiveMatchSessionService.effectiveIncomingFor(
                                 team,
-                                lineup,
+                                state,
+                                LiveMatchEngine.Side.HOME,
                                 4L,
                                 12L);
 
@@ -149,11 +153,6 @@ class LiveMatchSessionSnapshotTest {
 
                 // La note brute du remplaçant ne change pas.
                 assertEquals(90, replacement.overallRating());
-
-                // Vérifier que le moteur utilise cette note.
-                var engine = new LiveMatchEngine();
-
-                var state = engine.start(lineup, lineup);
 
                 var updated = engine.substitute(
                                 state,
@@ -215,7 +214,11 @@ class LiveMatchSessionSnapshotTest {
 
                 // Premier remplacement : AD 90 au poste MC.
                 var firstIncoming = LiveMatchSessionService.effectiveIncomingFor(
-                                snapshot, state.home(), 4L, 12L);
+                                snapshot,
+                                state,
+                                LiveMatchEngine.Side.HOME,
+                                4L,
+                                12L);
 
                 var firstState = engine.substitute(
                                 state,
@@ -246,11 +249,10 @@ class LiveMatchSessionSnapshotTest {
                                 78,
                                 restoredState.home().starters().get(3).rating());
 
-                // Deuxième remplacement au même emplacement :
-                // un MC naturel noté 84 remplace l'AD.
                 var secondIncoming = LiveMatchSessionService.effectiveIncomingFor(
                                 restoredTeam,
-                                restoredState.home(),
+                                restoredState,
+                                LiveMatchEngine.Side.HOME,
                                 12L,
                                 13L);
 
@@ -393,4 +395,169 @@ class LiveMatchSessionSnapshotTest {
                 assertEquals(90, restored.endMinute());
         }
 
+        @Test
+        void preservesDismissalsAndAssignedPositionsAfterReload() {
+
+                var squad = new ArrayList<SquadPlayerResponse>();
+                var starters = new ArrayList<LiveMatchEngine.Player>();
+
+                for (int index = 0; index < 11; index++) {
+
+                        var player = new SquadPlayerResponse(
+                                        index + 1L,
+                                        "Joueur " + index,
+                                        LineupFormation.POSITIONS.get(index),
+                                        (short) 80,
+                                        CardTier.TITULAIRE);
+
+                        squad.add(player);
+
+                        starters.add(
+                                        LiveMatchSetupService.toEnginePlayer(player));
+                }
+
+                var winger = new SquadPlayerResponse(
+                                12L,
+                                "Ailier",
+                                "AD",
+                                (short) 90,
+                                CardTier.STAR);
+
+                var midfielder = new SquadPlayerResponse(
+                                13L,
+                                "Milieu",
+                                "MC",
+                                (short) 84,
+                                CardTier.TITULAIRE);
+
+                squad.add(winger);
+                squad.add(midfielder);
+
+                var lineup = new LiveMatchEngine.Lineup(
+                                starters,
+                                List.of(
+                                                LiveMatchSetupService.toEnginePlayer(winger),
+                                                LiveMatchSetupService.toEnginePlayer(midfielder)));
+
+                var team = LiveMatchSessionService.Team.from(
+                                squad,
+                                lineup,
+                                LineupFormation.POSITIONS);
+
+                var engine = new LiveMatchEngine();
+
+                var kickoff = engine.start(lineup, lineup, 96);
+
+                // Premier carton jaune pour le joueur 2.
+                var warned = engine.advanceWithCard(
+                                kickoff,
+                                LiveMatchEngine.Side.HOME,
+                                2L,
+                                LiveMatchEngine.EventType.YELLOW_CARD);
+
+                // Deuxième jaune : expulsion.
+                var dismissed = engine.advanceWithCard(
+                                warned,
+                                LiveMatchEngine.Side.HOME,
+                                2L,
+                                LiveMatchEngine.EventType.YELLOW_CARD);
+
+                assertEquals(10, dismissed.home().starters().size());
+
+                // Simuler l'enregistrement et le rechargement de la session.
+                var mapper = new ObjectMapper();
+
+                String stateJson = mapper.writeValueAsString(dismissed);
+
+                String teamJson = mapper.writeValueAsString(team);
+
+                var restored = mapper.readValue(
+                                stateJson,
+                                LiveMatchEngine.State.class);
+
+                var restoredTeam = mapper.readValue(
+                                teamJson,
+                                LiveMatchSessionService.Team.class);
+
+                assertEquals(dismissed, restored);
+
+                assertEquals(96, restored.endMinute());
+
+                assertEquals(10, restored.home().starters().size());
+
+                assertEquals(
+                                2,
+                                restored.yellowCardsFor(
+                                                LiveMatchEngine.Side.HOME,
+                                                2L));
+
+                assertTrue(
+                                restored.isDismissed(
+                                                LiveMatchEngine.Side.HOME,
+                                                2L));
+
+                assertFalse(restored.home().starters().stream()
+                                .anyMatch(player -> player.id() == 2L));
+
+                assertFalse(restored.home().bench().stream()
+                                .anyMatch(player -> player.id() == 2L));
+
+                // Un joueur expulsé ne peut pas être remplacé.
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> LiveMatchSessionService.effectiveIncomingFor(
+                                                restoredTeam,
+                                                restored,
+                                                LiveMatchEngine.Side.HOME,
+                                                2L,
+                                                12L));
+
+                // Le joueur 4 occupe toujours le poste MC,
+                // malgré le décalage des indices.
+                var effectiveIncoming = LiveMatchSessionService.effectiveIncomingFor(
+                                restoredTeam,
+                                restored,
+                                LiveMatchEngine.Side.HOME,
+                                4L,
+                                12L);
+
+                assertEquals(78, effectiveIncoming.rating());
+
+                assertEquals(
+                                LiveMatchEngine.Role.MIDFIELDER,
+                                effectiveIncoming.role());
+
+                var substituted = engine.substitute(
+                                restored,
+                                LiveMatchEngine.Side.HOME,
+                                4L,
+                                12L,
+                                effectiveIncoming);
+
+                assertEquals(10, substituted.home().starters().size());
+
+                assertEquals(
+                                4,
+                                substituted.substitutionsRemaining(
+                                                LiveMatchEngine.Side.HOME));
+
+                // Un deuxième remplacement doit conserver le même poste.
+                var secondIncoming = LiveMatchSessionService.effectiveIncomingFor(
+                                restoredTeam,
+                                substituted,
+                                LiveMatchEngine.Side.HOME,
+                                12L,
+                                13L);
+
+                assertEquals(84, secondIncoming.rating());
+
+                assertEquals(
+                                LiveMatchEngine.Role.MIDFIELDER,
+                                secondIncoming.role());
+
+                assertTrue(
+                                substituted.isDismissed(
+                                                LiveMatchEngine.Side.HOME,
+                                                2L));
+        }
 }

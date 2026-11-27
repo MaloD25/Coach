@@ -26,12 +26,20 @@ export interface LiveMatchLineup {
     readonly starterIds: readonly number[];
     readonly benchIds: readonly number[];
     readonly substitutionsRemaining: number;
+    readonly goalkeeperId?: number;
 }
 
 export interface LiveMatchEvent {
     readonly minute: number;
     readonly side: 'HOME' | 'AWAY';
-    readonly type: 'GOAL' | 'SAVE' | 'SHOT' | 'SUBSTITUTION';
+    readonly type:
+    | 'GOAL'
+    | 'SAVE'
+    | 'SHOT'
+    | 'SUBSTITUTION'
+    | 'YELLOW_CARD'
+    | 'SECOND_YELLOW_CARD'
+    | 'RED_CARD';
     readonly playerId: number;
     readonly incomingPlayerId: number | null;
 }

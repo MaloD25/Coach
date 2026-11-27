@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.time.DayOfWeek;
+import java.util.SplittableRandom;
 
 import com.malo.coach.auth.User;
 import com.malo.coach.auth.UserRepository;
@@ -580,7 +581,9 @@ class CareerCalendarSchemaTest {
                                 fixture.matchId());
 
                 assertEquals(1L, sessionCount);
-
+                initializeLiveProgressWithSeed(
+                                fixture.matchId(),
+                                seedWithoutCards());
                 String advanceUrl = liveUrl + "/advance";
 
                 // 5. Avancer jusqu'à la 15e minute.
@@ -2416,7 +2419,9 @@ class CareerCalendarSchemaTest {
                                                 .path("assignedPositions")
                                                 .get(3).asText());
 
-                // 2. Avancer jusqu'à la 15e minute.
+                initializeLiveProgressWithSeed(
+                                matchId,
+                                seedWithoutCards());
                 mockMvc.perform(post(liveUrl + "/advance")
                                 .with(csrf())
                                 .contentType("application/json")
@@ -2615,4 +2620,315 @@ class CareerCalendarSchemaTest {
                                 quarters.getFirst().scheduledOn());
         }
 
+        private void initializeLiveProgressWithSeed(
+                        long matchId,
+                        long seed) {
+
+                String kickoffJson = jdbc.queryForObject("""
+                                SELECT kickoff::text
+                                FROM career_live_match_sessions
+                                WHERE fixture_id = ?
+                                """,
+                                String.class,
+                                matchId);
+
+                var kickoff = json.readValue(
+                                kickoffJson,
+                                LiveMatchSessionService.Kickoff.class);
+
+                var engine = new LiveMatchEngine();
+
+                var state = engine.start(
+                                LiveMatchSessionService.toLineup(kickoff.home()),
+                                LiveMatchSessionService.toLineup(kickoff.away()),
+                                kickoff.endMinute());
+
+                String progressJson = json.writeValueAsString(
+                                java.util.Map.of(
+                                                "seed", seed,
+                                                "state", state));
+
+                jdbc.update("""
+                                UPDATE career_live_match_sessions
+                                SET progress = CAST(? AS jsonb)
+                                WHERE fixture_id = ?
+                                """,
+                                progressJson,
+                                matchId);
+        }
+
+        private static long seedWithoutCards() {
+
+                for (long seed = 0; seed < 100_000; seed++) {
+
+                        boolean containsCard = false;
+
+                        for (int minute = 1; minute <= 99; minute++) {
+
+                                long minuteSeed = seed ^ (0x9E3779B97F4A7C15L * minute);
+
+                                double initiative = new SplittableRandom(minuteSeed)
+                                                .nextDouble();
+
+                                if (initiative >= 0.953) {
+                                        containsCard = true;
+                                        break;
+                                }
+                        }
+
+                        if (!containsCard) {
+                                return seed;
+                        }
+                }
+
+                throw new AssertionError(
+                                "Impossible de trouver une graine sans carton.");
+        }
+
+        private static long seedWithDirectRedCard(
+                        boolean playerAtHome) {
+
+                int expectedSide = playerAtHome ? 0 : 1;
+
+                for (long seed = 0; seed < 100_000; seed++) {
+
+                        long minuteSeed = seed ^ 0x9E3779B97F4A7C15L;
+
+                        var random = new SplittableRandom(minuteSeed);
+
+                        if (random.nextDouble() >= 0.998
+                                        && random.nextInt(2) == expectedSide
+                                        && random.nextInt(11) == 1) {
+
+                                return seed;
+                        }
+                }
+
+                throw new AssertionError(
+                                "Impossible de trouver une graine avec carton rouge.");
+        }
+
+        @Test
+        @WithMockUser(username = "live-dismissal@test.fr")
+        void persistsRedCardAndReducedLineupAcrossLiveRequests()
+                        throws Exception {
+
+                String email = "live-dismissal@test.fr";
+
+                User owner = users.saveAndFlush(
+                                new User(
+                                                "live-dismissal",
+                                                email,
+                                                "hashedPassword"));
+
+                createPlayableClub(owner, "live-dismissal");
+
+                long seasonId = seasonService
+                                .initializePilotSeason(email)
+                                .seasonId();
+
+                var fixture = calendar
+                                .findFirstPlayerMatch(seasonId)
+                                .orElseThrow();
+
+                long matchId = fixture.matchId();
+
+                boolean playerAtHome = fixture.playerAtHome();
+
+                String side = playerAtHome ? "home" : "away";
+
+                String eventSide = playerAtHome ? "HOME" : "AWAY";
+
+                String ownLineupPath = playerAtHome
+                                ? "$.homeLineup"
+                                : "$.awayLineup";
+
+                String opponentLineupPath = playerAtHome
+                                ? "$.awayLineup"
+                                : "$.homeLineup";
+
+                String liveUrl = "/api/clubs/me/calendar/matches/"
+                                + matchId + "/live";
+
+                // 1. Démarrer une véritable session de match.
+                String kickoffResponse = mockMvc.perform(
+                                post(liveUrl).with(csrf()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.minute").value(0))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
+
+                var kickoff = json.readTree(kickoffResponse);
+
+                long dismissedPlayerId = kickoff
+                                .path(side)
+                                .path("starterIds")
+                                .get(1)
+                                .asLong();
+
+                // 2. Imposer une graine qui produit un rouge direct.
+                initializeLiveProgressWithSeed(
+                                matchId,
+                                seedWithDirectRedCard(playerAtHome));
+
+                // 3. Simuler la première minute du match.
+                String firstProgress = mockMvc.perform(
+                                post(liveUrl + "/advance")
+                                                .with(csrf())
+                                                .contentType("application/json")
+                                                .content("{\"targetMinute\":1}"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.minute").value(1))
+                                .andExpect(jsonPath("$.finished").value(false))
+                                .andExpect(jsonPath("$.events.length()").value(1))
+                                .andExpect(jsonPath("$.events[0].type")
+                                                .value("RED_CARD"))
+                                .andExpect(jsonPath("$.events[0].side")
+                                                .value(eventSide))
+                                .andExpect(jsonPath("$.events[0].playerId")
+                                                .value(dismissedPlayerId))
+                                .andExpect(jsonPath(
+                                                ownLineupPath + ".starterIds.length()")
+                                                .value(10))
+                                .andExpect(jsonPath(
+                                                opponentLineupPath + ".starterIds.length()")
+                                                .value(11))
+                                .andExpect(jsonPath(
+                                                ownLineupPath + ".substitutionsRemaining")
+                                                .value(5))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
+
+                // 4. Vérifier les données sauvegardées dans PostgreSQL.
+                String storedProgress = jdbc.queryForObject("""
+                                SELECT progress::text
+                                FROM career_live_match_sessions
+                                WHERE fixture_id = ?
+                                """,
+                                String.class,
+                                matchId);
+
+                var storedState = json.readTree(storedProgress)
+                                .path("state");
+
+                assertEquals(
+                                10,
+                                storedState.path(side)
+                                                .path("starters")
+                                                .size());
+
+                assertEquals(
+                                "RED_CARD",
+                                storedState.path("events")
+                                                .get(0)
+                                                .path("type")
+                                                .asText());
+
+                assertEquals(
+                                dismissedPlayerId,
+                                storedState.path("events")
+                                                .get(0)
+                                                .path("playerId")
+                                                .asLong());
+
+                // 5. Vérifier que le joueur expulsé n'est
+                // ni sur le terrain ni sur le banc.
+                var storedLineup = storedState.path(side);
+
+                for (var player : storedLineup.path("starters")) {
+
+                        assertNotEquals(
+                                        dismissedPlayerId,
+                                        player.path("id").asLong());
+                }
+
+                for (var player : storedLineup.path("bench")) {
+
+                        assertNotEquals(
+                                        dismissedPlayerId,
+                                        player.path("id").asLong());
+                }
+
+                // 6. Recharger le match via l'API.
+                String restoredProgress = mockMvc.perform(
+                                get(liveUrl + "/progress"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.minute").value(1))
+                                .andExpect(jsonPath(
+                                                ownLineupPath + ".starterIds.length()")
+                                                .value(10))
+                                .andExpect(jsonPath("$.events[0].type")
+                                                .value("RED_CARD"))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
+
+                assertEquals(firstProgress, restoredProgress);
+
+                // 7. Répéter la demande d'avancement.
+                // Le carton ne doit pas être attribué une deuxième fois.
+                String repeatedProgress = mockMvc.perform(
+                                post(liveUrl + "/advance")
+                                                .with(csrf())
+                                                .contentType("application/json")
+                                                .content("{\"targetMinute\":1}"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.events.length()").value(1))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
+
+                assertEquals(firstProgress, repeatedProgress);
+
+                // 8. Essayer de remplacer le joueur expulsé.
+                long incomingId = storedLineup.path("bench")
+                                .get(0)
+                                .path("id")
+                                .asLong();
+
+                String invalidSubstitution = """
+                                {
+                                    "expectedMinute": 1,
+                                    "outgoingPlayerId": %d,
+                                    "incomingPlayerId": %d
+                                }
+                                """.formatted(
+                                dismissedPlayerId,
+                                incomingId);
+
+                mockMvc.perform(
+                                post(liveUrl + "/substitutions")
+                                                .with(csrf())
+                                                .contentType("application/json")
+                                                .content(invalidSubstitution))
+                                .andExpect(status().isBadRequest());
+
+                // 9. Vérifier que le match peut continuer.
+                String nextProgress = mockMvc.perform(
+                                post(liveUrl + "/advance")
+                                                .with(csrf())
+                                                .contentType("application/json")
+                                                .content("{\"targetMinute\":2}"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.minute").value(2))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
+
+                var nextState = json.readTree(nextProgress);
+
+                for (var event : nextState.path("events")) {
+
+                        if (event.path("minute").asInt() > 1
+                                        && eventSide.equals(
+                                                        event.path("side").asText())) {
+
+                                assertNotEquals(
+                                                dismissedPlayerId,
+                                                event.path("playerId").asLong());
+                        }
+                }
+        }
 }

@@ -170,4 +170,141 @@ describe('Joueurs des commentaires radio', () => {
       selectCommentaryPlayer(players, 'goalkeeper', 42)
     ).toBeNull();
   });
+  it('conserve un joueur ayant reçu un premier carton jaune', () => {
+
+    const disciplinaryEvents: LiveMatchEvent[] = [
+      {
+        minute: 25,
+        side: 'HOME',
+        type: 'YELLOW_CARD',
+        playerId: 2,
+        incomingPlayerId: null,
+      },
+    ];
+
+    const players = playersOnPitchAt(
+      kickoff,
+      disciplinaryEvents,
+      'home',
+      40,
+    );
+
+    expect(players.map(player => player.id))
+      .toEqual([1, 2, 3]);
+  });
+  it('ne cite plus un joueur après un carton rouge', () => {
+
+    const disciplinaryEvents: LiveMatchEvent[] = [
+      {
+        minute: 38,
+        side: 'HOME',
+        type: 'RED_CARD',
+        playerId: 2,
+        incomingPlayerId: null,
+      },
+    ];
+
+    const before = playersOnPitchAt(
+      kickoff,
+      disciplinaryEvents,
+      'home',
+      37,
+    );
+
+    const after = playersOnPitchAt(
+      kickoff,
+      disciplinaryEvents,
+      'home',
+      38,
+    );
+
+    expect(before.map(player => player.id))
+      .toEqual([1, 2, 3]);
+
+    expect(after.map(player => player.id))
+      .toEqual([1, 3]);
+  });
+
+  it('retire un joueur ayant reçu un deuxième carton jaune', () => {
+
+    const disciplinaryEvents: LiveMatchEvent[] = [
+      {
+        minute: 20,
+        side: 'HOME',
+        type: 'YELLOW_CARD',
+        playerId: 3,
+        incomingPlayerId: null,
+      },
+      {
+        minute: 65,
+        side: 'HOME',
+        type: 'SECOND_YELLOW_CARD',
+        playerId: 3,
+        incomingPlayerId: null,
+      },
+    ];
+
+    const before = playersOnPitchAt(
+      kickoff,
+      disciplinaryEvents,
+      'home',
+      60,
+    );
+
+    const after = playersOnPitchAt(
+      kickoff,
+      disciplinaryEvents,
+      'home',
+      70,
+    );
+
+    expect(before.map(player => player.id))
+      .toEqual([1, 2, 3]);
+
+    expect(after.map(player => player.id))
+      .toEqual([1, 2]);
+  });
+  it('gère une expulsion après un remplacement', () => {
+
+    const disciplinaryEvents: LiveMatchEvent[] = [
+      {
+        minute: 45,
+        side: 'HOME',
+        type: 'SUBSTITUTION',
+        playerId: 2,
+        incomingPlayerId: 4,
+      },
+      {
+        minute: 75,
+        side: 'HOME',
+        type: 'RED_CARD',
+        playerId: 4,
+        incomingPlayerId: null,
+      },
+    ];
+
+    const before = playersOnPitchAt(
+      kickoff,
+      disciplinaryEvents,
+      'home',
+      60,
+    );
+
+    const after = playersOnPitchAt(
+      kickoff,
+      disciplinaryEvents,
+      'home',
+      80,
+    );
+
+    expect(before.map(player => player.id))
+      .toEqual([1, 4, 3]);
+
+    expect(after.map(player => player.id))
+      .toEqual([1, 3]);
+
+    // La composition du coup d'envoi reste intacte.
+    expect(kickoff.home.starterIds)
+      .toEqual([1, 2, 3]);
+  });
 });
