@@ -3,6 +3,7 @@ package com.malo.coach.calendar;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.IntStream;
+import java.time.DayOfWeek;
 
 import com.malo.coach.auth.User;
 import com.malo.coach.auth.UserRepository;
@@ -490,41 +491,83 @@ class CareerCalendarSchemaTest {
         @Test
         @WithMockUser(username = "live-kickoff@test.fr")
         void finishesTheLiveSessionAndPublishesTheScoreOnce() throws Exception {
-                String email = "live-kickoff@test.fr";
-                User owner = users.saveAndFlush(new User("live-kickoff", email, "hashedPassword"));
-                Club club = new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France");
 
-                var positions = List.of("AG", "BU", "AD", "MC", "MDC", "MOC",
+                String email = "live-kickoff@test.fr";
+
+                User owner = users.saveAndFlush(
+                                new User("live-kickoff", email, "hashedPassword"));
+
+                Club club = new Club(
+                                owner,
+                                "Malo FC",
+                                "Coach Arena",
+                                "Montpellier",
+                                "France");
+
+                var positions = List.of(
+                                "AG", "BU", "AD", "MC", "MDC", "MOC",
                                 "DG", "DC", "DC", "DD", "G", "BU");
 
-                var squad = players.saveAllAndFlush(IntStream.range(0, positions.size())
-                                .mapToObj(index -> new Player(
-                                                "Joueur direct %02d".formatted(index), positions.get(index),
-                                                (short) 80))
-                                .toList());
+                var squad = players.saveAllAndFlush(
+                                IntStream.range(0, positions.size())
+                                                .mapToObj(index -> new Player(
+                                                                "Joueur direct %02d".formatted(index),
+                                                                positions.get(index),
+                                                                (short) 80))
+                                                .toList());
 
                 club.applyPackRecruitment(Set.of(), squad);
                 clubs.saveAndFlush(club);
 
-                long seasonId = seasonService.initializePilotSeason(email).seasonId();
-                var fixture = calendar.findFirstPlayerMatch(seasonId).orElseThrow();
-                String liveUrl = "/api/clubs/me/calendar/matches/" + fixture.matchId() + "/live";
-                String ownSide = fixture.playerAtHome() ? "$.home" : "$.away";
+                long seasonId = seasonService
+                                .initializePilotSeason(email)
+                                .seasonId();
 
+                var fixture = calendar
+                                .findFirstPlayerMatch(seasonId)
+                                .orElseThrow();
+
+                String liveUrl = "/api/clubs/me/calendar/matches/"
+                                + fixture.matchId() + "/live";
+
+                String ownSide = fixture.playerAtHome()
+                                ? "$.home"
+                                : "$.away";
+
+                // 1. Vérifier la protection CSRF.
                 mockMvc.perform(post(liveUrl))
                                 .andExpect(status().isForbidden());
 
-                String first = mockMvc.perform(post(liveUrl).with(csrf()))
+                // 2. Démarrer le match.
+                String first = mockMvc.perform(
+                                post(liveUrl).with(csrf()))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.minute").value(0))
                                 .andExpect(jsonPath("$.homeGoals").value(0))
                                 .andExpect(jsonPath("$.awayGoals").value(0))
-                                .andExpect(jsonPath(ownSide + ".starterIds.length()").value(11))
-                                .andReturn().getResponse().getContentAsString();
+                                .andExpect(jsonPath(
+                                                ownSide + ".starterIds.length()").value(11))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
 
-                String repeated = mockMvc.perform(post(liveUrl).with(csrf()))
+                // 3. Récupérer la minute de fin choisie.
+                int endMinute = json.readTree(first)
+                                .path("endMinute")
+                                .asInt();
+
+                assertTrue(
+                                endMinute >= 93 && endMinute <= 99,
+                                "Le match doit comporter entre 3 et 9 minutes additionnelles.");
+
+                // 4. Vérifier qu'un deuxième démarrage
+                // ne change pas la session.
+                String repeated = mockMvc.perform(
+                                post(liveUrl).with(csrf()))
                                 .andExpect(status().isOk())
-                                .andReturn().getResponse().getContentAsString();
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
 
                 assertEquals(first, repeated);
 
@@ -532,79 +575,139 @@ class CareerCalendarSchemaTest {
                                 SELECT COUNT(*)
                                 FROM career_live_match_sessions
                                 WHERE fixture_id = ?
-                                """, Long.class, fixture.matchId());
+                                """,
+                                Long.class,
+                                fixture.matchId());
 
                 assertEquals(1L, sessionCount);
+
                 String advanceUrl = liveUrl + "/advance";
 
-                String atFifteen = mockMvc.perform(post(advanceUrl).with(csrf())
-                                .contentType("application/json")
-                                .content("{\"targetMinute\":15}"))
+                // 5. Avancer jusqu'à la 15e minute.
+                String atFifteen = mockMvc.perform(
+                                post(advanceUrl).with(csrf())
+                                                .contentType("application/json")
+                                                .content("{\"targetMinute\":15}"))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.minute").value(15))
                                 .andExpect(jsonPath("$.finished").value(false))
                                 .andExpect(jsonPath("$.events").isArray())
-                                .andReturn().getResponse().getContentAsString();
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
 
-                String retried = mockMvc.perform(post(advanceUrl).with(csrf())
-                                .contentType("application/json")
-                                .content("{\"targetMinute\":15}"))
+                // Répéter la demande : le résultat doit
+                // rester strictement identique.
+                String retried = mockMvc.perform(
+                                post(advanceUrl).with(csrf())
+                                                .contentType("application/json")
+                                                .content("{\"targetMinute\":15}"))
                                 .andExpect(status().isOk())
-                                .andReturn().getResponse().getContentAsString();
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
 
                 assertEquals(atFifteen, retried);
 
-                mockMvc.perform(post(advanceUrl).with(csrf())
-                                .contentType("application/json")
-                                .content("{\"targetMinute\":8}"))
+                // Impossible de revenir en arrière.
+                mockMvc.perform(
+                                post(advanceUrl).with(csrf())
+                                                .contentType("application/json")
+                                                .content("{\"targetMinute\":8}"))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.minute").value(15));
 
+                // 6. Effectuer un remplacement.
                 String substitutionUrl = liveUrl + "/substitutions";
-                String ownLineup = fixture.playerAtHome() ? "$.homeLineup" : "$.awayLineup";
+
+                String ownLineup = fixture.playerAtHome()
+                                ? "$.homeLineup"
+                                : "$.awayLineup";
+
                 long outgoingId = squad.get(1).getId();
                 long incomingId = squad.getLast().getId();
 
                 String substitutionBody = """
-                                {"expectedMinute":15,"outgoingPlayerId":%d,"incomingPlayerId":%d}
+                                {
+                                    "expectedMinute": 15,
+                                    "outgoingPlayerId": %d,
+                                    "incomingPlayerId": %d
+                                }
                                 """.formatted(outgoingId, incomingId);
 
-                String changed = mockMvc.perform(post(substitutionUrl).with(csrf())
-                                .contentType("application/json")
-                                .content(substitutionBody))
+                String changed = mockMvc.perform(
+                                post(substitutionUrl).with(csrf())
+                                                .contentType("application/json")
+                                                .content(substitutionBody))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.minute").value(15))
-                                .andExpect(jsonPath(ownLineup + ".starterIds[1]").value(incomingId))
-                                .andExpect(jsonPath(ownLineup + ".benchIds").isEmpty())
-                                .andExpect(jsonPath("$.events[?(@.type == 'SUBSTITUTION')]").isNotEmpty())
-                                .andReturn().getResponse().getContentAsString();
+                                .andExpect(jsonPath(
+                                                ownLineup + ".starterIds[1]").value(incomingId))
+                                .andExpect(jsonPath(
+                                                ownLineup + ".benchIds").isEmpty())
+                                .andExpect(jsonPath(
+                                                "$.events[?(@.type == 'SUBSTITUTION')]")
+                                                .isNotEmpty())
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
 
-                String repeatedChange = mockMvc.perform(post(substitutionUrl).with(csrf())
-                                .contentType("application/json")
-                                .content(substitutionBody))
+                // Un remplacement déjà effectué
+                // ne doit pas être appliqué deux fois.
+                String repeatedChange = mockMvc.perform(
+                                post(substitutionUrl).with(csrf())
+                                                .contentType("application/json")
+                                                .content(substitutionBody))
                                 .andExpect(status().isOk())
-                                .andReturn().getResponse().getContentAsString();
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
 
                 assertEquals(changed, repeatedChange);
 
+                // 7. Impossible de terminer à la 15e minute.
                 String finishUrl = liveUrl + "/finish";
 
-                // À ce stade, le match est encore à 15′.
                 mockMvc.perform(post(finishUrl).with(csrf()))
                                 .andExpect(status().isConflict());
 
-                String atNinety = mockMvc.perform(post(advanceUrl).with(csrf())
-                                .contentType("application/json")
-                                .content("{\"targetMinute\":90}"))
+                // 8. Atteindre la 90e minute.
+                // Le match ne doit PAS être terminé.
+                mockMvc.perform(
+                                post(advanceUrl).with(csrf())
+                                                .contentType("application/json")
+                                                .content("{\"targetMinute\":90}"))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.minute").value(90))
+                                .andExpect(jsonPath("$.finished").value(false))
+                                .andExpect(jsonPath(
+                                                ownLineup + ".starterIds[1]").value(incomingId));
+
+                // Impossible de publier le résultat à 90'
+                // car le temps additionnel n'est pas terminé.
+                mockMvc.perform(post(finishUrl).with(csrf()))
+                                .andExpect(status().isConflict());
+
+                // 9. Avancer jusqu'à la véritable fin du match.
+                String atFullTime = mockMvc.perform(
+                                post(advanceUrl).with(csrf())
+                                                .contentType("application/json")
+                                                .content(
+                                                                "{\"targetMinute\":%d}"
+                                                                                .formatted(endMinute)))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.minute").value(endMinute))
                                 .andExpect(jsonPath("$.finished").value(true))
-                                .andExpect(jsonPath(ownLineup + ".starterIds[1]").value(incomingId))
-                                .andReturn().getResponse().getContentAsString();
+                                .andExpect(jsonPath(
+                                                ownLineup + ".starterIds[1]").value(incomingId))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
 
-                var finalProgress = json.readTree(atNinety);
+                var finalProgress = json.readTree(atFullTime);
 
-                // À 90 minutes, les statistiques ne sont pas encore officielles.
+                // 10. Le match est terminé, mais les statistiques
+                // ne doivent pas encore être officielles.
                 Long statsBeforeFinish = jdbc.queryForObject("""
                                 SELECT COUNT(*)
                                 FROM career_player_match_stats
@@ -615,19 +718,30 @@ class CareerCalendarSchemaTest {
 
                 assertEquals(0L, statsBeforeFinish);
 
-                // À 90′, tant qu'on n'a pas appelé finish, le calendrier n'a pas avancé.
-                mockMvc.perform(get("/api/clubs/me/calendar/next-match"))
+                // Tant que finish() n'est pas appelé,
+                // le calendrier ne doit pas avancer.
+                mockMvc.perform(
+                                get("/api/clubs/me/calendar/next-match"))
                                 .andExpect(status().isOk())
-                                .andExpect(jsonPath("$.matchId").value(fixture.matchId()));
+                                .andExpect(jsonPath("$.matchId")
+                                                .value(fixture.matchId()));
 
-                String officialResult = mockMvc.perform(post(finishUrl).with(csrf()))
+                // 11. Publier officiellement le résultat.
+                String officialResult = mockMvc.perform(
+                                post(finishUrl).with(csrf()))
                                 .andExpect(status().isOk())
-                                .andExpect(jsonPath("$.matchId").value(fixture.matchId()))
-                                .andExpect(jsonPath("$.homeGoals").value(finalProgress.path("homeGoals").asInt()))
-                                .andExpect(jsonPath("$.awayGoals").value(finalProgress.path("awayGoals").asInt()))
-                                .andReturn().getResponse().getContentAsString();
+                                .andExpect(jsonPath("$.matchId")
+                                                .value(fixture.matchId()))
+                                .andExpect(jsonPath("$.homeGoals")
+                                                .value(finalProgress.path("homeGoals").asInt()))
+                                .andExpect(jsonPath("$.awayGoals")
+                                                .value(finalProgress.path("awayGoals").asInt()))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
 
-                // Sauvegarder les statistiques après le premier finish.
+                // 12. Sauvegarder les statistiques après
+                // la première publication.
                 var scorersBeforeRetry = jdbc.query("""
                                 SELECT player_id, goals
                                 FROM career_player_match_stats
@@ -638,7 +752,8 @@ class CareerCalendarSchemaTest {
                                                 + row.getInt("goals"),
                                 fixture.matchId());
 
-                // Appeler une deuxième fois la fin du match.
+                // 13. Vérifier qu'une deuxième publication
+                // ne modifie pas le résultat.
                 String repeatedFinish = mockMvc.perform(
                                 post(finishUrl).with(csrf()))
                                 .andExpect(status().isOk())
@@ -648,7 +763,6 @@ class CareerCalendarSchemaTest {
 
                 assertEquals(officialResult, repeatedFinish);
 
-                // Vérifier que les statistiques sont strictement identiques.
                 var scorersAfterRetry = jdbc.query("""
                                 SELECT player_id, goals
                                 FROM career_player_match_stats
@@ -661,7 +775,7 @@ class CareerCalendarSchemaTest {
 
                 assertEquals(scorersBeforeRetry, scorersAfterRetry);
 
-                // Les buts enregistrés doivent correspondre
+                // 14. Les buts enregistrés doivent correspondre
                 // exactement au score de notre équipe.
                 long expectedGoals = fixture.playerAtHome()
                                 ? finalProgress.path("homeGoals").asLong()
@@ -677,8 +791,8 @@ class CareerCalendarSchemaTest {
 
                 assertEquals(expectedGoals, savedGoals);
 
-                // Chaque buteur enregistré doit appartenir
-                // au véritable club du joueur.
+                // 15. Aucun buteur adverse ne doit être enregistré
+                // dans les statistiques de notre club.
                 Long invalidPlayers = jdbc.queryForObject("""
                                 SELECT COUNT(*)
                                 FROM career_player_match_stats stats
@@ -696,9 +810,13 @@ class CareerCalendarSchemaTest {
 
                 assertEquals(0L, invalidPlayers);
 
-                mockMvc.perform(get("/api/clubs/me/calendar/next-match"))
+                // 16. Le calendrier doit avancer
+                // uniquement après la publication officielle.
+                mockMvc.perform(
+                                get("/api/clubs/me/calendar/next-match"))
                                 .andExpect(status().isOk())
-                                .andExpect(jsonPath("$.competitionCode").value("PILOT_LEAGUE"))
+                                .andExpect(jsonPath("$.competitionCode")
+                                                .value("PILOT_LEAGUE"))
                                 .andExpect(jsonPath("$.round").value(2));
         }
 
@@ -1500,7 +1618,7 @@ class CareerCalendarSchemaTest {
 
                 assertEquals(1, nextMatch.round());
                 assertEquals(
-                                LocalDate.of(2027, 8, 15),
+                                LocalDate.of(2027, 8, 21),
                                 nextMatch.scheduledOn());
 
                 // Un deuxième appel ne crée pas une troisième saison.
@@ -2394,13 +2512,19 @@ class CareerCalendarSchemaTest {
                                                 .path("rating")
                                                 .asInt());
 
-                // 8. Terminer le match.
+                int endMinute = kickoff.path("endMinute").asInt();
+
+                assertTrue(endMinute >= 93 && endMinute <= 99);
+
+                // Terminer le match à la minute réellement enregistrée.
                 String finalResponse = mockMvc.perform(
                                 post(liveUrl + "/advance")
                                                 .with(csrf())
                                                 .contentType("application/json")
-                                                .content("{\"targetMinute\":90}"))
+                                                .content(
+                                                                "{\"targetMinute\":%d}".formatted(endMinute)))
                                 .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.minute").value(endMinute))
                                 .andExpect(jsonPath("$.finished").value(true))
                                 .andReturn()
                                 .getResponse()
@@ -2426,6 +2550,69 @@ class CareerCalendarSchemaTest {
                 assertEquals(
                                 finalProgress.path("awayGoals").asInt(),
                                 storedScore.get("away_goals"));
+        }
+
+        @Test
+        void createsSeason2029WithoutLeagueCupDateConflict() {
+
+                String email = "season-2029-regression@test.fr";
+
+                User owner = users.saveAndFlush(
+                                new User("season-2029-regression",
+                                                email, "hashedPassword"));
+
+                Club club = clubs.saveAndFlush(
+                                new Club(owner, "Coach FC", "Coach Arena",
+                                                "Montpellier", "France"));
+
+                long seasonId = seasonService.initializePilotSeason(email).seasonId();
+
+                // Terminer les saisons 2026/27, 2027/28 et 2028/29.
+                for (int year = 2026; year <= 2028; year++) {
+
+                        finishLeagueRoundsThrough(seasonId, 14);
+
+                        long cupId = findNationalCupId(seasonId);
+
+                        cupRounds.playRound(email, cupId, 1);
+                        cupRounds.playRound(email, cupId, 2);
+                        cupRounds.playRound(email, cupId, 3);
+
+                        assertTrue(calendar.isSeasonCompleted(seasonId));
+
+                        seasonId = seasonService.startNextSeason(email)
+                                        .seasonId();
+                }
+
+                // La saison 2029/30 a bien été créée.
+                var current = calendar.findLatestSeason(club.getId())
+                                .orElseThrow();
+
+                assertEquals(
+                                LocalDate.of(2029, 8, 15),
+                                current.startsOn());
+
+                // Le championnat commence le samedi.
+                var firstMatch = calendar.findFirstPlayerMatch(seasonId)
+                                .orElseThrow();
+
+                assertEquals(
+                                LocalDate.of(2029, 8, 18),
+                                firstMatch.scheduledOn());
+
+                // Les quarts de finale se jouent le mercredi.
+                long cupId = findNationalCupId(seasonId);
+
+                var quarters = calendar.findNationalCupRound(seasonId, cupId, 1);
+
+                assertEquals(4, quarters.size());
+
+                assertTrue(quarters.stream()
+                                .allMatch(quarter -> quarter.scheduledOn().getDayOfWeek() == DayOfWeek.WEDNESDAY));
+
+                assertEquals(
+                                LocalDate.of(2029, 9, 12),
+                                quarters.getFirst().scheduledOn());
         }
 
 }

@@ -10,6 +10,8 @@ import java.util.stream.Collectors;
 import com.malo.coach.club.ClubRepository;
 import com.malo.coach.club.SquadPlayerResponse;
 import com.malo.coach.club.LineupFormation;
+import com.malo.coach.club.ClubMatchConfigurationService;
+import com.malo.coach.club.TacticCode;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -20,7 +22,9 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class LiveMatchSessionService {
 
-    private static final int FULL_TIME = 90;
+    private static final int REGULATION_END = 90;
+    private static final int MIN_MATCH_END = 93;
+    private static final int MAX_MATCH_END = 99;
     private static final long MINUTE_SEED_STEP = 0x9E3779B97F4A7C15L;
 
     private final ClubRepository clubs;
@@ -31,11 +35,13 @@ public class LiveMatchSessionService {
     private final LiveMatchEngine engine = new LiveMatchEngine();
     private final CareerMatchSimulationService results;
     private final CareerPlayerMatchStatsRepository playerStats;
+    private final ClubMatchConfigurationService configuration;
 
     public LiveMatchSessionService(
             ClubRepository clubs,
             CareerCalendarRepository calendar,
             LiveMatchSetupService setup,
+            ClubMatchConfigurationService configuration,
             CareerMatchSimulationService results,
             JdbcTemplate jdbc,
             ObjectMapper json,
@@ -44,6 +50,7 @@ public class LiveMatchSessionService {
         this.clubs = clubs;
         this.calendar = calendar;
         this.setup = setup;
+        this.configuration = configuration;
         this.results = results;
         this.jdbc = jdbc;
         this.json = json;
@@ -63,7 +70,15 @@ public class LiveMatchSessionService {
             throw new CareerMatchSimulationService.MatchNotPlayableException();
         }
 
-        Kickoff kickoff = Kickoff.from(setup.prepare(ownerEmail, matchId));
+        var ready = setup.prepare(ownerEmail, matchId);
+
+        // Récupérer la tactique enregistrée pour le club.
+        TacticCode tacticCode = configuration
+                .getConfiguration(ownerEmail)
+                .tacticCode();
+
+        // Figer la tactique dans la session du match.
+        Kickoff kickoff = Kickoff.from(ready, tacticCode);
 
         jdbc.update("""
                 INSERT INTO career_live_match_sessions (fixture_id, kickoff)
@@ -84,7 +99,8 @@ public class LiveMatchSessionService {
 
     @Transactional
     public LiveProgress advance(String ownerEmail, long matchId, int targetMinute) {
-        if (targetMinute < 1 || targetMinute > FULL_TIME) {
+
+        if (targetMinute < 1 || targetMinute > MAX_MATCH_END) {
             throw new InvalidTargetMinuteException();
         }
 
@@ -97,7 +113,10 @@ public class LiveMatchSessionService {
             return toLiveProgress(state);
         }
 
-        for (int minute = state.minute() + 1; minute <= targetMinute; minute++) {
+        // Ne jamais simuler au-delà de la fin réelle du match.
+        int finalTarget = Math.min(targetMinute, state.endMinute());
+
+        for (int minute = state.minute() + 1; minute <= finalTarget; minute++) {
             // La même minute utilise le même tirage, quelle que soit la vitesse choisie.
             long minuteSeed = saved.seed() ^ (MINUTE_SEED_STEP * minute);
             state = engine.advance(state, 1, new SplittableRandom(minuteSeed));
@@ -111,7 +130,7 @@ public class LiveMatchSessionService {
     @Transactional
     public LiveProgress substitute(
             String ownerEmail, long matchId, int expectedMinute, long outgoingId, long incomingId) {
-        if (expectedMinute < 0 || expectedMinute > FULL_TIME
+        if (expectedMinute < 0 || expectedMinute > MAX_MATCH_END
                 || outgoingId < 1 || incomingId < 1 || outgoingId == incomingId) {
             throw new InvalidSubstitutionException(
                     "La minute ou les joueurs du remplacement sont invalides.");
@@ -315,7 +334,11 @@ public class LiveMatchSessionService {
             }
 
             var kickoff = json.readValue(row.getString(1), Kickoff.class);
-            var state = engine.start(toLineup(kickoff.home()), toLineup(kickoff.away()));
+
+            var state = engine.start(
+                    toLineup(kickoff.home()),
+                    toLineup(kickoff.away()),
+                    kickoff.endMinute());
 
             return new Progress(ThreadLocalRandom.current().nextLong(), state);
         }, matchId).stream().findFirst();
@@ -446,9 +469,100 @@ public class LiveMatchSessionService {
             Team away,
             int minute,
             int homeGoals,
-            int awayGoals) {
+            int awayGoals,
+            TacticCode tacticCode,
+            Integer endMinute) {
 
-        private static Kickoff from(LiveMatchSetupService.Setup ready) {
+        // Validation et compatibilité avec les anciennes sessions JSON.
+        public Kickoff {
+
+            // Anciennes sessions sans tactique sauvegardée.
+            if (tacticCode == null) {
+                tacticCode = TacticCode.BALANCED;
+            }
+
+            // Anciennes sessions sans temps additionnel.
+
+            if (endMinute == null || endMinute == 0) {
+                endMinute = REGULATION_END;
+            }
+
+            // Validation de la minute de fin.
+            if (endMinute != REGULATION_END
+                    && (endMinute < MIN_MATCH_END
+                            || endMinute > MAX_MATCH_END)) {
+
+                throw new IllegalArgumentException(
+                        "Minute de fin du match invalide.");
+            }
+        }
+
+        // Compatibilité avec les anciens appels Java sans tactique.
+        public Kickoff(
+                CareerMatch fixture,
+                Team home,
+                Team away,
+                int minute,
+                int homeGoals,
+                int awayGoals) {
+
+            this(
+                    fixture,
+                    home,
+                    away,
+                    minute,
+                    homeGoals,
+                    awayGoals,
+                    TacticCode.BALANCED,
+                    REGULATION_END);
+        }
+
+        // Compatibilité avec les appels possédant une tactique.
+        public Kickoff(
+                CareerMatch fixture,
+                Team home,
+                Team away,
+                int minute,
+                int homeGoals,
+                int awayGoals,
+                TacticCode tacticCode) {
+
+            this(
+                    fixture,
+                    home,
+                    away,
+                    minute,
+                    homeGoals,
+                    awayGoals,
+                    tacticCode,
+                    REGULATION_END);
+        }
+
+        // Compatibilité avec les tests utilisant une minute de fin.
+        public Kickoff(
+                CareerMatch fixture,
+                Team home,
+                Team away,
+                int minute,
+                int homeGoals,
+                int awayGoals,
+                int endMinute) {
+
+            this(
+                    fixture,
+                    home,
+                    away,
+                    minute,
+                    homeGoals,
+                    awayGoals,
+                    TacticCode.BALANCED,
+                    endMinute);
+        }
+
+        // Création d'un nouveau match.
+        private static Kickoff from(
+                LiveMatchSetupService.Setup ready,
+                TacticCode tacticCode) {
 
             var state = ready.state();
 
@@ -462,6 +576,10 @@ public class LiveMatchSessionService {
                     ? LineupFormation.POSITIONS
                     : ready.playerAssignedPositions();
 
+            // Entre 3 et 9 minutes additionnelles incluses.
+            int endMinute = REGULATION_END
+                    + ThreadLocalRandom.current().nextInt(3, 10);
+
             return new Kickoff(
                     ready.fixture(),
                     Team.from(
@@ -474,9 +592,10 @@ public class LiveMatchSessionService {
                             awayPositions),
                     state.minute(),
                     state.homeGoals(),
-                    state.awayGoals());
+                    state.awayGoals(),
+                    tacticCode,
+                    endMinute);
         }
-
     }
 
     public record Team(
@@ -574,7 +693,7 @@ public class LiveMatchSessionService {
 
     public static class InvalidTargetMinuteException extends RuntimeException {
         public InvalidTargetMinuteException() {
-            super("La minute cible doit être comprise entre 1 et 90.");
+            super("La minute cible doit être comprise entre 1 et 99.");
         }
     }
 

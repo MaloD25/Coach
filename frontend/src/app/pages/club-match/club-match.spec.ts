@@ -215,4 +215,217 @@ describe('ClubMatch', () => {
     expect(live.advance).toHaveBeenCalledTimes(1);
     expect(live.finish).toHaveBeenCalledTimes(2);
   });
+
+  it('identifie les titulaires adverses avec leurs notes', () => {
+    const component = open();
+
+    const opponent = component.opponentTeam();
+
+    expect(opponent).not.toBeNull();
+    expect(opponent?.name).toBe('Union Nord');
+
+    expect(opponent?.starters).toHaveLength(1);
+
+    expect(opponent?.starters[0]).toEqual(
+      expect.objectContaining({
+        id: 101,
+        name: 'Jules Aubry',
+        position: 'G',
+        overallRating: 80,
+      })
+    );
+
+    expect(opponent?.averageRating).toBe(80);
+  });
+
+  it('ouvre la composition adverse et restaure la pause', () => {
+    const component = open();
+
+    const dialog = (fixture.nativeElement as HTMLElement)
+      .querySelector('.opponent-dialog') as HTMLDialogElement;
+
+    // Simuler le comportement natif du dialogue dans jsdom.
+    dialog.showModal = vi.fn(() => {
+      dialog.setAttribute('open', '');
+    });
+
+    dialog.close = vi.fn(() => {
+      dialog.removeAttribute('open');
+      dialog.dispatchEvent(new Event('close'));
+    });
+
+    const button = (fixture.nativeElement as HTMLElement)
+      .querySelector('.opponent-button') as HTMLButtonElement;
+
+    expect(component.paused()).toBe(false);
+
+    button.click();
+    fixture.detectChanges();
+
+    expect(dialog.showModal).toHaveBeenCalledOnce();
+    expect(component.paused()).toBe(true);
+
+    expect(dialog.textContent).toContain('Union Nord');
+    expect(dialog.textContent).toContain('Jules Aubry');
+    expect(dialog.textContent).toContain('80');
+
+    dialog.close();
+    fixture.detectChanges();
+
+    expect(component.paused()).toBe(false);
+  });
+
+  it('privilégie un buteur face à un gardien avec quatre arrêts', () => {
+    const component = open();
+
+    live.advance.mockReturnValueOnce(of({
+      ...at(90),
+      events: [
+        {
+          minute: 17,
+          type: 'GOAL',
+          side: 'HOME',
+          playerId: 3,
+          incomingPlayerId: null,
+        },
+        ...[8, 24, 50, 78].map(minute => ({
+          minute,
+          type: 'SAVE' as const,
+          side: 'AWAY' as const,
+          playerId: 101,
+          incomingPlayerId: null,
+        })),
+      ],
+    }));
+
+    component.skipToResult();
+
+    expect(component.finished()).toBe(true);
+    expect(component.manOfTheMatch()?.player.id).toBe(3);
+    expect(component.manOfTheMatch()?.player.name)
+      .toBe('Milo Laurent');
+  });
+
+
+  it('affiche les séquences radio sans créer de faux temps forts', () => {
+
+    live.start.mockReturnValueOnce(of({
+      ...kickoff,
+      tacticCode: 'COMPACT_DEFENSE',
+
+      home: {
+        ...kickoff.home,
+        starterIds: [3, 10, 11],
+        squad: [
+          ...kickoff.home.squad,
+          {
+            id: 10,
+            name: 'Rüdiger',
+            position: 'DC',
+            overallRating: 88,
+            cardTier: 'STAR',
+          },
+          {
+            id: 11,
+            name: 'Vitinha',
+            position: 'MC',
+            overallRating: 87,
+            cardTier: 'STAR',
+          },
+        ],
+      },
+    }));
+
+
+    live.advance.mockReturnValueOnce(of({
+      ...at(30),
+      homeGoals: 0,
+      events: [],
+    }));
+
+
+    const component = open();
+
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+
+    const radioComments = component.commentary()
+      .filter(event => event.kind === 'radio');
+
+    expect(radioComments.length).toBeGreaterThan(0);
+
+    // Les commentaires radio ne déclenchent pas de carte.
+    expect(component.homeHighlight()).toBeUndefined();
+    expect(component.awayHighlight()).toBeUndefined();
+
+    // Le nouveau récit apparaît dans l'interface.
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(
+      element.querySelectorAll('.feed-item[data-kind="radio"]').length
+    ).toBeGreaterThan(0);
+  });
+
+  it('continue le match pendant le temps additionnel', () => {
+
+    live.start.mockReturnValueOnce(of({
+      ...kickoff,
+      endMinute: 96,
+    }));
+
+    live.getProgress.mockReturnValueOnce(of({
+      ...at(90),
+      finished: false,
+    }));
+
+    live.advance.mockReturnValueOnce(of({
+      ...at(91),
+      finished: false,
+    }));
+
+    const component = open();
+
+    expect(component.endMinute()).toBe(96);
+    expect(component.paused()).toBe(true);
+
+    component.togglePause();
+
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+
+    expect(live.advance).toHaveBeenCalledWith(42, 91);
+    expect(component.minute()).toBe(91);
+    expect(component.formatMatchMinute(91)).toBe('90+1′');
+
+    // Aucun résultat officiel avant la vraie fin.
+    expect(live.finish).not.toHaveBeenCalled();
+  });
+
+  it('passe au résultat après le temps additionnel', () => {
+
+    live.start.mockReturnValueOnce(of({
+      ...kickoff,
+      endMinute: 96,
+    }));
+
+    live.getProgress.mockReturnValueOnce(of({
+      ...at(90),
+      finished: false,
+    }));
+
+    live.advance.mockReturnValueOnce(of({
+      ...at(96),
+      finished: true,
+    }));
+
+    const component = open();
+
+    component.skipToResult();
+
+    expect(live.advance).toHaveBeenCalledWith(42, 96);
+    expect(live.finish).toHaveBeenCalledWith(42);
+    expect(component.finished()).toBe(true);
+  });
+
+
 });
