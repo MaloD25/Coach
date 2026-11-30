@@ -105,6 +105,12 @@ class CareerCalendarSchemaTest {
         @Autowired
         private ClubLineupService lineups;
 
+        @Autowired
+        private ClubHistoryRepository clubHistory;
+
+        @Autowired
+        private ClubHistoryService clubHistoryService;
+
         @Test
         void storesAndReadsTheFullPilotLeagueSchedule() {
                 long seasonId = createSeason("coach");
@@ -2930,5 +2936,856 @@ class CareerCalendarSchemaTest {
                                                 event.path("playerId").asLong());
                         }
                 }
+        }
+
+        @Test
+        void returnsEmptyHistoryForClubWithoutSeason() {
+
+                User owner = users.saveAndFlush(
+                                new User(
+                                                "history-empty",
+                                                "history-empty@test.fr",
+                                                "hashedPassword"));
+
+                Club club = clubs.saveAndFlush(
+                                new Club(
+                                                owner,
+                                                "Coach FC",
+                                                "Coach Arena",
+                                                "Montpellier",
+                                                "France"));
+
+                var history = clubHistory.findHistoryStats(club.getId());
+
+                assertEquals(0L, history.seasons());
+                assertEquals(0L, history.wins());
+                assertEquals(0L, history.goalsFor());
+                assertEquals(0L, history.goalsAgainst());
+        }
+
+        @Test
+        void aggregatesHomeAndAwayResultsInClubHistory() {
+
+                long seasonId = createSeason("history-results");
+
+                long clubId = jdbc.queryForObject("""
+                                SELECT club_id
+                                FROM career_seasons
+                                WHERE id = ?
+                                """, Long.class, seasonId);
+
+                long competitionId = createCompetition(seasonId);
+
+                long playerTeam = createTeam(
+                                seasonId, "Coach FC", true);
+
+                long opponent = createTeam(
+                                seasonId, "Adversaire", false);
+
+                insertFixture(
+                                seasonId,
+                                competitionId,
+                                1,
+                                SEASON_START,
+                                playerTeam,
+                                opponent);
+
+                insertFixture(
+                                seasonId,
+                                competitionId,
+                                2,
+                                SEASON_START.plusWeeks(1),
+                                opponent,
+                                playerTeam);
+
+                insertFixture(
+                                seasonId,
+                                competitionId,
+                                3,
+                                SEASON_START.plusWeeks(2),
+                                playerTeam,
+                                opponent);
+
+                // Victoire à domicile : 3-1.
+                setStandingTestScore(
+                                competitionId, 1, playerTeam, 3, 1);
+
+                // Victoire à l'extérieur : 0-2.
+                setStandingTestScore(
+                                competitionId, 2, opponent, 0, 2);
+
+                // Le troisième match reste non joué.
+
+                var history = clubHistory.findHistoryStats(clubId);
+
+                assertEquals(1L, history.seasons());
+                assertEquals(2L, history.wins());
+                assertEquals(5L, history.goalsFor());
+                assertEquals(1L, history.goalsAgainst());
+        }
+
+        @Test
+        void aggregatesMultipleSeasonsWithoutIncludingOtherClubs() {
+
+                long firstSeason = createSeason("history-multiple");
+
+                long clubId = jdbc.queryForObject("""
+                                SELECT club_id
+                                FROM career_seasons
+                                WHERE id = ?
+                                """, Long.class, firstSeason);
+
+                long secondSeason = jdbc.queryForObject("""
+                                INSERT INTO career_seasons (club_id, starts_on)
+                                VALUES (?, ?)
+                                RETURNING id
+                                """,
+                                Long.class,
+                                clubId,
+                                SEASON_START.plusYears(1));
+
+                long otherSeason = createSeason("history-other");
+
+                for (long seasonId : List.of(
+                                firstSeason,
+                                secondSeason,
+                                otherSeason)) {
+
+                        long competitionId = createCompetition(seasonId);
+
+                        long playerTeam = createTeam(
+                                        seasonId, "Club joueur", true);
+
+                        long opponent = createTeam(
+                                        seasonId, "Adversaire", false);
+
+                        insertFixture(
+                                        seasonId,
+                                        competitionId,
+                                        1,
+                                        SEASON_START,
+                                        playerTeam,
+                                        opponent);
+
+                        setStandingTestScore(
+                                        competitionId, 1, playerTeam, 3, 1);
+                }
+
+                var history = clubHistory.findHistoryStats(clubId);
+
+                assertEquals(2L, history.seasons());
+                assertEquals(2L, history.wins());
+                assertEquals(6L, history.goalsFor());
+                assertEquals(2L, history.goalsAgainst());
+        }
+
+        @Test
+        void returnsNoTrophiesForNewClub() {
+
+                User owner = users.saveAndFlush(
+                                new User(
+                                                "history-no-trophies",
+                                                "history-no-trophies@test.fr",
+                                                "hashedPassword"));
+
+                Club club = clubs.saveAndFlush(
+                                new Club(
+                                                owner,
+                                                "Coach FC",
+                                                "Coach Arena",
+                                                "Montpellier",
+                                                "France"));
+
+                var trophies = clubHistoryService.findTrophyCounts(club.getId());
+
+                assertEquals(0L, trophies.championsLeague());
+                assertEquals(0L, trophies.europaLeague());
+                assertEquals(0L, trophies.league());
+                assertEquals(0L, trophies.nationalCup());
+        }
+
+        @Test
+        void countsCompletedLeagueTitleAndPreservesItAcrossSeasons() {
+
+                long seasonId = createSeason("history-league-title");
+
+                long clubId = jdbc.queryForObject("""
+                                SELECT club_id
+                                FROM career_seasons
+                                WHERE id = ?
+                                """, Long.class, seasonId);
+
+                long leagueId = createCompetition(seasonId);
+
+                long playerTeam = createTeam(
+                                seasonId, "Coach FC", true);
+
+                long opponent = createTeam(
+                                seasonId, "Adversaire", false);
+
+                insertFixture(
+                                seasonId,
+                                leagueId,
+                                1,
+                                SEASON_START,
+                                playerTeam,
+                                opponent);
+
+                long cupId = calendar.insertCompetition(
+                                seasonId,
+                                "NATIONAL_CUP",
+                                "Coupe nationale");
+
+                calendar.insertNationalCupFixture(
+                                seasonId,
+                                cupId,
+                                3,
+                                1,
+                                SEASON_START.plusWeeks(2),
+                                playerTeam,
+                                opponent);
+
+                // Le club remporte son match de championnat.
+
+                setStandingTestScore(
+                                leagueId, 1, playerTeam, 3, 0);
+
+                // La saison n'est pas encore terminée.
+
+                assertEquals(
+                                0L,
+                                clubHistoryService.findTrophyCounts(clubId).league());
+
+                // Le club perd la finale de coupe nationale.
+
+                setStandingTestScore(
+                                cupId, 3, playerTeam, 0, 1);
+
+                assertTrue(calendar.isSeasonCompleted(seasonId));
+
+                var trophies = clubHistoryService.findTrophyCounts(clubId);
+
+                assertEquals(1L, trophies.league());
+                assertEquals(0L, trophies.nationalCup());
+
+                // Création d'une nouvelle saison.
+
+                seasonService.startNextSeason(
+                                "history-league-title@test.fr");
+
+                var updated = clubHistoryService.findTrophyCounts(clubId);
+
+                assertEquals(1L, updated.league());
+                assertEquals(0L, updated.nationalCup());
+                var titleSeasons = clubHistoryService.findTrophySeasons(clubId);
+
+                assertEquals(1, titleSeasons.league().size());
+
+                var title = titleSeasons.league().getFirst();
+
+                assertEquals(seasonId, title.seasonId());
+                assertEquals(SEASON_START, title.startsOn());
+
+                assertTrue(titleSeasons.nationalCup().isEmpty());
+        }
+
+        @Test
+        void countsNationalCupWonOnPenaltiesBeforeSeasonEnds() {
+
+                long seasonId = createSeason("history-cup-title");
+
+                long clubId = jdbc.queryForObject("""
+                                SELECT club_id
+                                FROM career_seasons
+                                WHERE id = ?
+                                """, Long.class, seasonId);
+
+                long leagueId = createCompetition(seasonId);
+
+                long playerTeam = createTeam(
+                                seasonId, "Coach FC", true);
+
+                long opponent = createTeam(
+                                seasonId, "Adversaire", false);
+
+                // Un match de championnat reste à jouer.
+
+                insertFixture(
+                                seasonId,
+                                leagueId,
+                                1,
+                                SEASON_START,
+                                playerTeam,
+                                opponent);
+
+                long cupId = calendar.insertCompetition(
+                                seasonId,
+                                "NATIONAL_CUP",
+                                "Coupe nationale");
+
+                // Le club du joueur dispute la finale à l'extérieur.
+
+                calendar.insertNationalCupFixture(
+                                seasonId,
+                                cupId,
+                                3,
+                                1,
+                                SEASON_START.plusWeeks(2),
+                                opponent,
+                                playerTeam);
+
+                // Avant la finale, aucun trophée.
+
+                assertEquals(
+                                0L,
+                                clubHistoryService.findTrophyCounts(clubId)
+                                                .nationalCup());
+
+                // Match nul 1-1, victoire du joueur 5-4 aux tirs au but.
+
+                jdbc.update("""
+                                UPDATE career_fixtures
+                                SET home_goals = 1,
+                                    away_goals = 1,
+                                    home_penalties = 4,
+                                    away_penalties = 5
+                                WHERE competition_id = ?
+                                  AND round_no = 3
+                                  AND cup_slot = 1
+                                """, cupId);
+
+                assertFalse(calendar.isSeasonCompleted(seasonId));
+
+                var trophies = clubHistoryService.findTrophyCounts(clubId);
+
+                assertEquals(1L, trophies.nationalCup());
+                assertEquals(0L, trophies.league());
+
+                // Une deuxième lecture ne duplique pas le trophée.
+
+                assertEquals(
+                                trophies,
+                                clubHistoryService.findTrophyCounts(clubId));
+
+                // Les tirs au but ne sont pas ajoutés aux statistiques.
+
+                var stats = clubHistory.findHistoryStats(clubId);
+
+                assertEquals(0L, stats.wins());
+                assertEquals(1L, stats.goalsFor());
+                assertEquals(1L, stats.goalsAgainst());
+
+                var titleSeasons = clubHistoryService.findTrophySeasons(clubId);
+
+                assertEquals(1, titleSeasons.nationalCup().size());
+
+                var title = titleSeasons.nationalCup().getFirst();
+
+                assertEquals(seasonId, title.seasonId());
+                assertEquals(SEASON_START, title.startsOn());
+
+                assertTrue(titleSeasons.league().isEmpty());
+        }
+
+        @Test
+        void returnsNoHistoricalTopScorerWithoutGoals() {
+
+                long seasonId = createSeason("history-no-scorer");
+
+                long clubId = jdbc.queryForObject("""
+                                SELECT club_id
+                                FROM career_seasons
+                                WHERE id = ?
+                                """, Long.class, seasonId);
+
+                assertTrue(
+                                clubHistory.findTopScorer(clubId).isEmpty());
+        }
+
+        @Test
+        void aggregatesHistoricalScorerGoalsAcrossSeasons() {
+
+                long firstSeason = createSeason("history-scorer");
+
+                long clubId = jdbc.queryForObject("""
+                                SELECT club_id
+                                FROM career_seasons
+                                WHERE id = ?
+                                """, Long.class, firstSeason);
+
+                long secondSeason = jdbc.queryForObject("""
+                                INSERT INTO career_seasons (club_id, starts_on)
+                                VALUES (?, ?)
+                                RETURNING id
+                                """,
+                                Long.class,
+                                clubId,
+                                SEASON_START.plusYears(1));
+
+                var firstPlayer = players.saveAndFlush(
+                                new Player("Attaquant A", "BU", (short) 91));
+
+                var secondPlayer = players.saveAndFlush(
+                                new Player("Attaquant B", "BU", (short) 88));
+
+                for (long seasonId : List.of(
+                                firstSeason,
+                                secondSeason)) {
+
+                        long competitionId = createCompetition(seasonId);
+
+                        long playerTeam = createTeam(
+                                        seasonId, "Coach FC", true);
+
+                        long opponent = createTeam(
+                                        seasonId, "Adversaire", false);
+
+                        long fixtureId = jdbc.queryForObject("""
+                                        INSERT INTO career_fixtures (
+                                            season_id,
+                                            competition_id,
+                                            round_no,
+                                            scheduled_on,
+                                            home_team_id,
+                                            away_team_id,
+                                            home_goals,
+                                            away_goals
+                                        )
+                                        VALUES (?, ?, 1, ?, ?, ?, 3, 0)
+                                        RETURNING id
+                                        """,
+                                        Long.class,
+                                        seasonId,
+                                        competitionId,
+                                        SEASON_START,
+                                        playerTeam,
+                                        opponent);
+
+                        playerMatchStats.saveGoals(
+                                        fixtureId, firstPlayer.getId(), 2);
+
+                        playerMatchStats.saveGoals(
+                                        fixtureId, secondPlayer.getId(), 1);
+                }
+
+                var scorer = clubHistory.findTopScorer(clubId)
+                                .orElseThrow();
+
+                assertEquals(
+                                firstPlayer.getId().longValue(),
+                                scorer.player().id());
+
+                assertEquals("Attaquant A", scorer.player().name());
+                assertEquals("BU", scorer.player().position());
+                assertEquals(91, scorer.player().overallRating());
+                assertEquals("STAR", scorer.player().cardTier().name());
+
+                assertEquals(4L, scorer.goals());
+
+                // Le joueur reste dans l'historique même
+                // lorsqu'il n'appartient pas à l'effectif actuel.
+
+                assertFalse(
+                                clubs.findSquadPlayerIds(clubId)
+                                                .contains(firstPlayer.getId()));
+
+                var ranking = clubHistory.findHistoricalScorers(clubId);
+
+                assertEquals(2, ranking.size());
+
+                assertEquals(
+                                firstPlayer.getId().longValue(),
+                                ranking.get(0).player().id());
+
+                assertEquals(4L, ranking.get(0).goals());
+
+                assertEquals(
+                                secondPlayer.getId().longValue(),
+                                ranking.get(1).player().id());
+
+                assertEquals(2L, ranking.get(1).goals());
+
+                // Le premier du classement est bien
+                // le meilleur buteur historique.
+
+                assertEquals(scorer, ranking.getFirst());
+        }
+
+        @Test
+        void excludesOtherClubsGoalsFromHistoricalTopScorer() {
+
+                long ownSeason = createSeason("history-own-scorer");
+
+                long otherSeason = createSeason("history-other-scorer");
+
+                long clubId = jdbc.queryForObject("""
+                                SELECT club_id
+                                FROM career_seasons
+                                WHERE id = ?
+                                """, Long.class, ownSeason);
+
+                var ownPlayer = players.saveAndFlush(
+                                new Player("Mon attaquant", "BU", (short) 85));
+
+                var otherPlayer = players.saveAndFlush(
+                                new Player("Autre attaquant", "BU", (short) 95));
+
+                for (long seasonId : List.of(
+                                ownSeason,
+                                otherSeason)) {
+
+                        long competitionId = createCompetition(seasonId);
+
+                        long playerTeam = createTeam(
+                                        seasonId, "Club joueur", true);
+
+                        long opponent = createTeam(
+                                        seasonId, "Adversaire", false);
+
+                        boolean ownCareer = seasonId == ownSeason;
+
+                        int goals = ownCareer ? 2 : 5;
+
+                        long fixtureId = jdbc.queryForObject("""
+                                        INSERT INTO career_fixtures (
+                                            season_id,
+                                            competition_id,
+                                            round_no,
+                                            scheduled_on,
+                                            home_team_id,
+                                            away_team_id,
+                                            home_goals,
+                                            away_goals
+                                        )
+                                        VALUES (?, ?, 1, ?, ?, ?, ?, 0)
+                                        RETURNING id
+                                        """,
+                                        Long.class,
+                                        seasonId,
+                                        competitionId,
+                                        SEASON_START,
+                                        playerTeam,
+                                        opponent,
+                                        goals);
+
+                        playerMatchStats.saveGoals(
+                                        fixtureId,
+                                        ownCareer
+                                                        ? ownPlayer.getId()
+                                                        : otherPlayer.getId(),
+                                        goals);
+                }
+
+                var scorer = clubHistory.findTopScorer(clubId)
+                                .orElseThrow();
+
+                assertEquals(
+                                ownPlayer.getId().longValue(),
+                                scorer.player().id());
+
+                assertEquals(2L, scorer.goals());
+                var ranking = clubHistory.findHistoricalScorers(clubId);
+
+                assertEquals(1, ranking.size());
+
+                assertEquals(
+                                ownPlayer.getId().longValue(),
+                                ranking.getFirst().player().id());
+
+                assertEquals(2L, ranking.getFirst().goals());
+        }
+
+        @Test
+        void exposesEmptyHistoryForNewClub() throws Exception {
+
+                String email = "history-api-empty@test.fr";
+
+                User owner = users.saveAndFlush(
+                                new User(
+                                                "history-api-empty",
+                                                email,
+                                                "hashedPassword"));
+
+                clubs.saveAndFlush(
+                                new Club(
+                                                owner,
+                                                "Coach FC",
+                                                "Coach Arena",
+                                                "Montpellier",
+                                                "France"));
+
+                mockMvc.perform(
+                                get("/api/clubs/me/history")
+                                                .with(user(email)))
+
+                                .andExpect(status().isOk())
+
+                                .andExpect(jsonPath("$.stats.seasons").value(0))
+                                .andExpect(jsonPath("$.stats.wins").value(0))
+                                .andExpect(jsonPath("$.stats.goalsFor").value(0))
+                                .andExpect(jsonPath("$.stats.goalsAgainst").value(0))
+
+                                .andExpect(jsonPath("$.trophies.league").value(0))
+                                .andExpect(jsonPath("$.trophies.nationalCup").value(0))
+                                .andExpect(jsonPath("$.trophies.championsLeague").value(0))
+                                .andExpect(jsonPath("$.trophies.europaLeague").value(0))
+                                .andExpect(jsonPath("$.trophySeasons.league").isEmpty())
+                                .andExpect(jsonPath("$.trophySeasons.nationalCup").isEmpty())
+                                .andExpect(jsonPath("$.trophySeasons.championsLeague").isEmpty())
+                                .andExpect(jsonPath("$.trophySeasons.europaLeague").isEmpty())
+                                .andExpect(jsonPath("$.topScorer")
+                                                .value(org.hamcrest.Matchers.nullValue()));
+        }
+
+        @Test
+        void exposesRealClubHistoryAndTopScorer() throws Exception {
+
+                long seasonId = createSeason("history-api-results");
+
+                long competitionId = createCompetition(seasonId);
+
+                long playerTeam = createTeam(
+                                seasonId, "Coach FC", true);
+
+                long opponent = createTeam(
+                                seasonId, "Adversaire", false);
+
+                var scorer = players.saveAndFlush(
+                                new Player("Attaquant historique", "BU", (short) 92));
+
+                long fixtureId = jdbc.queryForObject("""
+                                INSERT INTO career_fixtures (
+                                    season_id,
+                                    competition_id,
+                                    round_no,
+                                    scheduled_on,
+                                    home_team_id,
+                                    away_team_id,
+                                    home_goals,
+                                    away_goals
+                                )
+                                VALUES (?, ?, 1, ?, ?, ?, 3, 1)
+                                RETURNING id
+                                """,
+                                Long.class,
+                                seasonId,
+                                competitionId,
+                                SEASON_START,
+                                playerTeam,
+                                opponent);
+
+                playerMatchStats.saveGoals(
+                                fixtureId,
+                                scorer.getId(),
+                                3);
+
+                mockMvc.perform(
+                                get("/api/clubs/me/history")
+                                                .with(user("history-api-results@test.fr")))
+
+                                .andExpect(status().isOk())
+
+                                .andExpect(jsonPath("$.stats.seasons").value(1))
+                                .andExpect(jsonPath("$.stats.wins").value(1))
+                                .andExpect(jsonPath("$.stats.goalsFor").value(3))
+                                .andExpect(jsonPath("$.stats.goalsAgainst").value(1))
+
+                                .andExpect(jsonPath("$.topScorer.player.name")
+                                                .value("Attaquant historique"))
+
+                                .andExpect(jsonPath("$.topScorer.player.position")
+                                                .value("BU"))
+
+                                .andExpect(jsonPath("$.topScorer.player.overallRating")
+                                                .value(92))
+
+                                .andExpect(jsonPath("$.topScorer.player.cardTier")
+                                                .value("GOAT"))
+
+                                .andExpect(jsonPath("$.topScorer.goals").value(3));
+        }
+
+        @Test
+        void exposesOnlyTheAuthenticatedClubsHistory() throws Exception {
+
+                long ownSeason = createSeason("history-api-own");
+                long otherSeason = createSeason("history-api-other");
+
+                for (long seasonId : List.of(ownSeason, otherSeason)) {
+
+                        long competitionId = createCompetition(seasonId);
+
+                        long playerTeam = createTeam(
+                                        seasonId, "Club joueur", true);
+
+                        long opponent = createTeam(
+                                        seasonId, "Adversaire", false);
+
+                        insertFixture(
+                                        seasonId,
+                                        competitionId,
+                                        1,
+                                        SEASON_START,
+                                        playerTeam,
+                                        opponent);
+
+                        int goals = seasonId == ownSeason ? 2 : 8;
+
+                        setStandingTestScore(
+                                        competitionId,
+                                        1,
+                                        playerTeam,
+                                        goals,
+                                        0);
+                }
+
+                mockMvc.perform(
+                                get("/api/clubs/me/history")
+                                                .with(user("history-api-own@test.fr")))
+
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.stats.seasons").value(1))
+                                .andExpect(jsonPath("$.stats.wins").value(1))
+                                .andExpect(jsonPath("$.stats.goalsFor").value(2));
+
+                mockMvc.perform(
+                                get("/api/clubs/me/history")
+                                                .with(user("history-api-other@test.fr")))
+
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.stats.seasons").value(1))
+                                .andExpect(jsonPath("$.stats.goalsFor").value(8));
+        }
+
+        @Test
+        void refusesUnauthenticatedHistoryAccess() throws Exception {
+
+                mockMvc.perform(
+                                get("/api/clubs/me/history"))
+
+                                .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void returnsNotFoundWhenUserHasNoClub() throws Exception {
+
+                String email = "history-api-no-club@test.fr";
+
+                users.saveAndFlush(
+                                new User(
+                                                "history-api-no-club",
+                                                email,
+                                                "hashedPassword"));
+
+                mockMvc.perform(
+                                get("/api/clubs/me/history")
+                                                .with(user(email)))
+
+                                .andExpect(status().isNotFound());
+        }
+
+        @Test
+        void exposesHistoricalScorersInStableRankingOrder()
+                        throws Exception {
+
+                long seasonId = createSeason("history-ranking");
+
+                long competitionId = createCompetition(seasonId);
+
+                long playerTeam = createTeam(
+                                seasonId, "Coach FC", true);
+
+                long opponent = createTeam(
+                                seasonId, "Adversaire", false);
+
+                var firstPlayer = players.saveAndFlush(
+                                new Player("Attaquant Z", "BU", (short) 92));
+
+                var secondPlayer = players.saveAndFlush(
+                                new Player("Attaquant B", "BU", (short) 85));
+
+                var thirdPlayer = players.saveAndFlush(
+                                new Player("Attaquant A", "BU", (short) 88));
+
+                long fixtureId = jdbc.queryForObject("""
+                                INSERT INTO career_fixtures (
+                                    season_id,
+                                    competition_id,
+                                    round_no,
+                                    scheduled_on,
+                                    home_team_id,
+                                    away_team_id,
+                                    home_goals,
+                                    away_goals
+                                )
+                                VALUES (?, ?, 1, ?, ?, ?, 9, 0)
+                                RETURNING id
+                                """,
+                                Long.class,
+                                seasonId,
+                                competitionId,
+                                SEASON_START,
+                                playerTeam,
+                                opponent);
+
+                playerMatchStats.saveGoals(
+                                fixtureId, firstPlayer.getId(), 5);
+
+                playerMatchStats.saveGoals(
+                                fixtureId, secondPlayer.getId(), 2);
+
+                playerMatchStats.saveGoals(
+                                fixtureId, thirdPlayer.getId(), 2);
+
+                mockMvc.perform(
+                                get("/api/clubs/me/history/scorers")
+                                                .with(user("history-ranking@test.fr")))
+
+                                .andExpect(status().isOk())
+
+                                .andExpect(jsonPath("$.length()").value(3))
+
+                                .andExpect(jsonPath("$[0].player.name")
+                                                .value("Attaquant Z"))
+
+                                .andExpect(jsonPath("$[0].goals").value(5))
+
+                                .andExpect(jsonPath("$[0].player.cardTier")
+                                                .value("GOAT"))
+
+                                .andExpect(jsonPath("$[1].player.name")
+                                                .value("Attaquant A"))
+
+                                .andExpect(jsonPath("$[1].goals").value(2))
+
+                                .andExpect(jsonPath("$[2].player.name")
+                                                .value("Attaquant B"))
+
+                                .andExpect(jsonPath("$[2].goals").value(2));
+        }
+
+        @Test
+        void exposesEmptyHistoricalScorersWithoutGoals()
+                        throws Exception {
+
+                createSeason("history-ranking-empty");
+
+                mockMvc.perform(
+                                get("/api/clubs/me/history/scorers")
+                                                .with(user("history-ranking-empty@test.fr")))
+
+                                .andExpect(status().isOk())
+
+                                .andExpect(jsonPath("$.length()").value(0));
+        }
+
+        @Test
+        void refusesUnauthenticatedHistoricalScorersAccess()
+                        throws Exception {
+
+                mockMvc.perform(
+                                get("/api/clubs/me/history/scorers"))
+
+                                .andExpect(status().isForbidden());
         }
 }

@@ -1,27 +1,32 @@
 <section class="trophy-cabinet" aria-label="Palmarès du club">
 
   @if (logoUrl(); as logo) {
-
     <img
       class="cabinet-logo"
       [src]="logo"
       alt="Blason du club"
     />
-
   }
 
   <div class="trophy-grid">
 
     @for (trophy of trophies(); track trophy.id) {
 
-      <article
+      <button
+        type="button"
         class="trophy-slot"
         [attr.data-trophy]="trophy.id"
+        [attr.aria-label]="'Consulter le palmarès : ' + trophy.name"
+        [disabled]="trophy.count === null"
+        (click)="trophySelected.emit({
+          key: trophy.key,
+          name: trophy.name
+        })"
       >
 
-        <div class="trophy-display">
+        <span class="trophy-display">
 
-          @if (trophy.count > 0 && trophy.image) {
+          @if ((trophy.count ?? 0) > 0 && trophy.image) {
 
             <img
               class="trophy-image"
@@ -31,21 +36,23 @@
 
           }
 
-        </div>
+        </span>
 
-        <div class="trophy-plaque">
+        <span class="trophy-plaque">
 
           <span class="trophy-name">
             {{ trophy.name }}
           </span>
 
           <strong class="trophy-count">
-            ×{{ trophy.count }}
+            {{ trophy.count === null
+              ? '—'
+              : '×' + trophy.count }}
           </strong>
 
-        </div>
+        </span>
 
-      </article>
+      </button>
 
     }
 

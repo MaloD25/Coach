@@ -10,7 +10,9 @@ import {
   ClubApi,
   ClubResponse,
   CreateClubRequest,
-  ClubMatchConfiguration
+  ClubMatchConfiguration,
+  ClubHistoryResponse,
+  HistoricalScorer,
 } from './club-api';
 
 describe('ClubApi', () => {
@@ -213,6 +215,66 @@ describe('ClubApi', () => {
     });
 
     expect(completed).toBe(true);
+  });
+  it('récupère l’historique du club connecté', () => {
+
+    const history: ClubHistoryResponse = {
+      stats: {
+        seasons: 2,
+        wins: 18,
+        goalsFor: 54,
+        goalsAgainst: 21,
+      },
+      trophies: {
+        championsLeague: 0,
+        europaLeague: 0,
+        league: 1,
+        nationalCup: 1,
+      },
+      topScorer: {
+        player: {
+          id: 42,
+          name: 'Attaquant test',
+          position: 'BU',
+          overallRating: 91,
+          cardTier: 'STAR',
+        },
+        goals: 23,
+      },
+      trophySeasons: {
+        championsLeague: [],
+        europaLeague: [],
+        league: [
+          {
+            seasonId: 1,
+            startsOn: '2026-08-15',
+          },
+        ],
+        nationalCup: [
+          {
+            seasonId: 2,
+            startsOn: '2027-08-15',
+          },
+        ],
+      },
+    };
+
+    let response: ClubHistoryResponse | undefined;
+
+    service.getMyHistory().subscribe(result => {
+      response = result;
+    });
+
+    const request = httpMock.expectOne(
+      '/api/clubs/me/history'
+    );
+
+    expect(request.request.method).toBe('GET');
+
+    request.flush(history);
+
+    expect(response).toEqual(history);
+
   });
 
 });

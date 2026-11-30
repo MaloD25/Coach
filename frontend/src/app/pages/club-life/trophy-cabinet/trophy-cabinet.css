@@ -214,3 +214,36 @@
 .trophy-image[src$='trophy-germany.webp'] {
     transform: translateY(4%);
 }
+
+/* INTERACTION AVEC LES TROPHÉES */
+
+.trophy-slot {
+    border: 0;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+}
+
+.trophy-slot:not(:disabled) {
+    cursor: pointer;
+}
+
+.trophy-slot:disabled {
+    cursor: default;
+    opacity: 1;
+}
+
+.trophy-slot:not(:disabled):hover .trophy-image {
+    filter:
+        drop-shadow(3px 5px 5px #0006) drop-shadow(0 0 8px #f4d99188);
+}
+
+.trophy-slot:not(:disabled):hover .trophy-plaque {
+    filter: brightness(1.12);
+}
+
+.trophy-slot:focus-visible {
+    outline: 2px solid #f4d991;
+    outline-offset: -3px;
+    border-radius: 6px;
+}

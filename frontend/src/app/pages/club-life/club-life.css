@@ -258,3 +258,289 @@
 
     color: #806b46;
 }
+
+/* =====================================
+   FENÊTRE HISTORIQUE
+===================================== */
+
+.history-dialog {
+    position: fixed;
+    inset: 0;
+
+    width: min(540px, 92vw);
+    max-width: 92vw;
+    max-height: 85dvh;
+
+    margin: auto;
+    padding: 0;
+
+    border: 1px solid #c8a35d;
+    border-radius: 14px;
+
+    background: #153e29;
+    color: #f4e3bb;
+
+    overflow: hidden;
+
+    box-shadow: 0 20px 70px #0008;
+
+    font-family: Georgia, 'Times New Roman', serif;
+}
+
+.history-dialog::backdrop {
+    background: #081c14a6;
+    backdrop-filter: blur(3px);
+}
+
+.history-dialog-content {
+    display: flex;
+    flex-direction: column;
+
+    max-height: 85dvh;
+}
+
+.history-dialog-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    flex-shrink: 0;
+
+    gap: 20px;
+    padding: 24px;
+
+    border-bottom: 1px solid #d5b87555;
+}
+
+.history-dialog-eyebrow {
+    color: #c5a868;
+
+    font-family: Arial, sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+
+    letter-spacing: 2px;
+}
+
+.history-dialog-header h2 {
+    margin: 6px 0 0;
+
+    font-size: 27px;
+    font-weight: 800;
+}
+
+.history-dialog-close {
+    flex-shrink: 0;
+
+    display: grid;
+    place-items: center;
+
+    width: 36px;
+    height: 36px;
+
+    padding: 0;
+
+    border: 1px solid #d5b87566;
+    border-radius: 50%;
+
+    background: transparent;
+    color: #f4e3bb;
+
+    font-size: 25px;
+
+    cursor: pointer;
+}
+
+.history-dialog-close:hover {
+    background: #ffffff15;
+}
+
+.history-dialog-close:focus-visible {
+    outline: 2px solid #e6c47b;
+    outline-offset: 3px;
+}
+
+.history-dialog-body {
+    min-height: 0;
+
+    padding: 24px;
+
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    scrollbar-width: thin;
+    scrollbar-color: #b69a60 #153e29;
+}
+
+/* =====================================
+   HISTORIQUE DES TROPHÉES
+===================================== */
+
+.trophy-detail-summary {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    gap: 6px;
+
+    padding: 8px 0 28px;
+}
+
+.trophy-detail-summary strong {
+    color: #e6c47b;
+
+    font-size: 48px;
+    line-height: 1;
+}
+
+.trophy-detail-summary span {
+    font-size: 15px;
+}
+
+.trophy-season-list {
+    display: grid;
+    gap: 10px;
+}
+
+.trophy-season-row {
+    display: flex;
+    align-items: center;
+
+    gap: 12px;
+
+    padding: 15px 18px;
+
+    border: 1px solid #d5b87530;
+    border-radius: 6px;
+
+    background: #ffffff08;
+}
+
+.trophy-season-row strong {
+    margin-left: auto;
+
+    color: #e6c47b;
+
+    font-size: 18px;
+}
+
+.trophy-season-decoration {
+    color: #e6c47b;
+}
+
+.history-dialog-message {
+    padding: 24px 12px;
+
+    color: #e8d9b8;
+
+    text-align: center;
+    line-height: 1.5;
+}
+
+/* =====================================
+   CLASSEMENT DES BUTEURS
+===================================== */
+
+.scorers-subtitle {
+    margin: 0 0 18px;
+
+    color: #c9b991;
+
+    font-size: 13px;
+    text-align: center;
+}
+
+.scorers-table {
+    width: 100%;
+
+    border-collapse: collapse;
+
+    font-variant-numeric: tabular-nums;
+}
+
+.scorers-table th {
+    padding: 12px 8px;
+
+    color: #c9b991;
+
+    font-family: Arial, sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+
+    text-align: left;
+    text-transform: uppercase;
+}
+
+.scorers-table td {
+    padding: 13px 8px;
+
+    border-bottom: 1px solid #d5b87525;
+}
+
+.scorers-table th:last-child,
+.scorers-table td:last-child {
+    text-align: right;
+}
+
+.scorer-first {
+    background: #d5b87512;
+}
+
+.scorer-rank {
+    width: 45px;
+
+    color: #e6c47b;
+
+    font-size: 19px;
+    font-weight: 800;
+}
+
+.scorer-name {
+    display: block;
+
+    font-size: 15px;
+}
+
+.scorer-position {
+    display: block;
+
+    margin-top: 4px;
+
+    color: #c9b991;
+
+    font-size: 11px;
+}
+
+.scorer-rating {
+    display: inline-flex;
+    justify-content: center;
+
+    min-width: 32px;
+
+    padding: 5px 7px;
+
+    border: 1px solid #d5b87555;
+    border-radius: 4px;
+
+    background: #ffffff09;
+
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.scorer-rating[data-tier='STAR'] {
+    background: #d5b875;
+    color: #38250c;
+}
+
+.scorer-rating[data-tier='GOAT'] {
+    background: #e7d5ff;
+    color: #382752;
+}
+
+.scorer-goals {
+    color: #e6c47b;
+
+    font-size: 22px;
+    font-weight: 900;
+}
