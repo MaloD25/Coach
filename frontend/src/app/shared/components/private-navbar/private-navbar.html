@@ -24,10 +24,13 @@
             <span>CALENDRIER</span>
         </a>
 
-        <span class="nav-item nav-placeholder">
+        <a class="nav-item" routerLink="/club/life" routerLinkActive="active" ariaCurrentWhenActive="page">
+
             <lucide-icon [img]="Shield" [size]="25" [strokeWidth]="2" aria-hidden="true" />
+
             <span>CLUB</span>
-        </span>
+
+        </a>
     </nav>
 
     <div class="navbar-actions">
@@ -37,7 +40,7 @@
         </div>
 
         @if (clubLogoUrl(); as logoUrl) {
-            <img class="navbar-club-logo" [src]="logoUrl" [alt]="'Blason de ' + clubName()" [title]="clubName()" />
+        <img class="navbar-club-logo" [src]="logoUrl" [alt]="'Blason de ' + clubName()" [title]="clubName()" />
         }
 
         <lucide-icon [img]="CircleUserRound" [size]="32" [strokeWidth]="2" aria-hidden="true" />

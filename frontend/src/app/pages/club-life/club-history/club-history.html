@@ -1,0 +1,63 @@
+<section class="club-history" aria-label="Statistiques historiques du club">
+
+    <!-- STATISTIQUES -->
+
+    <div class="history-stats">
+
+        @for (stat of statRows(); track stat.id) {
+
+        <div class="history-stat" [attr.data-stat]="stat.id">
+
+            <div class="history-stat-content">
+
+                <strong class="history-stat-value">
+                    {{ stat.value ?? '—' }}
+                </strong>
+
+                <span class="history-stat-label">
+                    {{ stat.label }}
+                </span>
+
+            </div>
+
+        </div>
+
+        }
+
+    </div>
+
+    <!-- MEILLEUR BUTEUR -->
+
+    @if (topScorer(); as scorer) {
+
+    <div class="history-player">
+
+        <app-player-card class="featured-player-card history-player-card" [player]="scorer.player" />
+
+    </div>
+
+    <div class="top-scorer">
+
+        <span class="top-scorer-title">
+            Meilleur buteur
+        </span>
+
+        <strong class="top-scorer-goals">
+            {{ scorer.goals }} buts
+        </strong>
+
+    </div>
+
+    } @else {
+
+    <div class="top-scorer-empty">
+
+        <span>Meilleur buteur</span>
+
+        <p>Aucun meilleur buteur disponible.</p>
+
+    </div>
+
+    }
+
+</section>

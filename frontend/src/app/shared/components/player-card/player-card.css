@@ -283,3 +283,26 @@
   word-break: normal;
   overflow-wrap: normal;
 }
+/* =====================================
+   CARTE DU MEILLEUR BUTEUR — VIE DU CLUB
+===================================== */
+
+:host(.history-player-card) .card-rating {
+  top: 38%;
+}
+
+:host(.history-player-card) .card-position {
+  bottom: 29%;
+}
+
+:host(.history-player-card) .card-name {
+  top: 74%;
+  bottom: 3%;
+
+  padding-top: 2cqi;
+
+  font-size: clamp(8px, 9cqi, 11px);
+  line-height: 1.05;
+
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,108 @@
+<section class="stadium-shop-panel" aria-label="Boutique des stades">
+
+    @if (displayedStadium(); as stadium) {
+
+    <!-- GRANDE IMAGE DU STADE -->
+
+    <div class="stadium-shop-visual">
+
+        <img class="stadium-shop-image" [src]="stadium.image" [alt]="stadium.name" />
+
+    </div>
+
+    <!-- INFORMATIONS ET ACHAT -->
+
+    <div class="stadium-shop-details">
+
+        <header class="stadium-shop-header">
+
+            <h2>{{ stadium.name }}</h2>
+
+            <strong class="stadium-shop-capacity">
+                {{ formatNumber(stadium.capacity) }} places
+            </strong>
+
+        </header>
+
+        @if (nextStadium(); as next) {
+
+        <!-- COMPARAISON DES CAPACITÉS -->
+
+        <div class="capacity-comparison">
+
+            <div class="capacity-box current-capacity">
+
+                <strong>
+                    {{ formatNumber(currentStadium()!.capacity) }}
+                </strong>
+
+                <span>places</span>
+
+            </div>
+
+            <span class="capacity-arrow" aria-hidden="true">
+                →
+            </span>
+
+            <div class="capacity-box next-capacity">
+
+                <strong>
+                    {{ formatNumber(next.capacity) }}
+                </strong>
+
+                <span>places</span>
+
+            </div>
+
+        </div>
+
+        <!-- ACHAT -->
+
+        <div class="stadium-purchase">
+
+            <button class="stadium-buy-button" type="button" disabled>
+
+                Acheter · {{ formatNumber(upgradePrice()!) }} €
+
+            </button>
+
+            <p class="stadium-purchase-notice">
+                Niveau simulé et prix indicatif — achats bientôt disponibles. </p>
+
+        </div>
+
+        } @else {
+
+        <!-- NIVEAU MAXIMAL -->
+
+        <div class="stadium-max-level">
+
+            <h3>Niveau maximal atteint !</h3>
+
+            <p>
+                Votre club dispose du plus grand stade
+                disponible.
+            </p>
+
+        </div>
+
+        }
+
+    </div>
+
+    } @else {
+
+    <div class="stadium-shop-empty">
+
+        <h2>Stade indisponible</h2>
+
+        <p>
+            Les informations du stade n'ont pas pu
+            être récupérées.
+        </p>
+
+    </div>
+
+    }
+
+</section>

@@ -1,0 +1,346 @@
+:host {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+}
+
+:host,
+:host * {
+  box-sizing: border-box;
+}
+
+/* =====================================
+   PANNEAU PRINCIPAL
+===================================== */
+
+.stadium-shop-panel {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1.6fr)
+    minmax(0, 1fr);
+
+  align-items: center;
+
+  gap: 2vw;
+
+  min-height: 60dvh;
+
+  padding: 1.5vw;
+
+  border: 4px double #b49145;
+  border-radius: 12px;
+
+  background: radial-gradient(
+    ellipse at center,
+    #fff9ee,
+    #f5e4c8
+  );
+
+  box-shadow:
+    inset 0 0 30px #ad81451a,
+    0 5px 15px #674b2320;
+
+  color: #103b25;
+
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+/* =====================================
+   IMAGE DU STADE
+===================================== */
+
+.stadium-shop-visual {
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  width: 100%;
+
+  min-width: 0;
+  min-height: 0;
+}
+
+.stadium-shop-image {
+  display: block;
+
+  width: 100%;
+  max-height: 100%;
+
+  object-fit: contain;
+
+  border-radius: 7px;
+}
+
+/* =====================================
+   INFORMATIONS
+===================================== */
+
+.stadium-shop-details {
+  display: flex;
+
+  flex-direction: column;
+  justify-content: center;
+
+  gap: 3dvh;
+
+  min-width: 0;
+
+  padding: 1vw;
+
+  text-align: center;
+}
+
+.stadium-shop-header h2 {
+  margin: 0 0 12px;
+
+  padding-bottom: 12px;
+
+  border-bottom: 2px solid #bd9b54;
+
+  font-size: clamp(26px, 3vw, 50px);
+
+  font-weight: 900;
+  font-style: italic;
+
+  line-height: 1.1;
+}
+
+.stadium-shop-capacity {
+  font-size: clamp(20px, 2vw, 34px);
+
+  font-weight: 800;
+  font-style: italic;
+}
+
+/* =====================================
+   COMPARAISON DES CAPACITÉS
+===================================== */
+
+.capacity-comparison {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr)
+    auto
+    minmax(0, 1fr);
+
+  align-items: center;
+
+  gap: .8vw;
+}
+
+.capacity-box {
+  display: flex;
+
+  flex-direction: column;
+  justify-content: center;
+
+  gap: 4px;
+
+  padding: 1.5dvh .5vw;
+
+  border: 1px solid #c9b48b;
+  border-radius: 15px;
+
+  font-style: italic;
+}
+
+.current-capacity {
+  background: #eee0c5;
+}
+
+.next-capacity {
+  background: #dfe8c9;
+  border-color: #8bad75;
+}
+
+.capacity-box strong {
+  font-size: clamp(22px, 2.5vw, 44px);
+
+  font-weight: 900;
+
+  line-height: 1;
+
+  white-space: nowrap;
+}
+
+.capacity-box span {
+  font-size: clamp(15px, 1.5vw, 24px);
+
+  font-weight: 700;
+}
+
+.capacity-arrow {
+  color: #a9883b;
+
+  font-size: clamp(24px, 3vw, 48px);
+  font-weight: 900;
+}
+
+/* =====================================
+   BOUTON ACHETER
+===================================== */
+
+.stadium-purchase {
+  padding-top: 2dvh;
+
+  border-top: 1px solid #bd9b54;
+}
+
+.stadium-buy-button {
+  width: 100%;
+
+  padding: 14px 8px;
+
+  border: 4px double #d6b35f;
+  border-radius: 14px;
+
+  background: linear-gradient(
+    135deg,
+    #17633a,
+    #073c24
+  );
+
+  color: #fff2d8;
+
+  font-family: inherit;
+
+  font-size: clamp(22px, 2.5vw, 40px);
+  font-weight: 900;
+  font-style: italic;
+
+  box-shadow: 0 3px 5px #0003;
+}
+
+.stadium-buy-button:disabled {
+  cursor: not-allowed;
+  opacity: .8;
+}
+
+.stadium-purchase-notice {
+  margin: 10px 0 0;
+
+  color: #796747;
+
+  font-size: 13px;
+}
+
+/* =====================================
+   NIVEAU MAXIMAL ET ÉTAT VIDE
+===================================== */
+
+.stadium-max-level {
+  padding: 20px;
+
+  border: 1px solid #96ae7d;
+  border-radius: 14px;
+
+  background: #dfe8c9;
+}
+
+.stadium-max-level h3 {
+  margin: 0;
+
+  font-size: clamp(20px, 2vw, 32px);
+  font-style: italic;
+}
+
+.stadium-max-level p {
+  margin-bottom: 0;
+  line-height: 1.4;
+}
+
+.stadium-shop-empty {
+  grid-column: 1 / -1;
+
+  text-align: center;
+}
+
+/* =====================================
+   PLEIN ÉCRAN — ORDINATEUR
+===================================== */
+
+@media (min-width: 1001px) {
+
+  :host {
+    height: 100%;
+  }
+
+  .stadium-shop-panel {
+    height: 100%;
+    min-height: 0;
+
+    grid-template-rows: minmax(0, 1fr);
+
+    padding: 1.5dvh 1.8vw;
+
+    container-type: size;
+  }
+
+  .stadium-shop-visual {
+    height: 100%;
+  }
+
+  .stadium-shop-image {
+    height: 100%;
+  }
+
+  .stadium-shop-details {
+    gap: 5cqh;
+    min-height: 0;
+  }
+
+  .stadium-shop-header h2 {
+    margin-bottom: 2cqh;
+    padding-bottom: 2cqh;
+
+    font-size: min(3vw, 10cqh);
+  }
+
+  .stadium-shop-capacity {
+    font-size: min(2vw, 6cqh);
+  }
+
+  .capacity-box {
+    padding: 3cqh .5vw;
+  }
+
+  .capacity-box strong {
+    font-size: min(2.5vw, 8cqh);
+  }
+
+  .capacity-box span {
+    font-size: min(1.5vw, 4.5cqh);
+  }
+
+  .stadium-purchase {
+    padding-top: 4cqh;
+  }
+
+  .stadium-buy-button {
+    padding: 3cqh 8px;
+
+    font-size: min(2.5vw, 7cqh);
+  }
+
+  .stadium-purchase-notice {
+    font-size: min(13px, 3cqh);
+  }
+}
+
+/* =====================================
+   PETITS ÉCRANS
+===================================== */
+
+@media (max-width: 1000px) {
+
+  .stadium-shop-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .stadium-shop-details {
+    padding: 20px;
+  }
+}

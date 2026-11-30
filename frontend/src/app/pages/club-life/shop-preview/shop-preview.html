@@ -1,0 +1,98 @@
+<section class="shop-preview" aria-label="Boutique du club">
+
+  <header class="shop-header">
+
+    <h2>Boutique du club</h2>
+
+    <span class="shop-header-line"></span>
+
+  </header>
+
+  <div class="shop-products">
+
+    <!-- MAILLOTS -->
+
+    <article class="shop-product">
+
+      <div class="shop-product-image shop-kit">
+
+        <app-kit-preview
+          [primary]="club().primaryColor"
+          [secondary]="club().secondaryColor"
+          [details]="club().detailColor"
+          [logoId]="club().logoId"
+        />
+
+      </div>
+
+      <div class="shop-product-content">
+
+        <h3>Styles de maillots</h3>
+
+        <a
+          class="shop-button"
+          routerLink="/club/shop"
+          fragment="maillots">
+
+          Découvrir les maillots
+
+          <span aria-hidden="true">→</span>
+
+        </a>
+
+      </div>
+
+    </article>
+
+    <!-- STADES -->
+
+    <article class="shop-product shop-product-stadium">
+
+      <div class="shop-product-image">
+
+        <img
+          class="shop-stadium-image"
+          src="/images/club-life/stadium-shop-preview.webp"
+          alt="Illustration d'un stade de football"
+        />
+
+      </div>
+
+      <div class="shop-product-content">
+
+        <h3>Nouveaux stades</h3>
+
+        @if (nextStadium(); as stadium) {
+
+          <strong class="shop-capacity">
+            {{ formatNumber(stadium.capacity) }} places
+          </strong>
+
+        } @else if (stadiumLevel() === 5) {
+
+          <p>Niveau maximal atteint !</p>
+
+        } @else {
+
+          <p>Découvre les différents stades du club.</p>
+
+        }
+
+        <a
+          class="shop-button"
+          routerLink="/club/shop"
+          fragment="stades">
+
+          Voir les stades
+
+          <span aria-hidden="true">→</span>
+
+        </a>
+
+      </div>
+
+    </article>
+
+  </div>
+
+</section>

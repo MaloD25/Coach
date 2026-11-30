@@ -1,0 +1,173 @@
+<div class="club-shop-page">
+
+    <app-private-navbar class="shop-navbar" [clubLogoUrl]="clubLogoUrl()" [clubName]="club()?.name ?? 'Mon club'" />
+
+    <main class="shop-main">
+
+        <!-- EN-TÊTE -->
+
+        <header class="shop-page-header">
+
+            <a class="shop-back" routerLink="/club/life">
+
+                ← Retour au club
+
+            </a>
+
+            <h1>Boutique du club</h1>
+
+        </header>
+
+        <!-- NAVIGATION -->
+
+        <nav class="shop-tabs" aria-label="Catégories de la boutique">
+
+            <a routerLink="/club/shop" fragment="maillots" [class.active]="activeSection() === 'maillots'"
+                [attr.aria-current]="
+          activeSection() === 'maillots'
+            ? 'page'
+            : null
+        ">
+
+                Maillots
+
+            </a>
+
+            <a routerLink="/club/shop" fragment="stades" [class.active]="activeSection() === 'stades'"
+                [attr.aria-current]="
+          activeSection() === 'stades'
+            ? 'page'
+            : null
+        ">
+
+                Stades
+
+            </a>
+
+        </nav>
+
+        @if (loading()) {
+
+        <p class="shop-notice" role="status">
+            Chargement de la boutique…
+        </p>
+
+        } @else if (errorMessage()) {
+
+        <p class="shop-notice" role="alert">
+            {{ errorMessage() }}
+        </p>
+
+        } @else if (club(); as currentClub) {
+
+        @if (activeSection() === 'maillots') {
+
+        <section id="maillots" class="kit-shop-panel">
+
+            <!-- COLONNE GAUCHE : MODÈLES -->
+
+            <div class="kit-list">
+
+                @for (kit of kits; track kit.id) {
+
+                <button type="button" class="kit-option" [class.selected]="selectedKitId() === kit.id"
+                    [attr.aria-pressed]="selectedKitId() === kit.id" (click)="selectKit(kit.id)">
+
+                    <div class="kit-thumbnail">
+
+                        <app-kit-preview [kitStyle]="kit.id" [primary]="palette().primary"
+                            [secondary]="palette().secondary" [details]="palette().details"
+                            [logoId]="currentClub.logoId" />
+
+                    </div>
+
+                    <div class="kit-option-info">
+
+                        <h3>{{ kit.name }}</h3>
+
+                        <span class="kit-price">
+                            {{ kit.price }} €
+                        </span>
+
+                    </div>
+
+                    <span class="kit-option-arrow" aria-hidden="true">
+                        ›
+                    </span>
+
+                </button>
+
+                }
+
+            </div>
+
+            <!-- COLONNE CENTRALE : APERÇU -->
+
+            <div class="kit-main-preview">
+
+                <app-kit-preview [kitStyle]="selectedKitId()" [primary]="palette().primary"
+                    [secondary]="palette().secondary" [details]="palette().details" [logoId]="currentClub.logoId" />
+
+            </div>
+
+            <!-- COLONNE DROITE : PERSONNALISATION -->
+
+            <div class="kit-customization">
+
+                <h2>{{ selectedKit().name }}</h2>
+
+                <h3>Couleurs</h3>
+
+                <div class="kit-colors">
+
+                    <label class="color-option">
+
+                        <span>Maillot</span>
+
+                        <input type="color" [value]="palette().primary" (input)="updateColor('primary', $event)" />
+
+                    </label>
+
+                    <label class="color-option">
+
+                        <span>{{ selectedKit().name }}</span>
+
+                        <input type="color" [value]="palette().secondary" (input)="updateColor('secondary', $event)" />
+
+                    </label>
+
+                    <label class="color-option">
+
+                        <span>Finitions</span>
+
+                        <input type="color" [value]="palette().details" (input)="updateColor('details', $event)" />
+
+                    </label>
+
+                </div>
+
+                <button class="kit-buy-button" type="button" disabled>
+
+                    Acheter · {{ selectedKit().price }} €
+
+                </button>
+
+                <p class="purchase-notice">
+                    Prix indicatif — achats bientôt disponibles.
+                </p>
+
+            </div>
+
+        </section>
+
+        } @else {
+
+        <app-stadium-shop id="stades" [level]="stadiumLevel" />
+
+        }
+
+        }
+
+    </main>
+
+</div>

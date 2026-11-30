@@ -1,0 +1,240 @@
+:host {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+:host,
+:host * {
+    box-sizing: border-box;
+}
+
+.shop-preview {
+    display: grid;
+
+    grid-template-rows: auto minmax(0, 1fr);
+
+    gap: .8cqh;
+
+    width: 100%;
+    height: 100%;
+
+    font-family: Georgia, 'Times New Roman', serif;
+    color: #103b25;
+}
+
+/* =====================================
+   TITRE DE LA BOUTIQUE
+===================================== */
+
+.shop-header {
+    display: flex;
+    align-items: center;
+
+    gap: 1cqw;
+}
+
+.shop-header h2 {
+    margin: 0;
+
+    font-size: min(2.5cqw, 4.8cqh);
+
+    font-weight: 900;
+    font-style: italic;
+
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.shop-header-line {
+    flex: 1;
+    height: 2px;
+
+    background: #254b35;
+}
+
+/* =====================================
+   PRODUITS
+===================================== */
+
+.shop-products {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    min-height: 0;
+}
+
+.shop-product {
+    display: grid;
+
+    grid-template-columns:
+        minmax(0, .9fr) minmax(0, 1.1fr);
+
+    align-items: center;
+
+    gap: .8cqw;
+
+    min-width: 0;
+    min-height: 0;
+
+    padding-right: .8cqw;
+}
+
+.shop-product-stadium {
+    padding-right: 0;
+    padding-left: .8cqw;
+
+    border-left: 1px solid #ad9569;
+}
+
+/* =====================================
+   IMAGES
+===================================== */
+
+.shop-product-image {
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    height: 100%;
+
+    min-height: 0;
+    min-width: 0;
+}
+
+.shop-kit app-kit-preview {
+    width: min(100%, 19cqh);
+
+    filter: drop-shadow(2px 4px 3px #0003);
+}
+
+.shop-stadium-image {
+    display: block;
+
+    width: 100%;
+    height: 100%;
+
+    min-height: 0;
+
+    object-fit: contain;
+    object-position: center;
+
+    filter: drop-shadow(2px 4px 3px #0003);
+}
+
+/* =====================================
+   TEXTES
+===================================== */
+
+.shop-product-content {
+    display: flex;
+
+    flex-direction: column;
+    justify-content: center;
+
+    gap: .65cqh;
+
+    min-width: 0;
+}
+
+.shop-product h3 {
+    margin: 0;
+
+    font-size: min(1.65cqw, 3.2cqh);
+
+    font-weight: 900;
+    font-style: italic;
+
+    line-height: 1.1;
+}
+
+.shop-product p {
+    margin: 0;
+
+    font-size: min(1.05cqw, 2cqh);
+
+    font-weight: 700;
+
+    line-height: 1.2;
+
+    color: #103b25;
+}
+
+.shop-capacity {
+    align-self: flex-start;
+
+    padding: .35cqh .6cqw;
+
+    border-radius: 20px;
+
+    background: #e9cb83;
+
+    color: #3e3019;
+
+    font-size: min(1.1cqw, 2cqh);
+
+    font-style: italic;
+}
+
+/* =====================================
+   BOUTONS
+===================================== */
+
+.shop-button {
+    display: flex;
+
+    align-items: center;
+    justify-content: space-between;
+
+    gap: .5cqw;
+
+    margin-top: .8cqh;
+    padding: 1cqh .8cqw;
+
+    border: 1px solid #09351d;
+    border-radius: 7px;
+
+    background: linear-gradient(135deg,
+            #125333,
+            #073b22);
+
+    color: #fff1d2;
+
+    font-size: min(1.05cqw, 2cqh);
+
+    font-weight: 800;
+    font-style: italic;
+
+    text-decoration: none;
+
+    transition: filter .2s ease;
+}
+
+.shop-button:hover {
+    filter: brightness(1.18);
+}
+
+.shop-button:focus-visible {
+    outline: 2px solid #245b39;
+    outline-offset: 3px;
+}
+
+.shop-button span {
+    font-size: 1.3em;
+}
+
+.shop-stadium-empty {
+    grid-column: 1 / -1;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+
+    gap: 1cqh;
+
+    text-align: center;
+}

@@ -1,0 +1,271 @@
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+:host,
+:host * {
+  box-sizing: border-box;
+}
+
+.club-journal {
+  display: grid;
+
+  grid-template-rows: minmax(0, 1fr) auto;
+
+  gap: 1.2cqh;
+
+  width: 100%;
+  height: 100%;
+
+  color: #211a12;
+
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+/* =====================================
+   ACTUALITÉ PRINCIPALE
+===================================== */
+
+.journal-main {
+  display: flex;
+
+  flex-direction: column;
+
+  justify-content: space-between;
+
+  gap: 1cqh;
+
+  min-height: 0;
+  min-width: 0;
+}
+
+.journal-date {
+  display: flex;
+
+  align-items: center;
+
+  gap: .7cqw;
+
+  font-size: min(1.15cqw, 2.2cqh);
+
+  font-weight: 800;
+  font-style: italic;
+}
+
+.journal-date-line {
+  flex: 1;
+
+  height: 2px;
+
+  background: #243d2b;
+}
+
+.journal-preview {
+  font-size: min(.75cqw, 1.5cqh);
+  color: #79613c;
+}
+
+.journal-headline {
+  margin: 0;
+
+  font-size: min(3cqw, 5.8cqh);
+
+  font-weight: 900;
+
+  line-height: 1.02;
+  letter-spacing: -.07cqw;
+
+  overflow-wrap: anywhere;
+}
+
+.journal-description {
+  margin: 0;
+
+  font-size: min(1.35cqw, 2.6cqh);
+
+  font-weight: 600;
+  font-style: italic;
+
+  line-height: 1.25;
+}
+
+/* =====================================
+   SCORE DU MATCH
+===================================== */
+
+.journal-score {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr) auto minmax(0, 1fr);
+
+  align-items: center;
+
+  gap: .7cqw;
+
+  padding-block: .8cqh;
+
+  border-top: 2px solid #28412d;
+  border-bottom: 2px solid #28412d;
+
+  color: #103b23;
+}
+
+.journal-team {
+  font-size: min(1.1cqw, 2.1cqh);
+
+  font-weight: 800;
+
+  text-align: center;
+  text-transform: uppercase;
+
+  overflow-wrap: anywhere;
+}
+
+.journal-score-value {
+  font-size: min(2.8cqw, 5.3cqh);
+
+  font-weight: 900;
+
+  line-height: 1;
+  white-space: nowrap;
+
+  font-variant-numeric: tabular-nums;
+}
+
+/* =====================================
+   ACTUALITÉS SECONDAIRES
+===================================== */
+
+.journal-secondary {
+  display: grid;
+
+  gap: .25cqh;
+}
+
+.journal-news {
+  display: grid;
+
+  grid-template-columns:
+    auto minmax(0, 1fr) auto;
+
+  align-items: center;
+
+  gap: .9cqw;
+
+  min-height: 6.5cqh;
+
+  padding: .7cqh 0;
+
+  border: none;
+  border-bottom: 1px solid #9d8b62;
+
+  background: transparent;
+
+  color: #211a12;
+
+  font-family: inherit;
+
+  text-align: left;
+
+  cursor: pointer;
+
+  transition: background .2s ease;
+}
+
+.journal-news:last-child {
+  border-bottom: none;
+}
+
+.journal-news:hover {
+  background: #9c75351a;
+}
+
+.journal-news:focus-visible {
+  outline: 2px solid #285a3c;
+  outline-offset: 2px;
+}
+
+.journal-news-date {
+  padding: .55cqh .65cqw;
+
+  border-radius: 20px;
+
+  background: #e9cb83;
+
+  font-size: min(.9cqw, 1.75cqh);
+
+  font-weight: 800;
+  font-style: italic;
+
+  white-space: nowrap;
+}
+
+.journal-news-title {
+  padding-left: .7cqw;
+
+  border-left: 2px solid #28412d;
+
+  font-size: min(1.15cqw, 2.2cqh);
+
+  font-weight: 800;
+
+  line-height: 1.1;
+}
+
+.journal-news-arrow {
+  font-size: min(1.7cqw, 3.2cqh);
+
+  color: #173e26;
+
+  transition: transform .2s ease;
+}
+
+.journal-news:hover .journal-news-arrow {
+  transform: translateX(3px);
+}
+
+/* =====================================
+   JOURNAL VIDE
+===================================== */
+
+.journal-empty {
+  grid-row: 1 / -1;
+
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: center;
+  justify-content: center;
+
+  gap: 1.5cqh;
+
+  text-align: center;
+}
+
+.journal-empty h2 {
+  margin: 0;
+
+  color: #16442b;
+
+  font-size: min(2.3cqw, 4.4cqh);
+
+  font-style: italic;
+}
+
+.journal-empty p {
+  margin: 0;
+
+  font-size: min(1.3cqw, 2.5cqh);
+
+  font-weight: 700;
+}
+
+.journal-empty span {
+  font-size: min(1cqw, 2cqh);
+
+  color: #786443;
+}

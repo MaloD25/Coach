@@ -1,0 +1,67 @@
+<div class="club-life-page">
+
+    <app-private-navbar class="club-life-navbar" [clubLogoUrl]="clubLogoUrl()"
+        [clubName]="club()?.name ?? 'Mon club'" />
+
+    <main class="club-life-main">
+
+        <div class="club-life-scene">
+
+            @if (loading()) {
+
+            <p class="club-life-notice" role="status">
+                Chargement du club…
+            </p>
+
+            } @else if (errorMessage()) {
+
+            <p class="club-life-notice" role="alert">
+                {{ errorMessage() }}
+            </p>
+
+            } @else if (club(); as currentClub) {
+
+            <!-- TITRE ET NOM DU CLUB -->
+
+            <header class="club-life-header">
+
+                <h1>Vie du club</h1>
+
+                <span class="club-name">
+                    {{ currentClub.name }}
+                </span>
+                <small class="club-life-demo-label">
+                    Aperçu — données de démonstration
+                </small>
+
+            </header>
+
+            <!-- ARMOIRE À TROPHÉES -->
+
+            <app-trophy-cabinet class="club-life-cabinet" [country]="currentClub.country" [logoUrl]="clubLogoUrl()"
+                [counts]="trophyCounts()" />
+
+            <!-- STATISTIQUES ET MEILLEUR BUTEUR -->
+
+            <app-club-history class="club-life-history" [stats]="historyStats()" [topScorer]="topScorer()" />
+
+            <!-- JOURNAL DU CLUB -->
+
+            <app-club-journal class="club-life-journal" [articles]="journalArticles" [preview]="true" />
+
+            <!-- STADE ET SUPPORTERS -->
+
+            <app-stadium-card class="club-life-stadium" [stadiumName]="currentClub.stadiumName" [level]="stadiumLevel()"
+                [supporters]="supportersCount()" [preview]="true" />
+
+            <!-- APERÇU DE LA BOUTIQUE -->
+
+            <app-shop-preview class="club-life-shop" [club]="currentClub" [stadiumLevel]="stadiumLevel()" />
+
+            }
+
+        </div>
+
+    </main>
+
+</div>

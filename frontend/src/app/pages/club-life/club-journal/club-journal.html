@@ -1,0 +1,108 @@
+<section
+  class="club-journal"
+  aria-label="Actualités du club">
+
+  @if (mainArticle(); as article) {
+
+    <!-- ACTUALITÉ PRINCIPALE -->
+
+    <article class="journal-main">
+
+      <div class="journal-date">
+
+        <time [attr.datetime]="article.date">
+          {{ formatDate(article.date) }}
+        </time>
+
+        <span class="journal-date-line"></span>
+
+        @if (preview()) {
+          <small class="journal-preview">Démo</small>
+        }
+
+      </div>
+
+      <h2 class="journal-headline">
+        {{ article.title }}
+      </h2>
+
+      <p class="journal-description">
+        {{ article.description }}
+      </p>
+
+      @if (article.score; as score) {
+
+        <div class="journal-score">
+
+          <span class="journal-team">
+            {{ score.homeTeam }}
+          </span>
+
+          <strong class="journal-score-value">
+            {{ score.homeGoals }} – {{ score.awayGoals }}
+          </strong>
+
+          <span class="journal-team">
+            {{ score.awayTeam }}
+          </span>
+
+        </div>
+
+      }
+
+    </article>
+
+    <!-- ACTUALITÉS SECONDAIRES -->
+
+    <div class="journal-secondary">
+
+      @for (news of secondaryArticles(); track news.id) {
+
+        <button
+          type="button"
+          class="journal-news"
+          (click)="selectArticle(news.id)">
+
+          <time
+            class="journal-news-date"
+            [attr.datetime]="news.date">
+
+            {{ formatDate(news.date) }}
+
+          </time>
+
+          <span class="journal-news-title">
+            {{ news.title }}
+          </span>
+
+          <span
+            class="journal-news-arrow"
+            aria-hidden="true">
+            →
+          </span>
+
+        </button>
+
+      }
+
+    </div>
+
+  } @else {
+
+    <div class="journal-empty">
+
+      <h2>Le journal du club</h2>
+
+      <p>
+        L'histoire de votre club ne fait que commencer.
+      </p>
+
+      <span>
+        Les premières actualités apparaîtront ici.
+      </span>
+
+    </div>
+
+  }
+
+</section>
