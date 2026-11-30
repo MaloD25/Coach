@@ -2,6 +2,7 @@ import {
   Component,
   computed,
   input,
+  output,
 } from '@angular/core';
 
 export interface TrophyCounts {
@@ -11,8 +12,14 @@ export interface TrophyCounts {
   readonly nationalCup: number;
 }
 
+export interface TrophySelection {
+  readonly key: keyof TrophyCounts;
+  readonly name: string;
+}
+
 interface TrophySlot {
   readonly id: string;
+  readonly key: keyof TrophyCounts;
   readonly name: string;
   readonly image: string | null;
   readonly count: number | null;
@@ -43,6 +50,7 @@ export class TrophyCabinet {
   readonly logoUrl = input<string | null>(null);
 
   readonly counts = input.required<TrophyCounts | null>();
+  readonly trophySelected = output<TrophySelection>();
   readonly leagueTrophyImage = computed(() => {
 
     const filename =
@@ -60,24 +68,28 @@ export class TrophyCabinet {
     return [
       {
         id: 'champions-league',
+        key: 'championsLeague',
         name: 'Ligue des champions',
         image: IMAGE_DIRECTORY + 'trophy-champions-league.webp',
         count: counts?.championsLeague ?? null,
       },
       {
         id: 'league',
+        key: 'league',
         name: 'Ligue pilote',
         image: this.leagueTrophyImage(),
         count: counts?.league ?? null,
       },
       {
         id: 'europa-league',
+        key: 'europaLeague',
         name: 'Ligue Europa',
         image: IMAGE_DIRECTORY + 'trophy-europa-league.webp',
         count: counts?.europaLeague ?? null,
       },
       {
         id: 'national-cup',
+        key: 'nationalCup',
         name: 'Coupe nationale',
         image: IMAGE_DIRECTORY + 'trophy-national-cup.webp',
         count: counts?.nationalCup ?? null,

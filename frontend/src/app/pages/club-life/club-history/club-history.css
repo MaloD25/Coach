@@ -170,3 +170,47 @@
 
     color: #fff1d2b3;
 }
+
+/* INTERACTION AVEC LES BUTEURS */
+
+.scorers-trigger {
+    appearance: none;
+    background: transparent;
+
+    border-top: 0;
+    border-left: 0;
+    border-right: 0;
+
+    padding-inline: 0;
+
+    font-family: inherit;
+    text-align: inherit;
+
+    cursor: pointer;
+}
+
+button.history-stat-content {
+    color: inherit;
+    width: 100%;
+}
+
+button.history-player,
+button.top-scorer {
+    border: 0;
+    padding: 0;
+}
+
+.scorers-trigger:not(:disabled):hover {
+    filter: brightness(1.18);
+}
+
+.scorers-trigger:focus-visible {
+    outline: 2px solid #f4d991;
+    outline-offset: 3px;
+    border-radius: 4px;
+}
+
+.scorers-trigger:disabled {
+    cursor: default;
+    opacity: 1;
+}

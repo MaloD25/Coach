@@ -1,62 +1,97 @@
-<section class="club-history" aria-label="Statistiques historiques du club">
-
-    <!-- STATISTIQUES -->
+<section
+    class="club-history"
+    aria-label="Statistiques historiques du club"
+>
 
     <div class="history-stats">
 
         @for (stat of statRows(); track stat.id) {
 
-        <div class="history-stat" [attr.data-stat]="stat.id">
+            <div class="history-stat" [attr.data-stat]="stat.id">
 
-            <div class="history-stat-content">
+                @if (stat.id === 'goals-for') {
 
-                <strong class="history-stat-value">
-                    {{ stat.value ?? '—' }}
-                </strong>
+                    <button
+                        type="button"
+                        class="history-stat-content scorers-trigger"
+                        [disabled]="stat.value === null"
+                        aria-label="Consulter le classement historique des buteurs"
+                        (click)="scorersRequested.emit()"
+                    >
 
-                <span class="history-stat-label">
-                    {{ stat.label }}
-                </span>
+                        <strong class="history-stat-value">
+                            {{ stat.value ?? '—' }}
+                        </strong>
+
+                        <span class="history-stat-label">
+                            {{ stat.label }}
+                        </span>
+
+                    </button>
+
+                } @else {
+
+                    <div class="history-stat-content">
+
+                        <strong class="history-stat-value">
+                            {{ stat.value ?? '—' }}
+                        </strong>
+
+                        <span class="history-stat-label">
+                            {{ stat.label }}
+                        </span>
+
+                    </div>
+
+                }
 
             </div>
-
-        </div>
 
         }
 
     </div>
 
-    <!-- MEILLEUR BUTEUR -->
-
     @if (topScorer(); as scorer) {
 
-    <div class="history-player">
+        <button
+            type="button"
+            class="history-player scorers-trigger"
+            aria-label="Consulter les meilleurs buteurs"
+            (click)="scorersRequested.emit()"
+        >
 
-        <app-player-card class="featured-player-card history-player-card" [player]="scorer.player" />
+            <app-player-card
+                class="featured-player-card history-player-card"
+                [player]="scorer.player"
+            />
 
-    </div>
+        </button>
 
-    <div class="top-scorer">
+        <button
+            type="button"
+            class="top-scorer scorers-trigger"
+            (click)="scorersRequested.emit()"
+        >
 
-        <span class="top-scorer-title">
-            Meilleur buteur
-        </span>
+            <span class="top-scorer-title">
+                Meilleur buteur
+            </span>
 
-        <strong class="top-scorer-goals">
-            {{ scorer.goals }} buts
-        </strong>
+            <strong class="top-scorer-goals">
+                {{ scorer.goals }} buts
+            </strong>
 
-    </div>
+        </button>
 
     } @else {
 
-    <div class="top-scorer-empty">
+        <div class="top-scorer-empty">
 
-        <span>Meilleur buteur</span>
+            <span>Meilleur buteur</span>
 
-        <p>Aucun meilleur buteur disponible.</p>
+            <p>Aucun meilleur buteur disponible.</p>
 
-    </div>
+        </div>
 
     }
 

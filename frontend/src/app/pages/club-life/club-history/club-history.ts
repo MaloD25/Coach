@@ -2,6 +2,7 @@ import {
   Component,
   computed,
   input,
+  output,
 } from '@angular/core';
 
 import {
@@ -36,7 +37,7 @@ export class ClubHistory {
 
   readonly topScorer =
     input<ClubTopScorer | null>(null);
-
+  readonly scorersRequested = output<void>();
   readonly statRows = computed(() => {
 
     const stats = this.stats();

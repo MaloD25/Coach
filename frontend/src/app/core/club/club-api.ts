@@ -30,6 +30,23 @@ export interface SquadPlayerResponse {
   cardTier: 'TKT' | 'ROOKIE' | 'TITULAIRE' | 'STAR' | 'GOAT';
 }
 
+export interface TrophySeason {
+  readonly seasonId: number;
+  readonly startsOn: string;
+}
+
+export interface TrophySeasons {
+  readonly championsLeague: readonly TrophySeason[];
+  readonly europaLeague: readonly TrophySeason[];
+  readonly league: readonly TrophySeason[];
+  readonly nationalCup: readonly TrophySeason[];
+}
+
+export interface HistoricalScorer {
+  readonly player: SquadPlayerResponse;
+  readonly goals: number;
+}
+
 export interface ClubHistoryResponse {
   readonly stats: {
     readonly seasons: number;
@@ -45,10 +62,9 @@ export interface ClubHistoryResponse {
     readonly nationalCup: number;
   };
 
-  readonly topScorer: {
-    readonly player: SquadPlayerResponse;
-    readonly goals: number;
-  } | null;
+  readonly topScorer: HistoricalScorer | null;
+
+  readonly trophySeasons: TrophySeasons;
 }
 
 export interface LineupSlot {
@@ -98,6 +114,11 @@ export class ClubApi {
   getMyHistory(): Observable<ClubHistoryResponse> {
     return this.http.get<ClubHistoryResponse>(
       `${this.apiUrl}/me/history`
+    );
+  }
+  getMyHistoricalScorers(): Observable<HistoricalScorer[]> {
+    return this.http.get<HistoricalScorer[]>(
+      `${this.apiUrl}/me/history/scorers`
     );
   }
 

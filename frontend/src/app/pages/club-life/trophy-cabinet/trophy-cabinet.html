@@ -1,42 +1,61 @@
 <section class="trophy-cabinet" aria-label="Palmarès du club">
 
-    @if (logoUrl(); as logo) {
+  @if (logoUrl(); as logo) {
+    <img
+      class="cabinet-logo"
+      [src]="logo"
+      alt="Blason du club"
+    />
+  }
 
-    <img class="cabinet-logo" [src]="logo" alt="Blason du club" />
+  <div class="trophy-grid">
+
+    @for (trophy of trophies(); track trophy.id) {
+
+      <button
+        type="button"
+        class="trophy-slot"
+        [attr.data-trophy]="trophy.id"
+        [attr.aria-label]="'Consulter le palmarès : ' + trophy.name"
+        [disabled]="trophy.count === null"
+        (click)="trophySelected.emit({
+          key: trophy.key,
+          name: trophy.name
+        })"
+      >
+
+        <span class="trophy-display">
+
+          @if ((trophy.count ?? 0) > 0 && trophy.image) {
+
+            <img
+              class="trophy-image"
+              [src]="trophy.image"
+              [alt]="'Trophée - ' + trophy.name"
+            />
+
+          }
+
+        </span>
+
+        <span class="trophy-plaque">
+
+          <span class="trophy-name">
+            {{ trophy.name }}
+          </span>
+
+          <strong class="trophy-count">
+            {{ trophy.count === null
+              ? '—'
+              : '×' + trophy.count }}
+          </strong>
+
+        </span>
+
+      </button>
 
     }
 
-    <div class="trophy-grid">
-
-        @for (trophy of trophies(); track trophy.id) {
-
-        <article class="trophy-slot" [attr.data-trophy]="trophy.id">
-
-            <div class="trophy-display">
-
-                @if ((trophy.count ?? 0) > 0 && trophy.image) {
-                <img class="trophy-image" [src]="trophy.image" [alt]="'Trophée - ' + trophy.name" />
-
-                }
-
-            </div>
-
-            <div class="trophy-plaque">
-
-                <span class="trophy-name">
-                    {{ trophy.name }}
-                </span>
-
-                <strong class="trophy-count">
-                    {{ trophy.count === null ? '—' : '×' + trophy.count }}
-                </strong>
-
-            </div>
-
-        </article>
-
-        }
-
-    </div>
+  </div>
 
 </section>

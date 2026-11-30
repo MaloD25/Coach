@@ -11,7 +11,8 @@ import {
   ClubResponse,
   CreateClubRequest,
   ClubMatchConfiguration,
-  ClubHistoryResponse
+  ClubHistoryResponse,
+  HistoricalScorer,
 } from './club-api';
 
 describe('ClubApi', () => {
@@ -240,6 +241,22 @@ describe('ClubApi', () => {
         },
         goals: 23,
       },
+      trophySeasons: {
+        championsLeague: [],
+        europaLeague: [],
+        league: [
+          {
+            seasonId: 1,
+            startsOn: '2026-08-15',
+          },
+        ],
+        nationalCup: [
+          {
+            seasonId: 2,
+            startsOn: '2027-08-15',
+          },
+        ],
+      },
     };
 
     let response: ClubHistoryResponse | undefined;
@@ -257,5 +274,7 @@ describe('ClubApi', () => {
     request.flush(history);
 
     expect(response).toEqual(history);
+
   });
+
 });

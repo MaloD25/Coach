@@ -55,12 +55,12 @@
             <!-- ARMOIRE À TROPHÉES -->
 
             <app-trophy-cabinet class="club-life-cabinet" [country]="currentClub.country" [logoUrl]="clubLogoUrl()"
-                [counts]="trophyCounts()" />
+                [counts]="trophyCounts()" (trophySelected)="openTrophy($event)" />
 
             <!-- STATISTIQUES ET MEILLEUR BUTEUR -->
 
-            <app-club-history class="club-life-history" [stats]="historyStats()" [topScorer]="topScorer()" />
-
+            <app-club-history class="club-life-history" [stats]="historyStats()" [topScorer]="topScorer()"
+                (scorersRequested)="openScorers()" />
             <!-- JOURNAL DU CLUB -->
 
             <app-club-journal class="club-life-journal" [articles]="journalArticles" [preview]="true" />
@@ -79,5 +79,179 @@
         </div>
 
     </main>
+    <dialog #historyDialog class="history-dialog" aria-labelledby="history-dialog-title"
+        (close)="onHistoryDialogClosed()" (click)="onHistoryBackdropClick($event)">
 
+        <div class="history-dialog-content">
+
+            <header class="history-dialog-header">
+
+                <div>
+                    <span class="history-dialog-eyebrow">
+                        HISTOIRE DU CLUB
+                    </span>
+
+                    <h2 id="history-dialog-title">
+
+                        @if (activeDialog() === 'trophy') {
+                        {{ selectedTrophy()?.name }}
+                        } @else {
+                        Meilleurs buteurs
+                        }
+
+                    </h2>
+                </div>
+
+                <button type="button" class="history-dialog-close" aria-label="Fermer la fenêtre"
+                    (click)="closeHistoryDialog()">
+                    ×
+                </button>
+
+            </header>
+
+            <div class="history-dialog-body">
+
+                <!-- HISTORIQUE DES TROPHÉES -->
+
+                @if (activeDialog() === 'trophy') {
+
+                <div class="trophy-detail-summary">
+
+                    <strong>
+                        {{ selectedTrophySeasons().length }}
+                    </strong>
+
+                    <span>
+                        {{ selectedTrophySeasons().length > 1
+                        ? 'titres remportés'
+                        : 'titre remporté' }}
+                    </span>
+
+                </div>
+
+                <div class="trophy-season-list">
+
+                    @for (
+                    season of selectedTrophySeasons();
+                    track season.seasonId
+                    ) {
+
+                    <div class="trophy-season-row">
+
+                        <span class="trophy-season-decoration" aria-hidden="true">
+                            ★
+                        </span>
+
+                        <span>Saison</span>
+
+                        <strong>
+                            {{ formatSeason(season.startsOn) }}
+                        </strong>
+
+                    </div>
+
+                    } @empty {
+
+                    <p class="history-dialog-message">
+                        Aucun trophée remporté dans cette compétition.
+                    </p>
+
+                    }
+
+                </div>
+
+                }
+
+                <!-- CLASSEMENT HISTORIQUE DES BUTEURS -->
+
+                @if (activeDialog() === 'scorers') {
+
+                <p class="scorers-subtitle">
+                    Toutes saisons · Toutes compétitions
+                </p>
+
+                @if (scorersLoading()) {
+
+                <p class="history-dialog-message" role="status">
+                    Chargement du classement…
+                </p>
+
+                } @else if (scorersError()) {
+
+                <p class="history-dialog-message" role="alert">
+                    {{ scorersError() }}
+                </p>
+
+                } @else if (historicalScorers().length === 0) {
+
+                <p class="history-dialog-message">
+                    Aucun buteur enregistré pour le moment.
+                </p>
+
+                } @else {
+
+                <table class="scorers-table">
+
+                    <thead>
+                        <tr>
+                            <th scope="col">Rang</th>
+                            <th scope="col">Joueur</th>
+                            <th scope="col">Note</th>
+                            <th scope="col">Buts</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @for (
+                        scorer of historicalScorers();
+                        track scorer.player.id;
+                        let rank = $index
+                        ) {
+
+                        <tr [class.scorer-first]="rank === 0">
+
+                            <td class="scorer-rank">
+                                {{ rank + 1 }}
+                            </td>
+
+                            <td>
+
+                                <strong class="scorer-name">
+                                    {{ scorer.player.name }}
+                                </strong>
+
+                                <span class="scorer-position">
+                                    {{ scorer.player.position }}
+                                </span>
+
+                            </td>
+
+                            <td>
+                                <span class="scorer-rating" [attr.data-tier]="scorer.player.cardTier">
+                                    {{ scorer.player.overallRating }}
+                                </span>
+                            </td>
+
+                            <td class="scorer-goals">
+                                {{ scorer.goals }}
+                            </td>
+
+                        </tr>
+
+                        }
+
+                    </tbody>
+
+                </table>
+
+                }
+
+                }
+
+            </div>
+
+        </div>
+
+    </dialog>
 </div>
