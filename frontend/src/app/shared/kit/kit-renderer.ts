@@ -1,5 +1,9 @@
 /** COACH — Modèle Classique : véritables masques alpha et relief neutre. */
 export interface KitPalette { primary: string; secondary: string; details: string; }
+export type KitStyle =
+  | 'classique'
+  | 'rayures'
+  | 'diagonale';
 export interface KitAssets {
   primaryMask: HTMLImageElement;
   secondaryMask: HTMLImageElement;
@@ -39,10 +43,10 @@ function hexRGB(value: string): [number, number, number] {
   return [1, 3, 5].map(n => parseInt(value.slice(n, n + 2), 16)) as [number, number, number];
 }
 
-function visibleBounds(img: HTMLImageElement): {x:number;y:number;w:number;h:number} | null {
+function visibleBounds(img: HTMLImageElement): { x: number; y: number; w: number; h: number } | null {
   const tmp = document.createElement('canvas');
   tmp.width = img.naturalWidth; tmp.height = img.naturalHeight;
-  const ctx = tmp.getContext('2d', {willReadFrequently:true})!;
+  const ctx = tmp.getContext('2d', { willReadFrequently: true })!;
   ctx.drawImage(img, 0, 0);
   const pixels = ctx.getImageData(0, 0, tmp.width, tmp.height).data;
   let x0 = tmp.width, y0 = tmp.height, x1 = -1, y1 = -1;
@@ -52,7 +56,7 @@ function visibleBounds(img: HTMLImageElement): {x:number;y:number;w:number;h:num
       x1 = Math.max(x1, x); y1 = Math.max(y1, y);
     }
   }
-  return x1 < 0 ? null : {x:x0,y:y0,w:x1-x0+1,h:y1-y0+1};
+  return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
 }
 
 /**
@@ -69,8 +73,8 @@ export function renderClassicKit(
 ): void {
   canvas.width = canvas.height = SIZE;
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-  const masks = [alphaOf(assets.primaryMask),alphaOf(assets.secondaryMask),alphaOf(assets.detailsMask)];
-  const colors = [hexRGB(palette.primary),hexRGB(palette.secondary),hexRGB(palette.details)];
+  const masks = [alphaOf(assets.primaryMask), alphaOf(assets.secondaryMask), alphaOf(assets.detailsMask)];
+  const colors = [hexRGB(palette.primary), hexRGB(palette.secondary), hexRGB(palette.details)];
   const out = ctx.createImageData(SIZE, SIZE);
   const alphaFinal = new Uint8ClampedArray(SIZE * SIZE);
   for (let i = 0; i < SIZE * SIZE; i++) {
@@ -96,7 +100,7 @@ export function renderClassicKit(
   // Lumière et plis aussi PAR-DESSUS le blason, pour un rendu cohérent.
   ctx.drawImage(assets.shadingOverlay, 0, 0);
   // Le contour alpha final ne dépend ni des logos ni de l'anti-aliasing des overlays.
-  const finished = ctx.getImageData(0,0,SIZE,SIZE);
+  const finished = ctx.getImageData(0, 0, SIZE, SIZE);
   for (let i = 0; i < alphaFinal.length; i++) finished.data[i * 4 + 3] = alphaFinal[i];
-  ctx.putImageData(finished,0,0);
+  ctx.putImageData(finished, 0, 0);
 }

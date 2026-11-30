@@ -1,0 +1,260 @@
+:host {
+    display: block;
+}
+
+:host,
+:host * {
+    box-sizing: border-box;
+}
+
+/* =====================================
+   STRUCTURE PRINCIPALE
+===================================== */
+
+.club-life-page {
+    position: relative;
+    isolation: isolate;
+
+    width: 100%;
+    height: 100dvh;
+
+    overflow: hidden;
+
+    background: #ecd6b3;
+    color: #123c25;
+
+    font-family: Georgia, 'Times New Roman', serif;
+}
+
+/* =====================================
+   NAVBAR INTÉGRÉE AU DÉCOR
+===================================== */
+
+.club-life-navbar {
+    position: absolute;
+    inset: 0 0 auto 0;
+
+    z-index: 10;
+
+    --coach-navbar-background: transparent;
+}
+
+/* =====================================
+   BACKGROUND
+===================================== */
+
+.club-life-main {
+    position: absolute;
+    inset: 0;
+}
+
+.club-life-scene {
+    position: relative;
+
+    width: 100%;
+    height: 100%;
+
+    background-image:
+        url('/images/club-life/background-club-life.webp');
+
+    background-size: 100% 100%;
+    background-position: center;
+    background-repeat: no-repeat;
+
+    container-type: size;
+}
+
+/* =====================================
+   TITRE DE LA PAGE
+===================================== */
+
+.club-life-header {
+    position: absolute;
+
+    top: 15%;
+    left: 53%;
+    right: 2%;
+
+    display: flex;
+    align-items: center;
+
+    gap: 1.5cqw;
+
+    transform: translateY(-50%);
+}
+
+.club-life-header h1 {
+    margin: 0;
+
+    font-family: 'Inter', Arial, sans-serif;
+
+    font-size: min(3.2cqw, 5.7cqh);
+    font-weight: 900;
+    font-style: italic;
+
+    line-height: 1;
+    letter-spacing: -0.08cqw;
+
+    text-transform: uppercase;
+    white-space: nowrap;
+
+    color: #073c23;
+}
+
+.club-name {
+    min-width: 11cqw;
+
+    padding: .45cqw 1.4cqw;
+
+    border-radius: 30px;
+
+    background: #10492d;
+    color: #fff4dc;
+
+    font-size: 1.25cqw;
+    font-weight: 800;
+    font-style: italic;
+
+    text-align: center;
+    text-transform: uppercase;
+
+    overflow-wrap: anywhere;
+}
+
+/* =====================================
+   CHARGEMENT ET ERREURS
+===================================== */
+
+.club-life-notice {
+    position: absolute;
+
+    top: 28%;
+    left: 48%;
+    right: 25%;
+
+    text-align: center;
+    font-weight: 700;
+}
+
+/* =====================================
+   PETITS ÉCRANS
+===================================== */
+
+@media (max-width: 960px) {
+    .club-life-page {
+        height: auto;
+        min-height: 100dvh;
+        overflow: visible;
+    }
+
+    .club-life-navbar {
+        position: relative;
+    }
+
+    .club-life-main {
+        position: relative;
+    }
+
+    .club-life-scene {
+        height: auto;
+        aspect-ratio: 1646 / 928;
+    }
+}
+
+.club-life-header h1 {
+    display: flex;
+    align-items: center;
+    gap: .7cqw;
+}
+
+.club-life-header h1::before,
+.club-life-header h1::after {
+    content: '';
+
+    width: 1.8cqw;
+    height: .35cqw;
+
+    border-top: 1px solid #236745;
+    border-bottom: 1px solid #236745;
+}
+
+/* =====================================
+   POSITION DE L'ARMOIRE
+===================================== */
+
+.club-life-cabinet {
+    position: absolute;
+
+    top: 14.5%;
+    left: 4%;
+
+    width: 38.5%;
+    height: 56.5%;
+}
+
+/* =====================================
+   STATISTIQUES SOUS LES TROPHÉES
+===================================== */
+
+.club-life-history {
+    position: absolute;
+
+    top: 73%;
+    left: 4.3%;
+
+    width: 38%;
+    height: 18%;
+}
+
+/* =====================================
+   POSITION DU JOURNAL
+===================================== */
+
+.club-life-journal {
+    position: absolute;
+
+    top: 20.5%;
+    left: 46.5%;
+
+    width: 29.5%;
+    height: 46.5%;
+}
+
+/* =====================================
+   POSITION DU STADE
+===================================== */
+
+.club-life-stadium {
+    position: absolute;
+
+    top: 25%;
+    left: 79.3%;
+
+    width: 17.7%;
+    height: 40%;
+}
+
+/* =====================================
+   POSITION DE LA BOUTIQUE
+===================================== */
+
+.club-life-shop {
+    position: absolute;
+
+    top: 72.5%;
+    left: 46.5%;
+
+    width: 50.5%;
+    height: 23.5%;
+}
+
+.club-life-demo-label {
+    display: inline-block;
+
+    font-family: Arial, sans-serif;
+    font-size: min(0.8cqw, 1.5cqh);
+    font-weight: 500;
+    font-style: normal;
+
+    color: #806b46;
+}

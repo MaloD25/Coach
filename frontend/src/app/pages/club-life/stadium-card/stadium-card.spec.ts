@@ -1,0 +1,155 @@
+import {
+  ComponentFixture,
+  TestBed,
+} from '@angular/core/testing';
+
+import {
+  StadiumCard,
+} from './stadium-card';
+
+import {
+  type StadiumLevel,
+} from '../../../core/club/stadium-catalog';
+
+describe('StadiumCard', () => {
+
+  let fixture: ComponentFixture<StadiumCard>;
+  let component: StadiumCard;
+
+  beforeEach(async () => {
+
+    await TestBed.configureTestingModule({
+      imports: [StadiumCard],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(StadiumCard);
+    component = fixture.componentInstance;
+
+    fixture.componentRef.setInput(
+      'stadiumName',
+      'Stade des Cimes'
+    );
+
+    fixture.componentRef.setInput('level', 3);
+
+    fixture.componentRef.setInput(
+      'supporters',
+      18420
+    );
+  });
+
+  it('crée le composant', () => {
+
+    fixture.detectChanges();
+
+    expect(component).toBeTruthy();
+  });
+
+  it('affiche le nom personnalisé du stade', () => {
+
+    fixture.detectChanges();
+
+    const name =
+      fixture.nativeElement.querySelector(
+        '.stadium-name'
+      );
+
+    expect(name.textContent.trim())
+      .toBe('Stade des Cimes');
+  });
+
+  it('affiche le nombre de supporters', () => {
+
+    fixture.detectChanges();
+
+    const supporters =
+      fixture.nativeElement.querySelector(
+        '.supporters-count'
+      );
+
+    expect(
+      supporters.textContent.replace(/\s/g, '')
+    ).toBe('18420');
+  });
+
+  it.each([
+    [1, 1000],
+    [2, 5000],
+    [3, 15000],
+    [4, 35000],
+    [5, 70000],
+  ] as const)(
+    'affiche correctement le stade de niveau %s',
+    (level: StadiumLevel, capacity: number) => {
+
+      fixture.componentRef.setInput(
+        'level',
+        level
+      );
+
+      fixture.detectChanges();
+
+      const image =
+        fixture.nativeElement.querySelector(
+          '.stadium-image'
+        ) as HTMLImageElement;
+
+      expect(image.getAttribute('src')).toBe(
+        `/images/club-life/stadiums/stadium-level-${level}.webp`
+      );
+
+      expect(component.stadium()?.capacity)
+        .toBe(capacity);
+    }
+  );
+
+  it('actualise le stade sans changer son nom', () => {
+
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('level', 4);
+
+    fixture.detectChanges();
+
+    expect(component.stadium()?.capacity)
+      .toBe(35000);
+
+    expect(component.stadiumName())
+      .toBe('Stade des Cimes');
+
+    expect(component.supporters())
+      .toBe(18420);
+  });
+
+  it('affiche un état indisponible sans inventer de données', () => {
+
+    fixture.componentRef.setInput('level', null);
+
+    fixture.componentRef.setInput(
+      'supporters',
+      null
+    );
+
+    fixture.detectChanges();
+
+    expect(component.stadium()).toBeNull();
+
+    expect(
+      fixture.nativeElement.querySelector(
+        '.stadium-image'
+      )
+    ).toBeNull();
+
+    expect(
+      fixture.nativeElement.querySelector(
+        '.stadium-capacity'
+      ).textContent.trim()
+    ).toBe('—');
+
+    expect(
+      fixture.nativeElement.querySelector(
+        '.supporters-count'
+      ).textContent.trim()
+    ).toBe('—');
+  });
+});

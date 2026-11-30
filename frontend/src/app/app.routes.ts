@@ -11,6 +11,7 @@ import { Register } from './pages/register/register';
 import { ClubSquad } from './pages/club-squad/club-squad';
 import { authGuard } from './core/auth/auth-guard';
 import { ClubMatch } from './pages/club-match/club-match';
+import { ClubLife } from './pages/club-life/club-life';
 import {
   clubRequiredGuard,
   clubCreationGuard
@@ -19,6 +20,7 @@ import {
 import { ClubPacks } from './pages/club-packs/club-packs';
 import { ClubCalendar } from './pages/club-calendar/club-calendar';
 import { ClubSeasonReport } from './pages/club-season-report/club-season-report';
+import { ClubShop } from './pages/club-shop/club-shop';
 
 export const routes: Routes = [
   {
@@ -61,6 +63,16 @@ export const routes: Routes = [
   {
     path: 'club/match/:matchId',
     component: ClubMatch,
+    canActivate: [authGuard, clubRequiredGuard],
+  },
+  {
+    path: 'club/life',
+    component: ClubLife,
+    canActivate: [authGuard, clubRequiredGuard],
+  },
+  {
+    path: 'club/shop',
+    component: ClubShop,
     canActivate: [authGuard, clubRequiredGuard],
   },
   {

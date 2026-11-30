@@ -1,0 +1,69 @@
+<section
+  class="stadium-card"
+  aria-label="Stade et supporters">
+
+  <div class="stadium-upper">
+
+    <header class="stadium-header">
+
+      <h2 class="stadium-name">
+        {{ stadiumName() }}
+      </h2>
+
+    </header>
+
+    @if (stadium(); as currentStadium) {
+
+      <img
+        class="stadium-image"
+        [src]="currentStadium.image"
+        [alt]="currentStadium.name"
+      />
+
+    } @else {
+
+      <div class="stadium-unavailable">
+        Stade non renseigné
+      </div>
+
+    }
+
+  </div>
+
+  <div class="stadium-stats">
+
+    <div class="stadium-stat">
+
+      <lucide-icon
+        [img]="Users"
+        [strokeWidth]="1.8"
+        aria-hidden="true"
+      />
+
+      <strong class="supporters-count">
+        {{ formatNumber(supporters()) }}
+      </strong>
+
+      <span>supporters</span>
+
+    </div>
+
+    <div class="stadium-stat">
+
+      <lucide-icon
+        [img]="Ticket"
+        [strokeWidth]="1.8"
+        aria-hidden="true"
+      />
+
+      <strong class="stadium-capacity">
+        {{ formatNumber(stadium()?.capacity ?? null) }}
+      </strong>
+
+      <span>places</span>
+
+    </div>
+
+  </div>
+
+</section>
