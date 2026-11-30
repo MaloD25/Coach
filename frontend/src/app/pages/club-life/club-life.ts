@@ -51,14 +51,6 @@ import {
   ShopPreview,
 } from './shop-preview/shop-preview';
 
-import {
-  DEMO_SUPPORTERS_COUNT,
-  DEMO_TROPHY_COUNTS,
-  DEMO_HISTORY_STATS,
-  DEMO_TOP_SCORER,
-  DEMO_JOURNAL_ARTICLES,
-} from './club-life-demo';
-
 @Component({
   selector: 'app-club-life',
   imports: [
@@ -82,27 +74,28 @@ export class ClubLife implements OnInit {
   readonly loading = signal(true);
   readonly errorMessage = signal('');
 
-  // Données de démonstration en attente des API métier.
-
+  // Niveau provisoire en attente du backend.
   readonly stadiumLevel =
     signal<StadiumLevel | null>(DEMO_STADIUM_LEVEL);
 
   readonly supportersCount =
-    signal<number | null>(DEMO_SUPPORTERS_COUNT);
+    signal<number | null>(null);
 
-  readonly trophyCounts =
-    signal<TrophyCounts>({ ...DEMO_TROPHY_COUNTS });
+  readonly trophyCounts = signal<TrophyCounts>({
+    championsLeague: 0,
+    europaLeague: 0,
+    league: 0,
+    nationalCup: 0,
+  });
 
   readonly historyStats =
-    signal<ClubHistoryStats | null>({
-      ...DEMO_HISTORY_STATS,
-    });
+    signal<ClubHistoryStats | null>(null);
 
   readonly topScorer =
-    signal<ClubTopScorer | null>(DEMO_TOP_SCORER);
+    signal<ClubTopScorer | null>(null);
 
   readonly journalArticles:
-    readonly ClubNewsArticle[] = DEMO_JOURNAL_ARTICLES;
+    readonly ClubNewsArticle[] = [];
 
   private readonly logoImages: Record<string, string> = {
     lion: '/images/club-creation/logos/logo-01-lion.png',
