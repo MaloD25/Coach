@@ -179,4 +179,30 @@ describe('TrophyCabinet', () => {
       '/images/club-creation/logos/logo-01-lion.png'
     );
   });
+  it('distingue un palmarès indisponible d’un palmarès vide', () => {
+
+    fixture.componentRef.setInput(
+      'counts',
+      null
+    );
+
+    fixture.detectChanges();
+
+    const element =
+      fixture.nativeElement as HTMLElement;
+
+    const counters = Array.from(
+      element.querySelectorAll('.trophy-count')
+    );
+
+    expect(
+      counters.map(counter =>
+        counter.textContent?.trim()
+      )
+    ).toEqual(['—', '—', '—', '—']);
+
+    expect(
+      element.querySelectorAll('.trophy-image')
+    ).toHaveLength(0);
+  });
 });

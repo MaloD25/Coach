@@ -30,9 +30,25 @@
                 <span class="club-name">
                     {{ currentClub.name }}
                 </span>
-                <small class="club-life-demo-label">
-                    Aperçu — données de démonstration
+                @if (historyLoading()) {
+
+                <small class="club-life-demo-label" role="status">
+                    Chargement de l'historique…
                 </small>
+
+                } @else if (historyError()) {
+
+                <small class="club-life-demo-label" role="alert">
+                    {{ historyError() }}
+                </small>
+
+                } @else {
+
+                <small class="club-life-demo-label">
+                    Niveau du stade provisoire
+                </small>
+
+                }
 
             </header>
 

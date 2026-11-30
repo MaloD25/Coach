@@ -15,7 +15,7 @@ interface TrophySlot {
   readonly id: string;
   readonly name: string;
   readonly image: string | null;
-  readonly count: number;
+  readonly count: number | null;
 }
 
 const IMAGE_DIRECTORY = '/images/club-life/';
@@ -42,8 +42,7 @@ export class TrophyCabinet {
 
   readonly logoUrl = input<string | null>(null);
 
-  readonly counts = input.required<TrophyCounts>();
-
+  readonly counts = input.required<TrophyCounts | null>();
   readonly leagueTrophyImage = computed(() => {
 
     const filename =
@@ -56,33 +55,33 @@ export class TrophyCabinet {
 
   readonly trophies = computed<readonly TrophySlot[]>(() => {
 
-  const counts = this.counts();
+    const counts = this.counts();
 
-  return [
-    {
-      id: 'champions-league',
-      name: 'Ligue des champions',
-      image: IMAGE_DIRECTORY + 'trophy-champions-league.webp',
-      count: counts.championsLeague,
-    },
-    {
-      id: 'league',
-      name: 'Ligue pilote',
-      image: this.leagueTrophyImage(),
-      count: counts.league,
-    },
-    {
-      id: 'europa-league',
-      name: 'Ligue Europa',
-      image: IMAGE_DIRECTORY + 'trophy-europa-league.webp',
-      count: counts.europaLeague,
-    },
-    {
-      id: 'national-cup',
-      name: 'Coupe nationale',
-      image: IMAGE_DIRECTORY + 'trophy-national-cup.webp',
-      count: counts.nationalCup,
-    },
-  ];
-});
+    return [
+      {
+        id: 'champions-league',
+        name: 'Ligue des champions',
+        image: IMAGE_DIRECTORY + 'trophy-champions-league.webp',
+        count: counts?.championsLeague ?? null,
+      },
+      {
+        id: 'league',
+        name: 'Ligue pilote',
+        image: this.leagueTrophyImage(),
+        count: counts?.league ?? null,
+      },
+      {
+        id: 'europa-league',
+        name: 'Ligue Europa',
+        image: IMAGE_DIRECTORY + 'trophy-europa-league.webp',
+        count: counts?.europaLeague ?? null,
+      },
+      {
+        id: 'national-cup',
+        name: 'Coupe nationale',
+        image: IMAGE_DIRECTORY + 'trophy-national-cup.webp',
+        count: counts?.nationalCup ?? null,
+      },
+    ];
+  });
 }

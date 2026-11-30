@@ -29,6 +29,28 @@ export interface SquadPlayerResponse {
   overallRating: number;
   cardTier: 'TKT' | 'ROOKIE' | 'TITULAIRE' | 'STAR' | 'GOAT';
 }
+
+export interface ClubHistoryResponse {
+  readonly stats: {
+    readonly seasons: number;
+    readonly wins: number;
+    readonly goalsFor: number;
+    readonly goalsAgainst: number;
+  };
+
+  readonly trophies: {
+    readonly championsLeague: number;
+    readonly europaLeague: number;
+    readonly league: number;
+    readonly nationalCup: number;
+  };
+
+  readonly topScorer: {
+    readonly player: SquadPlayerResponse;
+    readonly goals: number;
+  } | null;
+}
+
 export interface LineupSlot {
   readonly slotIndex: number;
   readonly playerId: number;
@@ -71,6 +93,12 @@ export class ClubApi {
 
   getMyClub(): Observable<ClubResponse | null> {
     return this.http.get<ClubResponse | null>(`${this.apiUrl}/me`);
+  }
+
+  getMyHistory(): Observable<ClubHistoryResponse> {
+    return this.http.get<ClubHistoryResponse>(
+      `${this.apiUrl}/me/history`
+    );
   }
 
   getMySquad(): Observable<SquadPlayerResponse[] | null> {

@@ -16,6 +16,7 @@ import { finalize } from 'rxjs';
 import {
   ClubApi,
   type ClubResponse,
+  type ClubHistoryResponse,
 } from '../../core/club/club-api';
 
 import {
@@ -24,13 +25,10 @@ import {
 
 import {
   TrophyCabinet,
-  type TrophyCounts,
 } from './trophy-cabinet/trophy-cabinet';
 
 import {
   ClubHistory,
-  type ClubHistoryStats,
-  type ClubTopScorer,
 } from './club-history/club-history';
 
 import {
@@ -74,25 +72,33 @@ export class ClubLife implements OnInit {
   readonly loading = signal(true);
   readonly errorMessage = signal('');
 
-  // Niveau provisoire en attente du backend.
+  // Historique réel du club.
+
+  readonly history =
+    signal<ClubHistoryResponse | null>(null);
+
+  readonly historyLoading = signal(false);
+  readonly historyError = signal('');
+
+  readonly trophyCounts = computed(
+    () => this.history()?.trophies ?? null
+  );
+
+  readonly historyStats = computed(
+    () => this.history()?.stats ?? null
+  );
+
+  readonly topScorer = computed(
+    () => this.history()?.topScorer ?? null
+  );
+
+  // Fonctionnalités encore en attente du backend.
+
   readonly stadiumLevel =
     signal<StadiumLevel | null>(DEMO_STADIUM_LEVEL);
 
   readonly supportersCount =
     signal<number | null>(null);
-
-  readonly trophyCounts = signal<TrophyCounts>({
-    championsLeague: 0,
-    europaLeague: 0,
-    league: 0,
-    nationalCup: 0,
-  });
-
-  readonly historyStats =
-    signal<ClubHistoryStats | null>(null);
-
-  readonly topScorer =
-    signal<ClubTopScorer | null>(null);
 
   readonly journalArticles:
     readonly ClubNewsArticle[] = [];
@@ -133,12 +139,44 @@ export class ClubLife implements OnInit {
             this.errorMessage.set(
               'Aucun club trouvé.'
             );
+
+            return;
           }
+
+          this.loadHistory();
         },
 
         error: () => {
+
           this.errorMessage.set(
             'Impossible de charger les informations du club.'
+          );
+        },
+      });
+  }
+
+  private loadHistory(): void {
+
+    this.historyLoading.set(true);
+    this.historyError.set('');
+
+    this.clubApi.getMyHistory()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.historyLoading.set(false)),
+      )
+      .subscribe({
+
+        next: history => {
+          this.history.set(history);
+        },
+
+        error: () => {
+
+          this.history.set(null);
+
+          this.historyError.set(
+            'Historique du club indisponible.'
           );
         },
       });
