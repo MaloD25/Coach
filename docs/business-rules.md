@@ -1,0 +1,157 @@
+# Règles métier de Coach
+
+Première version à valider par le responsable du projet. Elle décrit les comportements observés dans le code, les migrations et les tests. Les passages **À valider** signalent des écarts ou des choix dont l’intention métier reste à confirmer. Les passages **Provisoire** décrivent les éléments de démonstration et les fonctionnalités incomplètes.
+
+## Compte et authentification
+
+- L’inscription exige un pseudo de 3 à 50 caractères, une adresse e-mail valide et un mot de passe d’au moins 8 caractères. Le pseudo est nettoyé de ses espaces extérieurs. L’e-mail est également converti en minuscules. Le pseudo et l’e-mail normalisés doivent chacun être uniques. Le mot de passe est stocké sous forme hachée.
+- Après l’inscription, la connexion est une étape distincte. Elle utilise l’e-mail et le mot de passe. Un e-mail inconnu et un mot de passe incorrect donnent la même erreur d’identification. La connexion ouvre une session et la déconnexion y met fin. Les opérations du club utilisent le compte authentifié pour retrouver ses ressources.
+- **À valider.** La longueur du pseudo est vérifiée avant le retrait des espaces extérieurs. Le minimum annoncé peut donc différer de la longueur effectivement enregistrée. Le code compare les pseudos sans les convertir en minuscules.
+
+Références — [Validation de l’inscription](../backend/src/main/java/com/malo/coach/auth/RegisterRequest.java), [test d’authentification](../backend/src/test/java/com/malo/coach/auth/AuthServiceTest.java), [test de sécurité](../backend/src/test/java/com/malo/coach/auth/AuthSecurityTest.java), [migration des comptes](../backend/src/main/resources/db/migration/V5__create_users.sql).
+
+## Création du club
+
+- Un compte authentifié peut créer un seul club. Le nom, le stade, la ville et le pays sont obligatoires, avec un maximum de 100 caractères chacun. Le nom des supporters est facultatif. Une valeur composée d’espaces est traitée comme absente.
+- La personnalisation exige un logo parmi lion, montagne et tour, le modèle de maillot classique et trois couleurs hexadécimales. Le club et ses joueurs de départ sont enregistrés ensemble. Un catalogue insuffisant pour le tirage empêche la création.
+
+Références — [Champs de création](../backend/src/main/java/com/malo/coach/club/CreateClubRequest.java), [tests de création](../backend/src/test/java/com/malo/coach/club/ClubServiceTest.java), [migration des clubs](../backend/src/main/resources/db/migration/V6__create_clubs.sql).
+
+## Catalogue, raretés et effectif initial
+
+- Les joueurs du catalogue ont une identité propre, un poste principal et une note générale. L’import rapproche les joueurs par la source et son identifiant externe. Deux joueurs qui portent le même nom peuvent donc rester distincts. L’effectif d’un club est une liste d’associations à ces joueurs. Plusieurs clubs peuvent posséder le même joueur du catalogue.
+- La rareté découle de la note générale.
+
+| Note générale | Rareté |
+| --- | --- |
+| 0 à 69 | TKT |
+| 70 à 78 | ROOKIE |
+| 79 à 85 | TITULAIRE |
+| 86 à 91 | STAR |
+| 92 à 100 | GOAT |
+
+- À la création, 22 joueurs distincts sont tirés au hasard parmi les joueurs rattachés à des clubs réels de division 1. Le tirage prend quatre défenseurs centraux et deux joueurs à chacun des autres postes principaux pris en charge (G, DG, DD, MDC, MC, MOC, AG, BU, AD). Chaque quota doit pouvoir être rempli. Aucun quota de rareté ne s’applique à ce tirage.
+
+Références — [Import du catalogue](../backend/src/main/java/com/malo/coach/catalog/importer/PlayerCatalogImportService.java), [raretés](../backend/src/main/java/com/malo/coach/catalog/player/CardTier.java), [test du tirage initial](../backend/src/test/java/com/malo/coach/club/StarterSquadDrawTest.java), [migration de l’effectif](../backend/src/main/resources/db/migration/V10__create_club_players.sql).
+
+## Packs, doublons et recrutements
+
+- Le club dispose d’un pack à sa création. Le stock se recharge d’un pack toutes les 20 minutes de temps réel, jusqu’à trois. À trois, la recharge s’arrête. Ouvrir un pack depuis un stock plein lance un nouveau délai de 20 minutes. En dessous du plafond, une ouverture conserve l’échéance en cours. Le stock courant est calculé à partir de la création du club ou de l’état enregistré à sa dernière ouverture.
+- Une ouverture consomme un pack et enregistre cinq joueurs distincts tirés au hasard dans tout le catalogue, en excluant l’effectif actuel. La rareté, puis la note et l’identifiant, servent à ordonner la présentation des cartes. Le tirage ne prévoit aucune garantie de rareté. Avec moins de cinq joueurs admissibles, l’ouverture est refusée et le stock est conservé.
+- Chaque club ouvre les packs dans l’ordre de leur numéro, à partir de 1. Redemander un numéro déjà ouvert restitue les mêmes cartes sans consommer un autre pack. Le serveur conserve aussi les ouvertures non confirmées et permet d’ouvrir un pack suivant si le stock le permet. Des packs en attente peuvent donc proposer le même joueur.
+- Les joueurs rejoignent l’effectif à la confirmation. Le joueur peut sélectionner de zéro à cinq cartes, chacune une seule fois. La confirmation est refusée si une recrue appartient déjà à l’effectif entre-temps. Les départs sélectionnés doivent toujours appartenir au club. Leur nombre doit correspondre exactement au dépassement de 30 après les arrivées prévues. Avec 29 joueurs et trois recrues, il faut ainsi deux départs.
+- Une confirmation répétée avec les mêmes choix redonne le résultat enregistré, quel que soit leur ordre. Des choix différents sont refusés. Les mouvements, la réparation éventuelle du onze et les publications de recrutement sont validés ensemble.
+- **À valider.** Les départs lors d’une confirmation passent par la réparation du onze. Cette réparation retourne immédiatement si aucun onze n’est enregistré. La confirmation n’applique donc pas explicitement la même protection du dernier gardien que le retrait individuel.
+
+Références — [Stock](../backend/src/main/java/com/malo/coach/pack/PackStock.java), [ouverture](../backend/src/main/java/com/malo/coach/pack/PackOpeningService.java), [confirmation](../backend/src/main/java/com/malo/coach/pack/PackConfirmationService.java), [tests des packs](../backend/src/test/java/com/malo/coach/pack), [migration des confirmations](../backend/src/main/resources/db/migration/V15__store_pack_confirmations.sql).
+
+## Effectif, compositions et tactiques
+
+- Le retrait individuel concerne un joueur du club. Il faut conserver au moins 11 joueurs et un gardien. Le départ retire le joueur de l’effectif et préserve sa carte dans le catalogue ainsi que ses buts historiques. Si un titulaire part, le club conserve les emplacements encore valides et complète les places vacantes avec son effectif. Un échec de réparation annule l’opération. Le retrait individuel ne crédite aucune somme.
+- À la première consultation du onze, une composition absente est constituée automatiquement avec les joueurs disponibles. Un onze sauvegardé exige 11 emplacements, des joueurs distincts du club et un gardien réservé à la cage. Les joueurs de champ peuvent être décalés. La note effective applique un malus selon l’écart entre le poste principal et le poste assigné. Le calcul utilise ces deux postes et la note générale.
+- Huit formations peuvent être enregistrées (4-3-3, 4-2-3-1, 4-4-2, 4-5-1, 3-4-3, 3-5-2, 5-3-2 et 4-1-4-1). La formation par défaut est le 4-3-3. La disposition choisie associe les emplacements du onze à des postes et intervient dans le calcul de la force du club en championnat rapide et des notes effectives en direct.
+- **Provisoire.** Le club peut enregistrer une tactique (équilibrée par défaut, pressing haut, défense compacte, jeu sur les ailes, possession patiente ou contre-attaque rapide). Le direct conserve ce choix au coup d’envoi. Aucun effet de ce choix sur le moteur n’a été relevé.
+- **À valider.** La règle de retrait individuel autorise de descendre à 11 joueurs avec plusieurs gardiens. Selon la composition restante, cela peut laisser moins de dix joueurs de champ. Une composition à réparer ou un match à préparer peut alors échouer.
+
+Références — [Retrait](../backend/src/main/java/com/malo/coach/club/ClubPlayerRemovalService.java), [réparation](../backend/src/main/java/com/malo/coach/club/ClubLineupRepairService.java), [notes aux postes](../backend/src/main/java/com/malo/coach/club/PositionRatingCalculator.java), [tests du onze](../backend/src/test/java/com/malo/coach/club/ClubLineupServiceTest.java), [migration formation et tactique](../backend/src/main/resources/db/migration/V23__add_club_formation_and_tactic.sql).
+
+## Saisons et calendrier
+
+- La page Calendrier propose l’initialisation de la première saison, datée du 15 août 2026 dans le jeu. Une nouvelle demande d’initialisation retrouve la saison la plus récente. Une carrière comprend le club du joueur et sept adversaires pilotes, avec une ligue et une coupe dans chaque nouvelle saison.
+- Seul le prochain match non joué du club est jouable, dans l’ordre des dates puis des identifiants de rencontre. Les actions de jeu font avancer le calendrier sportif. La date réelle sert à la recharge des packs.
+- La saison suivante commence un an après la date de départ de la précédente. Elle ne peut être créée qu’une fois toutes les rencontres existantes jouées et la finale de coupe enregistrée. Le jeu conserve les saisons précédentes, leurs rapports et l’effectif du club.
+- **À valider.** Le test de compatibilité confirme que la réinitialisation d’une ancienne saison ne lui ajoute aucune coupe. La condition actuelle de clôture exige pourtant une finale jouée. Une ancienne saison dépourvue de coupe ne remplit donc pas cette condition, même si tous ses matchs sont joués.
+
+Références — [Initialisation et passage de saison](../backend/src/main/java/com/malo/coach/calendar/CareerSeasonService.java), [conditions du calendrier](../backend/src/main/java/com/malo/coach/calendar/CareerCalendarRepository.java), [tests des saisons et anciennes carrières](../backend/src/test/java/com/malo/coach/calendar/CareerCalendarSchemaTest.java).
+
+## Championnat pilote
+
+- Les huit équipes se rencontrent à domicile et à l’extérieur sur 14 journées de quatre matchs. Le calendrier place la première journée au premier samedi à partir du début de saison, puis prévoit une journée par semaine.
+- Tous les clubs figurent au classement dès le départ. Une victoire vaut trois points, un nul un point, une défaite zéro. Le départage utilise successivement la différence de buts, les buts marqués, le nom de l’équipe, puis son identifiant. Seuls les résultats enregistrés alimentent le classement.
+- La validation rapide ou en direct du match du club enregistre le résultat des quatre rencontres de la journée. En direct, seuls les trois autres scores sont simulés rapidement.
+
+Références — [Générateur du championnat](../backend/src/main/java/com/malo/coach/calendar/LeagueScheduleGenerator.java), [classement](../backend/src/main/java/com/malo/coach/calendar/CareerCalendarRepository.java), [tests de calendrier](../backend/src/test/java/com/malo/coach/calendar/LeagueScheduleGeneratorTest.java).
+
+## Coupe nationale
+
+- Les huit clubs disputent quatre quarts, deux demi-finales et une finale, chacun sur un match à élimination directe. Les quarts sont tirés lors de la création de la saison. Ils sont placés un mercredi libre entre les quatrième et cinquième journées. Les tours suivants sont créés après enregistrement du tour précédent. Les vainqueurs sont appariés dans l’ordre du tableau et jouent quatre semaines plus tard, au premier mercredi libre si la date est occupée.
+- Un score nul entraîne directement des tirs au but. La séance peut s’arrêter dès que l’adversaire ne peut plus revenir, puis se prolonge en mort subite si nécessaire. Son résultat est enregistré séparément et détermine le qualifié ou le vainqueur.
+- Jouer le match du club règle son tour entier. Après son élimination, les tours sans lui sont simulés lorsque le calendrier atteint leur date, ou lors de la validation de son dernier match si son calendrier est terminé.
+
+Références — [Tours de coupe](../backend/src/main/java/com/malo/coach/calendar/NationalCupRoundService.java), [tests du tirage](../backend/src/test/java/com/malo/coach/calendar/NationalCupDrawTest.java), [tests du départage](../backend/src/test/java/com/malo/coach/calendar/NationalCupMatchResolverTest.java).
+
+## Simulation rapide et matchs en direct
+
+- **Simulation rapide.** En championnat, le score dépend de la force du onze du club et des notes des adversaires pilotes, avec un effet du domicile dans le simulateur. En coupe, chaque équipe reçoit au hasard de zéro à trois buts avant un éventuel départage, y compris le club du joueur. Les joueurs et leurs notes interviennent ensuite dans l’attribution des buts simulés, selon les règles de relevé individuel. Une nouvelle demande concernant un match déjà validé restitue son résultat officiel.
+- **Direct.** Le prochain match démarre à 0–0 avec le onze du club et un effectif adverse généré de manière déterministe. La composition du coup d’envoi, la progression, les événements et les changements sont sauvegardés pour permettre la reprise. Le moteur avance par minutes, jusqu’à une fin comprise entre la 93e et la 99e pour les nouveaux coups d’envoi. Une ancienne session dépourvue de minute de fin utilise la 90e.
+- La fin du temps de jeu permet de valider le match. La validation reprend le score de la session, complète la journée ou le tour, et déclenche les écritures sportives et éditoriales. Un score officiel déjà enregistré reste la référence. Si le score du direct diffère, sa validation est refusée.
+- **À valider.** La force du onze influe sur le score en championnat rapide et sur le jeu en direct. Le tirage uniforme du score de coupe rapide constitue un comportement distinct dont le maintien reste à confirmer.
+
+Références — [Simulation rapide](../backend/src/main/java/com/malo/coach/calendar/CareerMatchSimulationService.java), [sessions en direct](../backend/src/main/java/com/malo/coach/calendar/LiveMatchSessionService.java), [tests de reprise](../backend/src/test/java/com/malo/coach/calendar/LiveMatchSessionSnapshotTest.java), [migrations de progression](../backend/src/main/resources/db/migration/V20__store_live_match_progress.sql).
+
+## Remplacements et cartons
+
+- En direct, chaque équipe a droit à cinq remplacements dans le moteur. Le joueur peut remplacer un membre actif de son club par un joueur disponible sur son banc, à la minute affichée. Une demande devenue obsolète est refusée. La note effective de l’entrant est calculée au poste laissé vacant. Les changements modifient la suite du match. À la fin du temps de jeu, les changements sont fermés.
+- Un premier jaune laisse le joueur sur le terrain. Un second jaune ou un rouge direct l’exclut. Un expulsé ne peut être remplacé ni revenir sur le banc. Si le gardien sort sur expulsion, un joueur encore actif prend la cage. L’infériorité numérique modifie les occasions. Le moteur continue jusqu’à sept joueurs actifs et écarte les expulsions qui feraient descendre sous ce seuil.
+- **Limite.** Les cartons ont des effets dans la rencontre en direct. Aucun report de suspension d’une rencontre à l’autre ni aucune discipline issue de la simulation rapide n’a été relevé.
+
+Références — [Moteur du direct](../backend/src/main/java/com/malo/coach/calendar/LiveMatchEngine.java), [tests de remplacements et de discipline](../backend/src/test/java/com/malo/coach/calendar/LiveMatchEngineTest.java).
+
+## Statistiques historiques et palmarès
+
+- L’historique agrège les scores officiels du club à domicile et à l’extérieur, sur toutes ses saisons. Une égalité au score compte comme un nul dans le bilan, même quand les tirs au but donnent un vainqueur en coupe. Un nouveau club commence avec un bilan vide.
+- Le classement des buteurs repose sur les buts effectivement enregistrés pour le club, y compris ceux des anciens joueurs. L’historique cumule les saisons et départage les égalités sur le nom puis sur l’identifiant. Le classement d’une saison se limite à cette saison. En l’absence de but recensé, le classement est vide. Certains anciens scores existent sans détail des buteurs.
+- La coupe est inscrite au palmarès dès que le club remporte officiellement la finale, éventuellement aux tirs au but. Un titre de ligue y figure si le club est premier et que la saison entière est reconnue terminée. Les rapports restent consultables après le passage à la saison suivante et les résultats des autres carrières sont exclus.
+- **À valider.** Le bilan de ligue et les distinctions de championnat peuvent paraître dans le journal à la dernière journée, alors que le palmarès attend encore la clôture globale si la coupe reste à jouer. La date du bilan éditorial, la publication des articles de trophée et le décompte du palmarès répondent à des déclencheurs distincts.
+- **Provisoire.** Les catégories Ligue des champions et Ligue Europa existent dans le palmarès sous forme de listes vides. Aucune compétition européenne jouable n’a été relevée.
+
+Références — [Historique et palmarès](../backend/src/main/java/com/malo/coach/calendar/ClubHistoryService.java), [classement des buteurs historiques](../backend/src/main/java/com/malo/coach/calendar/ClubHistoryRepository.java), [bilan éditorial](../backend/src/main/java/com/malo/coach/calendar/CareerCompetitionJournal.java), [tests d’intégration de carrière](../backend/src/test/java/com/malo/coach/calendar/CareerCalendarSchemaTest.java).
+
+## Journal dynamique
+
+- La validation du match du club crée un article de résultat. En direct, le texte peut citer les faits de la chronologie, dont les expulsions, les remontées et les buts tardifs. Selon les faits disponibles, les seuils historiques, les séries, les performances et les titres peuvent déclencher d’autres articles. Les articles adverses retiennent au plus une performance par rencontre.
+- Une confirmation de pack peut déclencher des articles sur les recrues, notamment les retours avec des buts déjà recensés, et sur les départs de joueurs ayant inscrit au moins dix buts recensés pour le club. La date retenue est celle du dernier match officialisé de la saison courante, celle de son ouverture si aucun match n’a été joué, ou le 15 août 2026 avant la première saison.
+- Une chronique fictive identifiée comme satire paraît tous les huit matchs de carrière. Le journal conserve les textes publiés, affiche les plus récents et propose des archives. Une publication répétée pour le même événement ne crée pas de doublon. Une erreur de publication peut annuler la validation du match ou de la confirmation du pack dans la même transaction.
+- **Limites.** La pagination des archives peut se décaler si un article paraît entre deux lectures. Les récits historiques dépendent des faits enregistrés. Une date de naissance fiable est requise pour les annonces liées à la jeunesse.
+
+Références — [Règles de publication et consultation du journal](club-news-api.md), [génération des articles](../backend/src/main/java/com/malo/coach/news/ClubNewsService.java), [tests éditoriaux](../backend/src/test/java/com/malo/coach/news/ClubNewsEditorialTest.java), [migration du journal](../backend/src/main/resources/db/migration/V24__create_club_news.sql).
+
+## Performances individuelles
+
+- Les relevés récents couvrent les joueurs des deux équipes, y compris les adversaires pilotes. En rapide, les titulaires jouent 90 minutes et les buts sont répartis parmi eux avec une pondération de poste et de note. Les arrêts rapides sont inconnus. En direct, les buts, arrêts et minutes proviennent de la chronologie, y compris les entrées, sorties et expulsions. Les tirs de la séance de départage ne comptent pas comme buts.
+- Le relevé conserve le nom et le poste observés pour chaque match. Le classement rattache les performances à une identité stable même après un changement de nom ou de poste. Chez les adversaires pilotes, cette stabilité repose sur le numéro attribué dans l’effectif généré.
+- La somme des buts du relevé d’un côté couvert doit correspondre au score officiel. Les anciens résultats restent consultables et leurs performances manquantes ne sont pas reconstituées. Certaines reprises de coupe rapide peuvent conserver une couverture partielle, notamment si l’effectif du club ne permet pas de produire un onze exploitable et que le club ne marque pas.
+- L’indice de performance tient compte des buts (trois au plus par match pour cet indice), du poste, et après 60 minutes jouées, du résultat et des matchs sans encaisser pour les postes défensifs et les milieux. Les arrêts restent disponibles en direct et sont exclus de la formule commune. Les passes décisives et les duels ne sont pas simulés. Le détail du barème figure dans la documentation du journal.
+
+Références — [Relevé de match](../backend/src/main/java/com/malo/coach/calendar/CareerMatchPerformanceService.java), [barème et compatibilité](club-news-api.md#indice-de-performance), [migration des performances](../backend/src/main/resources/db/migration/V25__career_match_performances_and_awards.sql), [test de reprise des anciennes données](../backend/src/test/java/com/malo/coach/calendar/CareerUpgradeMigrationTest.java).
+
+## Récompenses mensuelles et annuelles
+
+| Distinction | Déclenchement et règle |
+| --- | --- |
+| Joueur du mois du club | Au dernier match du club dans le mois de carrière. Le meilleur buteur du club doit avoir marqué au moins deux buts recensés sur le mois. |
+| Meilleur buteur du club de la saison | À la clôture de la saison, selon les buts recensés pour le club pendant cette saison. |
+| Joueur du club de la saison | À la clôture de la saison. Il faut avoir marqué lors d’au moins trois victoires. Le nombre de victoires avec but, puis le total de buts, départagent les joueurs. |
+| Joueur du mois du championnat | Tous les matchs de ligue du mois doivent être officiels et entièrement couverts. Le meilleur indice parmi les joueurs ayant au moins une apparition et 60 minutes cumulées l’emporte. Le prix porte la date du dernier match de ligue du mois. |
+| Joueur de la saison du championnat | Tous les matchs de ligue doivent être officiels et entièrement couverts. Il faut deux apparitions et 120 minutes cumulées pour concourir à l’indice. |
+| Meilleur buteur du championnat | Même exigence de clôture et de couverture que pour le joueur de la saison. Au moins une apparition et un but sont requis. Tous les buts comptent. |
+
+Les distinctions internes départagent les égalités restantes par le plus petit identifiant de joueur. Le journal peut réunir les deux distinctions internes de saison dans le même article. En championnat, les égalités d’indice ou de buts se départagent aux minutes, puis aux apparitions, en ordre décroissant, puis par les identifiants d’équipe et de joueur croissants. Les distinctions de saison du championnat portent la date de la dernière journée. Une période incomplètement couverte ou sans candidat admissible ne produit pas de lauréat de championnat. Les gagnants de championnat enregistrés sont conservés.
+
+Références — [Distinctions internes](../backend/src/main/java/com/malo/coach/news/ClubNewsService.java), [attribution des récompenses de championnat](../backend/src/main/java/com/malo/coach/calendar/CareerAwardService.java), [classement et départages](../backend/src/main/java/com/malo/coach/calendar/CareerAwardRepository.java), [règles détaillées](club-news-api.md#statistiques-de-la-carrière-et-récompenses).
+
+## Ballon d’Or de Coach
+
+- Le passage à la saison suivante déclenche le calcul sur l’ensemble de la ligue et de la coupe de la saison précédente dans la carrière. Il faut que tous les matchs du périmètre soient officiels et entièrement couverts. Un joueur doit avoir au moins deux apparitions et 120 minutes cumulées.
+- La finale de coupe compte double dans l’indice. Un joueur qui a participé à la compétition remportée par son équipe reçoit quatre points pour la ligue ou cinq pour la coupe. Le classement applique les mêmes départages que le joueur de la saison du championnat. Le journal annonce le lauréat et le podium à la date d’ouverture de la nouvelle saison. Le lauréat enregistré est conservé.
+- **Limite.** Le périmètre s’arrête aux équipes et compétitions de la carrière. Une ancienne saison aux relevés incomplets peut se terminer sans Ballon d’Or.
+
+Références — [Calcul du Ballon d’Or](../backend/src/main/java/com/malo/coach/calendar/CareerAwardService.java), [publication et podium](../backend/src/main/java/com/malo/coach/calendar/CareerCompetitionJournal.java), [tests de couverture et d’attribution](../backend/src/test/java/com/malo/coach/calendar/CareerCalendarSchemaTest.java).
+
+## Stade, supporters et finances
+
+- **Implémenté.** Le club enregistre le nom du stade, le nom facultatif des supporters et un solde initial de zéro. Le solde est renvoyé avec les informations du club.
+- **Provisoire.** Vie du club et Boutique utilisent un niveau de stade de démonstration fixé à 4. Le catalogue d’affichage comprend cinq niveaux, avec des capacités et des prix indicatifs. L’achat d’une amélioration est indisponible. Le nombre de supporters est transmis comme donnée absente à l’affichage.
+- **Fonctionnalités non relevées.** L’application ne gère actuellement ni progression persistante du stade, ni affluence ou évolution chiffrée des supporters, ni recettes, dépenses ou achats effectifs liés à ces éléments.
+
+Références — [Données du club](../backend/src/main/java/com/malo/coach/club/Club.java), [affichage de la vie du club](../frontend/src/app/pages/club-life/club-life.ts), [catalogue de démonstration](../frontend/src/app/core/club/stadium-catalog.ts), [boutique de stade](../frontend/src/app/pages/club-shop/stadium-shop/stadium-shop.html).
