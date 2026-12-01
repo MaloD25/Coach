@@ -23,6 +23,7 @@ public class CareerMatchSimulationService {
     private final NationalCupRoundService cupRounds;
     private final CareerMatchPerformanceService performances;
     private final ClubTeamStrengthService teamStrength;
+    private final CareerSupporterService supporters;
 
     private final MatchScoreSimulator scoreSimulator = new MatchScoreSimulator();
     private final ClubNewsService news;
@@ -33,7 +34,8 @@ public class CareerMatchSimulationService {
             NationalCupRoundService cupRounds,
             CareerMatchPerformanceService performances,
             ClubTeamStrengthService teamStrength,
-            ClubNewsService news) {
+            ClubNewsService news,
+            CareerSupporterService supporters) {
 
         this.clubs = clubs;
         this.calendar = calendar;
@@ -41,6 +43,7 @@ public class CareerMatchSimulationService {
         this.performances = performances;
         this.teamStrength = teamStrength;
         this.news = news;
+        this.supporters = supporters;
     }
 
     @Transactional
@@ -99,14 +102,14 @@ public class CareerMatchSimulationService {
 
         advanceNeutralCupRounds(ownerEmail, fixture.seasonId(), nextMatch.scheduledOn());
 
-        var result = calendar.findPlayablePlayerFixture(
+        var official = calendar.findPlayablePlayerFixture(
                 club.getId(), matchId)
                 .filter(played -> played.homeGoals() != null
                         && played.awayGoals() != null)
-                .map(played -> toResult(matchId, played))
                 .orElseThrow(() -> new IllegalStateException(
                         "Le résultat du match est introuvable."));
 
+        supporters.afterMatch(club, matchId, official);
         if (live != null) {
             performances.recordLive(matchId, live.kickoff(), live.state());
         }
@@ -114,7 +117,7 @@ public class CareerMatchSimulationService {
                 : LiveMatchNewsFacts.fromMatch(live.kickoff(), live.state());
         news.publishMatchResult(ownerEmail, fixture.seasonId(), matchId, facts);
 
-        return result;
+        return toResult(matchId, official);
 
     }
 

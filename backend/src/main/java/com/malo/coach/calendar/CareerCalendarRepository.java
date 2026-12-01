@@ -127,6 +127,14 @@ public class CareerCalendarRepository {
         """ + SEASON_COMPLETED + ")", Boolean.class, seasonId));
   }
 
+  boolean isCompetitionCompleted(long competitionId) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("""
+        SELECT COALESCE(BOOL_AND(home_goals IS NOT NULL AND away_goals IS NOT NULL), false)
+        FROM career_fixtures
+        WHERE competition_id = ?
+        """, Boolean.class, competitionId));
+  }
+
   public LocalDate findSeasonStart(long clubId, long seasonId) {
     return findSeasonForClub(clubId, seasonId).orElseThrow().startsOn();
   }
@@ -213,6 +221,8 @@ public class CareerCalendarRepository {
       long competitionId,
       String competitionCode,
       int round,
+      boolean playerAtHome,
+      String opponentName,
       Integer homeGoals,
       Integer awayGoals,
       Integer homePenalties,
@@ -222,7 +232,8 @@ public class CareerCalendarRepository {
   Optional<PlayableFixture> findPlayablePlayerFixture(long clubId, long matchId) {
     return jdbc.query("""
         SELECT f.season_id, f.competition_id, c.code AS competition_code,
-               f.round_no, f.home_goals, f.away_goals,
+               f.round_no, f.home_team_id = player.id AS player_at_home,
+               opponent.name AS opponent_name, f.home_goals, f.away_goals,
                f.home_penalties, f.away_penalties
         FROM career_fixtures f
         JOIN career_seasons s ON s.id = f.season_id
@@ -232,6 +243,9 @@ public class CareerCalendarRepository {
           ON player.season_id = f.season_id
          AND player.player_controlled
          AND (player.id = f.home_team_id OR player.id = f.away_team_id)
+        JOIN career_teams opponent
+          ON opponent.season_id = f.season_id
+         AND opponent.id = CASE WHEN f.home_team_id = player.id THEN f.away_team_id ELSE f.home_team_id END
         WHERE s.club_id = ?
           AND f.id = ?
           AND (
@@ -243,6 +257,8 @@ public class CareerCalendarRepository {
         row.getLong("competition_id"),
         row.getString("competition_code"),
         row.getInt("round_no"),
+        row.getBoolean("player_at_home"),
+        row.getString("opponent_name"),
         row.getObject("home_goals", Integer.class),
         row.getObject("away_goals", Integer.class),
         row.getObject("home_penalties", Integer.class),

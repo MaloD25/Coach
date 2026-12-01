@@ -85,6 +85,8 @@ class CareerUpgradeMigrationTest {
         }
 
         Flyway.configure().dataSource(source).load().migrate();
+        assertEquals(0L, jdbc.queryForObject("SELECT supporters_count FROM clubs WHERE id = ?", Long.class, club));
+        assertTrue(jdbc.queryForList("SELECT * FROM club_supporter_events").isEmpty());
         assertEquals(club, jdbc.queryForObject("SELECT club_id FROM career_seasons WHERE id = ?", Long.class, season));
         assertEquals(2L, jdbc.queryForObject("SELECT COUNT(*) FROM career_seasons WHERE club_id = ?", Long.class, club));
         assertEquals("Malo FC", jdbc.queryForObject("SELECT name FROM clubs WHERE user_id = ?", String.class, owner));

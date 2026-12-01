@@ -68,6 +68,9 @@ public class Club {
     @Column(nullable = false)
     private long balance = 0L;
 
+    @Column(name = "supporters_count", nullable = false)
+    private long supportersCount;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -143,6 +146,14 @@ public class Club {
 
     public long getBalance() {
         return balance;
+    }
+
+    public long getSupportersCount() {
+        return supportersCount;
+    }
+
+    public void applySupporterChange(int delta) {
+        supportersCount = Math.max(0, Math.addExact(supportersCount, delta));
     }
 
     public OffsetDateTime getCreatedAt() {
