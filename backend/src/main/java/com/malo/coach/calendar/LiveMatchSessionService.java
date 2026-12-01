@@ -13,6 +13,7 @@ import com.malo.coach.club.SquadPlayerResponse;
 import com.malo.coach.club.LineupFormation;
 import com.malo.coach.club.ClubMatchConfigurationService;
 import com.malo.coach.club.TacticCode;
+import com.malo.coach.news.ClubNewsService;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -23,772 +24,792 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class LiveMatchSessionService {
 
-    private static final int REGULATION_END = 90;
-    private static final int MIN_MATCH_END = 93;
-    private static final int MAX_MATCH_END = 99;
-    private static final long MINUTE_SEED_STEP = 0x9E3779B97F4A7C15L;
+        private static final int REGULATION_END = 90;
+        private static final int MIN_MATCH_END = 93;
+        private static final int MAX_MATCH_END = 99;
+        private static final long MINUTE_SEED_STEP = 0x9E3779B97F4A7C15L;
 
-    private final ClubRepository clubs;
-    private final CareerCalendarRepository calendar;
-    private final LiveMatchSetupService setup;
-    private final JdbcTemplate jdbc;
-    private final ObjectMapper json;
-    private final LiveMatchEngine engine = new LiveMatchEngine();
-    private final CareerMatchSimulationService results;
-    private final CareerPlayerMatchStatsRepository playerStats;
-    private final ClubMatchConfigurationService configuration;
+        private final ClubRepository clubs;
+        private final CareerCalendarRepository calendar;
+        private final LiveMatchSetupService setup;
+        private final JdbcTemplate jdbc;
+        private final ObjectMapper json;
+        private final LiveMatchEngine engine = new LiveMatchEngine();
+        private final CareerMatchSimulationService results;
+        private final CareerPlayerMatchStatsRepository playerStats;
+        private final ClubMatchConfigurationService configuration;
+        private final ClubNewsService news;
 
-    public LiveMatchSessionService(
-            ClubRepository clubs,
-            CareerCalendarRepository calendar,
-            LiveMatchSetupService setup,
-            ClubMatchConfigurationService configuration,
-            CareerMatchSimulationService results,
-            JdbcTemplate jdbc,
-            ObjectMapper json,
-            CareerPlayerMatchStatsRepository playerStats) {
+        public LiveMatchSessionService(
+                        ClubRepository clubs,
+                        CareerCalendarRepository calendar,
+                        LiveMatchSetupService setup,
+                        ClubMatchConfigurationService configuration,
+                        CareerMatchSimulationService results,
+                        JdbcTemplate jdbc,
+                        ObjectMapper json,
+                        CareerPlayerMatchStatsRepository playerStats,
+                        ClubNewsService news) {
 
-        this.clubs = clubs;
-        this.calendar = calendar;
-        this.setup = setup;
-        this.configuration = configuration;
-        this.results = results;
-        this.jdbc = jdbc;
-        this.json = json;
-        this.playerStats = playerStats;
-    }
-
-    @Transactional
-    public Kickoff start(String ownerEmail, long matchId) {
-        var fixture = lockClubAndFindFixture(ownerEmail, matchId);
-
-        var existing = findKickoff(matchId);
-        if (existing.isPresent()) {
-            return existing.orElseThrow();
+                this.clubs = clubs;
+                this.calendar = calendar;
+                this.setup = setup;
+                this.configuration = configuration;
+                this.results = results;
+                this.jdbc = jdbc;
+                this.json = json;
+                this.playerStats = playerStats;
+                this.news = news;
         }
 
-        if (fixture.homeGoals() != null) {
-            throw new CareerMatchSimulationService.MatchNotPlayableException();
+        @Transactional
+        public Kickoff start(String ownerEmail, long matchId) {
+                var fixture = lockClubAndFindFixture(ownerEmail, matchId);
+
+                var existing = findKickoff(matchId);
+                if (existing.isPresent()) {
+                        return existing.orElseThrow();
+                }
+
+                if (fixture.homeGoals() != null) {
+                        throw new CareerMatchSimulationService.MatchNotPlayableException();
+                }
+
+                var ready = setup.prepare(ownerEmail, matchId);
+
+                // Récupérer la tactique enregistrée pour le club.
+                TacticCode tacticCode = configuration
+                                .getConfiguration(ownerEmail)
+                                .tacticCode();
+
+                // Figer la tactique dans la session du match.
+                Kickoff kickoff = Kickoff.from(ready, tacticCode);
+
+                jdbc.update("""
+                                INSERT INTO career_live_match_sessions (fixture_id, kickoff)
+                                VALUES (?, CAST(? AS jsonb))
+                                """, matchId, json.writeValueAsString(kickoff));
+
+                return kickoff;
         }
 
-        var ready = setup.prepare(ownerEmail, matchId);
+        @Transactional
+        public LiveProgress getProgress(String ownerEmail, long matchId) {
+                lockClubAndFindFixture(ownerEmail, matchId);
 
-        // Récupérer la tactique enregistrée pour le club.
-        TacticCode tacticCode = configuration
-                .getConfiguration(ownerEmail)
-                .tacticCode();
-
-        // Figer la tactique dans la session du match.
-        Kickoff kickoff = Kickoff.from(ready, tacticCode);
-
-        jdbc.update("""
-                INSERT INTO career_live_match_sessions (fixture_id, kickoff)
-                VALUES (?, CAST(? AS jsonb))
-                """, matchId, json.writeValueAsString(kickoff));
-
-        return kickoff;
-    }
-
-    @Transactional
-    public LiveProgress getProgress(String ownerEmail, long matchId) {
-        lockClubAndFindFixture(ownerEmail, matchId);
-
-        return loadProgress(matchId)
-                .map(saved -> toLiveProgress(saved.state()))
-                .orElseThrow(SessionNotStartedException::new);
-    }
-
-    @Transactional
-    public LiveProgress advance(String ownerEmail, long matchId, int targetMinute) {
-
-        if (targetMinute < 1 || targetMinute > MAX_MATCH_END) {
-            throw new InvalidTargetMinuteException();
+                return loadProgress(matchId)
+                                .map(saved -> toLiveProgress(saved.state()))
+                                .orElseThrow(SessionNotStartedException::new);
         }
 
-        requireUnplayedFixture(ownerEmail, matchId);
+        @Transactional
+        public LiveProgress advance(String ownerEmail, long matchId, int targetMinute) {
 
-        Progress saved = loadProgress(matchId).orElseThrow(SessionNotStartedException::new);
-        var state = saved.state();
+                if (targetMinute < 1 || targetMinute > MAX_MATCH_END) {
+                        throw new InvalidTargetMinuteException();
+                }
 
-        if (targetMinute <= state.minute()) {
-            return toLiveProgress(state);
+                requireUnplayedFixture(ownerEmail, matchId);
+
+                Progress saved = loadProgress(matchId).orElseThrow(SessionNotStartedException::new);
+                var state = saved.state();
+
+                if (targetMinute <= state.minute()) {
+                        return toLiveProgress(state);
+                }
+
+                // Ne jamais simuler au-delà de la fin réelle du match.
+                int finalTarget = Math.min(targetMinute, state.endMinute());
+
+                for (int minute = state.minute() + 1; minute <= finalTarget; minute++) {
+                        // La même minute utilise le même tirage, quelle que soit la vitesse choisie.
+                        long minuteSeed = saved.seed() ^ (MINUTE_SEED_STEP * minute);
+                        state = engine.advance(state, 1, new SplittableRandom(minuteSeed));
+                }
+
+                saveProgress(matchId, new Progress(saved.seed(), state));
+
+                return toLiveProgress(state);
         }
 
-        // Ne jamais simuler au-delà de la fin réelle du match.
-        int finalTarget = Math.min(targetMinute, state.endMinute());
+        @Transactional
+        public LiveProgress substitute(
+                        String ownerEmail, long matchId, int expectedMinute, long outgoingId, long incomingId) {
+                if (expectedMinute < 0 || expectedMinute > MAX_MATCH_END
+                                || outgoingId < 1 || incomingId < 1 || outgoingId == incomingId) {
+                        throw new InvalidSubstitutionException(
+                                        "La minute ou les joueurs du remplacement sont invalides.");
+                }
 
-        for (int minute = state.minute() + 1; minute <= finalTarget; minute++) {
-            // La même minute utilise le même tirage, quelle que soit la vitesse choisie.
-            long minuteSeed = saved.seed() ^ (MINUTE_SEED_STEP * minute);
-            state = engine.advance(state, 1, new SplittableRandom(minuteSeed));
+                requireUnplayedFixture(ownerEmail, matchId);
+
+                Kickoff kickoff = findKickoff(matchId).orElseThrow(SessionNotStartedException::new);
+                Progress saved = loadProgress(matchId).orElseThrow(SessionNotStartedException::new);
+                var state = saved.state();
+
+                var side = kickoff.fixture().playerAtHome()
+                                ? LiveMatchEngine.Side.HOME
+                                : LiveMatchEngine.Side.AWAY;
+
+                boolean alreadyApplied = state.events().stream()
+                                .anyMatch(event -> event.type() == LiveMatchEngine.EventType.SUBSTITUTION
+                                                && event.side() == side
+                                                && event.minute() == expectedMinute
+                                                && event.playerId() == outgoingId
+                                                && event.incomingPlayerId() != null
+                                                && event.incomingPlayerId() == incomingId);
+
+                if (alreadyApplied) {
+                        return toLiveProgress(state);
+                }
+
+                if (state.finished() || state.minute() != expectedMinute) {
+                        throw new SubstitutionConflictException(state.finished()
+                                        ? "Le match est terminé."
+                                        : "La minute du match a changé. Recharge l'état du match.");
+                }
+
+                LiveMatchEngine.State updated;
+
+                try {
+                        // Identifier l'équipe concernée par le remplacement.
+                        Team team = side == LiveMatchEngine.Side.HOME
+                                        ? kickoff.home()
+                                        : kickoff.away();
+
+                        // Calculer la note selon le poste réellement occupé.
+                        var effectiveIncoming = effectiveIncomingFor(
+                                        team,
+                                        state,
+                                        side,
+                                        outgoingId,
+                                        incomingId);
+
+                        // Le moteur effectue le remplacement.
+                        updated = engine.substitute(
+                                        state,
+                                        side,
+                                        outgoingId,
+                                        incomingId,
+                                        effectiveIncoming);
+
+                } catch (IllegalArgumentException exception) {
+                        throw new InvalidSubstitutionException(
+                                        exception.getMessage());
+                }
+
+                saveProgress(matchId, new Progress(saved.seed(), updated));
+                return toLiveProgress(updated);
         }
 
-        saveProgress(matchId, new Progress(saved.seed(), state));
-
-        return toLiveProgress(state);
-    }
-
-    @Transactional
-    public LiveProgress substitute(
-            String ownerEmail, long matchId, int expectedMinute, long outgoingId, long incomingId) {
-        if (expectedMinute < 0 || expectedMinute > MAX_MATCH_END
-                || outgoingId < 1 || incomingId < 1 || outgoingId == incomingId) {
-            throw new InvalidSubstitutionException(
-                    "La minute ou les joueurs du remplacement sont invalides.");
+        private void saveProgress(long matchId, Progress progress) {
+                jdbc.update("""
+                                UPDATE career_live_match_sessions
+                                SET progress = CAST(? AS jsonb)
+                                WHERE fixture_id = ?
+                                """, json.writeValueAsString(progress), matchId);
         }
 
-        requireUnplayedFixture(ownerEmail, matchId);
-
-        Kickoff kickoff = findKickoff(matchId).orElseThrow(SessionNotStartedException::new);
-        Progress saved = loadProgress(matchId).orElseThrow(SessionNotStartedException::new);
-        var state = saved.state();
-
-        var side = kickoff.fixture().playerAtHome()
-                ? LiveMatchEngine.Side.HOME
-                : LiveMatchEngine.Side.AWAY;
-
-        boolean alreadyApplied = state.events().stream()
-                .anyMatch(event -> event.type() == LiveMatchEngine.EventType.SUBSTITUTION
-                        && event.side() == side
-                        && event.minute() == expectedMinute
-                        && event.playerId() == outgoingId
-                        && event.incomingPlayerId() != null
-                        && event.incomingPlayerId() == incomingId);
-
-        if (alreadyApplied) {
-            return toLiveProgress(state);
+        private void requireUnplayedFixture(String ownerEmail, long matchId) {
+                if (lockClubAndFindFixture(ownerEmail, matchId).homeGoals() != null) {
+                        throw new CareerMatchSimulationService.MatchNotPlayableException();
+                }
         }
 
-        if (state.finished() || state.minute() != expectedMinute) {
-            throw new SubstitutionConflictException(state.finished()
-                    ? "Le match est terminé."
-                    : "La minute du match a changé. Recharge l'état du match.");
+        @Transactional
+        public CareerMatchSimulationService.MatchResult finish(
+                        String ownerEmail,
+                        long matchId) {
+
+                var fixture = lockClubAndFindFixture(ownerEmail, matchId);
+
+                boolean alreadyPlayed = fixture.homeGoals() != null;
+
+                var saved = loadProgress(matchId)
+                                .orElseThrow(SessionNotStartedException::new);
+
+                var state = saved.state();
+
+                if (!state.finished()) {
+
+                        throw new CareerMatchSimulationService.MatchNotPlayableException(
+                                        "Le match en direct n'est pas encore terminé.");
+                }
+
+                // Le résultat devient officiel.
+
+                var result = results.saveLiveResult(
+                                ownerEmail,
+                                matchId,
+                                state.homeGoals(),
+                                state.awayGoals());
+
+                // Enregistrer les véritables buteurs.
+
+                savePlayerGoals(matchId, state);
+
+                // Publier uniquement lors de la première
+                // validation officielle du résultat.
+
+                if (!alreadyPlayed) {
+
+                        news.publishMatchResult(
+                                        ownerEmail,
+                                        fixture.seasonId(),
+                                        matchId);
+                }
+
+                return result;
         }
 
-        LiveMatchEngine.State updated;
+        private void savePlayerGoals(
+                        long matchId,
+                        LiveMatchEngine.State state) {
 
-        try {
-            // Identifier l'équipe concernée par le remplacement.
-            Team team = side == LiveMatchEngine.Side.HOME
-                    ? kickoff.home()
-                    : kickoff.away();
+                var kickoff = findKickoff(matchId)
+                                .orElseThrow(SessionNotStartedException::new);
 
-            // Calculer la note selon le poste réellement occupé.
-            var effectiveIncoming = effectiveIncomingFor(
-                    team,
-                    state,
-                    side,
-                    outgoingId,
-                    incomingId);
+                // Identifier le côté du véritable club du joueur.
+                var playerSide = kickoff.fixture().playerAtHome()
+                                ? LiveMatchEngine.Side.HOME
+                                : LiveMatchEngine.Side.AWAY;
 
-            // Le moteur effectue le remplacement.
-            updated = engine.substitute(
-                    state,
-                    side,
-                    outgoingId,
-                    incomingId,
-                    effectiveIncoming);
+                var ownSquad = kickoff.fixture().playerAtHome()
+                                ? kickoff.home().squad()
+                                : kickoff.away().squad();
 
-        } catch (IllegalArgumentException exception) {
-            throw new InvalidSubstitutionException(
-                    exception.getMessage());
+                var allowedIds = ownSquad.stream()
+                                .map(SquadPlayerResponse::id)
+                                .collect(Collectors.toSet());
+
+                // Regrouper les événements GOAL par joueur.
+                Map<Long, Long> goalsByPlayer = state.events().stream()
+                                .filter(event -> event.type() == LiveMatchEngine.EventType.GOAL
+                                                && event.side() == playerSide)
+                                .collect(Collectors.groupingBy(
+                                                LiveMatchEngine.Event::playerId,
+                                                Collectors.counting()));
+
+                // Vérifier la cohérence avec le score final.
+                int expectedGoals = playerSide == LiveMatchEngine.Side.HOME
+                                ? state.homeGoals()
+                                : state.awayGoals();
+
+                int countedGoals = goalsByPlayer.values().stream()
+                                .mapToInt(Math::toIntExact)
+                                .sum();
+
+                if (countedGoals != expectedGoals) {
+                        throw new IllegalStateException(
+                                        "Les statistiques ne correspondent pas au score du club.");
+                }
+
+                // Enregistrer uniquement les véritables joueurs du club.
+                for (var entry : goalsByPlayer.entrySet()) {
+
+                        long playerId = entry.getKey();
+
+                        if (!allowedIds.contains(playerId)) {
+                                throw new IllegalStateException(
+                                                "Un buteur ne fait pas partie de l'effectif du match.");
+                        }
+
+                        playerStats.saveGoals(
+                                        matchId,
+                                        playerId,
+                                        Math.toIntExact(entry.getValue()));
+                }
         }
 
-        saveProgress(matchId, new Progress(saved.seed(), updated));
-        return toLiveProgress(updated);
-    }
+        private CareerCalendarRepository.PlayableFixture lockClubAndFindFixture(
+                        String ownerEmail, long matchId) {
+                var club = clubs.findByOwnerEmailForUpdate(ownerEmail)
+                                .orElseThrow(CareerMatchSimulationService.MatchNotFoundException::new);
 
-    private void saveProgress(long matchId, Progress progress) {
-        jdbc.update("""
-                UPDATE career_live_match_sessions
-                SET progress = CAST(? AS jsonb)
-                WHERE fixture_id = ?
-                """, json.writeValueAsString(progress), matchId);
-    }
-
-    private void requireUnplayedFixture(String ownerEmail, long matchId) {
-        if (lockClubAndFindFixture(ownerEmail, matchId).homeGoals() != null) {
-            throw new CareerMatchSimulationService.MatchNotPlayableException();
-        }
-    }
-
-    @Transactional
-    public CareerMatchSimulationService.MatchResult finish(
-            String ownerEmail, long matchId) {
-
-        lockClubAndFindFixture(ownerEmail, matchId);
-
-        var saved = loadProgress(matchId)
-                .orElseThrow(SessionNotStartedException::new);
-
-        var state = saved.state();
-
-        if (!state.finished()) {
-            throw new CareerMatchSimulationService.MatchNotPlayableException(
-                    "Le match en direct n'est pas encore terminé.");
+                return calendar.findPlayablePlayerFixture(club.getId(), matchId)
+                                .orElseThrow(CareerMatchSimulationService.MatchNotFoundException::new);
         }
 
-        // Le résultat devient officiel.
-        var result = results.saveLiveResult(
-                ownerEmail,
-                matchId,
-                state.homeGoals(),
-                state.awayGoals());
-
-        // Les statistiques sont enregistrées dans la même transaction.
-        savePlayerGoals(matchId, state);
-
-        return result;
-    }
-
-    private void savePlayerGoals(
-            long matchId,
-            LiveMatchEngine.State state) {
-
-        var kickoff = findKickoff(matchId)
-                .orElseThrow(SessionNotStartedException::new);
-
-        // Identifier le côté du véritable club du joueur.
-        var playerSide = kickoff.fixture().playerAtHome()
-                ? LiveMatchEngine.Side.HOME
-                : LiveMatchEngine.Side.AWAY;
-
-        var ownSquad = kickoff.fixture().playerAtHome()
-                ? kickoff.home().squad()
-                : kickoff.away().squad();
-
-        var allowedIds = ownSquad.stream()
-                .map(SquadPlayerResponse::id)
-                .collect(Collectors.toSet());
-
-        // Regrouper les événements GOAL par joueur.
-        Map<Long, Long> goalsByPlayer = state.events().stream()
-                .filter(event -> event.type() == LiveMatchEngine.EventType.GOAL
-                        && event.side() == playerSide)
-                .collect(Collectors.groupingBy(
-                        LiveMatchEngine.Event::playerId,
-                        Collectors.counting()));
-
-        // Vérifier la cohérence avec le score final.
-        int expectedGoals = playerSide == LiveMatchEngine.Side.HOME
-                ? state.homeGoals()
-                : state.awayGoals();
-
-        int countedGoals = goalsByPlayer.values().stream()
-                .mapToInt(Math::toIntExact)
-                .sum();
-
-        if (countedGoals != expectedGoals) {
-            throw new IllegalStateException(
-                    "Les statistiques ne correspondent pas au score du club.");
+        private Optional<Kickoff> findKickoff(long matchId) {
+                return jdbc.query("""
+                                SELECT kickoff::text
+                                FROM career_live_match_sessions
+                                WHERE fixture_id = ?
+                                """, (row, index) -> json.readValue(row.getString(1), Kickoff.class), matchId)
+                                .stream()
+                                .findFirst();
         }
 
-        // Enregistrer uniquement les véritables joueurs du club.
-        for (var entry : goalsByPlayer.entrySet()) {
+        private Optional<Progress> loadProgress(long matchId) {
+                return jdbc.query("""
+                                SELECT kickoff::text, progress::text
+                                FROM career_live_match_sessions
+                                WHERE fixture_id = ?
+                                """, (row, index) -> {
+                        String progress = row.getString(2);
 
-            long playerId = entry.getKey();
+                        if (progress != null) {
+                                return json.readValue(progress, Progress.class);
+                        }
 
-            if (!allowedIds.contains(playerId)) {
-                throw new IllegalStateException(
-                        "Un buteur ne fait pas partie de l'effectif du match.");
-            }
+                        var kickoff = json.readValue(row.getString(1), Kickoff.class);
 
-            playerStats.saveGoals(
-                    matchId,
-                    playerId,
-                    Math.toIntExact(entry.getValue()));
-        }
-    }
+                        var state = engine.start(
+                                        toLineup(kickoff.home()),
+                                        toLineup(kickoff.away()),
+                                        kickoff.endMinute());
 
-    private CareerCalendarRepository.PlayableFixture lockClubAndFindFixture(
-            String ownerEmail, long matchId) {
-        var club = clubs.findByOwnerEmailForUpdate(ownerEmail)
-                .orElseThrow(CareerMatchSimulationService.MatchNotFoundException::new);
-
-        return calendar.findPlayablePlayerFixture(club.getId(), matchId)
-                .orElseThrow(CareerMatchSimulationService.MatchNotFoundException::new);
-    }
-
-    private Optional<Kickoff> findKickoff(long matchId) {
-        return jdbc.query("""
-                SELECT kickoff::text
-                FROM career_live_match_sessions
-                WHERE fixture_id = ?
-                """, (row, index) -> json.readValue(row.getString(1), Kickoff.class), matchId)
-                .stream()
-                .findFirst();
-    }
-
-    private Optional<Progress> loadProgress(long matchId) {
-        return jdbc.query("""
-                SELECT kickoff::text, progress::text
-                FROM career_live_match_sessions
-                WHERE fixture_id = ?
-                """, (row, index) -> {
-            String progress = row.getString(2);
-
-            if (progress != null) {
-                return json.readValue(progress, Progress.class);
-            }
-
-            var kickoff = json.readValue(row.getString(1), Kickoff.class);
-
-            var state = engine.start(
-                    toLineup(kickoff.home()),
-                    toLineup(kickoff.away()),
-                    kickoff.endMinute());
-
-            return new Progress(ThreadLocalRandom.current().nextLong(), state);
-        }, matchId).stream().findFirst();
-    }
-
-    static LiveMatchEngine.Player effectiveIncomingFor(
-            Team team,
-            LiveMatchEngine.State state,
-            LiveMatchEngine.Side side,
-            long outgoingId,
-            long incomingId) {
-
-        // Anciennes sessions : conserver l'ancien comportement.
-        if (team.assignedPositions() == null) {
-            return null;
+                        return new Progress(ThreadLocalRandom.current().nextLong(), state);
+                }, matchId).stream().findFirst();
         }
 
-        var lineup = side == LiveMatchEngine.Side.HOME
-                ? state.home()
-                : state.away();
+        static LiveMatchEngine.Player effectiveIncomingFor(
+                        Team team,
+                        LiveMatchEngine.State state,
+                        LiveMatchEngine.Side side,
+                        long outgoingId,
+                        long incomingId) {
 
-        var positionsByPlayer = activePositions(team, state, side);
+                // Anciennes sessions : conserver l'ancien comportement.
+                if (team.assignedPositions() == null) {
+                        return null;
+                }
 
-        String assignedPosition = positionsByPlayer.get(outgoingId);
+                var lineup = side == LiveMatchEngine.Side.HOME
+                                ? state.home()
+                                : state.away();
 
-        if (assignedPosition == null) {
-            throw new IllegalArgumentException(
-                    "Le joueur sortant n'est pas sur le terrain.");
+                var positionsByPlayer = activePositions(team, state, side);
+
+                String assignedPosition = positionsByPlayer.get(outgoingId);
+
+                if (assignedPosition == null) {
+                        throw new IllegalArgumentException(
+                                        "Le joueur sortant n'est pas sur le terrain.");
+                }
+
+                var incoming = team.squad().stream()
+                                .filter(player -> player.id() == incomingId)
+                                .findFirst()
+                                .orElseThrow(() -> new IllegalArgumentException(
+                                                "Le remplaçant est introuvable."));
+
+                // Prendre en compte le gardien actuellement désigné,
+                // y compris après une expulsion.
+                if (outgoingId == lineup.goalkeeperId()) {
+
+                        if (!"G".equals(incoming.position())) {
+                                return null;
+                        }
+
+                        return LiveMatchSetupService.toEnginePlayer(
+                                        incoming,
+                                        "G");
+                }
+
+                return LiveMatchSetupService.toEnginePlayer(
+                                incoming,
+                                assignedPosition);
         }
 
-        var incoming = team.squad().stream()
-                .filter(player -> player.id() == incomingId)
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Le remplaçant est introuvable."));
+        private static Map<Long, String> activePositions(
+                        Team team,
+                        LiveMatchEngine.State state,
+                        LiveMatchEngine.Side side) {
 
-        // Prendre en compte le gardien actuellement désigné,
-        // y compris après une expulsion.
-        if (outgoingId == lineup.goalkeeperId()) {
+                Map<Long, String> positions = new HashMap<>();
 
-            if (!"G".equals(incoming.position())) {
-                return null;
-            }
-
-            return LiveMatchSetupService.toEnginePlayer(
-                    incoming,
-                    "G");
-        }
-
-        return LiveMatchSetupService.toEnginePlayer(
-                incoming,
-                assignedPosition);
-    }
-
-    private static Map<Long, String> activePositions(
-            Team team,
-            LiveMatchEngine.State state,
-            LiveMatchEngine.Side side) {
-
-        Map<Long, String> positions = new HashMap<>();
-
-        if (team.starterIds().size() != team.assignedPositions().size()) {
-
-            throw new IllegalStateException(
-                    "La formation initiale est incohérente.");
-        }
-
-        // Reconstituer la formation au coup d'envoi.
-        for (int index = 0; index < team.starterIds().size(); index++) {
-
-            positions.put(
-                    team.starterIds().get(index),
-                    team.assignedPositions().get(index));
-        }
-
-        // Rejouer les événements dans leur ordre chronologique.
-        for (var event : state.events()) {
-
-            if (event.side() != side) {
-                continue;
-            }
-
-            switch (event.type()) {
-
-                case SUBSTITUTION -> {
-
-                    String position = positions.remove(
-                            event.playerId());
-
-                    if (position == null
-                            || event.incomingPlayerId() == null) {
+                if (team.starterIds().size() != team.assignedPositions().size()) {
 
                         throw new IllegalStateException(
-                                "Historique des remplacements incohérent.");
-                    }
-
-                    positions.put(
-                            event.incomingPlayerId(),
-                            position);
+                                        "La formation initiale est incohérente.");
                 }
 
-                case RED_CARD, SECOND_YELLOW_CARD ->
-                    positions.remove(event.playerId());
+                // Reconstituer la formation au coup d'envoi.
+                for (int index = 0; index < team.starterIds().size(); index++) {
 
-                default -> {
-                    // Les autres événements ne changent pas la formation.
+                        positions.put(
+                                        team.starterIds().get(index),
+                                        team.assignedPositions().get(index));
                 }
-            }
-        }
 
-        var lineup = side == LiveMatchEngine.Side.HOME
-                ? state.home()
-                : state.away();
+                // Rejouer les événements dans leur ordre chronologique.
+                for (var event : state.events()) {
 
-        // Vérifier la cohérence avec les joueurs actifs du moteur.
-        if (positions.size() != lineup.starters().size()
-                || lineup.starters().stream()
-                        .anyMatch(player -> !positions.containsKey(player.id()))) {
+                        if (event.side() != side) {
+                                continue;
+                        }
 
-            throw new IllegalStateException(
-                    "Les postes actifs sont incohérents.");
-        }
+                        switch (event.type()) {
 
-        // Le gardien désigné peut avoir changé après une expulsion.
-        positions.put(lineup.goalkeeperId(), "G");
+                                case SUBSTITUTION -> {
 
-        return positions;
-    }
+                                        String position = positions.remove(
+                                                        event.playerId());
 
-    static LiveMatchEngine.Lineup toLineup(Team team) {
+                                        if (position == null
+                                                        || event.incomingPlayerId() == null) {
 
-        var players = team.squad().stream()
-                .map(LiveMatchSetupService::toEnginePlayer)
-                .toList();
+                                                throw new IllegalStateException(
+                                                                "Historique des remplacements incohérent.");
+                                        }
 
-        List<LiveMatchEngine.Player> starters;
+                                        positions.put(
+                                                        event.incomingPlayerId(),
+                                                        position);
+                                }
 
-        if (team.effectiveStarters() != null) {
+                                case RED_CARD, SECOND_YELLOW_CARD ->
+                                        positions.remove(event.playerId());
 
-            // Nouvelles sessions : restaurer les notes
-            // et rôles effectifs du coup d'envoi.
-            starters = team.effectiveStarters();
-
-            if (starters.size() != team.starterIds().size()) {
-                throw new IllegalStateException(
-                        "La composition sauvegardée est incohérente.");
-            }
-
-            for (int index = 0; index < starters.size(); index++) {
-                if (starters.get(index).id() != team.starterIds().get(index)) {
-                    throw new IllegalStateException(
-                            "Les titulaires sauvegardés ne correspondent pas.");
+                                default -> {
+                                        // Les autres événements ne changent pas la formation.
+                                }
+                        }
                 }
-            }
 
-        } else {
+                var lineup = side == LiveMatchEngine.Side.HOME
+                                ? state.home()
+                                : state.away();
 
-            // Compatibilité avec les anciennes sessions
-            // qui ne stockaient que les identifiants.
-            starters = team.starterIds().stream()
-                    .map(id -> players.stream()
-                            .filter(player -> player.id() == id)
-                            .findFirst()
-                            .orElseThrow())
-                    .toList();
+                // Vérifier la cohérence avec les joueurs actifs du moteur.
+                if (positions.size() != lineup.starters().size()
+                                || lineup.starters().stream()
+                                                .anyMatch(player -> !positions.containsKey(player.id()))) {
+
+                        throw new IllegalStateException(
+                                        "Les postes actifs sont incohérents.");
+                }
+
+                // Le gardien désigné peut avoir changé après une expulsion.
+                positions.put(lineup.goalkeeperId(), "G");
+
+                return positions;
         }
 
-        var bench = players.stream()
-                .filter(player -> !team.starterIds().contains(player.id()))
-                .toList();
+        static LiveMatchEngine.Lineup toLineup(Team team) {
 
-        return new LiveMatchEngine.Lineup(starters, bench);
-    }
+                var players = team.squad().stream()
+                                .map(LiveMatchSetupService::toEnginePlayer)
+                                .toList();
 
-    private static LiveProgress toLiveProgress(LiveMatchEngine.State state) {
-        var events = state.events().stream()
-                .map(event -> new LiveEvent(
-                        event.minute(),
-                        event.side().name(),
-                        event.type().name(),
-                        event.playerId(),
-                        event.incomingPlayerId()))
-                .toList();
+                List<LiveMatchEngine.Player> starters;
 
-        return new LiveProgress(
-                state.minute(), state.homeGoals(), state.awayGoals(), state.finished(), events,
-                LineupView.from(state.home(), state.substitutionsRemaining(LiveMatchEngine.Side.HOME)),
-                LineupView.from(state.away(), state.substitutionsRemaining(LiveMatchEngine.Side.AWAY)));
-    }
+                if (team.effectiveStarters() != null) {
 
-    private record Progress(long seed, LiveMatchEngine.State state) {
-    }
+                        // Nouvelles sessions : restaurer les notes
+                        // et rôles effectifs du coup d'envoi.
+                        starters = team.effectiveStarters();
 
-    public record Kickoff(
-            CareerMatch fixture,
-            Team home,
-            Team away,
-            int minute,
-            int homeGoals,
-            int awayGoals,
-            TacticCode tacticCode,
-            Integer endMinute) {
+                        if (starters.size() != team.starterIds().size()) {
+                                throw new IllegalStateException(
+                                                "La composition sauvegardée est incohérente.");
+                        }
 
-        // Validation et compatibilité avec les anciennes sessions JSON.
-        public Kickoff {
+                        for (int index = 0; index < starters.size(); index++) {
+                                if (starters.get(index).id() != team.starterIds().get(index)) {
+                                        throw new IllegalStateException(
+                                                        "Les titulaires sauvegardés ne correspondent pas.");
+                                }
+                        }
 
-            // Anciennes sessions sans tactique sauvegardée.
-            if (tacticCode == null) {
-                tacticCode = TacticCode.BALANCED;
-            }
+                } else {
 
-            // Anciennes sessions sans temps additionnel.
+                        // Compatibilité avec les anciennes sessions
+                        // qui ne stockaient que les identifiants.
+                        starters = team.starterIds().stream()
+                                        .map(id -> players.stream()
+                                                        .filter(player -> player.id() == id)
+                                                        .findFirst()
+                                                        .orElseThrow())
+                                        .toList();
+                }
 
-            if (endMinute == null || endMinute == 0) {
-                endMinute = REGULATION_END;
-            }
+                var bench = players.stream()
+                                .filter(player -> !team.starterIds().contains(player.id()))
+                                .toList();
 
-            // Validation de la minute de fin.
-            if (endMinute != REGULATION_END
-                    && (endMinute < MIN_MATCH_END
-                            || endMinute > MAX_MATCH_END)) {
-
-                throw new IllegalArgumentException(
-                        "Minute de fin du match invalide.");
-            }
+                return new LiveMatchEngine.Lineup(starters, bench);
         }
 
-        // Compatibilité avec les anciens appels Java sans tactique.
-        public Kickoff(
-                CareerMatch fixture,
-                Team home,
-                Team away,
-                int minute,
-                int homeGoals,
-                int awayGoals) {
+        private static LiveProgress toLiveProgress(LiveMatchEngine.State state) {
+                var events = state.events().stream()
+                                .map(event -> new LiveEvent(
+                                                event.minute(),
+                                                event.side().name(),
+                                                event.type().name(),
+                                                event.playerId(),
+                                                event.incomingPlayerId()))
+                                .toList();
 
-            this(
-                    fixture,
-                    home,
-                    away,
-                    minute,
-                    homeGoals,
-                    awayGoals,
-                    TacticCode.BALANCED,
-                    REGULATION_END);
+                return new LiveProgress(
+                                state.minute(), state.homeGoals(), state.awayGoals(), state.finished(), events,
+                                LineupView.from(state.home(), state.substitutionsRemaining(LiveMatchEngine.Side.HOME)),
+                                LineupView.from(state.away(), state.substitutionsRemaining(LiveMatchEngine.Side.AWAY)));
         }
 
-        // Compatibilité avec les appels possédant une tactique.
-        public Kickoff(
-                CareerMatch fixture,
-                Team home,
-                Team away,
-                int minute,
-                int homeGoals,
-                int awayGoals,
-                TacticCode tacticCode) {
-
-            this(
-                    fixture,
-                    home,
-                    away,
-                    minute,
-                    homeGoals,
-                    awayGoals,
-                    tacticCode,
-                    REGULATION_END);
+        private record Progress(long seed, LiveMatchEngine.State state) {
         }
 
-        // Compatibilité avec les tests utilisant une minute de fin.
-        public Kickoff(
-                CareerMatch fixture,
-                Team home,
-                Team away,
-                int minute,
-                int homeGoals,
-                int awayGoals,
-                int endMinute) {
+        public record Kickoff(
+                        CareerMatch fixture,
+                        Team home,
+                        Team away,
+                        int minute,
+                        int homeGoals,
+                        int awayGoals,
+                        TacticCode tacticCode,
+                        Integer endMinute) {
 
-            this(
-                    fixture,
-                    home,
-                    away,
-                    minute,
-                    homeGoals,
-                    awayGoals,
-                    TacticCode.BALANCED,
-                    endMinute);
+                // Validation et compatibilité avec les anciennes sessions JSON.
+                public Kickoff {
+
+                        // Anciennes sessions sans tactique sauvegardée.
+                        if (tacticCode == null) {
+                                tacticCode = TacticCode.BALANCED;
+                        }
+
+                        // Anciennes sessions sans temps additionnel.
+
+                        if (endMinute == null || endMinute == 0) {
+                                endMinute = REGULATION_END;
+                        }
+
+                        // Validation de la minute de fin.
+                        if (endMinute != REGULATION_END
+                                        && (endMinute < MIN_MATCH_END
+                                                        || endMinute > MAX_MATCH_END)) {
+
+                                throw new IllegalArgumentException(
+                                                "Minute de fin du match invalide.");
+                        }
+                }
+
+                // Compatibilité avec les anciens appels Java sans tactique.
+                public Kickoff(
+                                CareerMatch fixture,
+                                Team home,
+                                Team away,
+                                int minute,
+                                int homeGoals,
+                                int awayGoals) {
+
+                        this(
+                                        fixture,
+                                        home,
+                                        away,
+                                        minute,
+                                        homeGoals,
+                                        awayGoals,
+                                        TacticCode.BALANCED,
+                                        REGULATION_END);
+                }
+
+                // Compatibilité avec les appels possédant une tactique.
+                public Kickoff(
+                                CareerMatch fixture,
+                                Team home,
+                                Team away,
+                                int minute,
+                                int homeGoals,
+                                int awayGoals,
+                                TacticCode tacticCode) {
+
+                        this(
+                                        fixture,
+                                        home,
+                                        away,
+                                        minute,
+                                        homeGoals,
+                                        awayGoals,
+                                        tacticCode,
+                                        REGULATION_END);
+                }
+
+                // Compatibilité avec les tests utilisant une minute de fin.
+                public Kickoff(
+                                CareerMatch fixture,
+                                Team home,
+                                Team away,
+                                int minute,
+                                int homeGoals,
+                                int awayGoals,
+                                int endMinute) {
+
+                        this(
+                                        fixture,
+                                        home,
+                                        away,
+                                        minute,
+                                        homeGoals,
+                                        awayGoals,
+                                        TacticCode.BALANCED,
+                                        endMinute);
+                }
+
+                // Création d'un nouveau match.
+                private static Kickoff from(
+                                LiveMatchSetupService.Setup ready,
+                                TacticCode tacticCode) {
+
+                        var state = ready.state();
+
+                        // Le club du joueur utilise sa formation sauvegardée.
+                        // L'IA utilise actuellement la formation 4-3-3.
+                        List<String> homePositions = ready.fixture().playerAtHome()
+                                        ? ready.playerAssignedPositions()
+                                        : LineupFormation.POSITIONS;
+
+                        List<String> awayPositions = ready.fixture().playerAtHome()
+                                        ? LineupFormation.POSITIONS
+                                        : ready.playerAssignedPositions();
+
+                        // Entre 3 et 9 minutes additionnelles incluses.
+                        int endMinute = REGULATION_END
+                                        + ThreadLocalRandom.current().nextInt(3, 10);
+
+                        return new Kickoff(
+                                        ready.fixture(),
+                                        Team.from(
+                                                        ready.homeSquad(),
+                                                        state.home(),
+                                                        homePositions),
+                                        Team.from(
+                                                        ready.awaySquad(),
+                                                        state.away(),
+                                                        awayPositions),
+                                        state.minute(),
+                                        state.homeGoals(),
+                                        state.awayGoals(),
+                                        tacticCode,
+                                        endMinute);
+                }
         }
 
-        // Création d'un nouveau match.
-        private static Kickoff from(
-                LiveMatchSetupService.Setup ready,
-                TacticCode tacticCode) {
+        public record Team(
+                        List<SquadPlayerResponse> squad,
+                        List<Long> starterIds,
+                        List<LiveMatchEngine.Player> effectiveStarters,
+                        List<String> assignedPositions) {
 
-            var state = ready.state();
+                // Compatibilité avec les anciennes sessions.
+                public Team(
+                                List<SquadPlayerResponse> squad,
+                                List<Long> starterIds) {
+                        this(squad, starterIds, null, null);
+                }
 
-            // Le club du joueur utilise sa formation sauvegardée.
-            // L'IA utilise actuellement la formation 4-3-3.
-            List<String> homePositions = ready.fixture().playerAtHome()
-                    ? ready.playerAssignedPositions()
-                    : LineupFormation.POSITIONS;
+                public Team(
+                                List<SquadPlayerResponse> squad,
+                                List<Long> starterIds,
+                                List<LiveMatchEngine.Player> effectiveStarters) {
+                        this(squad, starterIds, effectiveStarters, null);
+                }
 
-            List<String> awayPositions = ready.fixture().playerAtHome()
-                    ? LineupFormation.POSITIONS
-                    : ready.playerAssignedPositions();
+                public Team {
+                        squad = List.copyOf(squad);
+                        starterIds = List.copyOf(starterIds);
 
-            // Entre 3 et 9 minutes additionnelles incluses.
-            int endMinute = REGULATION_END
-                    + ThreadLocalRandom.current().nextInt(3, 10);
+                        if (effectiveStarters != null) {
+                                effectiveStarters = List.copyOf(effectiveStarters);
+                        }
 
-            return new Kickoff(
-                    ready.fixture(),
-                    Team.from(
-                            ready.homeSquad(),
-                            state.home(),
-                            homePositions),
-                    Team.from(
-                            ready.awaySquad(),
-                            state.away(),
-                            awayPositions),
-                    state.minute(),
-                    state.homeGoals(),
-                    state.awayGoals(),
-                    tacticCode,
-                    endMinute);
-        }
-    }
+                        if (assignedPositions != null) {
+                                assignedPositions = List.copyOf(assignedPositions);
+                        }
+                }
 
-    public record Team(
-            List<SquadPlayerResponse> squad,
-            List<Long> starterIds,
-            List<LiveMatchEngine.Player> effectiveStarters,
-            List<String> assignedPositions) {
+                static Team from(
+                                List<SquadPlayerResponse> squad,
+                                LiveMatchEngine.Lineup lineup) {
+                        return from(squad, lineup, null);
+                }
 
-        // Compatibilité avec les anciennes sessions.
-        public Team(
-                List<SquadPlayerResponse> squad,
-                List<Long> starterIds) {
-            this(squad, starterIds, null, null);
-        }
+                static Team from(
+                                List<SquadPlayerResponse> squad,
+                                LiveMatchEngine.Lineup lineup,
+                                List<String> assignedPositions) {
 
-        public Team(
-                List<SquadPlayerResponse> squad,
-                List<Long> starterIds,
-                List<LiveMatchEngine.Player> effectiveStarters) {
-            this(squad, starterIds, effectiveStarters, null);
-        }
+                        if (assignedPositions != null
+                                        && assignedPositions.size() != 11) {
+                                throw new IllegalArgumentException(
+                                                "La formation doit contenir 11 postes.");
+                        }
 
-        public Team {
-            squad = List.copyOf(squad);
-            starterIds = List.copyOf(starterIds);
-
-            if (effectiveStarters != null) {
-                effectiveStarters = List.copyOf(effectiveStarters);
-            }
-
-            if (assignedPositions != null) {
-                assignedPositions = List.copyOf(assignedPositions);
-            }
+                        return new Team(
+                                        squad,
+                                        lineup.starters().stream()
+                                                        .map(LiveMatchEngine.Player::id)
+                                                        .toList(),
+                                        lineup.starters(),
+                                        assignedPositions);
+                }
         }
 
-        static Team from(
-                List<SquadPlayerResponse> squad,
-                LiveMatchEngine.Lineup lineup) {
-            return from(squad, lineup, null);
+        public record LiveProgress(
+                        int minute,
+                        int homeGoals,
+                        int awayGoals,
+                        boolean finished,
+                        List<LiveEvent> events,
+                        LineupView homeLineup,
+                        LineupView awayLineup) {
         }
 
-        static Team from(
-                List<SquadPlayerResponse> squad,
-                LiveMatchEngine.Lineup lineup,
-                List<String> assignedPositions) {
+        public record LineupView(
+                        List<Long> starterIds,
+                        List<Long> benchIds,
+                        int substitutionsRemaining,
+                        Long goalkeeperId) {
 
-            if (assignedPositions != null
-                    && assignedPositions.size() != 11) {
-                throw new IllegalArgumentException(
-                        "La formation doit contenir 11 postes.");
-            }
+                private static LineupView from(
+                                LiveMatchEngine.Lineup lineup,
+                                int substitutionsRemaining) {
 
-            return new Team(
-                    squad,
-                    lineup.starters().stream()
-                            .map(LiveMatchEngine.Player::id)
-                            .toList(),
-                    lineup.starters(),
-                    assignedPositions);
+                        return new LineupView(
+                                        lineup.starters().stream()
+                                                        .map(LiveMatchEngine.Player::id)
+                                                        .toList(),
+
+                                        lineup.bench().stream()
+                                                        .map(LiveMatchEngine.Player::id)
+                                                        .toList(),
+
+                                        substitutionsRemaining,
+
+                                        lineup.goalkeeperId());
+                }
         }
-    }
 
-    public record LiveProgress(
-            int minute,
-            int homeGoals,
-            int awayGoals,
-            boolean finished,
-            List<LiveEvent> events,
-            LineupView homeLineup,
-            LineupView awayLineup) {
-    }
-
-    public record LineupView(
-            List<Long> starterIds,
-            List<Long> benchIds,
-            int substitutionsRemaining,
-            Long goalkeeperId) {
-
-        private static LineupView from(
-                LiveMatchEngine.Lineup lineup,
-                int substitutionsRemaining) {
-
-            return new LineupView(
-                    lineup.starters().stream()
-                            .map(LiveMatchEngine.Player::id)
-                            .toList(),
-
-                    lineup.bench().stream()
-                            .map(LiveMatchEngine.Player::id)
-                            .toList(),
-
-                    substitutionsRemaining,
-
-                    lineup.goalkeeperId());
+        public record LiveEvent(
+                        int minute,
+                        String side,
+                        String type,
+                        long playerId,
+                        Long incomingPlayerId) {
         }
-    }
 
-    public record LiveEvent(
-            int minute,
-            String side,
-            String type,
-            long playerId,
-            Long incomingPlayerId) {
-    }
-
-    public static class SessionNotStartedException extends RuntimeException {
-        public SessionNotStartedException() {
-            super("La session de match n'a pas encore été démarrée.");
+        public static class SessionNotStartedException extends RuntimeException {
+                public SessionNotStartedException() {
+                        super("La session de match n'a pas encore été démarrée.");
+                }
         }
-    }
 
-    public static class InvalidTargetMinuteException extends RuntimeException {
-        public InvalidTargetMinuteException() {
-            super("La minute cible doit être comprise entre 1 et 99.");
+        public static class InvalidTargetMinuteException extends RuntimeException {
+                public InvalidTargetMinuteException() {
+                        super("La minute cible doit être comprise entre 1 et 99.");
+                }
         }
-    }
 
-    public static class InvalidSubstitutionException extends RuntimeException {
-        public InvalidSubstitutionException(String message) {
-            super(message);
+        public static class InvalidSubstitutionException extends RuntimeException {
+                public InvalidSubstitutionException(String message) {
+                        super(message);
+                }
         }
-    }
 
-    public static class SubstitutionConflictException extends RuntimeException {
-        public SubstitutionConflictException(String message) {
-            super(message);
+        public static class SubstitutionConflictException extends RuntimeException {
+                public SubstitutionConflictException(String message) {
+                        super(message);
+                }
         }
-    }
 }

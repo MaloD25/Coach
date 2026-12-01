@@ -151,6 +151,31 @@ public class CareerCalendarRepository {
         .findFirst();
   }
 
+  public Optional<CareerMatch> findCompletedPlayerMatch(
+      long clubId,
+      long seasonId,
+      long matchId) {
+
+    return jdbc.query(
+        PLAYER_MATCHES_SQL + """
+            AND f.id = ?
+            AND f.home_goals IS NOT NULL
+            AND f.away_goals IS NOT NULL
+            AND EXISTS (
+                SELECT 1
+                FROM career_seasons s
+                WHERE s.id = f.season_id
+                  AND s.club_id = ?
+            )
+            """,
+        MATCH_MAPPER,
+        seasonId,
+        matchId,
+        clubId)
+        .stream()
+        .findFirst();
+  }
+
   List<CareerMatch> findPlayerMatchesInMonth(long seasonId, YearMonth month) {
     return jdbc.query(PLAYER_MATCHES_SQL + """
           AND f.scheduled_on >= ?

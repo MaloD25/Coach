@@ -13,6 +13,8 @@ import com.malo.coach.club.ClubRepository;
 import com.malo.coach.club.ClubLineupService;
 import com.malo.coach.club.ClubLineupRepository.LineupSlot;
 import com.malo.coach.club.LineupFormation;
+import com.malo.coach.news.ClubNewsRepository;
+import com.malo.coach.news.ClubNewsService;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +42,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -110,6 +113,12 @@ class CareerCalendarSchemaTest {
 
         @Autowired
         private ClubHistoryService clubHistoryService;
+
+        @Autowired
+        private ClubNewsRepository clubNews;
+
+        @Autowired
+        private ClubNewsService clubNewsService;
 
         @Test
         void storesAndReadsTheFullPilotLeagueSchedule() {
@@ -489,7 +498,10 @@ class CareerCalendarSchemaTest {
                                 .andReturn().getResponse().getContentAsString();
 
                 assertEquals(firstResult, repeatedResult);
-
+                assertPublishedMatchNews(
+                                email,
+                                matchId,
+                                firstResult);
                 mockMvc.perform(get(endpoint + "/next-match"))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.round").value(2));
@@ -726,7 +738,12 @@ class CareerCalendarSchemaTest {
                                 fixture.matchId());
 
                 assertEquals(0L, statsBeforeFinish);
+                // Aucun article ne doit être publié
+                // avant la validation officielle du match.
 
+                assertTrue(
+                                clubNews.findLatest(club.getId(), 10)
+                                                .isEmpty());
                 // Tant que finish() n'est pas appelé,
                 // le calendrier ne doit pas avancer.
                 mockMvc.perform(
@@ -771,7 +788,10 @@ class CareerCalendarSchemaTest {
                                 .getContentAsString();
 
                 assertEquals(officialResult, repeatedFinish);
-
+                assertPublishedMatchNews(
+                                email,
+                                fixture.matchId(),
+                                officialResult);
                 var scorersAfterRetry = jdbc.query("""
                                 SELECT player_id, goals
                                 FROM career_player_match_stats
@@ -1301,6 +1321,10 @@ class CareerCalendarSchemaTest {
                                 .andReturn().getResponse().getContentAsString();
 
                 assertEquals(firstResult, repeatedResult);
+                assertPublishedMatchNews(
+                                email,
+                                quarter.matchId(),
+                                firstResult);
                 assertEquals(semiFinals, calendar.findNationalCupRound(seasonId, cupId, 2));
 
                 mockMvc.perform(get(endpoint + "/next-match"))
@@ -3787,5 +3811,262 @@ class CareerCalendarSchemaTest {
                                 get("/api/clubs/me/history/scorers"))
 
                                 .andExpect(status().isForbidden());
+        }
+
+        private void assertPublishedMatchNews(
+                        String email,
+                        long matchId,
+                        String resultJson) throws Exception {
+
+                long clubId = clubs.findByOwner_Email(email)
+                                .orElseThrow()
+                                .getId();
+
+                var articles = clubNews.findLatest(clubId, 100)
+                                .stream()
+                                .filter(article -> article.category() == ClubNewsRepository.Category.MATCH)
+                                .toList();
+
+                assertEquals(1, articles.size());
+
+                var article = articles.getFirst();
+
+                var result = json.readTree(resultJson);
+
+                var expectedDate = jdbc.queryForObject("""
+                                SELECT scheduled_on
+                                FROM career_fixtures
+                                WHERE id = ?
+                                """,
+                                (row, index) -> row.getObject(1, LocalDate.class),
+                                matchId);
+
+                assertEquals(expectedDate, article.date());
+
+                assertNotNull(article.score());
+
+                assertEquals(
+                                result.path("homeGoals").asInt(),
+                                article.score().homeGoals());
+
+                assertEquals(
+                                result.path("awayGoals").asInt(),
+                                article.score().awayGoals());
+
+                assertFalse(article.title().isBlank());
+
+                assertFalse(article.description().isBlank());
+
+                Long eventCount = jdbc.queryForObject("""
+                                SELECT COUNT(*)
+                                FROM club_news
+                                WHERE club_id = ?
+                                  AND event_key = ?
+                                """,
+                                Long.class,
+                                clubId,
+                                "match:" + matchId + ":result");
+
+                assertEquals(1L, eventCount.longValue());
+        }
+
+        @Test
+        void publishesIndividualPerformancesWithoutDuplicates() {
+
+                String key = "news-performances";
+                String email = key + "@test.fr";
+
+                long seasonId = createSeason(key);
+
+                long competitionId = createCompetition(seasonId);
+
+                long playerTeam = createTeam(
+                                seasonId, "Coach FC", true);
+
+                long opponent = createTeam(
+                                seasonId, "Union Nord", false);
+
+                var firstPlayer = players.saveAndFlush(
+                                new Player("Attaquant A", "BU", (short) 92));
+
+                var secondPlayer = players.saveAndFlush(
+                                new Player("Attaquant B", "AD", (short) 87));
+
+                var thirdPlayer = players.saveAndFlush(
+                                new Player("Attaquant C", "AG", (short) 82));
+
+                long fixtureId = jdbc.queryForObject("""
+                                INSERT INTO career_fixtures (
+                                    season_id,
+                                    competition_id,
+                                    round_no,
+                                    scheduled_on,
+                                    home_team_id,
+                                    away_team_id,
+                                    home_goals,
+                                    away_goals
+                                )
+                                VALUES (?, ?, 1, ?, ?, ?, 6, 0)
+                                RETURNING id
+                                """,
+                                Long.class,
+                                seasonId,
+                                competitionId,
+                                SEASON_START,
+                                playerTeam,
+                                opponent);
+
+                playerMatchStats.saveGoals(
+                                fixtureId, firstPlayer.getId(), 3);
+
+                playerMatchStats.saveGoals(
+                                fixtureId, secondPlayer.getId(), 2);
+
+                playerMatchStats.saveGoals(
+                                fixtureId, thirdPlayer.getId(), 1);
+
+                // Publier les actualités.
+
+                clubNewsService.publishMatchResult(
+                                email, seasonId, fixtureId);
+
+                // Simuler une répétition de la publication.
+
+                clubNewsService.publishMatchResult(
+                                email, seasonId, fixtureId);
+
+                long clubId = clubs.findByOwner_Email(email)
+                                .orElseThrow()
+                                .getId();
+
+                var articles = clubNews.findLatest(clubId, 10);
+
+                assertEquals(3, articles.size());
+
+                var performances = articles.stream()
+                                .filter(article -> article.category() == ClubNewsRepository.Category.PERFORMANCE)
+                                .toList();
+
+                assertEquals(2, performances.size());
+
+                assertTrue(performances.stream()
+                                .anyMatch(article -> article.title().contains("Attaquant A")));
+
+                assertTrue(performances.stream()
+                                .anyMatch(article -> article.title().contains("Attaquant B")));
+
+                assertFalse(performances.stream()
+                                .anyMatch(article -> article.title().contains("Attaquant C")));
+
+                assertEquals(1L, articles.stream()
+                                .filter(article -> article.category() == ClubNewsRepository.Category.MATCH)
+                                .count());
+        }
+
+        @Test
+        void publishesHistoricalRecordsAndWinningStreaks() {
+
+                String key = "news-records";
+                String email = key + "@test.fr";
+
+                long seasonId = createSeason(key);
+
+                long competitionId = createCompetition(seasonId);
+
+                long playerTeam = createTeam(
+                                seasonId, "Coach FC", true);
+
+                long opponent = createTeam(
+                                seasonId, "Union Nord", false);
+
+                long clubId = clubs.findByOwner_Email(email)
+                                .orElseThrow()
+                                .getId();
+
+                // Simuler un historique de 49 buts
+                // antérieur à la création des actualités.
+
+                for (int round = 1; round <= 7; round++) {
+
+                        insertFixture(
+                                        seasonId,
+                                        competitionId,
+                                        round,
+                                        SEASON_START.plusWeeks(round - 1),
+                                        playerTeam,
+                                        opponent);
+
+                        setStandingTestScore(
+                                        competitionId,
+                                        round,
+                                        playerTeam,
+                                        7,
+                                        7);
+                }
+
+                assertTrue(
+                                clubNews.findLatest(clubId, 20).isEmpty());
+
+                // Enregistrer quatre nouvelles victoires.
+
+                for (int round = 8; round <= 11; round++) {
+
+                        long fixtureId = jdbc.queryForObject("""
+                                        INSERT INTO career_fixtures (
+                                            season_id,
+                                            competition_id,
+                                            round_no,
+                                            scheduled_on,
+                                            home_team_id,
+                                            away_team_id,
+                                            home_goals,
+                                            away_goals
+                                        )
+                                        VALUES (?, ?, ?, ?, ?, ?, 1, 0)
+                                        RETURNING id
+                                        """,
+                                        Long.class,
+                                        seasonId,
+                                        competitionId,
+                                        round,
+                                        SEASON_START.plusWeeks(round - 1),
+                                        playerTeam,
+                                        opponent);
+
+                        clubNewsService.publishMatchResult(
+                                        email, seasonId, fixtureId);
+
+                        // Une répétition ne doit pas créer
+                        // de nouvel article.
+
+                        clubNewsService.publishMatchResult(
+                                        email, seasonId, fixtureId);
+                }
+
+                var articles = clubNews.findLatest(clubId, 20);
+
+                // Quatre articles de résultats.
+
+                assertEquals(4L, articles.stream()
+                                .filter(article -> article.category() == ClubNewsRepository.Category.MATCH)
+                                .count());
+
+                // Deux articles de records :
+                // 50 buts et trois victoires consécutives.
+
+                var records = articles.stream()
+                                .filter(article -> article.category() == ClubNewsRepository.Category.RECORD)
+                                .toList();
+
+                assertEquals(2, records.size());
+
+                assertTrue(records.stream()
+                                .anyMatch(article -> article.description().contains("50 buts")));
+
+                assertTrue(records.stream()
+                                .anyMatch(article -> article.description().contains(
+                                                "3 victoires consécutives")));
+
+                assertEquals(6, articles.size());
         }
 }

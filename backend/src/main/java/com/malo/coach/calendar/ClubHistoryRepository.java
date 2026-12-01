@@ -190,6 +190,41 @@ public class ClubHistoryRepository {
                 clubId);
     }
 
+    public List<Boolean> findRecentMatchWins(long clubId) {
+
+        return jdbc.query("""
+                SELECT
+                    CASE
+                        WHEN team.id = f.home_team_id
+                        THEN f.home_goals > f.away_goals
+                        ELSE f.away_goals > f.home_goals
+                    END AS won
+
+                FROM career_fixtures f
+
+                JOIN career_seasons s
+                  ON s.id = f.season_id
+
+                JOIN career_teams team
+                  ON team.season_id = f.season_id
+                 AND team.player_controlled
+                 AND (
+                     team.id = f.home_team_id
+                     OR team.id = f.away_team_id
+                 )
+
+                WHERE s.club_id = ?
+                  AND f.home_goals IS NOT NULL
+                  AND f.away_goals IS NOT NULL
+
+                ORDER BY f.scheduled_on DESC, f.id DESC
+
+                LIMIT 11
+                """,
+                (row, index) -> row.getBoolean("won"),
+                clubId);
+    }
+
     public record HistoricalPlayer(
             long id,
             String name,

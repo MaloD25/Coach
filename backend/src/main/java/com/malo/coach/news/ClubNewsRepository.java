@@ -1,0 +1,150 @@
+package com.malo.coach.news;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class ClubNewsRepository {
+
+    private final JdbcTemplate jdbc;
+
+    public ClubNewsRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public boolean insert(
+            long clubId,
+            NewArticle article) {
+
+        Score score = article.score();
+
+        int inserted = jdbc.update("""
+                INSERT INTO club_news (
+                    club_id,
+                    event_key,
+                    article_date,
+                    category,
+                    title,
+                    description,
+                    home_team,
+                    away_team,
+                    home_goals,
+                    away_goals
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+
+                ON CONFLICT (club_id, event_key)
+                DO NOTHING
+                """,
+                clubId,
+                article.eventKey(),
+                article.date(),
+                article.category().name(),
+                article.title(),
+                article.description(),
+                score == null ? null : score.homeTeam(),
+                score == null ? null : score.awayTeam(),
+                score == null ? null : score.homeGoals(),
+                score == null ? null : score.awayGoals());
+
+        return inserted == 1;
+    }
+
+    public List<Article> findLatest(
+            long clubId,
+            int limit) {
+
+        if (limit < 1 || limit > 100) {
+            throw new IllegalArgumentException(
+                    "La limite doit être comprise entre 1 et 100.");
+        }
+
+        return jdbc.query("""
+                SELECT
+                    id,
+                    article_date,
+                    category,
+                    title,
+                    description,
+                    home_team,
+                    away_team,
+                    home_goals,
+                    away_goals
+
+                FROM club_news
+
+                WHERE club_id = ?
+
+                ORDER BY article_date DESC, id DESC
+
+                LIMIT ?
+                """,
+                (row, index) -> {
+
+                    Integer homeGoals =
+                            row.getObject(
+                                    "home_goals",
+                                    Integer.class);
+
+                    Score score = homeGoals == null
+                            ? null
+                            : new Score(
+                                    row.getString("home_team"),
+                                    row.getString("away_team"),
+                                    homeGoals,
+                                    row.getInt("away_goals"));
+
+                    return new Article(
+                            row.getString("id"),
+                            row.getObject(
+                                    "article_date",
+                                    LocalDate.class),
+                            Category.valueOf(
+                                    row.getString("category")),
+                            row.getString("title"),
+                            row.getString("description"),
+                            score);
+                },
+                clubId,
+                limit);
+    }
+
+    public enum Category {
+
+        MATCH,
+        PERFORMANCE,
+        RECORD,
+        TROPHY,
+        AWARD,
+        RECRUITMENT,
+        FUN
+    }
+
+    public record Score(
+            String homeTeam,
+            String awayTeam,
+            int homeGoals,
+            int awayGoals) {
+    }
+
+    public record NewArticle(
+            String eventKey,
+            LocalDate date,
+            Category category,
+            String title,
+            String description,
+            Score score) {
+    }
+
+    public record Article(
+            String id,
+            LocalDate date,
+            Category category,
+            String title,
+            String description,
+            Score score) {
+    }
+}

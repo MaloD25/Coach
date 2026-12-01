@@ -6,6 +6,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import com.malo.coach.club.ClubRepository;
 import com.malo.coach.club.ClubTeamStrengthService;
+import com.malo.coach.news.ClubNewsService;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,7 @@ public class CareerMatchSimulationService {
     private final ClubTeamStrengthService teamStrength;
 
     private final MatchScoreSimulator scoreSimulator = new MatchScoreSimulator();
+    private final ClubNewsService news;
 
     public CareerMatchSimulationService(
             ClubRepository clubs,
@@ -33,7 +35,8 @@ public class CareerMatchSimulationService {
             NationalCupRoundService cupRounds,
             ClubLineupService lineups,
             CareerPlayerMatchStatsRepository playerStats,
-            ClubTeamStrengthService teamStrength) {
+            ClubTeamStrengthService teamStrength,
+            ClubNewsService news) {
 
         this.clubs = clubs;
         this.calendar = calendar;
@@ -41,6 +44,7 @@ public class CareerMatchSimulationService {
         this.lineups = lineups;
         this.playerStats = playerStats;
         this.teamStrength = teamStrength;
+        this.news = news;
     }
 
     @Transactional
@@ -109,6 +113,14 @@ public class CareerMatchSimulationService {
                     club.getId(),
                     matchId,
                     ownGoals);
+
+            // Publier le résultat après
+            // l'enregistrement des buteurs.
+
+            news.publishMatchResult(
+                    ownerEmail,
+                    fixture.seasonId(),
+                    matchId);
         }
 
         return result;
