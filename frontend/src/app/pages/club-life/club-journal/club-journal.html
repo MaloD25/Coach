@@ -11,24 +11,29 @@
       <div class="journal-date">
 
         <time [attr.datetime]="article.date">
-          {{ formatDate(article.date) }}
+          {{ article.date | date:'dd/MM/yyyy' }}
         </time>
 
+        @if (article.category === 'FUN') {
+          <span class="journal-satire" title="Les dessous du vestiaire — récit fictif">Satire</span>
+        }
         <span class="journal-date-line"></span>
 
-        @if (preview()) {
-          <small class="journal-preview">Démo</small>
-        }
+        <button #archivesTrigger type="button" class="journal-action"
+          (click)="archivesRequested.emit(archivesTrigger)">
+          Archives du journal
+        </button>
 
       </div>
 
-      <h2 class="journal-headline">
-        {{ article.title }}
-      </h2>
-
-      <p class="journal-description">
-        {{ article.description }}
-      </p>
+      <div class="journal-copy">
+        <h2 #headline class="journal-headline" tabindex="-1">
+          {{ article.title }}
+        </h2>
+        <div class="journal-description-space">
+          <p class="journal-description">{{ article.description }}</p>
+        </div>
+      </div>
 
       @if (article.score; as score) {
 
@@ -61,17 +66,20 @@
         <button
           type="button"
           class="journal-news"
-          (click)="selectArticle(news.id)">
+          (click)="selectArticle(news.id, headline)">
 
           <time
             class="journal-news-date"
             [attr.datetime]="news.date">
 
-            {{ formatDate(news.date) }}
+            {{ news.date | date:'dd/MM/yyyy' }}
 
           </time>
 
           <span class="journal-news-title">
+            @if (news.category === 'FUN') {
+              <span class="journal-satire" title="Les dessous du vestiaire — récit fictif">Satire · </span>
+            }
             {{ news.title }}
           </span>
 
@@ -93,13 +101,15 @@
 
       <h2>Le journal du club</h2>
 
-      <p>
-        L'histoire de votre club ne fait que commencer.
-      </p>
-
-      <span>
-        Les premières actualités apparaîtront ici.
-      </span>
+      @if (loading()) {
+        <p role="status">Chargement des actualités…</p>
+      } @else if (error()) {
+        <p role="alert">{{ error() }}</p>
+        <button type="button" class="journal-action" (click)="retryRequested.emit()">Réessayer</button>
+      } @else {
+        <p>L'histoire de votre club ne fait que commencer.</p>
+        <span>Les premières actualités apparaîtront ici.</span>
+      }
 
     </div>
 

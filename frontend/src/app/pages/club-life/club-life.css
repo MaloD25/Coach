@@ -544,3 +544,39 @@
     font-size: 22px;
     font-weight: 900;
 }
+/* Édition papier du journal */
+.archives-dialog {
+    background: linear-gradient(125deg, #fff5df, #f3e5c7);
+    border-color: #aa966d;
+    border-radius: 2px;
+    color: #211a12;
+}
+
+.archives-dialog .history-dialog-header {
+    border-bottom: 3px double #234534;
+    padding: 18px 24px;
+}
+
+.archives-dialog .history-dialog-header h2 {
+    margin: 0;
+    font-size: clamp(1.35rem, 5vw, 2rem);
+    letter-spacing: -.025em;
+}
+
+.archives-dialog .history-dialog-close {
+    border-color: #ad9c79;
+    border-radius: 2px;
+    color: #234534;
+}
+
+.archives-dialog .history-dialog-close:hover {
+    background: #724d1510;
+}
+
+.archives-dialog .history-dialog-close:focus-visible {
+    outline-color: #234534;
+}
+
+.archives-dialog .history-dialog-body {
+    scrollbar-color: #a38d64 #f2e4c6;
+}

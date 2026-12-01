@@ -67,6 +67,31 @@ export interface ClubHistoryResponse {
   readonly trophySeasons: TrophySeasons;
 }
 
+export type ClubNewsCategory =
+  | 'MATCH'
+  | 'PERFORMANCE'
+  | 'RECORD'
+  | 'TROPHY'
+  | 'AWARD'
+  | 'RECRUITMENT'
+  | 'FUN';
+
+export interface ClubNewsScore {
+  readonly homeTeam: string;
+  readonly awayTeam: string;
+  readonly homeGoals: number;
+  readonly awayGoals: number;
+}
+
+export interface ClubNewsArticle {
+  readonly id: string;
+  readonly date: string;
+  readonly category: ClubNewsCategory;
+  readonly title: string;
+  readonly description: string;
+  readonly score?: ClubNewsScore;
+}
+
 export interface LineupSlot {
   readonly slotIndex: number;
   readonly playerId: number;
@@ -120,6 +145,12 @@ export class ClubApi {
     return this.http.get<HistoricalScorer[]>(
       `${this.apiUrl}/me/history/scorers`
     );
+  }
+
+  getMyNews(limit = 20, offset = 0): Observable<readonly ClubNewsArticle[]> {
+    return this.http.get<readonly ClubNewsArticle[]>(`${this.apiUrl}/me/news`, {
+      params: { limit, offset },
+    });
   }
 
   getMySquad(): Observable<SquadPlayerResponse[] | null> {

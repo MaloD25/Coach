@@ -90,6 +90,21 @@ describe('ClubApi', () => {
     expect(response).toEqual(savedClub);
   });
 
+  it('récupère les actualités du club avec une limite et un offset', () => {
+    const articles = [
+      { id: '84', date: '2030-08-15', category: 'TROPHY', title: 'Une coupe', description: 'Le club gagne.' },
+      { id: '90', date: '2030-08-15', category: 'RECORD', title: 'Un cap', description: 'Un nouveau record.' },
+    ];
+    service.getMyNews(20, 40).subscribe(page => expect(page).toEqual(articles));
+
+    const request = httpMock.expectOne('/api/clubs/me/news?limit=20&offset=40');
+    expect(request.request.method).toBe('GET');
+    request.flush(articles);
+
+    service.getMyNews().subscribe(page => expect(page).toEqual([]));
+    httpMock.expectOne('/api/clubs/me/news?limit=20&offset=0').flush([]);
+  });
+
   it('renvoie null si aucun club n’existe', () => {
     let response: ClubResponse | null | undefined;
 
