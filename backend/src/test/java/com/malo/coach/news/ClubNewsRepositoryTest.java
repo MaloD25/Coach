@@ -1,6 +1,7 @@
 package com.malo.coach.news;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import com.malo.coach.auth.User;
 import com.malo.coach.auth.UserRepository;
@@ -10,6 +11,13 @@ import com.malo.coach.club.ClubRepository;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -22,6 +30,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(properties = "coach.catalog.import.enabled=false")
+@AutoConfigureMockMvc
 @Testcontainers
 @Transactional
 class ClubNewsRepositoryTest {
@@ -58,6 +67,53 @@ class ClubNewsRepositoryTest {
 
     @Autowired
     private ClubRepository clubs;
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void readsOnlyAuthenticatedClubNewsWithStablePages() throws Exception {
+        long own = createClub("news-api-own");
+        long other = createClub("news-api-other");
+        createClub("news-api-empty");
+        news.insert(own, createArticle("one", DATE, "Premier"));
+        news.insert(own, createArticle("two", DATE, "Second"));
+        news.insert(other, createArticle("one", DATE.plusDays(1), "Autre club"));
+
+        String path = "/api/clubs/me/news";
+        mockMvc.perform(get(path)).andExpect(status().isForbidden());
+        mockMvc.perform(get(path).with(user("news-api-without-club@test.fr")))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get(path).with(user("news-api-empty@test.fr")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mockMvc.perform(get(path).with(user("news-api-own@test.fr")).param("limit", "101"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get(path).with(user("news-api-own@test.fr")).param("limit", "1")
+                        .param("clubId", Long.toString(other)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].date").value(DATE.toString()))
+                .andExpect(jsonPath("$[0].title").value("Second"))
+                .andExpect(jsonPath("$[0].score").doesNotHaveJsonPath());
+        mockMvc.perform(get(path).with(user("news-api-own@test.fr")).param("offset", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Premier"));
+    }
+
+    @Test
+    void prioritizesTrophiesAndRecordsOnTheSameDateAcrossPages() {
+        long club = createClub("news-priority");
+        for (var category : List.of(ClubNewsRepository.Category.MATCH, ClubNewsRepository.Category.RECORD,
+                ClubNewsRepository.Category.TROPHY, ClubNewsRepository.Category.FUN,
+                ClubNewsRepository.Category.RECRUITMENT)) {
+            news.insert(club, new ClubNewsRepository.NewArticle(category.name(), DATE, category,
+                    category.name(), "Description", null));
+        }
+        assertEquals(List.of(ClubNewsRepository.Category.TROPHY, ClubNewsRepository.Category.RECORD),
+                news.findPage(club, 2, 0).stream().map(ClubNewsRepository.Article::category).toList());
+        assertEquals(List.of(ClubNewsRepository.Category.RECRUITMENT, ClubNewsRepository.Category.MATCH,
+                        ClubNewsRepository.Category.FUN),
+                news.findPage(club, 3, 2).stream().map(ClubNewsRepository.Article::category).toList());
+    }
 
     private long createClub(String key) {
 

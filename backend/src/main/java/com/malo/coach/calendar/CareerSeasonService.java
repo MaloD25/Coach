@@ -20,7 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class CareerSeasonService {
 
-        private static final LocalDate PILOT_START = LocalDate.of(2026, 8, 15);
+        public static final LocalDate PILOT_START = LocalDate.of(2026, 8, 15);
 
         private final ClubRepository clubs;
         private final CareerCalendarRepository calendar;

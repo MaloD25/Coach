@@ -38,7 +38,9 @@ public class ClubNewsGenerator {
 
         int difference = goalsFor - goalsAgainst;
 
-        ArticleText text;
+        String title;
+        String topic;
+        String penalties = "";
 
         if (match.homePenalties() != null
                 && match.awayPenalties() != null) {
@@ -51,90 +53,60 @@ public class ClubNewsGenerator {
                     ? match.awayPenalties()
                     : match.homePenalties();
 
-            text = penaltyResult(
-                    match.fixtureId(),
-                    club,
-                    opponent,
-                    penaltiesFor,
-                    penaltiesAgainst);
+            topic = penaltiesFor > penaltiesAgainst ? "penalty-win" : "penalty-loss";
+            title = penaltyTitle(match.fixtureId(), penaltiesFor, penaltiesAgainst);
+            penalties = penaltiesFor + "-" + penaltiesAgainst;
 
         } else if (difference >= 4) {
+            topic = "big-win";
 
-            text = new ArticleText(
-                    choose(match.fixtureId(), List.of(
+            title = choose(match.fixtureId(), List.of(
                             "Une véritable démonstration !",
                             "Le club frappe un grand coup",
-                            "Une victoire éclatante")),
-                    club + " s'impose largement face à "
-                            + opponent + " sur le score de "
-                            + goalsFor + "-" + goalsAgainst
-                            + ". Un résultat marquant pour le club.");
+                            "Une victoire éclatante"));
 
         } else if (difference <= -4) {
+            topic = "big-loss";
 
-            text = new ArticleText(
-                    choose(match.fixtureId(), List.of(
+            title = choose(match.fixtureId(), List.of(
                             "Une journée à oublier",
                             "Une lourde défaite pour le club",
-                            "Le club encaisse un sérieux revers")),
-                    club + " s'incline lourdement face à "
-                            + opponent + " sur le score de "
-                            + goalsFor + "-" + goalsAgainst
-                            + ". Il faudra rebondir lors du prochain match.");
+                            "Le club encaisse un sérieux revers"));
 
         } else if (goalsFor + goalsAgainst >= 6) {
+            topic = "goalfest";
 
-            String outcome = difference > 0
-                    ? " remporte finalement la rencontre."
-                    : difference < 0
-                            ? " s'incline finalement."
-                            : " termine la rencontre sur un match nul.";
-
-            text = new ArticleText(
-                    choose(match.fixtureId(), List.of(
+            title = choose(match.fixtureId(), List.of(
                             "Un festival de buts !",
                             "Une rencontre riche en buts",
-                            "Les filets ont tremblé")),
-                    (goalsFor + goalsAgainst)
-                            + " buts ont été inscrits lors du match face à "
-                            + opponent + ". "
-                            + club + outcome);
+                            "Les filets ont tremblé"));
 
         } else if (difference > 0) {
+            topic = "win";
 
-            text = new ArticleText(
-                    choose(match.fixtureId(), List.of(
+            title = choose(match.fixtureId(), List.of(
                             "Une victoire qui fait du bien",
                             "Le club retrouve le sourire",
-                            "Mission accomplie pour le club")),
-                    club + " remporte sa rencontre face à "
-                            + opponent + " sur le score de "
-                            + goalsFor + "-" + goalsAgainst
-                            + ".");
+                            "Mission accomplie pour le club"));
 
         } else if (difference < 0) {
+            topic = "loss";
 
-            text = new ArticleText(
-                    choose(match.fixtureId(), List.of(
+            title = choose(match.fixtureId(), List.of(
                             "Le club devra rebondir",
                             "Une défaite frustrante",
-                            "Un résultat décevant")),
-                    club + " s'incline face à "
-                            + opponent + " sur le score de "
-                            + goalsFor + "-" + goalsAgainst
-                            + ". Le prochain match sera l'occasion de réagir.");
+                            "Un résultat décevant"));
 
+        } else if (goalsFor == 0) {
+            topic = "blank";
+            title = choose(match.fixtureId(), List.of("Les filets restent intacts", "Un zéro partout",
+                            "Aucun but au tableau"));
         } else {
-
-            text = new ArticleText(
-                    choose(match.fixtureId(), List.of(
+            topic = "draw";
+            title = choose(match.fixtureId(), List.of(
                             "Les deux équipes se neutralisent",
                             "Pas de vainqueur aujourd'hui",
-                            "Un match sans vainqueur")),
-                    club + " et " + opponent
-                            + " se quittent sur un score de "
-                            + goalsFor + "-" + goalsAgainst
-                            + ".");
+                            "Un match sans vainqueur"));
 
         }
 
@@ -142,13 +114,31 @@ public class ClubNewsGenerator {
                 "match:" + match.fixtureId() + ":result",
                 match.date(),
                 Category.MATCH,
-                text.title(),
-                text.description(),
+                title,
+                ClubNewsEditorial.describe(topic, match.fixtureId(), club, opponent,
+                        goalsFor + "-" + goalsAgainst, goalsFor + goalsAgainst,
+                        difference > 0 ? club + " remporte la rencontre."
+                                : difference < 0 ? club + " s'incline." : "La rencontre se termine sur un match nul.",
+                        penalties) + matchDetails(match, goalsFor, goalsAgainst, difference),
                 new Score(
                         match.homeTeam(),
                         match.awayTeam(),
                         match.homeGoals(),
                         match.awayGoals()));
+    }
+
+    private String matchDetails(MatchContext match, int goalsFor, int goalsAgainst, int difference) {
+        if (goalsFor > 0 && goalsAgainst == 0) {
+            return match.playerAtHome() ? " Le club garde sa cage inviolée à domicile."
+                    : " Le club garde sa cage inviolée en déplacement.";
+        }
+        if (difference > 0) {
+            return match.playerAtHome() ? " Le succès est acquis à domicile." : " Le club s’impose à l’extérieur.";
+        }
+        if (difference == -1) {
+            return " Un seul but sépare les deux formations.";
+        }
+        return "";
     }
 
     public NewArticle generatePerformanceArticle(
@@ -167,58 +157,40 @@ public class ClubNewsGenerator {
                 : match.homeTeam();
 
         long seed = match.fixtureId() + playerId;
-
-        ArticleText text;
+        String topic;
+        String title;
 
         if (goals == 2) {
+            topic = "brace";
 
-            text = new ArticleText(
-                    choose(seed, List.of(
+            title = choose(seed, List.of(
                             playerName + " voit double !",
                             "Un doublé pour " + playerName,
-                            playerName + " frappe à deux reprises")),
-
-                    playerName + " s'offre un doublé face à "
-                            + opponent
-                            + ". Une belle performance individuelle.");
+                            playerName + " frappe à deux reprises"));
 
         } else if (goals == 3) {
+            topic = "hat-trick";
 
-            text = new ArticleText(
-                    choose(seed, List.of(
+            title = choose(seed, List.of(
                             playerName + " voit triple !",
                             playerName + " s'offre un triplé",
-                            "Trois buts pour " + playerName)),
-
-                    "Avec trois buts inscrits face à "
-                            + opponent + ", "
-                            + playerName
-                            + " signe une performance remarquable.");
+                            "Trois buts pour " + playerName));
 
         } else if (goals == 4) {
+            topic = "quadruple";
 
-            text = new ArticleText(
-                    choose(seed, List.of(
+            title = choose(seed, List.of(
                             playerName + " en inscrit quatre !",
                             "Un quadruplé pour " + playerName,
-                            playerName + " affole les compteurs")),
-
-                    playerName + " a inscrit quatre buts face à "
-                            + opponent
-                            + ". Une rencontre exceptionnelle.");
+                            playerName + " affole les compteurs"));
 
         } else {
+            topic = "many-goals";
 
-            text = new ArticleText(
-                    choose(seed, List.of(
+            title = choose(seed, List.of(
                             "Une soirée inoubliable pour " + playerName,
                             playerName + " enchaîne les buts !",
-                            "Performance exceptionnelle de " + playerName)),
-
-                    playerName + " a inscrit "
-                            + goals + " buts face à "
-                            + opponent
-                            + ". Une performance exceptionnelle !");
+                            "Performance exceptionnelle de " + playerName));
 
         }
 
@@ -227,8 +199,8 @@ public class ClubNewsGenerator {
                         + ":performance:" + playerId,
                 match.date(),
                 Category.PERFORMANCE,
-                text.title(),
-                text.description(),
+                title,
+                ClubNewsEditorial.describe(topic, seed, playerName, opponent, goals),
                 null);
     }
 
@@ -276,9 +248,7 @@ public class ClubNewsGenerator {
                                 milestone + " buts au compteur",
                                 "Un nouveau cap pour " + club)),
 
-                        club + " vient de franchir le cap des "
-                                + milestone
-                                + " buts inscrits depuis sa création.",
+                        ClubNewsEditorial.describe("record-goals", match.fixtureId(), club, milestone, totalGoals),
 
                         null));
             }
@@ -301,9 +271,7 @@ public class ClubNewsGenerator {
                                 "Une victoire historique pour " + club,
                                 "Un nouveau record de victoires")),
 
-                        club + " vient de franchir le cap des "
-                                + milestone
-                                + " victoires depuis sa création.",
+                        ClubNewsEditorial.describe("record-wins", match.fixtureId(), club, milestone, totalWins),
 
                         null));
             }
@@ -325,10 +293,7 @@ public class ClubNewsGenerator {
                             club + " poursuit sur sa lancée",
                             winStreak + " victoires consécutives !")),
 
-                    club + " enchaîne "
-                            + winStreak
-                            + " victoires consécutives, "
-                            + "toutes compétitions confondues.",
+                    ClubNewsEditorial.describe("win-streak", match.fixtureId(), club, winStreak),
 
                     null));
         }
@@ -336,50 +301,30 @@ public class ClubNewsGenerator {
         return List.copyOf(articles);
     }
 
-    private ArticleText penaltyResult(
+    private String penaltyTitle(
             long fixtureId,
-            String club,
-            String opponent,
             int penaltiesFor,
             int penaltiesAgainst) {
 
         if (penaltiesFor > penaltiesAgainst) {
 
-            return new ArticleText(
-                    choose(fixtureId, List.of(
+            return choose(fixtureId, List.of(
                             "Le club garde son sang-froid",
                             "La victoire au bout du suspense",
-                            "Le club triomphe aux tirs au but")),
-                    club + " remporte son duel face à "
-                            + opponent
-                            + " après une séance de tirs au but conclue "
-                            + penaltiesFor + "-" + penaltiesAgainst
-                            + ".");
+                            "Le club triomphe aux tirs au but"));
         }
 
-        return new ArticleText(
-                choose(fixtureId, List.of(
+        return choose(fixtureId, List.of(
                         "Cruelle désillusion aux tirs au but",
                         "Le club s'arrête aux tirs au but",
-                        "La séance tourne en faveur de l'adversaire")),
-                club + " s'incline face à "
-                        + opponent
-                        + " lors de la séance de tirs au but, "
-                        + penaltiesFor + "-" + penaltiesAgainst
-                        + ".");
+                        "La séance tourne en faveur de l'adversaire"));
     }
 
     private String choose(
             long seed,
             List<String> variants) {
 
-        return variants.get(
-                Math.floorMod(seed, variants.size()));
-    }
-
-    private record ArticleText(
-            String title,
-            String description) {
+        return ClubNewsEditorial.choose(seed, variants);
     }
 
     public record MatchContext(

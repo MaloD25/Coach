@@ -1,5 +1,6 @@
 package com.malo.coach.news;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -57,9 +58,13 @@ public class ClubNewsRepository {
             long clubId,
             int limit) {
 
-        if (limit < 1 || limit > 100) {
+        return findPage(clubId, limit, 0);
+    }
+
+    public List<Article> findPage(long clubId, int limit, long offset) {
+        if (limit < 1 || limit > 100 || offset < 0) {
             throw new IllegalArgumentException(
-                    "La limite doit être comprise entre 1 et 100.");
+                    "La pagination est invalide.");
         }
 
         return jdbc.query("""
@@ -78,9 +83,11 @@ public class ClubNewsRepository {
 
                 WHERE club_id = ?
 
-                ORDER BY article_date DESC, id DESC
+                ORDER BY article_date DESC,
+                    CASE category WHEN 'TROPHY' THEN 0 WHEN 'RECORD' THEN 1 WHEN 'FUN' THEN 3 ELSE 2 END,
+                    id DESC
 
-                LIMIT ?
+                LIMIT ? OFFSET ?
                 """,
                 (row, index) -> {
 
@@ -109,7 +116,8 @@ public class ClubNewsRepository {
                             score);
                 },
                 clubId,
-                limit);
+                limit,
+                offset);
     }
 
     public enum Category {
@@ -145,6 +153,7 @@ public class ClubNewsRepository {
             Category category,
             String title,
             String description,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
             Score score) {
     }
 }

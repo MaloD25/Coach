@@ -1,0 +1,175 @@
+[win]
+%1$s remporte son match face à %2$s (%3$s). Le club peut aborder le prochain rendez-vous avec ce succès en poche.
+Le tableau affiche %3$s au coup de sifflet final. La victoire revient à %1$s aux dépens de %2$s.
+Dans le carnet de route de %1$s, cette rencontre se range parmi les succès. L’adversaire du jour, %2$s, s’incline %3$s.
+Une victoire de plus pour %1$s. Il fallait prendre le dessus sur %2$s et le score de %3$s tient lieu de réponse.
+Au bilan de la journée, %2$s doit laisser le dernier mot à %1$s. Le résultat est acquis sur le score de %3$s.
+De cette affiche contre %2$s, %1$s retient surtout une ligne de plus dans la colonne des victoires. Score final, %3$s.
+[big-win]
+%1$s s'impose largement face à %2$s (%3$s). L’écart suffit à raconter la sortie du club.
+La feuille de match laisse peu de place à l’ambiguïté. %1$s inflige un %3$s à %2$s.
+Le résultat de %1$s ressort d’un coup d’œil au tableau. Le %3$s face à %2$s est celui d’une victoire sans discussion.
+Le dossier du prochain adversaire de %1$s s’enrichit d’un score imposant. %2$s vient de céder %3$s.
+%2$s repart avec un résultat difficile à digérer. En face, %1$s signe une victoire nette sur le score de %3$s.
+C’est le chiffre que retiendront les archives de la rencontre. Un %3$s en faveur de %1$s, face à %2$s.
+[loss]
+%1$s s'incline face à %2$s sur le score de %3$s. Le prochain rendez-vous offrira une occasion de réponse.
+Le déplacement ou la réception de %2$s se referme sur un revers pour %1$s. Au tableau, %3$s.
+La rencontre figurera dans la colonne des défaites de %1$s. %2$s l’emporte et le score s’arrête à %3$s pour le club.
+Du point de vue de %1$s, il faudra tourner la page de ce %3$s. Le succès du jour appartient à %2$s.
+%2$s repart avec la victoire. Pour %1$s, le bilan du jour s’arrête sur un %3$s à digérer.
+Cette fois, le tableau sourit à %2$s. %1$s quitte la rencontre battu, %3$s.
+[big-loss]
+%1$s s'incline lourdement face à %2$s (%3$s). C’est l’écart au tableau qui marque cette sortie.
+La différence de buts de %1$s ressort entamée de ce rendez-vous. %2$s lui inflige un %3$s difficile à oublier.
+Au moment de refermer la feuille de match, le bilan est sévère pour %1$s. Face à %2$s, le compteur s’arrête à %3$s.
+%2$s signe un large succès et laisse %1$s devant un score sans appel. Pour le club, ce sera %3$s.
+Ce revers a pris des proportions difficiles à digérer pour %1$s. La rencontre contre %2$s se termine à %3$s.
+Le résultat pèse sur le bilan de %1$s. La marge laissée à %2$s dans ce %3$s est le chiffre marquant du match.
+[draw]
+%1$s et %2$s se quittent sur un score de %3$s. La feuille de match se referme sur une égalité.
+Aucun vainqueur à inscrire au bilan de cette rencontre. Entre %1$s et %2$s, le tableau s’arrête à %3$s.
+Il reste une parité au moment de tirer le bilan de la journée. %1$s et %2$s ont terminé à %3$s.
+Pour %1$s, le rendez-vous face à %2$s rejoint la colonne des nuls. Le score de %3$s départage aussi peu les équipes que le coup d’envoi.
+%2$s repart sur le même résultat que %1$s. Avec %3$s au tableau, la rencontre laisse les deux camps à égalité.
+Le duel entre %1$s et %2$s aura un chiffre commun dans les archives. À %3$s, les deux équipes se partagent le résultat.
+[blank]
+%1$s et %2$s terminent à %3$s. Les deux gardiens repartent avec une cage inviolée.
+Aucune ligne de buteur sur la feuille de %1$s face à %2$s. Le tableau est resté bloqué à %3$s.
+La rencontre de %1$s contre %2$s rejoint les archives au rayon des matchs sans but. Score final, %3$s.
+Les deux cages ont tenu jusqu’au bout. %1$s et %2$s se séparent à %3$s.
+Le chiffre du jour est celui qui n’a jamais changé. %1$s et %2$s rendent une copie commune, %3$s.
+Les deux équipes ont préservé leur cage, et chacune reste sans but à son bilan du jour. %1$s et %2$s se quittent à %3$s.
+[goalfest]
+Le tableau a eu du travail entre %1$s et %2$s. À %3$s, les deux équipes cumulent %4$s buts. %5$s
+Il faudra de la place dans le résumé de %1$s face à %2$s. Le %3$s final représente %4$s buts à revoir. %5$s
+Les archives retiendront %4$s buts de ce rendez-vous. %1$s et %2$s ont porté le tableau à %3$s. %5$s
+Les deux attaques laissent une trace sur la feuille du jour. Entre %1$s et %2$s, %4$s buts rendent le score de %3$s peu ordinaire. %5$s
+Difficile de résumer cette rencontre en une seule réalisation. %1$s et %2$s terminent à %3$s, pour %4$s buts au total. %5$s
+Ce match se lit d’abord par son total de %4$s buts. Le duel de %1$s contre %2$s aboutit à %3$s. %5$s
+[penalty-win]
+%1$s remporte le duel contre %2$s aux tirs au but (%6$s), après un match conclu à %3$s.
+Deux chiffres figurent sur la feuille du jour. %1$s et %2$s terminent à %3$s, puis les tirs au but donnent la victoire à %1$s (%6$s).
+Le score de %3$s n’avait pas départagé les équipes. La séance face à %2$s tranche pour %1$s, %6$s aux tirs au but.
+La victoire de %1$s se lit dans la colonne du départage. Le match contre %2$s s’arrête à %3$s, la séance à %6$s.
+L’égalité entre %1$s et %2$s tient jusqu’au terme du match (%3$s). Aux onze mètres, %1$s décroche le succès sur le score de %6$s.
+%2$s et %1$s ont fini le match à %3$s. Il a fallu la séance de tirs au but pour voir %1$s l’emporter (%6$s).
+[penalty-loss]
+%1$s cède aux tirs au but face à %2$s (%6$s) après un match nul %3$s.
+Le match et la séance ont chacun leur chiffre. Après %3$s entre %1$s et %2$s, le départage tourne en faveur de %2$s (%6$s).
+Le verdict n’est pas venu du score de %3$s. %2$s prend le dessus sur %1$s aux onze mètres, %6$s.
+%1$s était encore à égalité avec %2$s à la fin du match. De %3$s dans le jeu à %6$s aux tirs au but, la séance change l’issue du duel.
+La feuille de match conserve le nul %3$s. La ligne des tirs au but, conclue %6$s, donne la victoire à %2$s face à %1$s.
+%2$s fait la différence au départage. Après %3$s sur le terrain, %1$s s’incline %6$s aux tirs au but.
+[brace]
+Le nom de %1$s apparaît deux fois sur la feuille de match. Son doublé a été inscrit face à %2$s.
+%2$s a vu %1$s trouver deux fois le chemin des filets. Un doublé rejoint le bilan du joueur.
+Il ne s’agit pas d’un seul passage dans le résumé. %1$s a signé un doublé contre %2$s.
+La ligne de %1$s au bilan du match compte deux réalisations. C’est son doublé face à %2$s.
+[hat-trick]
+Avec trois buts contre %2$s, %1$s signe un triplé qui prend une place à part dans le bilan du match.
+Trois lignes de la feuille de match portent le même nom. %1$s a inscrit trois buts face à %2$s.
+Le compteur de %1$s avance de trois buts d’un coup. Le triplé a été signé face à %2$s.
+Face à %2$s, la contribution offensive de %1$s tient en trois buts. Le joueur ajoute un triplé à son carnet.
+[quadruple]
+%1$s marque quatre buts face à %2$s. Il faudra plusieurs actions pour résumer sa rencontre.
+Le bilan offensif de %1$s contre %2$s s’élève à quatre buts. Un quadruplé entre dans les archives du club.
+Quatre buts du même joueur sur une seule feuille. C’est la performance de %1$s face à %2$s.
+Le compteur de %1$s fait un bond de quatre buts au terme du rendez-vous contre %2$s. Le club peut consigner ce quadruplé.
+[many-goals]
+%1$s a inscrit %3$s buts face à %2$s. La feuille de match réserve une place peu ordinaire au joueur.
+Une seule rencontre, %3$s buts pour %1$s. Le bilan individuel a pris cette ampleur face à %2$s.
+%2$s a encaissé %3$s buts signés %1$s. Le joueur ajoute à ses archives une performance hors norme.
+Le résumé de %1$s ne tient pas en une action. Le match contre %2$s se conclut pour le joueur avec %3$s buts.
+[record-goals]
+Le compteur historique de %1$s franchit la barre des %2$s buts. Il affiche désormais %3$s.
+Le cap des %2$s buts figure maintenant dans les archives de %1$s. Le total du club atteint %3$s au terme du match.
+Dans le bilan de %1$s depuis sa création, la colonne offensive passe le seuil des %2$s buts. Le nouveau chiffre à retenir est %3$s.
+Ce résultat marque une étape offensive pour %1$s. La barre des %2$s buts est franchie, pour un cumul de %3$s.
+[record-wins]
+Le club %1$s passe le cap des %2$s victoires. Son compteur historique atteint %3$s.
+Depuis la création de %1$s, les succès se sont accumulés jusqu’à ce seuil des %2$s victoires. Le nouveau total s’élève à %3$s.
+Une nouvelle étape apparaît dans l’historique de %1$s. Le club compte désormais %3$s succès et le cap des %2$s est franchi.
+Les archives de %1$s ajoutent une borne au bilan des résultats. Le club vient de franchir les %2$s victoires et en totalise %3$s.
+[win-streak]
+%1$s enchaîne %2$s victoires consécutives, toutes compétitions confondues.
+La série se prolonge pour %1$s. Le club compte désormais %2$s victoires consécutives sans rupture.
+De rendez-vous en rendez-vous, %1$s empile les succès. À présent, la série atteint %2$s victoires consécutives.
+Une nouvelle victoire porte la série de %1$s à %2$s victoires consécutives. Le décompte mêle toutes les compétitions.
+[streak]
+Le bilan toutes compétitions confondues atteint %1$s. La série est toujours en cours.
+Les derniers résultats forment une suite ininterrompue au bilan. Elle compte désormais %1$s.
+Du premier match de la série au dernier, le même critère a tenu. Les archives affichent maintenant %1$s.
+Le résultat du jour prolonge un fil déjà entamé. À l’échelle de toutes les compétitions, le compteur atteint %1$s.
+[recruit]
+%1$s rejoint officiellement l’effectif. Poste : %2$s. Rareté : %3$s.
+Le club a validé l’arrivée de %1$s. Le poste %2$s accueille une carte de rang %3$s.
+Une nouvelle option s’inscrit dans l’effectif. %1$s, poste %2$s et rareté %3$s, fait désormais partie du club.
+Le recrutement est confirmé pour %1$s. Le secteur %2$s gagne un renfort de rareté %3$s.
+[group-recruits]
+Le club a confirmé %1$s arrivées dans le même pack. L’effectif accueille %2$s.
+Le même pack fait bouger plusieurs places dans l’effectif. Les %1$s recrues confirmées sont %2$s.
+La liste des arrivées s’allonge d’un seul coup. Le club valide %1$s recrutements, ceux de %2$s.
+Plusieurs dossiers se concluent ensemble. Les %1$s nouvelles recrues se nomment %2$s.
+[departure]
+Le départ de %1$s est confirmé. Les archives du club conservent ses %2$s buts recensés.
+Une page se tourne pour %1$s. Le joueur quitte l’effectif avec %2$s réalisations inscrites dans l’histoire du club.
+%1$s sort de l’effectif, mais le chiffre demeure au bilan des anciens joueurs. Le club a recensé %2$s buts à son nom.
+Le recrutement confirmé s’accompagne d’un départ marquant. %1$s laisse derrière lui un total recensé de %2$s buts.
+[cup]
+Le résultat officiel de la finale inscrit une nouvelle coupe nationale au palmarès de %1$s.
+La finale a livré son verdict. %1$s ajoute la coupe nationale à ses archives.
+Le parcours de %1$s s’achève avec le trophée. Le club remporte officiellement la coupe nationale.
+Il faudra une ligne de plus au palmarès de %1$s. Après sa victoire en finale, le club décroche la coupe nationale.
+[league]
+Le classement définitif consacre %1$s, champion avec %2$s points.
+%2$s points placent %1$s tout en haut du tableau final. Le titre national est acquis.
+Le championnat a rendu son verdict. %1$s occupe la première ligne avec %2$s points au classement officiel.
+Le club %1$s referme son championnat avec %2$s points et le titre. Le palmarès national enregistre ce nouveau succès.
+[double]
+%1$s termine la saison avec le championnat et la coupe nationale.
+Deux lignes entrent au palmarès de %1$s pour une seule saison. Le club réunit le titre national et la coupe.
+Au bilan final de %1$s, les deux compétitions débouchent sur un trophée. Championnat et coupe nationale composent le doublé.
+Le succès en coupe trouve son pendant en championnat. %1$s referme la saison avec les deux titres nationaux.
+[award]
+Le club distingue %1$s sur la base des buts enregistrés. %2$s
+Les statistiques de buts départagent les candidats à cette récompense interne. %2$s Le club retient ainsi %1$s.
+Cette distinction interne revient à %1$s. Le bilan offensif fournit le motif du choix. %2$s
+Les chiffres de la période ont donné le verdict au club. %2$s La récompense interne est attribuée à %1$s.
+[fun]
+La mascotte réclame un brassard|Dans cette chronique, la mascotte présente sa candidature avec un dossier rempli de photos où elle pointe la pelouse.
+Le comité de la pizza siège tard|Le vestiaire débat de l’ananas. Le secrétariat prévoit un second vote, cette fois avec dégustation à l’aveugle.
+Le gardien des gants perdus|Dans le vestiaire imaginaire, un gant a été retrouvé dans la corbeille à ballons. Son jumeau refuse de se manifester.
+Un supporter reporte son rendez-vous chez le coiffeur|Il promet d’attendre la prochaine défaite. Son coiffeur propose désormais une formule d’abonnement.
+Le coach défie son attaquant|Un duel de penalties se prépare dans la chronique. Le coach négocie encore le droit de tirer à deux mètres.
+Le tunnel organise un défilé|Le couloir du stade accueille un concours de chaussettes dépareillées. Les juges réclament une seconde paire pour vérifier.
+La finale du vestiaire se joue à la manette|Le tournoi du soir s’arrête pour cause de piles déchargées. Les finalistes réclament un report officiel.
+Le tableau des jongles déborde|Le concierge demande que le prochain concours se déroule loin de son armoire à tasses.
+Un tatouage en discussion|Un supporter présente une maquette du dernier score. Le tatoueur demande un délai pour vérifier dans quel sens l’écrire.
+Le coq du voisin veut son maillot|Le cri du matin a convaincu les chroniqueurs de l’inscrire sur la liste des candidats au chant d’entrée.
+Le ballon de conférence disparaît|Les journalistes de la chronique ont cherché le ballon de présentation. Il servait de cale sous la table.
+Le quiz du coach fait débat|La dernière question portait sur la recette des crêpes. Le gagnant réclame le droit de les faire sauter sur le banc.
+Un trône pour la glacière|La glacière trouve enfin sa place au vestiaire, au centre du banc, entourée de serviettes pliées comme des drapeaux.
+Les supporters votent pour un hymne à la soupe|La première répétition se termine par une dispute sur la taille des croûtons.
+La pelouse passe à la radio|Le jardinier imaginaire anime trois minutes de météo consacrées aux flaques. Il refuse de commenter les nuages hors-jeu.
+Le banc emprunte une sonnette|Les remplaçants testent une sonnette pour demander des couvertures. Personne ne trouve le bouton qui arrête le tintement.
+L’horloge du vestiaire prend congé|Les joueurs inventent un rituel pour la remplacer : trois claquements de casier et le bruit du chariot à ballons.
+Le buffet recompte ses petits fours|Le chef du club demande une feuille de match séparée pour les amuse-bouches disparus à la pause.
+Deux bottes, trois lacets|L’intendance organise un atelier de nœuds. Les participants arrivent avec une ficelle pour fermer le sac des chasubles.
+Le tambour a changé de pupitre|La tribune essaie un rythme en trois temps, le percussionniste s’obstine à compter en quatre.
+Un nuage photographié comme une coupe|Les chroniqueurs y voient déjà une nouvelle mode. Le jardinier y voit surtout de la pluie.
+Un pigeon réclame sa place en tribune|Le service fictif des abonnements lui propose le dernier siège sous le toit. Il préfère la rambarde.
+La séance photo attend un sourire|Le photographe du vestiaire tente un jeu de mots sur les crampons. Même le flash en a perdu son rythme.
+Le chariot à ballons obtient un surnom|Le personnel hésite entre La Fusée et Le Grincement. Le chariot s’exprime à chacune de ses roues.
+Le panneau du snack s’entraîne|Le vendeur dessine un exercice de placement avec des frites. Il doit refaire la démonstration après chaque commande.
+Le café du stade affiche le ralenti|La machine sert un espresso au compte-gouttes. Le préposé demande où se trouve l’arbitre vidéo.
+Le concours de pliage se joue en prolongation|Les deux serviettes finalistes ont la même taille. Le jury envisage de départager les candidats sur la symétrie.
+Des écharpes en visite au vestiaire|Un supporter présente sa collection au personnel. Elle occupe un banc entier et la moitié du porte-manteau.
+Une diversion au mini-golf|Le staff fictif installe un parcours autour des plots d’entraînement. Le dernier trou se trouve dans une boîte à chaussures.
+Le bulletin des peluches part à l’impression|Un groupe de jeunes supporters rédige un journal pour ses mascottes. Toutes gagnent une interview exclusive.
+La tribune répète un silence|Le chef des chants lance un exercice sans paroles. Le public applaudit trop tôt et doit recommencer.
+Une crêpe change de couloir|Le stand du stade organise un concours de crêpes retournées. La première atterrit sur la pancarte de la buvette.
+La veste du coach obtient son propre cintre|Un employé de la chronique lui réserve même un casier et une plaque provisoire.
+Le bus s’égare dans sa propre cour|Dans le récit de la semaine, le GPS insiste pour faire deux fois le tour du parking avant le départ.
+Le casier numéro zéro se fait désirer|Il n’apparaît sur aucun plan du vestiaire. Le club fictif lui prépare quand même une étiquette.
+La fanfare teste le coup d’envoi|Le chef donne le signal, le tuba attend encore le « trois ». Le batteur propose une répétition sans ballon.

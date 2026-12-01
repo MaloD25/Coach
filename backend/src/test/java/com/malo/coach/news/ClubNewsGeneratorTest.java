@@ -53,7 +53,7 @@ class ClubNewsGeneratorTest {
 
         assertTrue(
                 article.description().contains(
-                        "Coach FC remporte"));
+                        "Union Nord doit laisser le dernier mot à Coach FC"));
 
         assertEquals(
                 new Score("Coach FC", "Union Nord", 2, 1),
@@ -78,7 +78,7 @@ class ClubNewsGeneratorTest {
 
         assertTrue(
                 article.description().contains(
-                        "Coach FC remporte"));
+                        "Union Nord doit laisser le dernier mot à Coach FC"));
 
         assertTrue(
                 article.description().contains("2-0"));
@@ -100,7 +100,7 @@ class ClubNewsGeneratorTest {
 
         assertTrue(
                 article.description().contains(
-                        "s'impose largement"));
+                        "Le 6-0 face à Union Nord est celui d’une victoire sans discussion"));
     }
 
     @Test
@@ -115,7 +115,7 @@ class ClubNewsGeneratorTest {
 
         assertTrue(
                 article.description().contains(
-                        "s'incline lourdement"));
+                        "Union Nord signe un large succès et laisse Coach FC devant un score sans appel"));
     }
 
     @Test
@@ -188,7 +188,7 @@ class ClubNewsGeneratorTest {
 
         assertTrue(
                 article.description().contains(
-                        "Coach FC remporte"));
+                        "voir Coach FC l’emporter"));
 
         assertTrue(
                 article.description().contains("5-4"));

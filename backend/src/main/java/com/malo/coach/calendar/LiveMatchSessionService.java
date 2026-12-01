@@ -244,30 +244,36 @@ public class LiveMatchSessionService {
                                 state.homeGoals(),
                                 state.awayGoals());
 
-                // Enregistrer les véritables buteurs.
-
-                savePlayerGoals(matchId, state);
-
-                // Publier uniquement lors de la première
-                // validation officielle du résultat.
-
+                // Seule la première validation officielle écrit les buteurs et le journal.
                 if (!alreadyPlayed) {
-
-                        news.publishMatchResult(
-                                        ownerEmail,
-                                        fixture.seasonId(),
-                                        matchId);
+                        var kickoff = findKickoff(matchId).orElseThrow(SessionNotStartedException::new);
+                        savePlayerGoals(matchId, state, kickoff);
+                        boolean home = kickoff.fixture().playerAtHome();
+                        var side = home ? LiveMatchEngine.Side.HOME : LiveMatchEngine.Side.AWAY;
+                        var facts = LiveMatchNewsFacts.describe(state.events(), side);
+                        var own = home ? kickoff.home() : kickoff.away();
+                        var opponent = home ? kickoff.away() : kickoff.home();
+                        boolean wonOnScore = home ? result.homeGoals() > result.awayGoals()
+                                        : result.awayGoals() > result.homeGoals();
+                        if (wonOnScore && own.effectiveStarters() != null && opponent.effectiveStarters() != null
+                                        && averageRating(opponent) - averageRating(own) >= 5) {
+                                facts.add("Le club s’impose face à un onze mieux noté au coup d’envoi.");
+                        }
+                        news.publishMatchResult(ownerEmail, fixture.seasonId(), matchId, facts);
                 }
 
                 return result;
         }
 
+        private double averageRating(Team team) {
+                return team.effectiveStarters().stream().mapToInt(LiveMatchEngine.Player::rating)
+                                .average().orElseThrow();
+        }
+
         private void savePlayerGoals(
                         long matchId,
-                        LiveMatchEngine.State state) {
-
-                var kickoff = findKickoff(matchId)
-                                .orElseThrow(SessionNotStartedException::new);
+                        LiveMatchEngine.State state,
+                        Kickoff kickoff) {
 
                 // Identifier le côté du véritable club du joueur.
                 var playerSide = kickoff.fixture().playerAtHome()

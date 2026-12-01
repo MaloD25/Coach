@@ -79,9 +79,10 @@ public class CareerMatchSimulationService {
                 .filter(next -> next.matchId() == matchId)
                 .orElseThrow(MatchNotPlayableException::new);
 
+        boolean upset = false;
         switch (fixture.competitionCode()) {
             case "PILOT_LEAGUE" ->
-                playLeagueRound(ownerEmail, fixture, liveScore);
+                upset = playLeagueRound(ownerEmail, fixture, liveScore);
             case "NATIONAL_CUP" -> {
                 if (liveScore == null) {
                     cupRounds.playRound(ownerEmail, fixture.competitionId(), fixture.round());
@@ -120,14 +121,16 @@ public class CareerMatchSimulationService {
             news.publishMatchResult(
                     ownerEmail,
                     fixture.seasonId(),
-                    matchId);
+                    matchId,
+                    upset ? List.of("Le club remporte le match face à une équipe mieux notée.")
+                            : List.of());
         }
 
         return result;
 
     }
 
-    private void playLeagueRound(
+    private boolean playLeagueRound(
             String ownerEmail,
             CareerCalendarRepository.PlayableFixture fixture,
             CareerFixtureScore liveScore) {
@@ -174,6 +177,7 @@ public class CareerMatchSimulationService {
                         .averageRating()
                 : Double.NaN;
 
+        boolean upset = false;
         for (var match : matches) {
 
             boolean isLiveFixture = liveScore != null
@@ -209,6 +213,11 @@ public class CareerMatchSimulationService {
 
                 homeGoals = score.homeGoals();
                 awayGoals = score.awayGoals();
+                if (match.homePlayerControlled()) {
+                    upset = homeGoals > awayGoals && awayStrength - homeStrength >= 5;
+                } else if (match.awayPlayerControlled()) {
+                    upset = awayGoals > homeGoals && homeStrength - awayStrength >= 5;
+                }
             }
 
             // Enregistrer chaque résultat en base.
@@ -221,6 +230,7 @@ public class CareerMatchSimulationService {
                         "Impossible d'enregistrer tous les scores de la journée.");
             }
         }
+        return upset;
     }
 
     private MatchResult toResult(long matchId, CareerCalendarRepository.PlayableFixture fixture) {
