@@ -1,6 +1,7 @@
 package com.malo.coach.pack;
 
 import com.malo.coach.catalog.player.Player;
+import com.malo.coach.news.ClubRecruitmentNews;
 import com.malo.coach.club.ClubRepository;
 import com.malo.coach.club.ClubLineupRepairService;
 
@@ -27,14 +28,17 @@ public class PackConfirmationService {
         private final PackRecruitment recruitment = new PackRecruitment();
         private final ClubLineupRepairService lineupRepair;
 
+        private final ClubRecruitmentNews news;
+
         PackConfirmationService(
                         ClubRepository clubs,
                         PackOpeningRepository openings,
-                        ClubLineupRepairService lineupRepair) {
+                        ClubLineupRepairService lineupRepair, ClubRecruitmentNews news) {
 
                 this.clubs = clubs;
                 this.openings = openings;
                 this.lineupRepair = lineupRepair;
+                this.news = news;
         }
 
         @Transactional
@@ -109,6 +113,7 @@ public class PackConfirmationService {
                 opening.markConfirmed(
                                 Instant.now().truncatedTo(ChronoUnit.MICROS),
                                 plan);
+                news.publish(club.getId(), packNumber, recruits, plan.departureIds());
 
                 return toResult(opening);
         }

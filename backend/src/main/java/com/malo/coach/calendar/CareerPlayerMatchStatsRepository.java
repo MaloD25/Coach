@@ -92,6 +92,32 @@ public class CareerPlayerMatchStatsRepository {
                 clubId);
     }
 
+    public List<PlayerGoals> findMatchScorers(long fixtureId) {
+
+        return jdbc.query("""
+                SELECT
+                    p.id AS player_id,
+                    p.name AS player_name,
+                    stats.goals AS total_goals
+
+                FROM career_player_match_stats stats
+
+                JOIN players p
+                  ON p.id = stats.player_id
+
+                WHERE stats.fixture_id = ?
+
+                ORDER BY stats.goals DESC,
+                         p.name ASC,
+                         p.id ASC
+                """,
+                (row, index) -> new PlayerGoals(
+                        row.getLong("player_id"),
+                        row.getString("player_name"),
+                        row.getLong("total_goals")),
+                fixtureId);
+    }
+
     public record PlayerGoals(
             long playerId,
             String playerName,

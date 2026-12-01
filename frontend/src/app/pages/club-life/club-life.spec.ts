@@ -12,6 +12,7 @@ import {
     ClubApi,
     type ClubResponse,
     type ClubHistoryResponse,
+    type ClubNewsArticle,
 } from '../../core/club/club-api';
 
 import { ClubLife } from './club-life';
@@ -85,6 +86,7 @@ describe('ClubLife', () => {
         getMyClub: vi.fn(),
         getMyHistory: vi.fn(),
         getMyHistoricalScorers: vi.fn(),
+        getMyNews: vi.fn(),
     };
 
     beforeEach(async () => {
@@ -92,6 +94,7 @@ describe('ClubLife', () => {
         clubApiMock.getMyClub.mockReset();
         clubApiMock.getMyHistory.mockReset();
         clubApiMock.getMyHistoricalScorers.mockReset();
+        clubApiMock.getMyNews.mockReset().mockReturnValue(of([]));
 
         clubApiMock.getMyClub.mockReturnValue(
             of(testClub)
@@ -562,4 +565,160 @@ describe('ClubLife', () => {
 
         expect(component.club()).toEqual(testClub);
     });
+    const fixtureNews: ClubNewsArticle[] = [
+        { id: '7', date: '2030-08-18', category: 'TROPHY', title: 'La coupe',
+            description: 'La finale entre au palmarès.' },
+        { id: '19', date: '2030-08-18', category: 'RECORD', title: 'Le record',
+            description: 'Un nouveau total de victoires.' },
+        { id: '41', date: '2030-08-18', category: 'MATCH', title: 'Le résultat',
+            description: 'Le score officiel du match.',
+            score: { homeTeam: 'FC Montpellier', awayTeam: 'Union Nord', homeGoals: 2, awayGoals: 0 } },
+    ];
+
+    it('affiche le chargement du journal indépendamment des autres sections et permet de réessayer', () => {
+        const response = new Subject<readonly ClubNewsArticle[]>();
+        clubApiMock.getMyNews.mockReturnValueOnce(response).mockReturnValueOnce(of(fixtureNews));
+        fixture.detectChanges();
+        const page: HTMLElement = fixture.nativeElement;
+        const journal = page.querySelector('app-club-journal')!;
+        expect(journal.querySelector('[role="status"]')?.textContent).toContain('Chargement');
+        expect(page.querySelector('app-stadium-card')).not.toBeNull();
+        expect(page.querySelector('app-shop-preview')).not.toBeNull();
+
+        response.error(new Error('indisponible'));
+        fixture.detectChanges();
+        expect(journal.querySelector('[role="alert"]')?.textContent).toContain('Impossible');
+        expect(component.historyStats()).toEqual(testHistory.stats);
+        expect(page.querySelector('app-trophy-cabinet')).not.toBeNull();
+
+        journal.querySelector<HTMLButtonElement>('.journal-action')!.click();
+        fixture.detectChanges();
+        expect(clubApiMock.getMyNews.mock.calls).toEqual([[20, 0], [20, 0]]);
+        expect(journal.querySelector('.journal-headline')?.textContent?.trim()).toBe('La coupe');
+        expect([...journal.querySelectorAll('.journal-news-title')].map(title => title.textContent?.trim()))
+            .toEqual(['Le record', 'Le résultat']);
+    });
+
+    it('charge de nouveau le journal lors de la recréation de la page', () => {
+        clubApiMock.getMyNews.mockReturnValueOnce(of([])).mockReturnValueOnce(of(fixtureNews));
+        fixture.detectChanges();
+        expect((fixture.nativeElement as HTMLElement).querySelector('.journal-empty')?.textContent)
+            .toContain('Les premières actualités apparaîtront ici');
+
+        fixture.destroy();
+        fixture = TestBed.createComponent(ClubLife);
+        fixture.detectChanges();
+
+        expect(clubApiMock.getMyNews.mock.calls).toEqual([[20, 0], [20, 0]]);
+        expect((fixture.nativeElement as HTMLElement).querySelector('.journal-headline')?.textContent)
+            .toContain('La coupe');
+    });
+
+    it('ouvre le détail des archives et rend le focus à la fermeture avec Échap', async () => {
+        const fiction: ClubNewsArticle = {
+            id: '42', date: '2030-08-18', category: 'FUN', title: 'La mascotte',
+            description: 'Chronique fictive de Coach. La mascotte prend le micro.',
+        };
+        const award: ClubNewsArticle = {
+            id: '39', date: '2030-08-17', category: 'AWARD', title: 'Ballon d’Or de Coach',
+            description: 'Le jury récompense un joueur adverse.',
+        };
+        clubApiMock.getMyNews.mockReturnValue(of([...fixtureNews, fiction, award]));
+        const dialog = prepareDialog();
+        const trigger = (fixture.nativeElement as HTMLElement)
+            .querySelector<HTMLButtonElement>('app-club-journal .journal-action')!;
+        trigger.click();
+        fixture.detectChanges();
+
+        expect(dialog.open).toBe(true);
+        expect(dialog.querySelector('h2')?.textContent).toContain('Archives du journal');
+        expect(dialog.classList.contains('archives-dialog')).toBe(true);
+        expect(document.activeElement).toBe(dialog.querySelector('.history-dialog-close'));
+        const archive = dialog.querySelector('app-club-journal-archives')!;
+        const rows = archive.querySelectorAll<HTMLButtonElement>('.archives-row');
+        expect(rows).toHaveLength(5);
+        expect(rows[0].textContent).toContain('18/08/2030');
+        expect(rows[0].textContent).toContain('Trophée');
+        expect(rows[3].textContent).toContain('Les dessous du vestiaire · Satire');
+        expect(rows[4].textContent).toContain('Distinction');
+        expect(rows[4].textContent).toContain('Ballon d’Or de Coach');
+        rows[3].click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(archive.querySelector('.archives-description')?.textContent?.trim()).toBe(fiction.description);
+        expect(archive.querySelector('.archives-score')).toBeNull();
+
+        archive.querySelector<HTMLButtonElement>('.archives-detail .archives-action')!.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(document.activeElement).toBe(rows[3]);
+        rows[2].click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(document.activeElement).toBe(archive.querySelector('#archives-article-title'));
+        expect(archive.querySelector('.archives-description')?.textContent).toContain('Le score officiel');
+        expect(archive.querySelector('.archives-score')?.textContent).toContain('2 – 0');
+
+        dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+        fixture.detectChanges();
+        expect(dialog.open).toBe(false);
+        expect(document.activeElement).toBe(trigger);
+        expect(dialog.classList.contains('archives-dialog')).toBe(false);
+        expect(clubApiMock.getMyNews).toHaveBeenCalledTimes(1);
+    });
+
+    it('charge les pages à la demande, réessaie au même offset et déduplique sans décaler l’offset', () => {
+        const page1 = Array.from({ length: 20 }, (_, i) => ({
+            ...fixtureNews[0], id: String(i), title: 'Article ' + i,
+        }));
+        const page2 = Array.from({ length: 20 }, (_, i) => ({
+            ...fixtureNews[2], id: String(19 + i), title: 'Article ' + (19 + i),
+            date: i < 2 ? fixtureNews[2].date : '2030-08-17',
+        }));
+        const pending = new Subject<readonly ClubNewsArticle[]>();
+        clubApiMock.getMyNews.mockReturnValueOnce(of(page1))
+            .mockReturnValueOnce(pending)
+            .mockReturnValueOnce(of(page2))
+            .mockReturnValueOnce(of([{ ...fixtureNews[2], id: '39', date: '2030-08-17', title: 'Article 39' }]));
+        const dialog = prepareDialog();
+        (fixture.nativeElement as HTMLElement)
+            .querySelector<HTMLButtonElement>('app-club-journal .journal-action')!.click();
+        fixture.detectChanges();
+        const action = () => dialog.querySelector<HTMLButtonElement>('.archives-action')!;
+        const rows = () => dialog.querySelectorAll('.archives-row');
+        expect(rows()).toHaveLength(20);
+
+        action().click();
+        action().click();
+        fixture.detectChanges();
+        expect(clubApiMock.getMyNews.mock.calls).toEqual([[20, 0], [20, 20]]);
+        expect(action().getAttribute('aria-disabled')).toBe('true');
+        expect(dialog.querySelector('[role="status"]')?.textContent).toContain('Chargement');
+
+        pending.error(new Error('indisponible'));
+        fixture.detectChanges();
+        expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('actualités plus anciennes');
+        expect(rows()).toHaveLength(20);
+        expect(action().textContent).toContain('Réessayer');
+        action().click();
+        fixture.detectChanges();
+        expect(rows()).toHaveLength(39);
+        expect([...rows()].filter(row => row.querySelector('strong')?.textContent === 'Article 19')).toHaveLength(1);
+        expect(clubApiMock.getMyNews.mock.calls).toEqual([[20, 0], [20, 20], [20, 20]]);
+
+        action().click();
+        fixture.detectChanges();
+        expect(rows()).toHaveLength(40);
+        expect(rows()[39].textContent).toContain('Article 39');
+        const editions = [...dialog.querySelectorAll('.archives-edition')];
+        expect(editions.map(edition => edition.querySelector('h3 time')?.getAttribute('datetime')))
+            .toEqual(['2030-08-18', '2030-08-17']);
+        expect(editions.map(edition => edition.querySelectorAll('.archives-row').length)).toEqual([21, 19]);
+        expect([...rows()].map(row => row.querySelector('strong')?.textContent?.trim()))
+            .toEqual(Array.from({ length: 40 }, (_, i) => 'Article ' + i));
+        expect(action().getAttribute('aria-disabled')).toBe('true');
+        action().click();
+        expect(clubApiMock.getMyNews.mock.calls).toEqual([[20, 0], [20, 20], [20, 20], [20, 40]]);
+    });
+
 });

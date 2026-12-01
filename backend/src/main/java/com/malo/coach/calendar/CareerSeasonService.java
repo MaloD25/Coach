@@ -20,17 +20,20 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class CareerSeasonService {
 
-        private static final LocalDate PILOT_START = LocalDate.of(2026, 8, 15);
+        public static final LocalDate PILOT_START = LocalDate.of(2026, 8, 15);
 
         private final ClubRepository clubs;
         private final CareerCalendarRepository calendar;
+        private final CareerCompetitionJournal competitionJournal;
         private final LeagueScheduleGenerator generator = new LeagueScheduleGenerator();
 
         public CareerSeasonService(
                         ClubRepository clubs,
-                        CareerCalendarRepository calendar) {
+                        CareerCalendarRepository calendar,
+                        CareerCompetitionJournal competitionJournal) {
                 this.clubs = clubs;
                 this.calendar = calendar;
+                this.competitionJournal = competitionJournal;
         }
 
         @Transactional
@@ -87,6 +90,7 @@ public class CareerSeasonService {
                                 club.getName(),
                                 nextStart);
 
+                competitionJournal.publishBallonOr(club.getId(), current.id(), current.startsOn(), nextStart);
                 return new InitializationResult(nextSeasonId, true);
         }
 

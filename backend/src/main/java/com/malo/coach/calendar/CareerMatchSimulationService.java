@@ -6,10 +6,12 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import com.malo.coach.club.ClubRepository;
 import com.malo.coach.club.ClubTeamStrengthService;
+import com.malo.coach.news.ClubNewsService;
+import com.malo.coach.news.MatchEditorialFacts;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import com.malo.coach.club.ClubLineupService;
 
 @Service
 public class CareerMatchSimulationService {
@@ -19,28 +21,26 @@ public class CareerMatchSimulationService {
     private final ClubRepository clubs;
     private final CareerCalendarRepository calendar;
     private final NationalCupRoundService cupRounds;
-    private final ClubLineupService lineups;
-    private final CareerPlayerMatchStatsRepository playerStats;
-
-    private final SimulatedGoalAllocator goalAllocator = new SimulatedGoalAllocator();
+    private final CareerMatchPerformanceService performances;
     private final ClubTeamStrengthService teamStrength;
 
     private final MatchScoreSimulator scoreSimulator = new MatchScoreSimulator();
+    private final ClubNewsService news;
 
     public CareerMatchSimulationService(
             ClubRepository clubs,
             CareerCalendarRepository calendar,
             NationalCupRoundService cupRounds,
-            ClubLineupService lineups,
-            CareerPlayerMatchStatsRepository playerStats,
-            ClubTeamStrengthService teamStrength) {
+            CareerMatchPerformanceService performances,
+            ClubTeamStrengthService teamStrength,
+            ClubNewsService news) {
 
         this.clubs = clubs;
         this.calendar = calendar;
         this.cupRounds = cupRounds;
-        this.lineups = lineups;
-        this.playerStats = playerStats;
+        this.performances = performances;
         this.teamStrength = teamStrength;
+        this.news = news;
     }
 
     @Transactional
@@ -48,13 +48,21 @@ public class CareerMatchSimulationService {
         return settleMatch(ownerEmail, matchId, null);
     }
 
-    @Transactional
-    public MatchResult saveLiveResult(
-            String ownerEmail, long matchId, int homeGoals, int awayGoals) {
-        return settleMatch(ownerEmail, matchId, new CareerFixtureScore(matchId, homeGoals, awayGoals));
+    @Transactional(propagation = Propagation.MANDATORY)
+    MatchResult saveLiveResult(String ownerEmail, long matchId, LiveMatchSessionService.Kickoff kickoff,
+            LiveMatchEngine.State state) {
+        if (kickoff.fixture().matchId() != matchId) {
+            throw new IllegalStateException("Le coup d'envoi ne correspond pas au match à valider.");
+        }
+        if (!state.finished()) {
+            throw new MatchNotPlayableException("Le match en direct n'est pas encore terminé.");
+        }
+        return settleMatch(ownerEmail, matchId, new CompletedLiveMatch(kickoff, state));
     }
 
-    private MatchResult settleMatch(String ownerEmail, long matchId, CareerFixtureScore liveScore) {
+    private MatchResult settleMatch(String ownerEmail, long matchId, CompletedLiveMatch live) {
+        var liveScore = live == null ? null : new CareerFixtureScore(matchId,
+                live.state().homeGoals(), live.state().awayGoals());
         var club = clubs.findByOwnerEmailForUpdate(ownerEmail)
                 .orElseThrow(MatchNotFoundException::new);
 
@@ -75,9 +83,10 @@ public class CareerMatchSimulationService {
                 .filter(next -> next.matchId() == matchId)
                 .orElseThrow(MatchNotPlayableException::new);
 
+        boolean upset = false;
         switch (fixture.competitionCode()) {
             case "PILOT_LEAGUE" ->
-                playLeagueRound(ownerEmail, fixture, liveScore);
+                upset = playLeagueRound(ownerEmail, fixture, liveScore);
             case "NATIONAL_CUP" -> {
                 if (liveScore == null) {
                     cupRounds.playRound(ownerEmail, fixture.competitionId(), fixture.round());
@@ -98,24 +107,18 @@ public class CareerMatchSimulationService {
                 .orElseThrow(() -> new IllegalStateException(
                         "Le résultat du match est introuvable."));
 
-        if (liveScore == null) {
-
-            int ownGoals = nextMatch.playerAtHome()
-                    ? result.homeGoals()
-                    : result.awayGoals();
-
-            saveSimulatedPlayerGoals(
-                    ownerEmail,
-                    club.getId(),
-                    matchId,
-                    ownGoals);
+        if (live != null) {
+            performances.recordLive(matchId, live.kickoff(), live.state());
         }
+        var facts = live == null ? MatchEditorialFacts.quick(upset)
+                : LiveMatchNewsFacts.fromMatch(live.kickoff(), live.state());
+        news.publishMatchResult(ownerEmail, fixture.seasonId(), matchId, facts);
 
         return result;
 
     }
 
-    private void playLeagueRound(
+    private boolean playLeagueRound(
             String ownerEmail,
             CareerCalendarRepository.PlayableFixture fixture,
             CareerFixtureScore liveScore) {
@@ -162,6 +165,7 @@ public class CareerMatchSimulationService {
                         .averageRating()
                 : Double.NaN;
 
+        boolean upset = false;
         for (var match : matches) {
 
             boolean isLiveFixture = liveScore != null
@@ -197,6 +201,11 @@ public class CareerMatchSimulationService {
 
                 homeGoals = score.homeGoals();
                 awayGoals = score.awayGoals();
+                if (match.homePlayerControlled()) {
+                    upset = homeGoals > awayGoals && awayStrength - homeStrength >= 5;
+                } else if (match.awayPlayerControlled()) {
+                    upset = awayGoals > homeGoals && homeStrength - awayStrength >= 5;
+                }
             }
 
             // Enregistrer chaque résultat en base.
@@ -209,56 +218,16 @@ public class CareerMatchSimulationService {
                         "Impossible d'enregistrer tous les scores de la journée.");
             }
         }
+        var quickFixtures = matches.stream().map(CareerCalendarRepository.RoundMatch::fixtureId)
+                .filter(id -> liveScore == null || id != liveScore.fixtureId()).toList();
+        performances.recordQuickRound(ownerEmail, quickFixtures, liveScore == null);
+        return upset;
     }
 
     private MatchResult toResult(long matchId, CareerCalendarRepository.PlayableFixture fixture) {
         return new MatchResult(
                 matchId, fixture.round(), fixture.homeGoals(), fixture.awayGoals(),
                 fixture.homePenalties(), fixture.awayPenalties());
-    }
-
-    private void saveSimulatedPlayerGoals(
-            String ownerEmail,
-            long clubId,
-            long matchId,
-            int goals) {
-
-        if (goals < 0) {
-            throw new IllegalArgumentException(
-                    "Le nombre de buts ne peut pas être négatif.");
-        }
-
-        if (goals == 0) {
-            return;
-        }
-
-        // Compatibilité avec les anciennes simulations de test
-        // qui utilisent des clubs sans aucun joueur.
-        if (clubs.findSquadPlayerIds(clubId).isEmpty()) {
-            return;
-        }
-
-        // Récupère ou initialise le onze enregistré.
-        lineups.getOrInitializeMyLineup(ownerEmail);
-
-        var starters = playerStats.findClubStartingPlayers(clubId);
-
-        if (starters.size() != 11) {
-            throw new IllegalStateException(
-                    "La composition doit contenir 11 titulaires.");
-        }
-
-        var allocated = goalAllocator.allocate(
-                starters,
-                goals,
-                ThreadLocalRandom.current());
-
-        for (var entry : allocated.entrySet()) {
-            playerStats.saveGoals(
-                    matchId,
-                    entry.getKey(),
-                    entry.getValue());
-        }
     }
 
     private void advanceNeutralCupRounds(String ownerEmail, long seasonId, LocalDate playedOn) {
@@ -281,6 +250,9 @@ public class CareerMatchSimulationService {
             cupRounds.playRound(ownerEmail, round.competitionId(), round.round());
             pending = calendar.findNextPendingNationalCupRound(seasonId);
         }
+    }
+
+    private record CompletedLiveMatch(LiveMatchSessionService.Kickoff kickoff, LiveMatchEngine.State state) {
     }
 
     public record MatchResult(

@@ -5,6 +5,7 @@ import com.malo.coach.club.ClubRepository;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -84,15 +85,9 @@ public class ClubHistoryService {
 
             // Championnat national.
 
-            if (calendar.isSeasonCompleted(seasonId)) {
-
-                var standings = calendar.findPilotLeagueStandings(seasonId);
-
-                if (!standings.isEmpty()
-                        && standings.getFirst().teamId() == teamId) {
-
-                    leagueTitles.add(trophySeason);
-                }
+            if (findOfficialLeagueStanding(seasonId)
+                    .filter(standing -> standing.position() == 1).isPresent()) {
+                leagueTitles.add(trophySeason);
             }
 
             // Coupe nationale.
@@ -111,6 +106,22 @@ public class ClubHistoryService {
                 List.of(),
                 List.copyOf(leagueTitles),
                 List.copyOf(nationalCups));
+    }
+
+    public Optional<CareerLeagueStanding> findOfficialLeagueStanding(long seasonId) {
+        if (!calendar.isSeasonCompleted(seasonId)) {
+            return Optional.empty();
+        }
+        return calendar.findPilotLeagueStandings(seasonId).stream()
+                .filter(CareerLeagueStanding::playerControlled)
+                .findFirst();
+    }
+
+    public Optional<LocalDate> findLatestTrophySeasonBefore(long clubId, LocalDate startsOn) {
+        return java.util.stream.Stream.concat(
+                calendar.findLatestLeagueTitleBefore(clubId, startsOn).stream(),
+                reports.findLatestCupTitleBefore(clubId, startsOn).stream())
+                .max(LocalDate::compareTo);
     }
 
     private TrophyCounts countTrophies(TrophySeasons seasons) {

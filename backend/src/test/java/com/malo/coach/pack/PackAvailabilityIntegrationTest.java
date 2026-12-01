@@ -283,6 +283,10 @@ class PackAvailabilityIntegrationTest {
 
                 openings.saveAndFlush(new PackOpening(club, Instant.now(), 1L, cards));
 
+                mockMvc.perform(get("/api/clubs/me/news"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$").isEmpty());
+
                 long recruitId = cards.getFirst().getId();
                 long departureId = squad.getFirst().getId();
                 String url = "/api/clubs/me/packs/1/confirm";
@@ -318,6 +322,14 @@ class PackAvailabilityIntegrationTest {
                 mockMvc.perform(get("/api/clubs/me/packs/1"))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.confirmed").value(true));
+
+                mockMvc.perform(get("/api/clubs/me/news"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].category").value("RECRUITMENT"))
+                                .andExpect(jsonPath("$[0].date").value("2026-08-15"))
+                                .andExpect(jsonPath("$[0].description")
+                                                .value(org.hamcrest.Matchers.containsString(cards.getFirst().getName())));
 
                 var squadAfter = clubs.findSquadPlayerIds(club.getId());
                 assertEquals(30, squadAfter.size());
@@ -426,6 +438,119 @@ class PackAvailabilityIntegrationTest {
                                 .orElseThrow();
 
                 assertFalse(opening.isConfirmed());
+        }
+
+        @Test
+        @WithMockUser(username = "pack-news-rollback@test.fr")
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void rollsBackPublicationFailureAndPublishesConfirmedRecruitsAndClubHistoryOnRetry() throws Exception {
+                Club club = createClub("pack-news-rollback@test.fr");
+                long clubId = club.getId();
+                var positions = List.of("AG", "BU", "AD", "MC", "MDC", "MOC", "DG", "DC", "DC", "DD", "G");
+                var squad = playerRepository.saveAllAndFlush(IntStream.range(0, 30)
+                                .mapToObj(index -> new Player("Effectif journal " + index,
+                                                index < positions.size() ? positions.get(index) : "DC", (short) 80))
+                                .toList());
+                for (int index = 0; index < squad.size(); index++) {
+                        long playerId = squad.get(index).getId();
+                        jdbc.update("INSERT INTO club_players (club_id, player_id) VALUES (?, ?)", clubId, playerId);
+                        if (index < positions.size()) {
+                                jdbc.update("""
+                                                INSERT INTO club_lineup_slots (club_id, slot_index, player_id)
+                                                VALUES (?, ?, ?)
+                                                """, clubId, index, playerId);
+                        }
+                }
+                List<Player> cards = playerRepository.saveAllAndFlush(List.of(
+                                new Player("Ancien attaquant", "BU", (short) 82),
+                                new Player("Nouvelle star", "BU", (short) 89),
+                                new Player("Nouvelle légende", "BU", (short) 95),
+                                new Player("Carte non sélectionnée", "MC", (short) 90),
+                                new Player("Autre carte", "DC", (short) 70)));
+                openings.saveAndFlush(new PackOpening(club, Instant.now(), 1L, cards));
+                long returning = cards.getFirst().getId();
+                long star = cards.get(1).getId();
+                long goat = cards.get(2).getId();
+                long departing = squad.get(1).getId();
+                seedRecruitmentHistory(clubId, returning, departing);
+
+                String body = """
+                                {"recruitIds":[%d,%d,%d],"departureIds":[%d,%d,%d]}
+                                """.formatted(returning, star, goat, departing, squad.get(28).getId(), squad.get(29).getId());
+                String path = "/api/clubs/me/packs/1/confirm";
+                var before = clubs.findSquadPlayerIds(clubId);
+                var lineup = persistedLineup(clubId);
+
+                jdbc.execute("""
+                                ALTER TABLE club_news ADD CONSTRAINT test_pack_news_failure CHECK (
+                                    club_id <> %d OR event_key <> 'pack:1:recruit:%d'
+                                )
+                                """.formatted(clubId, goat));
+                try {
+                        var error = org.junit.jupiter.api.Assertions.assertThrows(jakarta.servlet.ServletException.class,
+                                        () -> mockMvc.perform(post(path).with(csrf())
+                                                        .contentType(MediaType.APPLICATION_JSON).content(body)));
+                        assertTrue(error.getCause() instanceof org.springframework.dao.DataIntegrityViolationException);
+                        assertTrue(error.getCause().getMessage().contains("test_pack_news_failure")
+                                        || error.getCause().getCause().getMessage().contains("test_pack_news_failure"));
+                        assertEquals(before, clubs.findSquadPlayerIds(clubId));
+                        assertEquals(lineup, persistedLineup(clubId));
+                        assertFalse(openings.findByClub_IdAndPackNumber(clubId, 1L).orElseThrow().isConfirmed());
+                        assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM club_news WHERE club_id = ?",
+                                        Long.class, clubId));
+                } finally {
+                        jdbc.execute("ALTER TABLE club_news DROP CONSTRAINT test_pack_news_failure");
+                }
+
+                for (int attempt = 0; attempt < 2; attempt++) {
+                        mockMvc.perform(post(path).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+                                        .andExpect(status().isOk());
+                }
+                var articles = jdbc.queryForList("""
+                                SELECT event_key, title, description, article_date::text AS article_date
+                                FROM club_news WHERE club_id = ?
+                                """, clubId);
+                assertEquals(5, articles.size());
+                assertTrue(articles.stream().allMatch(row -> "2026-08-22".equals(row.get("article_date"))));
+                var byKey = articles.stream().collect(java.util.stream.Collectors.toMap(
+                                row -> row.get("event_key"), row -> row));
+                assertTrue(byKey.get("pack:1:recruits").get("description").toString().contains("Nouvelle star"));
+                assertTrue(byKey.get("pack:1:recruit:" + returning).get("title").toString().contains("retrouve le club"));
+                assertTrue(byKey.get("pack:1:recruit:" + star).get("description").toString().contains("STAR"));
+                assertTrue(byKey.get("pack:1:recruit:" + goat).get("description").toString().contains("GOAT"));
+                assertTrue(byKey.get("pack:1:departure:" + departing).get("description").toString().contains("10"));
+                assertTrue(articles.stream().noneMatch(row -> row.get("description").toString().contains("non sélectionnée")));
+        }
+
+        private List<Long> persistedLineup(long clubId) {
+                return jdbc.queryForList("""
+                                SELECT player_id FROM club_lineup_slots WHERE club_id = ? ORDER BY slot_index
+                                """, Long.class, clubId);
+        }
+
+        private void seedRecruitmentHistory(long clubId, long returning, long departing) {
+                long season = jdbc.queryForObject("""
+                                INSERT INTO career_seasons (club_id, starts_on) VALUES (?, DATE '2026-08-15') RETURNING id
+                                """, Long.class, clubId);
+                long league = jdbc.queryForObject("""
+                                INSERT INTO career_competitions (season_id, code, name)
+                                VALUES (?, 'PILOT_LEAGUE', 'Championnat') RETURNING id
+                                """, Long.class, season);
+                long own = jdbc.queryForObject("""
+                                INSERT INTO career_teams (season_id, name, player_controlled)
+                                VALUES (?, 'Coach FC', true) RETURNING id
+                                """, Long.class, season);
+                long rival = jdbc.queryForObject("""
+                                INSERT INTO career_teams (season_id, name) VALUES (?, 'Adversaire') RETURNING id
+                                """, Long.class, season);
+                long match = jdbc.queryForObject("""
+                                INSERT INTO career_fixtures
+                                    (season_id, competition_id, round_no, scheduled_on, home_team_id, away_team_id,
+                                     home_goals, away_goals)
+                                VALUES (?, ?, 1, DATE '2026-08-22', ?, ?, 11, 0) RETURNING id
+                                """, Long.class, season, league, own, rival);
+                jdbc.update("INSERT INTO career_player_match_stats (fixture_id, player_id, goals) VALUES (?, ?, 1), (?, ?, 10)",
+                                match, returning, match, departing);
         }
 
         private Club createClub(String email) {

@@ -63,7 +63,10 @@
                 (scorersRequested)="openScorers()" />
             <!-- JOURNAL DU CLUB -->
 
-            <app-club-journal class="club-life-journal" [articles]="journalArticles" [preview]="true" />
+            <app-club-journal class="club-life-journal" [articles]="journalArticles()"
+                [loading]="journalLoading() && journalArticles().length === 0"
+                [error]="journalArticles().length === 0 ? journalError() : ''"
+                (retryRequested)="loadNewsPage()" (archivesRequested)="openArchives($event)" />
 
             <!-- STADE ET SUPPORTERS -->
 
@@ -79,22 +82,26 @@
         </div>
 
     </main>
-    <dialog #historyDialog class="history-dialog" aria-labelledby="history-dialog-title"
-        (close)="onHistoryDialogClosed()" (click)="onHistoryBackdropClick($event)">
+    <dialog #historyDialog class="history-dialog" [class.archives-dialog]="activeDialog() === 'archives'" aria-labelledby="history-dialog-title"
+        (close)="onHistoryDialogClosed()" (cancel)="onArchivesCancel($event)" (click)="onHistoryBackdropClick($event)">
 
         <div class="history-dialog-content">
 
             <header class="history-dialog-header">
 
                 <div>
+                    @if (activeDialog() !== 'archives') {
                     <span class="history-dialog-eyebrow">
                         HISTOIRE DU CLUB
                     </span>
+                    }
 
                     <h2 id="history-dialog-title">
 
                         @if (activeDialog() === 'trophy') {
                         {{ selectedTrophy()?.name }}
+                        } @else if (activeDialog() === 'archives') {
+                        Archives du journal
                         } @else {
                         Meilleurs buteurs
                         }
@@ -110,6 +117,11 @@
             </header>
 
             <div class="history-dialog-body">
+
+                @if (activeDialog() === 'archives') {
+                <app-club-journal-archives [articles]="journalArticles()" [hasMore]="journalHasMore()"
+                    [loading]="journalLoading()" [error]="journalError()" (loadMore)="loadNewsPage()" />
+                }
 
                 <!-- HISTORIQUE DES TROPHÉES -->
 

@@ -104,49 +104,95 @@ public class CareerCalendarRepository {
         .findFirst();
   }
 
-  boolean isSeasonCompleted(long seasonId) {
+  // L’alias season désigne la saison évaluée, y compris dans les requêtes groupées.
+  private static final String SEASON_COMPLETED = """
+      NOT EXISTS (
+          SELECT 1 FROM career_fixtures
+          WHERE season_id = season.id AND (home_goals IS NULL OR away_goals IS NULL)
+      )
+      AND EXISTS (
+          SELECT 1 FROM career_fixtures f
+          JOIN career_competitions c ON c.id = f.competition_id AND c.season_id = f.season_id
+          WHERE f.season_id = season.id AND c.code = 'NATIONAL_CUP'
+            AND f.round_no = 3 AND f.cup_slot = 1
+            AND f.home_goals IS NOT NULL AND f.away_goals IS NOT NULL
+      )
+      """;
+
+  public boolean isSeasonCompleted(long seasonId) {
     return Boolean.TRUE.equals(jdbc.queryForObject("""
-        SELECT
-            EXISTS (
-                SELECT 1
-                FROM career_fixtures
-                WHERE season_id = ?
-            )
-            AND NOT EXISTS (
-                SELECT 1
-                FROM career_fixtures
-                WHERE season_id = ?
-                  AND (
-                      home_goals IS NULL
-                      OR away_goals IS NULL
-                  )
-            )
-            AND EXISTS (
-                SELECT 1
-                FROM career_fixtures f
-                JOIN career_competitions c
-                  ON c.id = f.competition_id
-                 AND c.season_id = f.season_id
-                WHERE f.season_id = ?
-                  AND c.code = 'NATIONAL_CUP'
-                  AND f.round_no = 3
-                  AND f.cup_slot = 1
-                  AND f.home_goals IS NOT NULL
-                  AND f.away_goals IS NOT NULL
-            )
-        """,
-        Boolean.class,
-        seasonId,
-        seasonId,
-        seasonId));
+        SELECT EXISTS (
+          SELECT 1 FROM career_seasons season
+          WHERE season.id = ? AND
+        """ + SEASON_COMPLETED + ")", Boolean.class, seasonId));
   }
 
-  Optional<CareerMatch> findFirstPlayerMatch(long seasonId) {
+  public LocalDate findSeasonStart(long clubId, long seasonId) {
+    return findSeasonForClub(clubId, seasonId).orElseThrow().startsOn();
+  }
+
+  public LocalDate findSeasonLastPlayedDate(long seasonId) {
+    return jdbc.queryForObject("""
+        SELECT MAX(scheduled_on)
+        FROM career_fixtures
+        WHERE season_id = ? AND home_goals IS NOT NULL AND away_goals IS NOT NULL
+        """, LocalDate.class, seasonId);
+  }
+
+  public boolean isLatestCompletedPlayerMatch(long clubId, LocalDate date, long fixtureId) {
+    return !Boolean.TRUE.equals(jdbc.queryForObject("""
+        SELECT EXISTS (
+          SELECT 1 FROM career_seasons s
+          JOIN career_teams t ON t.season_id = s.id AND t.player_controlled
+          JOIN career_fixtures f ON f.season_id = s.id AND t.id IN (f.home_team_id, f.away_team_id)
+          WHERE s.club_id = ? AND f.home_goals IS NOT NULL AND f.away_goals IS NOT NULL
+            AND (f.scheduled_on, f.id) > (?, ?)
+        )
+        """, Boolean.class, clubId, date, fixtureId));
+  }
+
+  public LocalDate findRecruitmentDate(long clubId) {
+    return findLatestSeason(clubId).map(season -> jdbc.queryForObject("""
+        SELECT COALESCE(MAX(f.scheduled_on), s.starts_on)
+        FROM career_seasons s
+        LEFT JOIN career_fixtures f ON f.season_id = s.id
+          AND f.home_goals IS NOT NULL AND f.away_goals IS NOT NULL
+        WHERE s.id = ?
+        GROUP BY s.starts_on
+        """, LocalDate.class, season.id())).orElse(CareerSeasonService.PILOT_START);
+  }
+
+  public Optional<CareerMatch> findFirstPlayerMatch(long seasonId) {
     return jdbc.query(PLAYER_MATCHES_SQL + """
           AND f.home_goals IS NULL
         ORDER BY f.scheduled_on, f.id
         LIMIT 1
         """, MATCH_MAPPER, seasonId)
+        .stream()
+        .findFirst();
+  }
+
+  public Optional<CareerMatch> findCompletedPlayerMatch(
+      long clubId,
+      long seasonId,
+      long matchId) {
+
+    return jdbc.query(
+        PLAYER_MATCHES_SQL + """
+            AND f.id = ?
+            AND f.home_goals IS NOT NULL
+            AND f.away_goals IS NOT NULL
+            AND EXISTS (
+                SELECT 1
+                FROM career_seasons s
+                WHERE s.id = f.season_id
+                  AND s.club_id = ?
+            )
+            """,
+        MATCH_MAPPER,
+        seasonId,
+        matchId,
+        clubId)
         .stream()
         .findFirst();
   }
@@ -395,12 +441,14 @@ public class CareerCalendarRepository {
         .findFirst();
   }
 
-  List<CareerLeagueStanding> findPilotLeagueStandings(long seasonId) {
-    return jdbc.query("""
+  private static String leagueStandingsSql(String seasonFilter) {
+    return """
         WITH league AS (
-            SELECT id, season_id
-            FROM career_competitions
-            WHERE season_id = ? AND code = 'PILOT_LEAGUE'
+            SELECT c.id, c.season_id
+            FROM career_competitions c
+            JOIN career_seasons season ON season.id = c.season_id
+            WHERE c.code = 'PILOT_LEAGUE' AND
+        """ + seasonFilter + """
         ),
         played AS (
             SELECT score.team_id, score.goals_for, score.goals_against
@@ -415,7 +463,7 @@ public class CareerCalendarRepository {
             WHERE f.home_goals IS NOT NULL AND f.away_goals IS NOT NULL
         ),
         totals AS (
-            SELECT t.id AS team_id,
+            SELECT t.season_id, t.id AS team_id,
                    t.name AS team_name,
                    t.player_controlled,
                    COUNT(p.team_id) AS games_played,
@@ -433,18 +481,37 @@ public class CareerCalendarRepository {
             JOIN career_teams t ON t.season_id = l.season_id
             LEFT JOIN played p ON p.team_id = t.id
             GROUP BY t.id, t.name, t.player_controlled
+        ),
+        standings AS (
+            SELECT ROW_NUMBER() OVER (
+                       PARTITION BY season_id
+                       ORDER BY points DESC,
+                                (goals_for - goals_against) DESC,
+                                goals_for DESC,
+                                team_name ASC,
+                                team_id ASC
+                   ) AS rank_no,
+                   totals.*,
+                   goals_for - goals_against AS goal_difference
+            FROM totals
         )
-        SELECT ROW_NUMBER() OVER (
-                   ORDER BY points DESC,
-                            (goals_for - goals_against) DESC,
-                            goals_for DESC,
-                            team_name ASC,
-                            team_id ASC
-               ) AS rank_no,
-               totals.*,
-               goals_for - goals_against AS goal_difference
-        FROM totals
-        ORDER BY rank_no
+        """;
+  }
+
+  Optional<LocalDate> findLatestLeagueTitleBefore(long clubId, LocalDate startsOn) {
+    return Optional.ofNullable(jdbc.queryForObject(leagueStandingsSql("""
+        season.club_id = ? AND season.starts_on < ? AND
+        """ + SEASON_COMPLETED) + """
+        SELECT MAX(s.starts_on)
+        FROM standings
+        JOIN career_seasons s ON s.id = standings.season_id
+        WHERE standings.rank_no = 1 AND standings.player_controlled
+        """, LocalDate.class, clubId, startsOn));
+  }
+
+  List<CareerLeagueStanding> findPilotLeagueStandings(long seasonId) {
+    return jdbc.query(leagueStandingsSql("season.id = ?") + """
+        SELECT * FROM standings ORDER BY rank_no
         """, (row, index) -> new CareerLeagueStanding(
         row.getInt("rank_no"),
         row.getLong("team_id"),

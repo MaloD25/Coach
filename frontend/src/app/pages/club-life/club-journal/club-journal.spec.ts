@@ -3,10 +3,8 @@ import {
   TestBed,
 } from '@angular/core/testing';
 
-import {
-  ClubJournal,
-  type ClubNewsArticle,
-} from './club-journal';
+import type { ClubNewsArticle } from '../../../core/club/club-api';
+import { ClubJournal } from './club-journal';
 
 describe('ClubJournal', () => {
 
@@ -66,12 +64,7 @@ describe('ClubJournal', () => {
     expect(component).toBeTruthy();
   });
 
-  it('affiche l’actualité la plus récente à la une', () => {
-
-    fixture.componentRef.setInput(
-      'articles',
-      [...articles].reverse()
-    );
+  it('affiche la première actualité de l’API à la une', () => {
 
     fixture.detectChanges();
 
@@ -86,6 +79,26 @@ describe('ClubJournal', () => {
 
     expect(component.secondaryArticles())
       .toHaveLength(2);
+  });
+
+  it('conserve la priorité de l’API à date égale sans trier par identifiant', () => {
+    const [match, record, trophy] = articles;
+    fixture.componentRef.setInput('articles', [trophy, record, match]
+      .map(article => ({ ...article, date: match.date })));
+
+    fixture.detectChanges();
+
+    expect(component.mainArticle()?.id).toBe(trophy.id);
+    expect(component.secondaryArticles().map(article => article.id)).toEqual([record.id, match.id]);
+  });
+
+  it.each([1, 2])('affiche un journal de %i article(s) sans case secondaire vide', count => {
+    fixture.componentRef.setInput('articles', articles.slice(0, count));
+    fixture.detectChanges();
+
+    expect(component.mainArticle()?.id).toBe('1');
+    expect(fixture.nativeElement.querySelectorAll('.journal-news')).toHaveLength(count - 1);
+    expect(fixture.nativeElement.querySelector('.journal-action').textContent.trim()).toBe('Archives du journal');
   });
 
   it('affiche le score associé à une actualité', () => {
@@ -186,5 +199,21 @@ describe('ClubJournal', () => {
         article => article.id
       )
     ).toEqual(['1', '2', '3']);
+  });
+  it('signale la satire à la une et dans la liste sans toucher au texte de l’article', () => {
+    const satire = {
+      ...articles[1], category: 'FUN', title: 'FC Valmont — Un sujet de vestiaire',
+      description: 'Le groupe familial a demandé des explications.',
+    };
+    fixture.componentRef.setInput('articles', [articles[0], satire]);
+    fixture.detectChanges();
+
+    const secondary = fixture.nativeElement.querySelector('.journal-news');
+    expect(secondary.querySelector('.journal-satire').textContent).toContain('Satire');
+    secondary.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.journal-date .journal-satire').textContent).toBe('Satire');
+    expect(fixture.nativeElement.querySelector('.journal-description').textContent.trim()).toBe(satire.description);
   });
 });

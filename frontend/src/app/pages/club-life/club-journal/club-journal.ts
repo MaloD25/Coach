@@ -1,83 +1,46 @@
 import {
   Component,
+  Injector,
+  afterNextRender,
   computed,
+  inject,
   input,
+  output,
   signal,
 } from '@angular/core';
+import { DatePipe } from '@angular/common';
 
-export type ClubNewsCategory =
-  | 'MATCH'
-  | 'PERFORMANCE'
-  | 'RECORD'
-  | 'TROPHY'
-  | 'AWARD'
-  | 'RECRUITMENT'
-  | 'FUN';
-
-export interface ClubNewsScore {
-  readonly homeTeam: string;
-  readonly awayTeam: string;
-  readonly homeGoals: number;
-  readonly awayGoals: number;
-}
-
-export interface ClubNewsArticle {
-  readonly id: string;
-  readonly date: string;
-  readonly category: ClubNewsCategory;
-  readonly title: string;
-  readonly description: string;
-  readonly score?: ClubNewsScore;
-}
+import type { ClubNewsArticle } from '../../../core/club/club-api';
 
 @Component({
   selector: 'app-club-journal',
-  imports: [],
+  imports: [DatePipe],
   templateUrl: './club-journal.html',
   styleUrl: './club-journal.css',
 })
 export class ClubJournal {
+  readonly articles = input<readonly ClubNewsArticle[]>([]);
+  readonly loading = input(false);
+  readonly error = input('');
+  readonly retryRequested = output<void>();
+  readonly archivesRequested = output<HTMLButtonElement>();
 
-  readonly articles =
-    input<readonly ClubNewsArticle[]>([]);
+  private readonly injector = inject(Injector);
+  private readonly selectedId = signal<string | null>(null);
 
-  readonly preview = input(false);
-
-  private readonly selectedId =
-    signal<string | null>(null);
-
-  readonly latestArticles = computed(() => {
-
-    return [...this.articles()]
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .slice(0, 3);
-  });
+  readonly latestArticles = computed(() => this.articles().slice(0, 3));
 
   readonly mainArticle = computed(() => {
-
     const articles = this.latestArticles();
-
-    return articles.find(
-      article => article.id === this.selectedId()
-    ) ?? articles[0] ?? null;
+    return articles.find(article => article.id === this.selectedId()) ?? articles[0] ?? null;
   });
 
-  readonly secondaryArticles = computed(() => {
+  readonly secondaryArticles = computed(() =>
+    this.latestArticles().filter(article => article.id !== this.mainArticle()?.id)
+  );
 
-    const mainId = this.mainArticle()?.id;
-
-    return this.latestArticles().filter(
-      article => article.id !== mainId
-    );
-  });
-
-  selectArticle(articleId: string): void {
-
+  selectArticle(articleId: string, headline: HTMLElement): void {
     this.selectedId.set(articleId);
-  }
-
-  formatDate(date: string): string {
-
-    return date.split('-').reverse().join('/');
+    afterNextRender(() => headline.focus(), { injector: this.injector });
   }
 }

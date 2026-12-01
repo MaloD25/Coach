@@ -1,0 +1,62 @@
+<div [hidden]="selectedArticle() !== null">
+  @for (edition of editions(); track edition.articles[0].id) {
+    <section class="archives-edition" [attr.aria-labelledby]="'archives-edition-' + edition.articles[0].id">
+      <h3 class="archives-edition-date" [id]="'archives-edition-' + edition.articles[0].id">
+        <time [attr.datetime]="edition.date">{{ edition.date | date:'dd/MM/yyyy' }}</time>
+      </h3>
+      <ul class="archives-list">
+        @for (article of edition.articles; track article.id) {
+          <li>
+            <button #articleTrigger type="button" class="archives-row"
+              (click)="openArticle(article, articleTrigger)">
+              <span class="archives-row-copy">
+                <time class="archives-reader-date"
+                  [attr.datetime]="article.date">{{ article.date | date:'dd/MM/yyyy' }}</time>
+                <span class="archives-category">{{ categoryLabels[article.category] }}</span>
+                <strong>{{ article.title }}</strong>
+              </span>
+              <span class="archives-arrow" aria-hidden="true">→</span>
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (loading()) {
+    <p class="archives-message" role="status">Chargement des actualités…</p>
+  } @else if (error()) {
+    <p class="archives-message" role="alert">{{ error() }}</p>
+  } @else if (!hasMore()) {
+    <p class="archives-message" role="status">Toutes les actualités sont affichées.</p>
+  }
+
+  <button type="button" class="archives-action"
+    [attr.aria-disabled]="loading() || !hasMore()"
+    (click)="hasMore() && !loading() && loadMore.emit()">
+    {{ error() ? 'Réessayer' : 'Charger les actualités plus anciennes' }}
+  </button>
+</div>
+
+@if (selectedArticle(); as article) {
+  <article class="archives-detail" aria-labelledby="archives-article-title">
+    <button type="button" class="archives-action" (click)="returnToList()">← Retour à la liste</button>
+
+    <header class="archives-clipping-header">
+      <p class="archives-meta">
+        <time [attr.datetime]="article.date">{{ article.date | date:'dd/MM/yyyy' }}</time>
+        <span class="archives-category">{{ categoryLabels[article.category] }}</span>
+      </p>
+      <h3 #detailHeading id="archives-article-title" tabindex="-1">{{ article.title }}</h3>
+    </header>
+    <p class="archives-description">{{ article.description }}</p>
+
+    @if (article.score; as score) {
+      <p class="archives-score">
+        <span>{{ score.homeTeam }}</span>
+        <strong>{{ score.homeGoals }} – {{ score.awayGoals }}</strong>
+        <span>{{ score.awayTeam }}</span>
+      </p>
+    }
+  </article>
+}

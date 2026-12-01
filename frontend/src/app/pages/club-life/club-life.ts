@@ -20,6 +20,7 @@ import {
     type ClubResponse,
     type ClubHistoryResponse,
     type HistoricalScorer,
+    type ClubNewsArticle,
 } from '../../core/club/club-api';
 
 import {
@@ -35,10 +36,9 @@ import {
     ClubHistory,
 } from './club-history/club-history';
 
-import {
-    ClubJournal,
-    type ClubNewsArticle,
-} from './club-journal/club-journal';
+import { ClubJournal } from './club-journal/club-journal';
+import { ClubJournalArchives } from './club-journal-archives/club-journal-archives';
+
 
 import {
     StadiumCard,
@@ -53,6 +53,8 @@ import {
     ShopPreview,
 } from './shop-preview/shop-preview';
 
+const NEWS_PAGE_SIZE = 20;
+
 @Component({
     selector: 'app-club-life',
     imports: [
@@ -60,6 +62,7 @@ import {
         TrophyCabinet,
         ClubHistory,
         ClubJournal,
+        ClubJournalArchives,
         StadiumCard,
         ShopPreview,
     ],
@@ -91,7 +94,7 @@ export class ClubLife implements OnInit {
     private scorersRequest?: Subscription;
 
     readonly activeDialog =
-        signal<'trophy' | 'scorers' | null>(null);
+        signal<'trophy' | 'scorers' | 'archives' | null>(null);
 
     readonly selectedTrophy =
         signal<TrophySelection | null>(null);
@@ -134,8 +137,12 @@ export class ClubLife implements OnInit {
     readonly supportersCount =
         signal<number | null>(null);
 
-    readonly journalArticles:
-        readonly ClubNewsArticle[] = [];
+    readonly journalArticles = signal<readonly ClubNewsArticle[]>([]);
+    readonly journalLoading = signal(false);
+    readonly journalError = signal('');
+    readonly journalHasMore = signal(true);
+    private journalOffset = 0;
+    private archivesTrigger?: HTMLButtonElement;
 
     private readonly logoImages: Record<string, string> = {
         lion: '/images/club-creation/logos/logo-01-lion.png',
@@ -178,6 +185,7 @@ export class ClubLife implements OnInit {
                     }
 
                     this.loadHistory();
+                    this.loadNewsPage();
                 },
 
                 error: () => {
@@ -215,6 +223,57 @@ export class ClubLife implements OnInit {
                 },
             });
     }
+    loadNewsPage(): void {
+        if (this.journalLoading() || !this.journalHasMore()) {
+            return;
+        }
+
+        this.journalLoading.set(true);
+        this.journalError.set('');
+
+        this.clubApi.getMyNews(NEWS_PAGE_SIZE, this.journalOffset)
+            .pipe(
+                takeUntilDestroyed(this.destroyRef),
+                finalize(() => this.journalLoading.set(false)),
+            )
+            .subscribe({
+                next: page => {
+                    this.journalArticles.update(articles => {
+                        const seen = new Set(articles.map(article => article.id));
+                        const additions: ClubNewsArticle[] = [];
+                        for (const article of page) {
+                            if (!seen.has(article.id)) {
+                                additions.push(article);
+                                seen.add(article.id);
+                            }
+                        }
+                        return [...articles, ...additions];
+                    });
+
+                    // L’offset porte sur les lignes reçues, y compris les doublons.
+                    this.journalOffset += page.length;
+                    this.journalHasMore.set(page.length === NEWS_PAGE_SIZE);
+                },
+                error: () => {
+                    this.journalError.set(this.journalOffset === 0
+                        ? 'Impossible de charger le journal du club.'
+                        : 'Impossible de charger les actualités plus anciennes.');
+                },
+            });
+    }
+
+    openArchives(trigger: HTMLButtonElement): void {
+        const dialog = this.historyDialog().nativeElement;
+        if (dialog.open) {
+            return;
+        }
+
+        this.archivesTrigger = trigger;
+        this.activeDialog.set('archives');
+        dialog.showModal();
+        dialog.querySelector<HTMLButtonElement>('.history-dialog-close')?.focus();
+    }
+
     openTrophy(selection: TrophySelection): void {
 
         const dialog = this.historyDialog().nativeElement;
@@ -282,9 +341,18 @@ export class ClubLife implements OnInit {
         if (!this.historyDialog().nativeElement.open) {
 
             this.scorersRequest?.unsubscribe();
+            this.archivesTrigger?.focus();
+            this.archivesTrigger = undefined;
 
             this.activeDialog.set(null);
             this.selectedTrophy.set(null);
+        }
+    }
+
+    onArchivesCancel(event: Event): void {
+        if (this.activeDialog() === 'archives') {
+            event.preventDefault();
+            this.closeHistoryDialog();
         }
     }
 
