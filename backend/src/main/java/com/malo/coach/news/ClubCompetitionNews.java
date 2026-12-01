@@ -34,7 +34,7 @@ class ClubCompetitionNews {
         return CUP.equals(match.competitionCode()) && match.round() == FINAL;
     }
 
-    String matchDetail(CareerMatch match) {
+    String matchDetail(CareerMatch match, boolean scorerAlreadyMentioned) {
         if (!CUP.equals(match.competitionCode())) {
             return "";
         }
@@ -46,7 +46,7 @@ class ClubCompetitionNews {
             return "";
         }
         boolean won = match.playerAtHome() == (outcome > 0);
-        String decisiveScorer = won ? decisiveScorer(match) : "";
+        String decisiveScorer = won && !scorerAlreadyMentioned ? decisiveScorer(match) : "";
         if (isCupFinal(match)) {
             return won ? " Le club remporte la finale de la coupe nationale." + decisiveScorer
                     : " Le parcours du club s’achève en finale de la coupe nationale.";

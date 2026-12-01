@@ -1,0 +1,140 @@
+package com.malo.coach.calendar;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+import com.malo.coach.news.ClubNewsRepository;
+import com.malo.coach.news.ClubNewsRepository.Category;
+import com.malo.coach.news.ClubNewsRepository.NewArticle;
+import com.malo.coach.news.ClubNewsRepository.Score;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@Testcontainers
+class CareerUpgradeMigrationTest {
+
+    @Container
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
+
+    @Test
+    void upgradesAPopulatedV24CareerAndKeepsAwardsDisabledForIncompleteCoverage() {
+        var source = new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+        var jdbc = new JdbcTemplate(source);
+        Flyway.configure().dataSource(source).target("24").load().migrate();
+
+        LocalDate start = LocalDate.of(2026, 8, 15);
+        long owner = jdbc.queryForObject("""
+                INSERT INTO users (username, email, password_hash)
+                VALUES ('legacy', 'legacy@test.fr', 'hash') RETURNING id
+                """, Long.class);
+        long club = jdbc.queryForObject("""
+                INSERT INTO clubs (user_id, name, stadium_name, city, country)
+                VALUES (?, 'Malo FC', 'Coach Arena', 'Montpellier', 'France') RETURNING id
+                """, Long.class, owner);
+        long player = jdbc.queryForObject("""
+                INSERT INTO players (name, position, overall_rating)
+                VALUES ('Buteur historique', 'BU', 80) RETURNING id
+                """, Long.class);
+        jdbc.update("INSERT INTO club_players (club_id, player_id) VALUES (?, ?)", club, player);
+        var calendar = new CareerCalendarRepository(jdbc);
+        long season = calendar.insertSeason(club, start);
+        long own = calendar.insertTeam(season, "Malo FC", true);
+        long rival = calendar.insertTeam(season, "Union Nord", false);
+        long distantSeason = calendar.insertSeason(club, start.minusYears(1));
+        long outsider = calendar.insertTeam(distantSeason, "Union Nord", false);
+        long league = calendar.insertCompetition(season, "PILOT_LEAGUE", "Ligue pilote");
+        long cup = calendar.insertCompetition(season, "NATIONAL_CUP", "Coupe nationale");
+        long oldMatch = insertLeagueFixture(jdbc, season, league, 1, start, own, rival);
+        long nextMatch = insertLeagueFixture(jdbc, season, league, 2, start.plusWeeks(1), own, rival);
+        long followingMatch = insertLeagueFixture(jdbc, season, league, 3, start.plusDays(10), own, rival);
+        calendar.insertNationalCupFixture(season, cup, 3, 1, start.plusWeeks(2), own, rival);
+        long cupFinal = calendar.findNationalCupRound(season, cup, 3).getFirst().id();
+        assertEquals(1, calendar.saveFixtureScore(oldMatch, 3, 1));
+        assertEquals(1, calendar.saveNationalCupScore(cupFinal, new NationalCupMatchResolver.Result(
+                1, 1, NationalCupMatchResolver.Side.HOME, new NationalCupMatchResolver.PenaltyScore(4, 3))));
+        var stats = new CareerPlayerMatchStatsRepository(jdbc);
+        assertEquals(1, stats.saveGoals(oldMatch, player, 3));
+        var news = new ClubNewsRepository(jdbc);
+        assertTrue(news.insert(club, new NewArticle("match:" + oldMatch, start, Category.MATCH,
+                "Un résultat déjà publié", "Texte enregistré avant V25.",
+                new Score("Malo FC", "Union Nord", 3, 1))));
+        var originalArticle = news.findLatest(club, 10).getFirst();
+        var originalScores = officialScores(jdbc, season);
+        var originalScorers = new ClubHistoryRepository(jdbc).findHistoricalScorers(club);
+
+        Flyway.configure().dataSource(source).target("25").load().migrate();
+        assertTrue(jdbc.queryForList("SELECT * FROM career_match_coverage").isEmpty());
+        var performances = new CareerMatchPerformanceRepository(jdbc);
+        for (long match : List.of(nextMatch, followingMatch)) {
+            assertEquals(1, calendar.saveFixtureScore(match, 1, 0));
+            assertTrue(performances.insert(performances.findMatch(match), "QUICK",
+                    List.of(new CareerMatchPerformanceRepository.Performance(player, "Buteur historique", "BU", 90, 1, null)),
+                    List.of(new CareerMatchPerformanceRepository.Performance(1, "Buteur adverse", "BU", 90, 0, null))));
+        }
+
+        Flyway.configure().dataSource(source).load().migrate();
+        assertEquals(club, jdbc.queryForObject("SELECT club_id FROM career_seasons WHERE id = ?", Long.class, season));
+        assertEquals(2L, jdbc.queryForObject("SELECT COUNT(*) FROM career_seasons WHERE club_id = ?", Long.class, club));
+        assertEquals("Malo FC", jdbc.queryForObject("SELECT name FROM clubs WHERE user_id = ?", String.class, owner));
+        assertEquals("Buteur historique", jdbc.queryForObject("""
+                SELECT p.name FROM players p JOIN club_players cp ON cp.player_id = p.id WHERE cp.club_id = ?
+                """, String.class, club));
+        assertEquals(originalScores.getFirst(), officialScores(jdbc, season).getFirst());
+        assertEquals(originalScores.getLast(), officialScores(jdbc, season).getLast());
+        assertEquals(originalScorers, new ClubHistoryRepository(jdbc).findHistoricalScorers(club));
+        assertEquals(List.of(originalArticle), news.findLatest(club, 10));
+        assertEquals(List.of(nextMatch, followingMatch), jdbc.queryForList("""
+                SELECT fixture_id FROM career_match_coverage ORDER BY fixture_id
+                """, Long.class));
+        assertEquals(4L, jdbc.queryForObject("SELECT COUNT(*) FROM career_match_performances", Long.class));
+
+        var repository = new CareerAwardRepository(jdbc);
+        var period = repository.period(season, league, start.withDayOfMonth(1), start.plusMonths(1).withDayOfMonth(1));
+        assertTrue(period.closed());
+        assertFalse(period.covered());
+        assertTrue(calendar.isSeasonCompleted(season));
+        assertEquals(2, repository.rankings(season, null, start, start.plusYears(1),
+                null, null, true, 2, 120, false).getFirst().appearances());
+        var awards = new CareerAwardService(repository, calendar, new CareerSeasonReportRepository(jdbc));
+        assertTrue(awards.leagueProgress(performances.findMatch(followingMatch), start).grants().isEmpty());
+        assertTrue(awards.nextSeason(season, start, start.plusYears(1)).isEmpty());
+        assertTrue(jdbc.queryForList("SELECT * FROM career_player_awards").isEmpty());
+
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
+                INSERT INTO career_match_performances
+                    (fixture_id, team_id, player_number, player_name, position, minutes, goals)
+                VALUES (?, ?, 2, 'Hors rencontre', 'BU', 90, 0)
+                """, nextMatch, outsider));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
+                UPDATE career_match_performances SET team_id = ? WHERE fixture_id = ? AND team_id = ?
+                """, outsider, nextMatch, rival));
+        assertEquals(4L, jdbc.queryForObject("SELECT COUNT(*) FROM career_match_performances", Long.class));
+    }
+
+    private long insertLeagueFixture(JdbcTemplate jdbc, long season, long league, int round,
+            LocalDate date, long home, long away) {
+        return jdbc.queryForObject("""
+                INSERT INTO career_fixtures (season_id, competition_id, round_no, scheduled_on, home_team_id, away_team_id)
+                VALUES (?, ?, ?, ?, ?, ?) RETURNING id
+                """, Long.class, season, league, round, date, home, away);
+    }
+
+    private List<Map<String, Object>> officialScores(JdbcTemplate jdbc, long season) {
+        return jdbc.queryForList("""
+                SELECT id, home_goals, away_goals, home_penalties, away_penalties
+                FROM career_fixtures WHERE season_id = ? ORDER BY id
+                """, season);
+    }
+}

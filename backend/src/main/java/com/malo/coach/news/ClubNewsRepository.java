@@ -3,6 +3,7 @@ package com.malo.coach.news;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -54,6 +55,26 @@ public class ClubNewsRepository {
         return inserted == 1;
     }
 
+    List<String> recentChronicleTitles(long clubId) {
+        return jdbc.queryForList("""
+                SELECT title FROM club_news
+                WHERE club_id = ? AND category = 'FUN'
+                ORDER BY article_date DESC, id DESC
+                LIMIT 80
+                """, String.class, clubId);
+    }
+
+    Optional<String> fictionalOpponentForChronicle(long fixture) {
+        return jdbc.queryForList("""
+                SELECT p.player_name
+                FROM career_match_performances p
+                JOIN career_teams t ON t.id = p.team_id
+                WHERE p.fixture_id = ? AND NOT t.player_controlled AND p.minutes > 0
+                ORDER BY p.player_number
+                LIMIT 1 OFFSET ?
+                """, String.class, fixture, Math.floorMod(fixture, 11)).stream().findFirst();
+    }
+
     public List<Article> findLatest(
             long clubId,
             int limit) {
@@ -84,7 +105,8 @@ public class ClubNewsRepository {
                 WHERE club_id = ?
 
                 ORDER BY article_date DESC,
-                    CASE category WHEN 'TROPHY' THEN 0 WHEN 'RECORD' THEN 1 WHEN 'FUN' THEN 3 ELSE 2 END,
+                    CASE category WHEN 'TROPHY' THEN 0 WHEN 'RECORD' THEN 1
+                        WHEN 'AWARD' THEN 2 WHEN 'FUN' THEN 4 ELSE 3 END,
                     id DESC
 
                 LIMIT ? OFFSET ?

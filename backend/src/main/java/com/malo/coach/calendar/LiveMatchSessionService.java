@@ -5,7 +5,6 @@ import java.util.Optional;
 import java.util.SplittableRandom;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.Map;
-import java.util.stream.Collectors;
 import java.util.HashMap;
 
 import com.malo.coach.club.ClubRepository;
@@ -13,7 +12,6 @@ import com.malo.coach.club.SquadPlayerResponse;
 import com.malo.coach.club.LineupFormation;
 import com.malo.coach.club.ClubMatchConfigurationService;
 import com.malo.coach.club.TacticCode;
-import com.malo.coach.news.ClubNewsService;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -36,9 +34,7 @@ public class LiveMatchSessionService {
         private final ObjectMapper json;
         private final LiveMatchEngine engine = new LiveMatchEngine();
         private final CareerMatchSimulationService results;
-        private final CareerPlayerMatchStatsRepository playerStats;
         private final ClubMatchConfigurationService configuration;
-        private final ClubNewsService news;
 
         public LiveMatchSessionService(
                         ClubRepository clubs,
@@ -47,9 +43,7 @@ public class LiveMatchSessionService {
                         ClubMatchConfigurationService configuration,
                         CareerMatchSimulationService results,
                         JdbcTemplate jdbc,
-                        ObjectMapper json,
-                        CareerPlayerMatchStatsRepository playerStats,
-                        ClubNewsService news) {
+                        ObjectMapper json) {
 
                 this.clubs = clubs;
                 this.calendar = calendar;
@@ -58,8 +52,6 @@ public class LiveMatchSessionService {
                 this.results = results;
                 this.jdbc = jdbc;
                 this.json = json;
-                this.playerStats = playerStats;
-                this.news = news;
         }
 
         @Transactional
@@ -221,110 +213,11 @@ public class LiveMatchSessionService {
                         String ownerEmail,
                         long matchId) {
 
-                var fixture = lockClubAndFindFixture(ownerEmail, matchId);
-
-                boolean alreadyPlayed = fixture.homeGoals() != null;
-
+                lockClubAndFindFixture(ownerEmail, matchId);
                 var saved = loadProgress(matchId)
                                 .orElseThrow(SessionNotStartedException::new);
-
-                var state = saved.state();
-
-                if (!state.finished()) {
-
-                        throw new CareerMatchSimulationService.MatchNotPlayableException(
-                                        "Le match en direct n'est pas encore terminé.");
-                }
-
-                // Le résultat devient officiel.
-
-                var result = results.saveLiveResult(
-                                ownerEmail,
-                                matchId,
-                                state.homeGoals(),
-                                state.awayGoals());
-
-                // Seule la première validation officielle écrit les buteurs et le journal.
-                if (!alreadyPlayed) {
-                        var kickoff = findKickoff(matchId).orElseThrow(SessionNotStartedException::new);
-                        savePlayerGoals(matchId, state, kickoff);
-                        boolean home = kickoff.fixture().playerAtHome();
-                        var side = home ? LiveMatchEngine.Side.HOME : LiveMatchEngine.Side.AWAY;
-                        var facts = LiveMatchNewsFacts.describe(state.events(), side);
-                        var own = home ? kickoff.home() : kickoff.away();
-                        var opponent = home ? kickoff.away() : kickoff.home();
-                        boolean wonOnScore = home ? result.homeGoals() > result.awayGoals()
-                                        : result.awayGoals() > result.homeGoals();
-                        if (wonOnScore && own.effectiveStarters() != null && opponent.effectiveStarters() != null
-                                        && averageRating(opponent) - averageRating(own) >= 5) {
-                                facts.add("Le club s’impose face à un onze mieux noté au coup d’envoi.");
-                        }
-                        news.publishMatchResult(ownerEmail, fixture.seasonId(), matchId, facts);
-                }
-
-                return result;
-        }
-
-        private double averageRating(Team team) {
-                return team.effectiveStarters().stream().mapToInt(LiveMatchEngine.Player::rating)
-                                .average().orElseThrow();
-        }
-
-        private void savePlayerGoals(
-                        long matchId,
-                        LiveMatchEngine.State state,
-                        Kickoff kickoff) {
-
-                // Identifier le côté du véritable club du joueur.
-                var playerSide = kickoff.fixture().playerAtHome()
-                                ? LiveMatchEngine.Side.HOME
-                                : LiveMatchEngine.Side.AWAY;
-
-                var ownSquad = kickoff.fixture().playerAtHome()
-                                ? kickoff.home().squad()
-                                : kickoff.away().squad();
-
-                var allowedIds = ownSquad.stream()
-                                .map(SquadPlayerResponse::id)
-                                .collect(Collectors.toSet());
-
-                // Regrouper les événements GOAL par joueur.
-                Map<Long, Long> goalsByPlayer = state.events().stream()
-                                .filter(event -> event.type() == LiveMatchEngine.EventType.GOAL
-                                                && event.side() == playerSide)
-                                .collect(Collectors.groupingBy(
-                                                LiveMatchEngine.Event::playerId,
-                                                Collectors.counting()));
-
-                // Vérifier la cohérence avec le score final.
-                int expectedGoals = playerSide == LiveMatchEngine.Side.HOME
-                                ? state.homeGoals()
-                                : state.awayGoals();
-
-                int countedGoals = goalsByPlayer.values().stream()
-                                .mapToInt(Math::toIntExact)
-                                .sum();
-
-                if (countedGoals != expectedGoals) {
-                        throw new IllegalStateException(
-                                        "Les statistiques ne correspondent pas au score du club.");
-                }
-
-                // Enregistrer uniquement les véritables joueurs du club.
-                for (var entry : goalsByPlayer.entrySet()) {
-
-                        long playerId = entry.getKey();
-
-                        if (!allowedIds.contains(playerId)) {
-                                throw new IllegalStateException(
-                                                "Un buteur ne fait pas partie de l'effectif du match.");
-                        }
-
-                        playerStats.saveGoals(
-                                        matchId,
-                                        playerId,
-                                        Math.toIntExact(entry.getValue()));
-                }
+                var kickoff = findKickoff(matchId).orElseThrow(SessionNotStartedException::new);
+                return results.saveLiveResult(ownerEmail, matchId, kickoff, saved.state());
         }
 
         private CareerCalendarRepository.PlayableFixture lockClubAndFindFixture(

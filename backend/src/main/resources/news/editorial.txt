@@ -1,111 +1,111 @@
 [win]
-%1$s remporte son match face à %2$s (%3$s). Le club peut aborder le prochain rendez-vous avec ce succès en poche.
-Le tableau affiche %3$s au coup de sifflet final. La victoire revient à %1$s aux dépens de %2$s.
-Dans le carnet de route de %1$s, cette rencontre se range parmi les succès. L’adversaire du jour, %2$s, s’incline %3$s.
-Une victoire de plus pour %1$s. Il fallait prendre le dessus sur %2$s et le score de %3$s tient lieu de réponse.
-Au bilan de la journée, %2$s doit laisser le dernier mot à %1$s. Le résultat est acquis sur le score de %3$s.
-De cette affiche contre %2$s, %1$s retient surtout une ligne de plus dans la colonne des victoires. Score final, %3$s.
+%1$s prend le dessus sur %2$s (%3$s).
+Victoire de %1$s aux dépens de %2$s, %3$s au coup de sifflet final.
+La victoire revient à %1$s, qui écarte %2$s sur le score de %3$s.
+Le duel tourne en faveur de %1$s. %2$s s’incline %3$s, du point de vue du vainqueur.
+%1$s a le dernier mot %8$s et l’emporte %3$s %7$s.
+Un succès de plus pour %1$s, vainqueur de %2$s sur le score de %3$s.
 [big-win]
-%1$s s'impose largement face à %2$s (%3$s). L’écart suffit à raconter la sortie du club.
-La feuille de match laisse peu de place à l’ambiguïté. %1$s inflige un %3$s à %2$s.
-Le résultat de %1$s ressort d’un coup d’œil au tableau. Le %3$s face à %2$s est celui d’une victoire sans discussion.
-Le dossier du prochain adversaire de %1$s s’enrichit d’un score imposant. %2$s vient de céder %3$s.
-%2$s repart avec un résultat difficile à digérer. En face, %1$s signe une victoire nette sur le score de %3$s.
-C’est le chiffre que retiendront les archives de la rencontre. Un %3$s en faveur de %1$s, face à %2$s.
+%1$s frappe fort %8$s. Le tableau s’arrête à %3$s.
+L’addition est lourde pour %2$s. %1$s signe un large succès, %3$s.
+%1$s s’impose largement %8$s sur le score de %3$s.
+Le duel laisse un écart net entre les deux équipes. %1$s l’emporte %3$s %8$s.
+%2$s subit un large revers face à %1$s, vainqueur %3$s.
+%1$s signe une victoire sans appel, %3$s contre %9$s.
 [loss]
-%1$s s'incline face à %2$s sur le score de %3$s. Le prochain rendez-vous offrira une occasion de réponse.
-Le déplacement ou la réception de %2$s se referme sur un revers pour %1$s. Au tableau, %3$s.
-La rencontre figurera dans la colonne des défaites de %1$s. %2$s l’emporte et le score s’arrête à %3$s pour le club.
-Du point de vue de %1$s, il faudra tourner la page de ce %3$s. Le succès du jour appartient à %2$s.
-%2$s repart avec la victoire. Pour %1$s, le bilan du jour s’arrête sur un %3$s à digérer.
-Cette fois, le tableau sourit à %2$s. %1$s quitte la rencontre battu, %3$s.
+%1$s s'incline %8$s sur le score de %3$s.
+Le duel tourne à l’avantage de %2$s. Pour %1$s, le résultat est un revers %3$s.
+%2$s repart avec la victoire. %1$s s’incline %3$s.
+%1$s cède %8$s (%3$s).
+Battu par %2$s, %1$s doit digérer ce %3$s.
+Le tableau affiche %3$s pour %1$s à la fin du match. Le succès revient à %2$s.
 [big-loss]
-%1$s s'incline lourdement face à %2$s (%3$s). C’est l’écart au tableau qui marque cette sortie.
-La différence de buts de %1$s ressort entamée de ce rendez-vous. %2$s lui inflige un %3$s difficile à oublier.
-Au moment de refermer la feuille de match, le bilan est sévère pour %1$s. Face à %2$s, le compteur s’arrête à %3$s.
-%2$s signe un large succès et laisse %1$s devant un score sans appel. Pour le club, ce sera %3$s.
-Ce revers a pris des proportions difficiles à digérer pour %1$s. La rencontre contre %2$s se termine à %3$s.
-Le résultat pèse sur le bilan de %1$s. La marge laissée à %2$s dans ce %3$s est le chiffre marquant du match.
+%1$s s’incline lourdement %8$s (%3$s).
+Le score de %3$s laisse une lourde défaite à %1$s %8$s.
+Pour %1$s, l’addition est salée. %2$s lui inflige un %3$s sans appel.
+%2$s emporte le duel avec une large marge. Pour %1$s, le tableau affiche %3$s.
+Cette sortie laisse un lourd revers à %1$s, battu %3$s par %2$s.
+%1$s ressort largement battu de son duel %8$s (%3$s).
 [draw]
-%1$s et %2$s se quittent sur un score de %3$s. La feuille de match se referme sur une égalité.
-Aucun vainqueur à inscrire au bilan de cette rencontre. Entre %1$s et %2$s, le tableau s’arrête à %3$s.
-Il reste une parité au moment de tirer le bilan de la journée. %1$s et %2$s ont terminé à %3$s.
-Pour %1$s, le rendez-vous face à %2$s rejoint la colonne des nuls. Le score de %3$s départage aussi peu les équipes que le coup d’envoi.
-%2$s repart sur le même résultat que %1$s. Avec %3$s au tableau, la rencontre laisse les deux camps à égalité.
-Le duel entre %1$s et %2$s aura un chiffre commun dans les archives. À %3$s, les deux équipes se partagent le résultat.
+%1$s et %2$s se quittent sur un score de %3$s.
+Le duel entre %1$s et %2$s s’achève sans vainqueur (%3$s).
+Les deux équipes restent dos à dos. %1$s et %2$s terminent à %3$s.
+%1$s partage le résultat avec %2$s, %3$s au coup de sifflet final.
+%3$s entre %1$s et %2$s. Le score laisse les deux équipes à égalité.
+%2$s et %1$s se neutralisent (%3$s).
 [blank]
-%1$s et %2$s terminent à %3$s. Les deux gardiens repartent avec une cage inviolée.
-Aucune ligne de buteur sur la feuille de %1$s face à %2$s. Le tableau est resté bloqué à %3$s.
-La rencontre de %1$s contre %2$s rejoint les archives au rayon des matchs sans but. Score final, %3$s.
-Les deux cages ont tenu jusqu’au bout. %1$s et %2$s se séparent à %3$s.
-Le chiffre du jour est celui qui n’a jamais changé. %1$s et %2$s rendent une copie commune, %3$s.
-Les deux équipes ont préservé leur cage, et chacune reste sans but à son bilan du jour. %1$s et %2$s se quittent à %3$s.
+%1$s et %2$s se quittent sans but (%3$s).
+%3$s entre %1$s et %2$s. Les deux cages restent inviolées.
+Les filets restent intacts dans le duel entre %1$s et %2$s (%3$s).
+Le tableau est resté à %3$s entre %1$s et %2$s.
+%1$s termine sans marquer ni encaisser %8$s (%3$s).
+Aucun but entre %1$s et %2$s, à égalité %3$s.
 [goalfest]
-Le tableau a eu du travail entre %1$s et %2$s. À %3$s, les deux équipes cumulent %4$s buts. %5$s
-Il faudra de la place dans le résumé de %1$s face à %2$s. Le %3$s final représente %4$s buts à revoir. %5$s
-Les archives retiendront %4$s buts de ce rendez-vous. %1$s et %2$s ont porté le tableau à %3$s. %5$s
-Les deux attaques laissent une trace sur la feuille du jour. Entre %1$s et %2$s, %4$s buts rendent le score de %3$s peu ordinaire. %5$s
-Difficile de résumer cette rencontre en une seule réalisation. %1$s et %2$s terminent à %3$s, pour %4$s buts au total. %5$s
-Ce match se lit d’abord par son total de %4$s buts. Le duel de %1$s contre %2$s aboutit à %3$s. %5$s
+%1$s et %2$s portent le tableau à %3$s, pour %4$s buts au total. %5$s
+%4$s buts entre %1$s et %2$s, réunis dans un %3$s spectaculaire. %5$s
+Difficile de faire tenir le bilan en une ligne avec %4$s buts. Le duel de %1$s contre %9$s se termine à %3$s. %5$s
+Les deux attaques alimentent le score. Entre %1$s et %2$s, les %4$s buts donnent un %3$s. %5$s
+%1$s et %2$s offrent un match à %4$s buts. Le tableau est arrêté à %3$s. %5$s
+%4$s buts inscrits dans ce duel entre %1$s et %2$s (%3$s). %5$s
 [penalty-win]
-%1$s remporte le duel contre %2$s aux tirs au but (%6$s), après un match conclu à %3$s.
-Deux chiffres figurent sur la feuille du jour. %1$s et %2$s terminent à %3$s, puis les tirs au but donnent la victoire à %1$s (%6$s).
-Le score de %3$s n’avait pas départagé les équipes. La séance face à %2$s tranche pour %1$s, %6$s aux tirs au but.
-La victoire de %1$s se lit dans la colonne du départage. Le match contre %2$s s’arrête à %3$s, la séance à %6$s.
-L’égalité entre %1$s et %2$s tient jusqu’au terme du match (%3$s). Aux onze mètres, %1$s décroche le succès sur le score de %6$s.
-%2$s et %1$s ont fini le match à %3$s. Il a fallu la séance de tirs au but pour voir %1$s l’emporter (%6$s).
+À égalité %3$s avec %2$s, %1$s gagne la séance %6$s.
+Il a fallu des tirs au but pour départager %1$s et %2$s après le %3$s. La séance sourit à %1$s (%6$s).
+Le tableau s’arrête à %3$s entre %1$s et %2$s. Aux onze mètres, %1$s l’emporte %6$s.
+Après le nul %3$s %8$s, %1$s décroche le succès aux tirs au but (%6$s).
+%1$s et %2$s se neutralisent dans le jeu (%3$s). %1$s fait la différence aux tirs au but, %6$s.
+Le duel contre %9$s bascule en faveur de %1$s lors de la séance (%6$s), après un %3$s sur le terrain.
 [penalty-loss]
-%1$s cède aux tirs au but face à %2$s (%6$s) après un match nul %3$s.
-Le match et la séance ont chacun leur chiffre. Après %3$s entre %1$s et %2$s, le départage tourne en faveur de %2$s (%6$s).
-Le verdict n’est pas venu du score de %3$s. %2$s prend le dessus sur %1$s aux onze mètres, %6$s.
-%1$s était encore à égalité avec %2$s à la fin du match. De %3$s dans le jeu à %6$s aux tirs au but, la séance change l’issue du duel.
-La feuille de match conserve le nul %3$s. La ligne des tirs au but, conclue %6$s, donne la victoire à %2$s face à %1$s.
-%2$s fait la différence au départage. Après %3$s sur le terrain, %1$s s’incline %6$s aux tirs au but.
+%1$s cède aux tirs au but %8$s (%6$s) après un nul %3$s.
+Il a fallu la séance pour départager %1$s et %2$s. Après un %3$s dans le jeu, %2$s l’emporte %6$s.
+Le nul %3$s entre %1$s et %2$s mène aux onze mètres, où %2$s prend le dessus (%6$s).
+%1$s tient %2$s en échec dans le jeu (%3$s), puis s’incline %6$s aux tirs au but.
+La séance donne la victoire à %2$s face à %1$s (%6$s), à égalité %3$s à la fin du match.
+Après %3$s sur le terrain, %2$s fait la différence au départage. %1$s perd la séance %6$s.
 [brace]
-Le nom de %1$s apparaît deux fois sur la feuille de match. Son doublé a été inscrit face à %2$s.
-%2$s a vu %1$s trouver deux fois le chemin des filets. Un doublé rejoint le bilan du joueur.
-Il ne s’agit pas d’un seul passage dans le résumé. %1$s a signé un doublé contre %2$s.
-La ligne de %1$s au bilan du match compte deux réalisations. C’est son doublé face à %2$s.
+%1$s signe un doublé contre %5$s.
+Deux buts à son nom, le doublé est pour %1$s %4$s.
+Dans son duel contre %5$s, %1$s trouve deux fois les filets et s’offre un doublé.
+Le doublé de %1$s marque sa sortie contre %5$s.
 [hat-trick]
-Avec trois buts contre %2$s, %1$s signe un triplé qui prend une place à part dans le bilan du match.
-Trois lignes de la feuille de match portent le même nom. %1$s a inscrit trois buts face à %2$s.
-Le compteur de %1$s avance de trois buts d’un coup. Le triplé a été signé face à %2$s.
-Face à %2$s, la contribution offensive de %1$s tient en trois buts. Le joueur ajoute un triplé à son carnet.
+%1$s frappe trois fois %4$s et s’offre un triplé.
+Trois buts pour %1$s contre %5$s, un triplé à inscrire à son bilan.
+%2$s encaisse trois buts signés %1$s.
+Dans son duel contre %5$s, %1$s porte son total du jour à trois buts.
 [quadruple]
-%1$s marque quatre buts face à %2$s. Il faudra plusieurs actions pour résumer sa rencontre.
-Le bilan offensif de %1$s contre %2$s s’élève à quatre buts. Un quadruplé entre dans les archives du club.
-Quatre buts du même joueur sur une seule feuille. C’est la performance de %1$s face à %2$s.
-Le compteur de %1$s fait un bond de quatre buts au terme du rendez-vous contre %2$s. Le club peut consigner ce quadruplé.
+%1$s inscrit quatre buts %4$s.
+Quatre des buts de la rencontre portent le nom de %1$s, auteur d’un quadruplé contre %5$s.
+Le bilan offensif de %1$s %4$s claque avec quatre buts.
+%2$s a subi un quadruplé de %1$s, quatre fois buteur sur la même feuille.
 [many-goals]
-%1$s a inscrit %3$s buts face à %2$s. La feuille de match réserve une place peu ordinaire au joueur.
-Une seule rencontre, %3$s buts pour %1$s. Le bilan individuel a pris cette ampleur face à %2$s.
-%2$s a encaissé %3$s buts signés %1$s. Le joueur ajoute à ses archives une performance hors norme.
-Le résumé de %1$s ne tient pas en une action. Le match contre %2$s se conclut pour le joueur avec %3$s buts.
+%1$s signe %3$s buts dans son match %4$s.
+Une rencontre et %3$s buts pour %1$s, qui fait parler ses chiffres contre %5$s.
+%2$s encaisse %3$s buts signés par le seul %1$s.
+%1$s a pris une place hors norme au tableau avec %3$s buts %4$s.
 [record-goals]
-Le compteur historique de %1$s franchit la barre des %2$s buts. Il affiche désormais %3$s.
-Le cap des %2$s buts figure maintenant dans les archives de %1$s. Le total du club atteint %3$s au terme du match.
-Dans le bilan de %1$s depuis sa création, la colonne offensive passe le seuil des %2$s buts. Le nouveau chiffre à retenir est %3$s.
-Ce résultat marque une étape offensive pour %1$s. La barre des %2$s buts est franchie, pour un cumul de %3$s.
+%1$s passe la barre des %2$s buts. Son total historique atteint %3$s.
+Avec %3$s buts à son actif, %1$s franchit le cap des %2$s buts.
+Il y en a désormais %3$s au compteur de %1$s, qui atteint le seuil des %2$s buts.
+La barre des %2$s buts est franchie par %1$s. Le club totalise %3$s réalisations depuis sa création.
 [record-wins]
-Le club %1$s passe le cap des %2$s victoires. Son compteur historique atteint %3$s.
-Depuis la création de %1$s, les succès se sont accumulés jusqu’à ce seuil des %2$s victoires. Le nouveau total s’élève à %3$s.
-Une nouvelle étape apparaît dans l’historique de %1$s. Le club compte désormais %3$s succès et le cap des %2$s est franchi.
-Les archives de %1$s ajoutent une borne au bilan des résultats. Le club vient de franchir les %2$s victoires et en totalise %3$s.
+%1$s atteint le cap des %2$s victoires et en totalise %3$s.
+Le dernier succès fait passer %1$s à %3$s victoires, au seuil des %2$s.
+%1$s a atteint les %2$s victoires depuis sa création. Le compteur affiche désormais %3$s succès.
+%1$s franchit le cap des %2$s victoires au compteur. Nouveau total, %3$s.
 [win-streak]
 %1$s enchaîne %2$s victoires consécutives, toutes compétitions confondues.
-La série se prolonge pour %1$s. Le club compte désormais %2$s victoires consécutives sans rupture.
-De rendez-vous en rendez-vous, %1$s empile les succès. À présent, la série atteint %2$s victoires consécutives.
-Une nouvelle victoire porte la série de %1$s à %2$s victoires consécutives. Le décompte mêle toutes les compétitions.
+La série de %1$s se prolonge et atteint %2$s victoires consécutives.
+De match en match, %1$s a porté sa série à %2$s victoires consécutives.
+Le dernier succès donne à %1$s %2$s victoires consécutives, coupe et championnat confondus.
 [streak]
-Le bilan toutes compétitions confondues atteint %1$s. La série est toujours en cours.
-Les derniers résultats forment une suite ininterrompue au bilan. Elle compte désormais %1$s.
-Du premier match de la série au dernier, le même critère a tenu. Les archives affichent maintenant %1$s.
-Le résultat du jour prolonge un fil déjà entamé. À l’échelle de toutes les compétitions, le compteur atteint %1$s.
+Le résultat du jour porte la série à %1$s.
+La série se prolonge. Elle atteint désormais %1$s.
+Toutes compétitions confondues, le club totalise %1$s dans sa série en cours.
+Le dernier match s’ajoute à une série de %1$s.
 [recruit]
-%1$s rejoint officiellement l’effectif. Poste : %2$s. Rareté : %3$s.
-Le club a validé l’arrivée de %1$s. Le poste %2$s accueille une carte de rang %3$s.
-Une nouvelle option s’inscrit dans l’effectif. %1$s, poste %2$s et rareté %3$s, fait désormais partie du club.
-Le recrutement est confirmé pour %1$s. Le secteur %2$s gagne un renfort de rareté %3$s.
+%1$s rejoint le club. L’arrivée de ce renfort de rang %3$s offre une option au poste de %2$s.
+C’est signé pour %1$s. Le club tient sa recrue de rang %3$s au poste de %2$s.
+Le club a confirmé l’arrivée de %1$s, %2$s et recrue de rang %3$s.
+Une arrivée au vestiaire, celle de %1$s. Le club compte sur cette recrue de rang %3$s au poste de %2$s.
 [group-recruits]
 Le club a confirmé %1$s arrivées dans le même pack. L’effectif accueille %2$s.
 Le même pack fait bouger plusieurs places dans l’effectif. Les %1$s recrues confirmées sont %2$s.
@@ -117,59 +117,132 @@ Une page se tourne pour %1$s. Le joueur quitte l’effectif avec %2$s réalisati
 %1$s sort de l’effectif, mais le chiffre demeure au bilan des anciens joueurs. Le club a recensé %2$s buts à son nom.
 Le recrutement confirmé s’accompagne d’un départ marquant. %1$s laisse derrière lui un total recensé de %2$s buts.
 [cup]
-Le résultat officiel de la finale inscrit une nouvelle coupe nationale au palmarès de %1$s.
-La finale a livré son verdict. %1$s ajoute la coupe nationale à ses archives.
-Le parcours de %1$s s’achève avec le trophée. Le club remporte officiellement la coupe nationale.
-Il faudra une ligne de plus au palmarès de %1$s. Après sa victoire en finale, le club décroche la coupe nationale.
+%1$s remporte la finale et inscrit la coupe nationale à son palmarès.
+Le dernier mot revient à %1$s en finale. Le club soulève la coupe nationale.
+La campagne de %1$s s’achève avec le trophée de la coupe nationale.
+%1$s repart de la finale avec la coupe nationale.
 [league]
-Le classement définitif consacre %1$s, champion avec %2$s points.
-%2$s points placent %1$s tout en haut du tableau final. Le titre national est acquis.
-Le championnat a rendu son verdict. %1$s occupe la première ligne avec %2$s points au classement officiel.
-Le club %1$s referme son championnat avec %2$s points et le titre. Le palmarès national enregistre ce nouveau succès.
+%1$s décroche le titre national avec %2$s points.
+Avec %2$s points au classement final, %1$s finit en tête du championnat.
+Le championnat couronne %1$s après un exercice à %2$s points.
+%1$s boucle la saison en champion. Son total en championnat atteint %2$s points.
 [double]
-%1$s termine la saison avec le championnat et la coupe nationale.
-Deux lignes entrent au palmarès de %1$s pour une seule saison. Le club réunit le titre national et la coupe.
-Au bilan final de %1$s, les deux compétitions débouchent sur un trophée. Championnat et coupe nationale composent le doublé.
-Le succès en coupe trouve son pendant en championnat. %1$s referme la saison avec les deux titres nationaux.
+%1$s réunit le championnat et la coupe nationale au terme de la saison.
+Deux trophées dans la même saison pour %1$s, sacré en championnat et en coupe nationale.
+Le doublé est acquis pour %1$s. Le club s’adjuge le championnat et la coupe nationale.
+Au bilan de la saison, %1$s peut aligner la coupe nationale et le titre de champion.
 [award]
-Le club distingue %1$s sur la base des buts enregistrés. %2$s
-Les statistiques de buts départagent les candidats à cette récompense interne. %2$s Le club retient ainsi %1$s.
-Cette distinction interne revient à %1$s. Le bilan offensif fournit le motif du choix. %2$s
-Les chiffres de la période ont donné le verdict au club. %2$s La récompense interne est attribuée à %1$s.
+%1$s reçoit une distinction du club. %2$s
+Le club récompense %1$s pour son bilan offensif. %2$s
+Le prix interne revient à %1$s. %2$s
+Le club a son lauréat, %1$s. %2$s
+[competition-award]
+%1$s est élu joueur du mois du championnat en %5$s. Sous les couleurs %6$s, %3$s a signé %4$s.
+En %5$s, le titre de joueur du mois revient à %1$s. Avec %4$s, %3$s %6$s a laissé son empreinte sur le championnat.
+Le championnat distingue %1$s en %5$s. Avec %4$s, %3$s %6$s s’adjuge le prix.
+[league-player-award]
+Le titre de joueur de la saison revient à %1$s. Sous les couleurs %6$s, %3$s a bouclé le championnat avec %4$s.
+Au terme du championnat, %1$s est élu joueur de la saison. Sous les couleurs %6$s, %3$s a signé %4$s.
+Avec %4$s, %1$s est élu joueur de la saison du championnat. Le prix distingue %3$s %6$s.
+[ballon-award]
+Le Ballon d’Or de Coach de la saison %5$s revient à %1$s. Le prix distingue %3$s %6$s pour %4$s toutes compétitions confondues.
+À l’ouverture de la nouvelle saison, %1$s reçoit le Ballon d’Or de Coach pour son exercice %5$s. Sous les couleurs %6$s, %3$s a signé %4$s.
+Avec %4$s, %1$s décroche le Ballon d’Or de Coach pour la saison %5$s. La remise du trophée à %3$s %6$s ouvre le nouvel exercice.
+[rival-scorer]
+%1$s inscrit %3$s buts pour %2$s dans cette rencontre.
+%3$s buts du même joueur sur la feuille de %2$s. %1$s signe cette sortie.
+Avec %2$s, %1$s porte son total du jour à %3$s buts.
+[league-verdict]
+Le classement est définitif. %1$s achève son championnat à la %2$se place avec %3$s points, %4$s victoires et %5$s buts.
+Le verdict de la dernière journée fixe le bilan de %1$s. Le club compte %3$s points, %4$s succès et %5$s buts à la %2$se place.
+Les chiffres de fin de championnat sont arrêtés pour %1$s. La %2$se place s’accompagne de %3$s points, %4$s victoires et %5$s buts.
 [fun]
-La mascotte réclame un brassard|Dans cette chronique, la mascotte présente sa candidature avec un dossier rempli de photos où elle pointe la pelouse.
-Le comité de la pizza siège tard|Le vestiaire débat de l’ananas. Le secrétariat prévoit un second vote, cette fois avec dégustation à l’aveugle.
-Le gardien des gants perdus|Dans le vestiaire imaginaire, un gant a été retrouvé dans la corbeille à ballons. Son jumeau refuse de se manifester.
-Un supporter reporte son rendez-vous chez le coiffeur|Il promet d’attendre la prochaine défaite. Son coiffeur propose désormais une formule d’abonnement.
-Le coach défie son attaquant|Un duel de penalties se prépare dans la chronique. Le coach négocie encore le droit de tirer à deux mètres.
-Le tunnel organise un défilé|Le couloir du stade accueille un concours de chaussettes dépareillées. Les juges réclament une seconde paire pour vérifier.
-La finale du vestiaire se joue à la manette|Le tournoi du soir s’arrête pour cause de piles déchargées. Les finalistes réclament un report officiel.
-Le tableau des jongles déborde|Le concierge demande que le prochain concours se déroule loin de son armoire à tasses.
-Un tatouage en discussion|Un supporter présente une maquette du dernier score. Le tatoueur demande un délai pour vérifier dans quel sens l’écrire.
-Le coq du voisin veut son maillot|Le cri du matin a convaincu les chroniqueurs de l’inscrire sur la liste des candidats au chant d’entrée.
-Le ballon de conférence disparaît|Les journalistes de la chronique ont cherché le ballon de présentation. Il servait de cale sous la table.
-Le quiz du coach fait débat|La dernière question portait sur la recette des crêpes. Le gagnant réclame le droit de les faire sauter sur le banc.
-Un trône pour la glacière|La glacière trouve enfin sa place au vestiaire, au centre du banc, entourée de serviettes pliées comme des drapeaux.
-Les supporters votent pour un hymne à la soupe|La première répétition se termine par une dispute sur la taille des croûtons.
-La pelouse passe à la radio|Le jardinier imaginaire anime trois minutes de météo consacrées aux flaques. Il refuse de commenter les nuages hors-jeu.
-Le banc emprunte une sonnette|Les remplaçants testent une sonnette pour demander des couvertures. Personne ne trouve le bouton qui arrête le tintement.
-L’horloge du vestiaire prend congé|Les joueurs inventent un rituel pour la remplacer : trois claquements de casier et le bruit du chariot à ballons.
-Le buffet recompte ses petits fours|Le chef du club demande une feuille de match séparée pour les amuse-bouches disparus à la pause.
-Deux bottes, trois lacets|L’intendance organise un atelier de nœuds. Les participants arrivent avec une ficelle pour fermer le sac des chasubles.
-Le tambour a changé de pupitre|La tribune essaie un rythme en trois temps, le percussionniste s’obstine à compter en quatre.
-Un nuage photographié comme une coupe|Les chroniqueurs y voient déjà une nouvelle mode. Le jardinier y voit surtout de la pluie.
-Un pigeon réclame sa place en tribune|Le service fictif des abonnements lui propose le dernier siège sous le toit. Il préfère la rambarde.
-La séance photo attend un sourire|Le photographe du vestiaire tente un jeu de mots sur les crampons. Même le flash en a perdu son rythme.
-Le chariot à ballons obtient un surnom|Le personnel hésite entre La Fusée et Le Grincement. Le chariot s’exprime à chacune de ses roues.
-Le panneau du snack s’entraîne|Le vendeur dessine un exercice de placement avec des frites. Il doit refaire la démonstration après chaque commande.
-Le café du stade affiche le ralenti|La machine sert un espresso au compte-gouttes. Le préposé demande où se trouve l’arbitre vidéo.
-Le concours de pliage se joue en prolongation|Les deux serviettes finalistes ont la même taille. Le jury envisage de départager les candidats sur la symétrie.
-Des écharpes en visite au vestiaire|Un supporter présente sa collection au personnel. Elle occupe un banc entier et la moitié du porte-manteau.
-Une diversion au mini-golf|Le staff fictif installe un parcours autour des plots d’entraînement. Le dernier trou se trouve dans une boîte à chaussures.
-Le bulletin des peluches part à l’impression|Un groupe de jeunes supporters rédige un journal pour ses mascottes. Toutes gagnent une interview exclusive.
-La tribune répète un silence|Le chef des chants lance un exercice sans paroles. Le public applaudit trop tôt et doit recommencer.
-Une crêpe change de couloir|Le stand du stade organise un concours de crêpes retournées. La première atterrit sur la pancarte de la buvette.
-La veste du coach obtient son propre cintre|Un employé de la chronique lui réserve même un casier et une plaque provisoire.
-Le bus s’égare dans sa propre cour|Dans le récit de la semaine, le GPS insiste pour faire deux fois le tour du parking avant le départ.
-Le casier numéro zéro se fait désirer|Il n’apparaît sur aucun plan du vestiaire. Le club fictif lui prépare quand même une étiquette.
-La fanfare teste le coup d’envoi|Le chef donne le signal, le tuba attend encore le « trois ». Le batteur propose une répétition sans ballon.
+Pris au drive avant le grand match|Un buteur anonyme s’est fait reconnaître au drive du McDo avant la mise au vert. Il a juré qu’un menu était pour le préparateur. Le préparateur a démenti d’un mot, « lequel ? », et le ticket avec les trois suppléments est sorti dans la foulée.
+La boîte, le latéral et la séance de neuf heures|Un latéral anonyme filmé sur la piste à deux heures du matin a invoqué une réunion de famille. Le DJ lui a laissé la vidéo de son troisième rappel. Le vestiaire a proposé de désigner son fameux cousin homme du match, puisqu’il avait manifestement joué toute la nuit.
+Il confie sa coupe de cheveux au classement|Un habitué du virage de %9$s a juré de laisser pousser ses cheveux jusqu’à la prochaine victoire. Sa famille a cessé de lui demander quand il irait chez le coiffeur. Elle lui demande désormais si elle peut s’asseoir derrière lui.
+Le dégradé a son groupe de soutien|%8$s est revenu chez le coiffeur avec une photo de sa nuque et une demande de remboursement. Au vestiaire de %9$s, ses coéquipiers avaient imprimé la même photo pour la faire signer. Il a fini par facturer lui-même les autographes.
+En maillot rival devant les caméras|Pris en maillot rival devant les caméras, un remplaçant a expliqué qu’il l’avait porté pour calmer son beau-père. Le beau-père a confirmé, puis ajouté que le joueur avait demandé une réduction sur l’abonnement adverse. La défense familiale a duré moins de trente secondes.
+« Le plan du coach ? J’attends la saison deux »|Un remplaçant a dit qu’il attendait la saison deux pour comprendre le plan du coach. Le coach l’a remercié pour la critique et lui a garanti une place au premier rang pour le prochain épisode. On lui a bien précisé que le premier rang se trouvait sur le banc.
+Le slip léopard se taille une place dans la rotation|Un attaquant anonyme a juré que sa réussite venait d’un slip léopard. L’intendant a voulu le mettre dans la machine et le joueur a menacé de se faire porter pâle. Les coéquipiers ont négocié une trêve avec un sac hermétique et un vestiaire séparé.
+Le vestiaire vote la lessive obligatoire|Un buteur refuse de laver ses chaussettes tant qu’il marque. Un jeune lui a demandé ce qu’il faisait après un match sans but. Le capitaine a répondu à sa place, « apparemment rien », avant d’ouvrir les deux fenêtres du vestiaire.
+Deux camps, une barquette de frites|Une dispute sur la meilleure sauce de frites a fini en sondage anonyme. Un cadre a traité les partisans de la sauce samouraï de faux durs et déplacé son assiette pour manger avec eux. Le traiteur a réglé l’affaire en leur envoyant une facture par camp.
+Le replay a eu raison de lui|Un titulaire qui dormait pendant son propre bilan vidéo a soufflé « t’as raison » en ouvrant les yeux. Le coach venait de proposer qu’il commente lui-même les images vendredi. Les vingt autres ont enfin compris comment il obtenait toujours les mêmes consignes.
+Il se fait tatouer la victoire avant la finale|Un supporter a fait inscrire « Champions » sur son mollet avant même la finale. Le tatoueur lui a demandé si le mot était effaçable à l’eau. L’intéressé avait surtout prévu de bloquer tous les amis qui sauraient lire.
+La célébration qu’il avait pourtant répétée|Un buteur anonyme a expliqué qu’il préparait sa célébration depuis trois semaines. Le banc a cru qu’il s’était coincé le caleçon et envoyé un kiné. Au repas du soir, ses coéquipiers ont rejoué la scène avec le sérieux de la vidéo tactique.
+Le vestiaire découvre la veste à paillettes|Un joueur anonyme est venu en veste à paillettes pour un shooting annulé. Le capitaine lui a promis de garder l’histoire entre eux. À l’heure du déjeuner, elle figurait déjà sur le faire-part détourné de ses prétendues fiançailles avec le photographe.
+La pire coupe du vestiaire a trouvé son jury|La finale du concours de la pire coupe a opposé un mulet à une frange taillée au bol. Le mulet a gagné sur le vote des kinés. Son propriétaire s’est fâché jusqu’à ce que sa compagne réclame le trophée pour pouvoir le montrer à ses parents.
+Invaincu à FIFA, selon son avocat|%8$s assure être meilleur sur FIFA que sur le terrain. Le groupe de %9$s a publié ses défaites en capture d’écran. Le joueur a demandé qu’on juge seulement les matchs disputés avec sa manette.
+Le coach reçoit une offre de mariage depuis le virage|Une demande en mariage pour le coach est montée du virage avec une clause sur le choix du latéral. Il a répondu que la famille devrait valider. Le père de la supportrice a brandi une deuxième pancarte, préparée depuis la troisième journée sur le même sujet.
+Le message tactique a fuité dans le groupe famille|Un remplaçant anonyme a insulté le système du coach dans une note vocale expédiée au groupe famille. Sa grand-mère lui a rendu l’analyse avec le minutage exact de son dernier repli raté. Depuis, ses cousins lui demandent de donner la parole à mamie avant chaque match.
+La conférence de presse sans les éléments de langage|Un cadre anonyme a expliqué qu’il avait appris la composition sur le téléphone de son cousin. L’attachée de presse a annoncé la dernière question alors qu’il venait de finir la première. Il a quand même eu le temps de dire lequel des remplaçants était déjà furieux.
+La radio pensait couper le micro|Un ancien invité à parler des remplacements a commencé par expliquer qu’il respectait l’entraîneur. La radio a lancé le jingle dès son premier « mais ». Des auditeurs ont réclamé son retour à l’antenne à condition qu’il saute la partie où il respecte tout le monde.
+Une banderole validée par la belle-mère|Un supporter a confié sa banderole à sa belle-mère pour éliminer les fautes. Elle a corrigé deux accords et remplacé sa pique contre l’arbitre par une bien pire. À la pause, il a nié toute implication devant son beau-père et vendu le modèle sur le groupe du virage.
+Le banc réclame sa part de la vidéo promotionnelle|Évincé de la vidéo promotionnelle, le banc a tourné une parodie de luxe avec des peignoirs et de vieilles lunettes de soleil. Le compte du club a demandé l’autorisation de la repartager après avoir vu les chiffres. Les remplaçants ont exigé d’apparaître à l’écran en échange.
+Le capitaine a donné quatre points à son propre discours|Le capitaine a mis quatre sur dix à son propre discours dans une enquête anonyme. Il a reconnu son bulletin à son écriture et expliqué qu’il avait gardé de la marge. Le gardien a proposé d’appliquer la même retenue à la prochaine prime du capitaine.
+Le frère du gardien lance son émission d’analyse|Le frère du gardien a lancé un direct pour défendre son placement sur les corners. Au bout de vingt minutes, il l’avait déplacé à trois endroits différents. Le gardien a demandé sur le groupe familial de laisser enfin sa mère gérer la communication.
+Le barbecue qui a divisé les cadres|La marinade du capitaine a mis le feu à la table de %9$s. Deux cadres ont quitté le barbecue et sont revenus avec des kebabs pour tout le monde. Ils ont envoyé l’addition et exigé de participer aux prochains choix tactiques puisqu’à table, au moins, on les écoutait.
+La tribune remplace les fleurs par une facture|Un abonné a adressé au club sa note de garagiste, invoquant des trajets de retour qui lui ruinaient la voiture et les nerfs. On lui a proposé une photo dédicacée. Il a demandé si le gardien pouvait signer sur le pare-chocs, là où l’équipe lui avait fait décrocher trois fois son téléphone.
+Le mercato raconté par le chauffeur|Un chauffeur a lancé un transfert après avoir déposé un joueur près d’un stade rival. Le rendez-vous concernait un implant dentaire. En apprenant le prix, les supporters ont quand même demandé si le cabinet pouvait le payer en deux fois comme au mercato.
+Il négocie sa prime devant le comptable de la buvette|Un remplaçant a pris le comptable de la buvette pour le directeur financier et lui a demandé une prime. Le bénévole l’a écouté sans broncher puis lui a demandé d’avancer les deux pintes qu’il venait de commander. Le remplaçant a découvert l’identité de son interlocuteur sur le ticket.
+Les familles se mettent à noter les tribunes|Des proches de joueurs se sont mis à noter les tribunes après le déluge de commentaires en ligne. Un abonné a reçu quatre sur dix avec la mention « sifflets sans conviction après la pause ». Il conteste le résultat et a envoyé une vidéo qui confirme précisément l’appréciation.
+Le coach recrute son propre critique|Un supporter qui donnait des leçons au coach a été invité à préparer l’échauffement devant le groupe. Les joueurs ont fait exprès de redemander les consignes à chaque tour. Il a confondu deux prénoms et demandé si quelqu’un pouvait prendre l’équipe pendant qu’il parlait à la presse.
+Le vestiaire apprend le divorce de son duo d’attaque|Deux attaquants ont demandé à changer de chambre en déplacement. Les amis du club ont immédiatement annoncé la fin du duo et inventé une affaire de jalousie. Une vidéo du ronflement a réconcilié tout le monde, sauf le joueur censé reprendre le deuxième lit.
+Le message d’excuses a pris la mauvaise tournure|Un défenseur anonyme a publié deux variantes de ses excuses à la tribune dans le même message. Dans l’une il se disait dévasté, dans l’autre il demandait si les gens passeraient vite à autre chose. Le groupe de supporters a choisi de lui laisser les deux options au prochain match.
+Le repas d’équipe qui devait rester discret|Un joueur a promis un dîner à ses coéquipiers chez un patron qu’il connaissait très bien. Il a laissé chacun commander par deux en comptant sur la remise. Le patron l’a remercié pour sa générosité, a présenté sa nouvelle compagne et lui a tendu l’addition sans une ligne rayée.
+Le virage met son chanteur vedette sur le banc|Le meneur du virage a demandé une prime, au motif que sa voix ne tenait plus le dimanche soir. La tribune a donné le mégaphone à son voisin pendant quinze minutes. Il est revenu de la buvette avec un contrat rédigé sur le ticket et une clause de titularisation à domicile.
+Un ancien coéquipier déballe les comptes du covoiturage|Un ancien joueur invité à raconter son plus grand regret de carrière a sorti la liste des pleins d’essence jamais remboursés. Il avait les dates, les reçus et la place de chacun dans la voiture. Deux ex-coéquipiers l’ont payé avant la fin de l’émission pour éviter le détail des trajets.
+Le coach lâche une phrase de trop sur le barbecue|Invité à justifier un choix de composition, le coach a comparé le pressing d’un joueur à celui de son beau-frère devant un barbecue. Le beau-frère a envoyé sa propre vidéo d’analyse avec un tablier et un ralenti. Sa femme avait déjà annulé le déjeuner du dimanche.
+La loge présidentielle a son groupe de ragots|Un abonné en loge a créé un groupe de discussion pour raconter ce qu’il entendait dans le couloir. On y débattait du retour du directeur sportif jusqu’à l’intervention de sa fille. Elle voulait surtout récupérer le badge avec lequel son père entrait aux matchs.
+« Cinq heures ? C’était mon fractionné »|Un remplaçant filmé à la sortie d’une boîte à cinq heures jure qu’il bossait le cardio. Le coach lui demande son temps au kilomètre. La caissière, elle, se souvient surtout des quatre allers-retours au vestiaire pour retrouver sa veste.
+Le supplément cheddar entre dans le protocole|Surpris avec deux menus avant le match, un attaquant anonyme a plaidé la recharge glucidique. Le préparateur lui a demandé ce que faisaient les nuggets dans le protocole. Il a invoqué leur rôle défensif et a fini la boîte devant lui.
+La compo passe sur le canapé|Une supportrice a négocié le droit d’interdire un seul sujet pendant les repas. Son conjoint a promis de lever le pied sur les débats de composition. Il lui a fallu exactement jusqu’au fromage pour expliquer le problème du double pivot.
+Le vestiaire coupe la sono en plein refrain|Un milieu avait préparé trois heures de techno à 170 BPM pour l’avant-match. À la douzième minute, le gardien a fait sauter le Bluetooth et a prétendu n’avoir rien entendu. Ses coéquipiers l’ont élu capitaine de l’ambiance.
+Première séance chez le psy du club|Un attaquant prié de parler de ses blocages a immédiatement pris une feuille pour dessiner les appels qu’il aimerait recevoir. Le psychologue lui a demandé de parler de sa famille. Il a ajouté son frère sur l’aile droite.
+Le bilan de la buvette selon le gardien|Un gardien de la bande a promis de réduire la bière une fois qu’il aurait arrêté trois penalties de suite. Les anciens ont fait le calcul et lui ont réservé une table jusqu’à la fin du bail.
+Sept ans après, il réclame encore la touche|Les amis d’un supporter l’ont inscrit à un concours d’éloquence avec la vidéo du vieux litige qui revient à chaque apéro. Il est arrivé avec un diaporama et un témoin. Le témoin avait quitté le stade à la mi-temps.
+La mutinerie des cartons d’invitation|Deux titulaires se sont disputé la dernière invitation en loge pour leurs proches. Le plus calme a appelé sa tante à la rescousse. Elle est arrivée avec une écharpe adverse et a demandé où étaient les toilettes VIP.
+Il revient bronzé d’un week-end de repos|Un joueur a affirmé qu’il était resté chez lui à récupérer. Le groupe a découvert qu’il avait passé deux jours à commenter le match en vocal depuis Ibiza. Il a demandé si le roaming pouvait entrer dans ses frais de déplacement.
+Le maillot adverse règle la dette|Après avoir perdu un pari au billard, un défenseur anonyme a dû porter le maillot rival à l’entraînement. Il a négocié le droit de l’enfiler à l’envers. Le coach l’a envoyé courir jusqu’à ce qu’on voie plus de sueur que de logo.
+Dix euros au premier qui coupe la mousse|Des remplaçants ont ouvert les paris sur la prochaine coupe du numéro neuf, une crête gominée qui rappelait fortement les années 2000. Le joueur a découvert la cagnotte et investi sur lui-même. Il est passé chez le coiffeur entre les deux séances.
+Il se filme en train de boycotter le match|Un supporter a annoncé qu’il allait ignorer la rencontre pour protéger sa tension. Il a posté treize vidéos pour expliquer son boycott, dont la dernière depuis son siège habituel. Le vendeur de programmes l’a reconnu à sa voix.
+« La balance et moi, c’est privé »|Questionné sur son programme de reprise, un joueur anonyme a demandé que la balance soit transférée au prochain mercato. Le préparateur lui a signalé qu’elle avait déjà plus d’apparitions que lui cette saison. Le joueur a exigé les feuilles de match.
+La réservation a fini sur le tableau des primes|Un ailier a réservé un massage en mettant le nom de son club pour obtenir la réduction d’entreprise. Le spa a envoyé la facture au secrétariat avec la mention « rituel douceur royale ». Il a demandé à ses coéquipiers de continuer à l’appeler le roc.
+Le préparateur met le cardio aux enchères|Un joueur voulait régler sa dette de séries de sprints avec un dîner. Le préparateur en a parlé à tout le groupe. À la fin de la séance, un défenseur proposait des billets de concert juste pour se faire remplacer au dernier passage.
+Le candidat au banc arrive avec ses captures|Un abonné a envoyé sa candidature d’entraîneur avec quinze saisons sur Football Manager et son taux de victoire. Le club lui a demandé s’il avait déjà dirigé des adultes dans la vraie vie. Il a répondu qu’il gérait le barbecue de la copropriété depuis 2019.
+Tout le monde a vu la note vocale|Un membre du banc a envoyé neuf minutes de plainte sur son temps de jeu. Il visait son agent et a touché le groupe de l’équipe. Le coach a répondu par un pouce levé à la huitième minute, juste après avoir fini d’écouter.
+La réunion des supporters a changé de président|Le président du fan-club expliquait que les critiques devaient rester constructives. Son vice-président a projeté ses propres messages de la veille. On a suspendu la réunion à la troisième capture, le temps qu’il remplisse sa déclaration de candidature.
+Le gardien rend les gants à son agent|Un gardien reproche à son agent de n’avoir décroché que des contrats minables. Son agent lui a rappelé que le seul refus venait de lui, après une proposition de séance photo avec un jambon. Les défenseurs ont depuis fait signer le jambon.
+Le tour de table dérape chez le kiné|Un joueur venu pour une séance de mobilité a demandé pourquoi le coach ne le faisait pas entrer. Le kiné lui a répondu qu’il était probablement venu chercher la même chose que la veille. Le joueur a demandé une deuxième opinion et changé de table.
+Le supporter qui renouvelle son divorce|Un couple avait décidé d’alterner les matchs à domicile et les repas chez les beaux-parents. Après deux inversions de calendrier, l’un a pris un abonnement à deux places pour mettre tout le monde d’accord. La belle-mère occupe désormais le fauteuil côté terrain.
+Le classement secret des excuses du matin|L’équipe a listé les meilleurs prétextes entendus pour arriver en retard. Le gagnant a invoqué un livreur qui ne voulait pas prendre l’ascenseur. Il habite au rez-de-chaussée, détail apporté au dossier par le joueur qui le covoiture.
+Une minute de silence pour le groupe privé|Un remplaçant a quitté le groupe de discussion après une blague sur son look. Il est revenu cinq minutes plus tard avec le téléphone de son frère pour vérifier qui avait réagi. Le frère a depuis sa place réservée dans le groupe.
+Deux ans de fidélité et une demande de mutation|Un supporter a demandé au club d’échanger sa place parce que son voisin criait « tire » à chaque touche de balle. Le club a organisé une médiation. Le voisin a commencé son intervention par « tire une chaise et écoute ».
+Il transforme le banc en conseil municipal|Un joueur s’est plaint du manque de transparence sur les remplacements et a demandé un procès-verbal. Le coach lui a proposé de tenir lui-même le compte rendu du prochain match. Il a retiré sa motion dès qu’il a compris qu’il devait venir deux heures plus tôt.
+Trois penaltys à la fête du village|Un joueur a accepté d’affronter des amateurs lors d’une kermesse. Il a perdu, demandé une revanche à huis clos et accusé le bénévole de placer le ballon trop près. Le bénévole a proposé de reculer le point de penalty jusqu’à la buvette.
+La sélection des selfies déborde du couloir|%8$s a fait refaire la photo de %9$s parce qu’il se trouvait trop petit à côté du gardien. Au quatrième essai, le gardien s’est assis. Le joueur diffuse désormais l’image en expliquant qu’il dominait l’espace aérien.
+« Le vestiaire a choisi son thérapeute »|Une dispute sur l’ordre de passage à la douche a fini en cercle de parole. Le doyen a distribué le temps de parole au sifflet. À la première interruption, le ballon de la parole a traversé le couloir et il a dissous le groupe.
+Le club a convoqué son propre community manager|Après un message particulièrement vachard sur une frappe en tribune, le responsable des réseaux a été invité à tenter le même geste à l’entraînement. Il a touché le parking. L’attaquant s’est chargé de la légende de la vidéo.
+Le joueur avait signé la mauvaise pétition|Un licencié a partagé un lien en pensant soutenir l’ouverture du parking à l’entraînement. La pétition exigeait qu’il cesse de tirer les coups francs. Il a maintenu sa signature après avoir découvert que sa compagne figurait en tête de liste.
+La sieste a pris vingt ans de plomb|Un ancien a présenté aux jeunes sa méthode pour récupérer l’avant-match. Deux sont venus armés de bouchons d’oreille, le troisième d’une caméra. Le lendemain, l’ancien facturait l’extrait de son ronflement comme son premier podcast.
+La fausse prime de sortie a circulé trop vite|Un joueur a plaisanté sur une prime versée à ceux qui évitaient de répondre aux journalistes. Trois remplaçants sont passés voir le directeur sportif avec le règlement imprimé. Il a proposé de le lire avec eux devant la presse.
+Il appelle l’émission pour se défendre|Un homme s’est présenté comme un auditeur neutre avant de défendre avec ferveur le rôle du latéral gauche. L’animateur lui a demandé pourquoi il portait toujours ses crampons pendant l’appel vidéo. Il a assuré que tous les auditeurs en avaient chez eux.
+Devant la caméra, le capitaine oublie le marqueur|Au moment de livrer son discours sur la solidarité, le capitaine avait encore sur son tableau la liste des joueurs qui lui devaient des tournées. Le caméraman a fait un gros plan. Deux dettes ont été réglées avant la diffusion.
+L’apprentissage des insultes prend un détour|Un nouvel arrivant a demandé à son voisin de vestiaire de lui apprendre quelques expressions locales. Il s’est retrouvé à saluer sa belle-famille avec la formule employée pour réclamer une touche. La belle-famille lui a conseillé de répéter moins fort au restaurant.
+Le banc fait fuiter son classement des entraîneurs|Interrogés à l’aveugle, les joueurs ont classé les causeries selon leur « capacité à faire rentrer chez soi à l’heure ». Le coach est arrivé dernier. Il a demandé à organiser une réunion d’analyse après l’entraînement.
+Deux nuits sur le canapé pour un prono|Un abonné a parié contre son équipe avec un collègue et oublié que sa compagne administrait le groupe de supporters. Elle l’a félicité en public et lui a laissé le choix entre rembourser son gain ou dormir dans le canapé. Il a demandé le replay des conditions.
+Un surnom de vestiaire arrive chez le notaire|Un joueur a mis son surnom d’équipe sur un formulaire de rendez-vous en ligne. Le notaire a appelé le club pour demander si « Pieds-de-plomb » était une société. Le secrétariat a proposé de lui transmettre aussi le bilan annuel.
+Le coach prend un congé des interviews|Après une semaine de remous, le coach a promis une seule phrase en conférence de presse. Il l’a prononcée à voix basse en ouvrant sa canette. Le journaliste du fond lui a demandé de répéter et il lui a offert la canette en signe de fin.
+Il organise son pot de départ trop tôt|Un joueur persuadé de changer de club a organisé un pot et vidé son casier. Les négociations ont capoté pendant le dessert. Le lundi, il est revenu à l’entraînement demander à chacun de rendre le cadeau qu’il lui avait laissé.
+Le groupe découvre les notes vocales du président|Une enquête sur les rumeurs du vestiaire a révélé que le président les commentait en vocal depuis son fauteuil. Il a reconnu la voix et affirmé que les messages dataient d’avant sa prise de fonction. Son fils lui a rappelé la date de livraison du fauteuil.
+Une agence propose de racheter une célébration|Un agent a voulu inscrire une danse de but au nom de son joueur. La chorégraphe engagée a demandé qui avait copié le mouvement sur une vidéo de son cours pour débutants. Les droits ont été réglés en trois invitations et un mois de cours.
+La buvette imprime ses propres statistiques|Fatiguée d’entendre des débats sur le pressing, la buvette a publié le classement des habitués selon le nombre de tournées payées. Le plus bruyant a demandé une correction de ses passes décisives. Il entraînait surtout ses voisins à payer pour lui.
+L’équipe se découvre un service de presse parallèle|Un remplaçant a appris que son père envoyait des communiqués aux amis de la famille chaque fois qu’il jouait dix minutes. Le dernier évoquait une « entrée décisive dans l’équilibre du groupe ». Le joueur avait passé ses dix minutes à s’échauffer.
+[fun-losing-run]
+Le groupe famille a voté le huis clos|Après %4$s défaites de suite, un abonné de %1$s a demandé à sa famille de ne plus lui envoyer le score. Sa sœur a changé le nom du groupe en « Résultat à ne pas ouvrir ». Il a été le premier à réclamer le lien du résumé.
+Le virage propose une option sans résultat|Après %4$s défaites d’affilée, une bande d’abonnés de %1$s réclame un abonnement sans affichage du score %10$s. Le trésorier en veut deux. Il compte en offrir un au collègue qui lui envoie des captures tous les lundis.
+[fun-winning-run]
+Cinq victoires et un expert de plus au comptoir|Depuis que %1$s a enchaîné %5$s victoires, un habitué des tribunes %10$s assure qu’il avait prédit le déclic après la deuxième journée. Ses voisins ont retrouvé son pronostic de l’époque. Il avait demandé une dissolution du vestiaire et le remboursement de sa frite.
+Le porte-bonheur humain demande une rallonge|Après %5$s victoires de %1$s, un abonné a fait valoir que l’équipe gagnait depuis qu’il portait le même blouson %10$s. Il a réclamé une prime. La personne assise à côté de lui a demandé une indemnité.
+[fun-big-win]
+Le groupe adverse a désactivé les notifications|Après le %6$s–%7$s de %1$s contre %3$s, un supporter a annoncé qu’il allait rester humble. Il a tenu jusqu’au parking, où il a lancé un vocal de sept minutes à son collègue. Le rendez-vous du lundi matin a depuis été déplacé.
+Le score lui coûte une addition|Dans les tribunes, un abonné avait promis une tournée par but de %1$s contre %3$s. Après le %6$s–%7$s, ses amis ont publié le devis de la buvette. Il négocie une clause déduisant les buts encaissés.

@@ -100,19 +100,19 @@ class ClubNewsRepositoryTest {
     }
 
     @Test
-    void prioritizesTrophiesAndRecordsOnTheSameDateAcrossPages() {
+    void prioritizesTrophiesRecordsAndAwardsOnTheSameDateAcrossPages() {
         long club = createClub("news-priority");
         for (var category : List.of(ClubNewsRepository.Category.MATCH, ClubNewsRepository.Category.RECORD,
                 ClubNewsRepository.Category.TROPHY, ClubNewsRepository.Category.FUN,
-                ClubNewsRepository.Category.RECRUITMENT)) {
+                ClubNewsRepository.Category.AWARD, ClubNewsRepository.Category.RECRUITMENT)) {
             news.insert(club, new ClubNewsRepository.NewArticle(category.name(), DATE, category,
                     category.name(), "Description", null));
         }
         assertEquals(List.of(ClubNewsRepository.Category.TROPHY, ClubNewsRepository.Category.RECORD),
                 news.findPage(club, 2, 0).stream().map(ClubNewsRepository.Article::category).toList());
-        assertEquals(List.of(ClubNewsRepository.Category.RECRUITMENT, ClubNewsRepository.Category.MATCH,
-                        ClubNewsRepository.Category.FUN),
-                news.findPage(club, 3, 2).stream().map(ClubNewsRepository.Article::category).toList());
+        assertEquals(List.of(ClubNewsRepository.Category.AWARD, ClubNewsRepository.Category.RECRUITMENT,
+                        ClubNewsRepository.Category.MATCH, ClubNewsRepository.Category.FUN),
+                news.findPage(club, 4, 2).stream().map(ClubNewsRepository.Article::category).toList());
     }
 
     private long createClub(String key) {

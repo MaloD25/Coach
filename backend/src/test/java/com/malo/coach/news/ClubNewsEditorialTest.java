@@ -7,6 +7,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.Optional;
 import java.util.stream.LongStream;
 
 import com.malo.coach.news.ClubMatchHistory.Result;
@@ -45,7 +47,7 @@ class ClubNewsEditorialTest {
             assertEquals(descriptions.size(), descriptions.stream()
                     .map(line -> line.replaceAll("%[0-9]+[$]s", "<donnée>")).distinct().count());
             for (String line : descriptions) {
-                String rendered = line.formatted("A", "B.", "C", "D", "E.", "F");
+                String rendered = line.formatted("A", "B.", "C", "D", "E.", "F", "G", "H", "I");
                 assertTrue(rendered.endsWith("."), rendered);
             }
         }
@@ -63,19 +65,42 @@ class ClubNewsEditorialTest {
     }
 
     @Test
-    void publishesOneFictionalChronicleEveryEightMatchesWithoutRepeatingAThemeFor36Issues() {
+    void publishesOneFictionalChronicleEveryEightMatchesWithoutRepeatingThe80GenericThemes() {
         var themes = new HashSet<String>();
-        for (int played = 1; played <= 288; played++) {
+        var stories = new HashSet<String>();
+        for (int played = 1; played <= 640; played++) {
             assertEquals(played % 8 == 0, ClubNewsEditorial.hasChronicle(played));
             if (ClubNewsEditorial.hasChronicle(played)) {
                 var match = match(played * 12L, 0, 0);
-                var article = ClubNewsEditorial.chronicle(match, played);
-                assertTrue(article.description().startsWith("Chronique fictive de Coach."));
+                var context = new ClubNewsEditorial.ChronicleContext("Coach FC", "Arène", "Rivaux", 0, 0, 0, 0);
+                var article = ClubNewsEditorial.chronicle(match, played, context, () -> themes, Optional::empty);
+                assertEquals(article, ClubNewsEditorial.chronicle(match, played, context, () -> themes, Optional::empty));
+                assertEquals(ClubNewsRepository.Category.FUN, article.category());
+                assertFalse(article.description().startsWith("Chronique fictive de Coach."));
+                assertTrue(article.title().startsWith("Coach FC — ") || article.title().startsWith("Rivaux — "));
                 assertTrue(themes.add(article.title()));
-                assertEquals(article, ClubNewsEditorial.chronicle(match, played));
+                assertTrue(stories.add(article.description()));
+
             }
         }
-        assertEquals(36, themes.size());
+        assertEquals(80, themes.size());
+        assertEquals(80, stories.size());
+    }
+
+    @Test
+    void losingRunChroniclesRequireRealResultsAndDoNotRepeatRecentlyPublishedTitles() {
+        var match = match(42, 0, 1);
+        var five = new ClubNewsEditorial.ChronicleContext("Coach FC", "Arène", "Rivaux", 0, 1, 0, 5);
+        var six = new ClubNewsEditorial.ChronicleContext("Coach FC", "Arène", "Rivaux", 0, 1, 0, 6);
+        var fallback = ClubNewsEditorial.chronicle(match, 8, five, Set::of, Optional::empty);
+        var first = ClubNewsEditorial.chronicle(match, 8, six, Set::of, Optional::empty);
+        var other = ClubNewsEditorial.chronicle(match, 8, six, () -> Set.of(first.title()), Optional::empty);
+
+        assertTrue(first.description().contains("6 défaites"));
+        assertTrue(first.description().contains("Coach FC"));
+        assertNotEquals(first.title(), other.title());
+        assertEquals(fallback, ClubNewsEditorial.chronicle(match, 8, six,
+                () -> Set.of(first.title(), other.title()), Optional::empty));
     }
 
     @Test

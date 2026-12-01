@@ -176,7 +176,7 @@ public class LiveMatchSetupService {
                 return new LiveMatchEngine.Lineup(starters, bench);
         }
 
-        private static LiveMatchEngine.Lineup selectLineup(
+        static LiveMatchEngine.Lineup selectLineup(
                         List<SquadPlayerResponse> squad) {
 
                 var selection = DefaultLineupSelector.select(squad);
@@ -219,7 +219,7 @@ public class LiveMatchSetupService {
                 };
         }
 
-        private static List<SquadPlayerResponse> createOpponentSquad(
+        static List<SquadPlayerResponse> createOpponentSquad(
                         String teamName,
                         List<SquadPlayerResponse> ownSquad) {
 

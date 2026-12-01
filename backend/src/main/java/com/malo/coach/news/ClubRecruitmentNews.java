@@ -1,5 +1,6 @@
 package com.malo.coach.news;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -51,15 +52,8 @@ public class ClubRecruitmentNews {
             if (!returning && recruits.size() > 1 && tier != CardTier.STAR && tier != CardTier.GOAT) {
                 continue;
             }
-            String title = returning ? player.getName() + " retrouve le club"
-                    : switch (tier) {
-                        case GOAT -> player.getName() + ", une recrue de rang GOAT";
-                        case STAR -> "Une STAR rejoint l’effectif";
-                        default -> "Un renfort au poste " + player.getPosition();
-                    };
-            news.insert(clubId, new NewArticle(key + ":recruit:" + player.getId(), date,
-                    Category.RECRUITMENT, title, ClubNewsEditorial.describe("recruit", packNumber ^ player.getId(), player.getName(),
-                            player.getPosition(), tier), null));
+            news.insert(clubId, recruitArticle(key, date, packNumber, player.getId(), player.getName(),
+                    player.getPosition(), tier, returning));
         }
         for (long playerId : departures) {
             var scorer = historicalScorers.get(playerId);
@@ -70,5 +64,20 @@ public class ClubRecruitmentNews {
                                 scorer.player().name(), scorer.goals()), null));
             }
         }
+    }
+    static NewArticle recruitArticle(String key, LocalDate date, long packNumber, long playerId, String name, String position,
+            CardTier tier, boolean returning) {
+        String title = returning ? name + " retrouve le club"
+                : switch (tier) {
+                    case GOAT -> name + ", une recrue de rang GOAT";
+                    case STAR -> "Une STAR rejoint l’effectif";
+                    default -> name + " rejoint le club";
+                };
+        String description = returning
+                ? name + " fait son retour. Le club récupère " + SportsFrench.positionWithArticle(position)
+                        + " avec qui il a déjà fait un bout de chemin."
+                : ClubNewsEditorial.describe("recruit", packNumber ^ playerId, name,
+                        SportsFrench.position(position), tier);
+        return new NewArticle(key + ":recruit:" + playerId, date, Category.RECRUITMENT, title, description, null);
     }
 }

@@ -19,6 +19,14 @@ public class ClubNewsGenerator {
     private static final List<Integer> WIN_STREAK_MILESTONES = List.of(3, 5, 10);
 
     public NewArticle generateMatchArticle(MatchContext match) {
+        return generateMatchArticle(match, MatchEditorialFacts.NONE);
+    }
+
+    public NewArticle generateMatchArticle(MatchContext match, MatchEditorialFacts facts) {
+        var story = LiveMatchArticle.write(match, facts);
+        if (story != null) {
+            return story;
+        }
 
         String club = match.playerAtHome()
                 ? match.homeTeam()
@@ -119,26 +127,14 @@ public class ClubNewsGenerator {
                         goalsFor + "-" + goalsAgainst, goalsFor + goalsAgainst,
                         difference > 0 ? club + " remporte la rencontre."
                                 : difference < 0 ? club + " s'incline." : "La rencontre se termine sur un match nul.",
-                        penalties) + matchDetails(match, goalsFor, goalsAgainst, difference),
+                        penalties, match.playerAtHome() ? "devant son public" : "en déplacement",
+                        SportsFrench.againstClub(opponent), SportsFrench.clubWithArticle(opponent))
+                        + (facts.upset() ? " La victoire revient à l’outsider de cette affiche." : ""),
                 new Score(
                         match.homeTeam(),
                         match.awayTeam(),
                         match.homeGoals(),
                         match.awayGoals()));
-    }
-
-    private String matchDetails(MatchContext match, int goalsFor, int goalsAgainst, int difference) {
-        if (goalsFor > 0 && goalsAgainst == 0) {
-            return match.playerAtHome() ? " Le club garde sa cage inviolée à domicile."
-                    : " Le club garde sa cage inviolée en déplacement.";
-        }
-        if (difference > 0) {
-            return match.playerAtHome() ? " Le succès est acquis à domicile." : " Le club s’impose à l’extérieur.";
-        }
-        if (difference == -1) {
-            return " Un seul but sépare les deux formations.";
-        }
-        return "";
     }
 
     public NewArticle generatePerformanceArticle(
@@ -200,7 +196,8 @@ public class ClubNewsGenerator {
                 match.date(),
                 Category.PERFORMANCE,
                 title,
-                ClubNewsEditorial.describe(topic, seed, playerName, opponent, goals),
+                ClubNewsEditorial.describe(topic, seed, playerName, opponent, goals,
+                        SportsFrench.againstClub(opponent), SportsFrench.clubWithArticle(opponent)),
                 null);
     }
 

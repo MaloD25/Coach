@@ -74,7 +74,7 @@ final class ClubPlayerNews {
                 .findFirst();
         String key = "season:" + seasonId;
         String scoringTitle = "Meilleur buteur du club de la saison";
-        String scoringText = topScorer.name() + " termine en tête avec " + topScorer.goals() + " but(s).";
+        String scoringText = topScorer.name() + " termine en tête avec " + SportsFrench.goals(topScorer.goals()) + ".";
         if (playerOfSeason.isEmpty()) {
             return List.of(award(key + ":top-scorer", date, scoringTitle, topScorer, scoringText));
         }
@@ -93,7 +93,7 @@ final class ClubPlayerNews {
     static NewArticle award(String key, LocalDate date, String distinction, List<Scorer> standings) {
         var winner = standings.getFirst();
         return award(key, date, distinction, winner,
-                winner.name() + " termine en tête avec " + winner.goals() + " but(s).");
+                winner.name() + " termine en tête avec " + SportsFrench.goals(winner.goals()) + ".");
     }
 
     private static NewArticle award(String key, LocalDate date, String distinction, Scorer winner, String reason) {

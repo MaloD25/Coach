@@ -2,16 +2,42 @@ package com.malo.coach.calendar;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 import com.malo.coach.calendar.LiveMatchEngine.Event;
 import com.malo.coach.calendar.LiveMatchEngine.Side;
+import com.malo.coach.club.SquadPlayerResponse;
+import com.malo.coach.news.MatchEditorialFacts;
+import com.malo.coach.news.MatchEditorialFacts.Moment;
 
 final class LiveMatchNewsFacts {
 
     private LiveMatchNewsFacts() {
     }
 
-    static List<String> describe(List<Event> events, Side clubSide) {
+    static MatchEditorialFacts fromMatch(LiveMatchSessionService.Kickoff kickoff, LiveMatchEngine.State state) {
+        boolean home = kickoff.fixture().playerAtHome();
+        Side side = home ? Side.HOME : Side.AWAY;
+        var own = home ? kickoff.home() : kickoff.away();
+        var opponent = home ? kickoff.away() : kickoff.home();
+        boolean wonOnScore = home ? state.homeGoals() > state.awayGoals() : state.awayGoals() > state.homeGoals();
+        boolean upset = wonOnScore && own.effectiveStarters() != null
+                && opponent.effectiveStarters() != null
+                && averageRating(opponent) - averageRating(own) >= 5;
+        return extract(state.events(), side, event -> {
+            var squad = event.side() == side ? own.squad() : opponent.squad();
+            return squad.stream().filter(player -> player.id() == event.playerId())
+                    .map(SquadPlayerResponse::name).findFirst().orElse(null);
+        }, upset);
+    }
+
+    private static double averageRating(LiveMatchSessionService.Team team) {
+        return team.effectiveStarters().stream().mapToInt(LiveMatchEngine.Player::rating)
+                .average().orElseThrow();
+    }
+
+    static MatchEditorialFacts extract(List<Event> events, Side clubSide,
+            Function<Event, String> playerName, boolean upset) {
         int margin = 0;
         int deepestDeficit = 0;
         Event lastGoal = null;
@@ -19,7 +45,9 @@ final class LiveMatchNewsFacts {
         var clubGoals = new ArrayList<Event>();
         Event comebackLead = null;
         Event lastGoAheadGoal = null;
-        Event sendingOff = null;
+        Event ownSendingOff = null;
+        Event opponentSendingOff = null;
+        int dismissals = 0;
         for (var event : events) {
             switch (event.type()) {
                 case GOAL -> {
@@ -42,38 +70,32 @@ final class LiveMatchNewsFacts {
                     }
                 }
                 case RED_CARD, SECOND_YELLOW_CARD -> {
-                    if (sendingOff == null) {
-                        sendingOff = event;
+                    if (event.side() == clubSide) {
+                        dismissals++;
+                        if (ownSendingOff == null) {
+                            ownSendingOff = event;
+                        }
+                    } else if (opponentSendingOff == null) {
+                        opponentSendingOff = event;
                     }
                 }
                 default -> { }
             }
         }
 
-        var facts = new ArrayList<String>();
-        if (margin > 0 && comebackLead != null) {
-            facts.add("Après avoir été mené, le club a renversé le score à la "
-                    + comebackLead.minute() + "e minute.");
-        } else if (margin == 0 && deepestDeficit <= -2) {
-            facts.add("Le club est revenu à hauteur après avoir compté " + (-deepestDeficit) + " buts de retard.");
-        }
-        if (margin > 0) {
-            int goalsAgainst = clubGoals.size() - margin;
-            Event winner = clubGoals.get(goalsAgainst);
-            if (lastGoAheadGoal != comebackLead && lastGoAheadGoal != winner && lastGoAheadGoal.minute() >= 85) {
-                facts.add("Le club a pris un avantage définitif à la " + lastGoAheadGoal.minute() + "e minute.");
-            }
-            if (winner.minute() >= 85) {
-                facts.add("Le but de la victoire a été marqué à la " + winner.minute() + "e minute.");
-            }
-        }
-        if (margin == 0 && lastGoal != null && lastGoal == lastEqualizer && lastGoal.minute() >= 85) {
-            facts.add("Le club a égalisé à la " + lastGoal.minute() + "e minute.");
-        }
-        if (sendingOff != null) {
-            String team = sendingOff.side() == clubSide ? "le club" : "l’adversaire";
-            facts.add("Un joueur a été expulsé à la " + sendingOff.minute() + "e minute pour " + team + ".");
-        }
-        return facts;
+        Event winner = margin > 0 ? clubGoals.get(clubGoals.size() - margin) : null;
+        Event lateWinner = winner != null && winner.minute() >= 85 ? winner : null;
+        Event lateLead = margin > 0 && lastGoAheadGoal != comebackLead && lastGoAheadGoal != winner
+                && lastGoAheadGoal.minute() >= 85 ? lastGoAheadGoal : null;
+        Event equalizer = margin == 0 && lastGoal != null && lastGoal == lastEqualizer
+                && lastGoal.minute() >= 85 ? lastGoal : null;
+        return new MatchEditorialFacts(moment(margin > 0 ? comebackLead : null, playerName),
+                moment(lateLead, playerName), moment(lateWinner, playerName), moment(equalizer, playerName),
+                moment(ownSendingOff, playerName), moment(opponentSendingOff, playerName),
+                dismissals, margin == 0 ? -deepestDeficit : 0, upset);
+    }
+
+    private static Moment moment(Event event, Function<Event, String> playerName) {
+        return event == null ? null : new Moment(event.minute(), playerName.apply(event));
     }
 }

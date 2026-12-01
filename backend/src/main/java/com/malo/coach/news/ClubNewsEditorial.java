@@ -10,14 +10,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Random;
 import java.util.SplittableRandom;
+import java.util.Set;
+import java.util.function.Supplier;
 
 import com.malo.coach.news.ClubNewsGenerator.MatchContext;
 import com.malo.coach.news.ClubNewsRepository.Category;
 import com.malo.coach.news.ClubNewsRepository.NewArticle;
 
-final class ClubNewsEditorial {
+public final class ClubNewsEditorial {
 
     private static final Map<String, List<String>> TEXTS = load();
     private static final List<String> CHRONICLES = chronicleOrder();
@@ -30,7 +33,7 @@ final class ClubNewsEditorial {
         return choices.get(Math.floorMod(new SplittableRandom(seed + 75).nextLong(), choices.size()));
     }
 
-    static String describe(String topic, long seed, Object... values) {
+    public static String describe(String topic, long seed, Object... values) {
         return choose(seed ^ topic.hashCode(), TEXTS.get(topic)).formatted(values);
     }
 
@@ -38,12 +41,64 @@ final class ClubNewsEditorial {
         return played > 0 && played % CHRONICLE_INTERVAL == 0;
     }
 
-    static NewArticle chronicle(MatchContext match, long played) {
+    static NewArticle chronicle(MatchContext match, long played, ChronicleContext context,
+            Supplier<Set<String>> published, Supplier<Optional<String>> rivalName) {
         long index = played / CHRONICLE_INTERVAL - 1;
-        String text = CHRONICLES.get(Math.floorMod(index, CHRONICLES.size()));
-        int separator = text.indexOf('|');
+        var used = published.get();
+        int slot = Math.floorMod(index, CHRONICLES.size());
+        String text = firstUnused(CHRONICLES, slot, used);
+        if (text == null) {
+            text = CHRONICLES.get(slot);
+        }
+        String topic = context.topic();
+        boolean topical = false;
+        if (topic != null) {
+            var variants = TEXTS.get(topic);
+            String candidate = firstUnused(variants, Math.floorMod(index, variants.size()), used);
+            if (candidate != null) {
+                text = candidate;
+                topical = true;
+            }
+        }
+        String template = text.substring(text.indexOf('|') + 1);
+        boolean usesPlayer = template.contains("%8$s");
+        String team = !topical && (usesPlayer || Math.floorMod(index, 3) == 1) ? context.opponent() : context.club();
+        String player = usesPlayer ? rivalName.get().orElse("Un joueur du club") : "";
+        String body = template.formatted(context.club(), context.stadium(), context.opponent(),
+                context.losses(), context.wins(), context.scored(), context.conceded(), player, team, SportsFrench.atStadium(context.stadium()));
         return new NewArticle("match:" + match.fixtureId() + ":chronicle", match.date(), Category.FUN,
-                text.substring(0, separator), "Chronique fictive de Coach. " + text.substring(separator + 1), null);
+                team + " — " + title(text), body, null);
+    }
+
+    private static String firstUnused(List<String> variants, int first, Set<String> used) {
+        for (int i = 0; i < variants.size(); i++) {
+            String candidate = variants.get((first + i) % variants.size());
+            String title = title(candidate);
+            if (used.stream().noneMatch(previous -> previous.equals(title) || previous.endsWith(" — " + title))) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private static String title(String template) {
+        return template.substring(0, template.indexOf('|'));
+    }
+
+    record ChronicleContext(String club, String stadium, String opponent, int scored, int conceded,
+            long wins, long losses) {
+        String topic() {
+            if (losses >= 6) {
+                return "fun-losing-run";
+            }
+            if (wins >= 5) {
+                return "fun-winning-run";
+            }
+            if (scored >= 4 && scored - conceded >= 3) {
+                return "fun-big-win";
+            }
+            return null;
+        }
     }
 
     private static List<String> chronicleOrder() {

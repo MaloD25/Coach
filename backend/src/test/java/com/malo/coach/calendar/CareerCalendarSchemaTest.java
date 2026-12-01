@@ -2,6 +2,7 @@ package com.malo.coach.calendar;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Random;
 import java.util.stream.IntStream;
 import java.time.DayOfWeek;
 import java.util.SplittableRandom;
@@ -26,6 +27,9 @@ import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -49,10 +53,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -105,6 +112,12 @@ class CareerCalendarSchemaTest {
         private CareerMatchSimulationService simulationService;
 
         @Autowired
+        private LiveMatchSessionService liveSessions;
+
+        @Autowired
+        private PlatformTransactionManager transactions;
+
+        @Autowired
         private PlayerRepository players;
 
         @Autowired
@@ -125,6 +138,15 @@ class CareerCalendarSchemaTest {
 
         @Autowired
         private ClubNewsService clubNewsService;
+
+        @Autowired
+        private CareerMatchPerformanceRepository matchPerformances;
+
+        @Autowired
+        private CareerCompetitionJournal competitionJournal;
+
+        @Autowired
+        private CareerAwardRepository careerAwards;
 
         @Test
         void storesAndReadsTheFullPilotLeagueSchedule() {
@@ -556,6 +578,10 @@ class CareerCalendarSchemaTest {
                 try {
                         var result = mockMvc.perform(post(path + first).with(user(email)).with(csrf()))
                                         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+                        assertRoundPerformances(season, fixture.competitionCode(), fixture.round(), 4);
+                        assertEquals(liveFirst ? "LIVE" : "QUICK", jdbc.queryForObject("""
+                                        SELECT source FROM career_match_coverage WHERE fixture_id = ?
+                                        """, String.class, matchId));
                         var scorers = playerMatchStats.findMatchScorers(matchId);
                         assertEquals(1, scorers.size());
                         assertEquals(1L, scorers.getFirst().goals());
@@ -590,6 +616,7 @@ class CareerCalendarSchemaTest {
                                         .andExpect(status().isConflict());
                         assertEquals(scorers, playerMatchStats.findMatchScorers(matchId));
                         assertEquals(articles, clubNews.findLatest(clubId, 20));
+                        assertRoundPerformances(season, fixture.competitionCode(), fixture.round(), 4);
                         assertEquals(result, mockMvc.perform(post(path + "/play").with(user(email)).with(csrf()))
                                         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
                 } finally {
@@ -603,12 +630,185 @@ class CareerCalendarSchemaTest {
                                 .mapToObj(index -> new LiveMatchEngine.Event(87 + index, side,
                                                 LiveMatchEngine.EventType.GOAL, scorer, null))
                                 .toList();
+                seedFinishedMatchEvents(kickoff, matchId, events);
+        }
+
+        private LiveMatchEngine.State seedFinishedMatchEvents(LiveMatchSessionService.Kickoff kickoff, long matchId,
+                        List<LiveMatchEngine.Event> events) {
                 var state = new LiveMatchEngine.State(kickoff.endMinute(),
                                 LiveMatchSessionService.toLineup(kickoff.home()),
                                 LiveMatchSessionService.toLineup(kickoff.away()), events, kickoff.endMinute());
                 assertEquals(1, jdbc.update("""
                                 UPDATE career_live_match_sessions SET progress = CAST(? AS jsonb) WHERE fixture_id = ?
                                 """, json.writeValueAsString(java.util.Map.of("seed", 7, "state", state)), matchId));
+                return state;
+        }
+
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void competingQuickAndLiveTransactionsKeepTheQuickResultWhenItLocksFirst() throws Exception {
+                assertConcurrentMatchFinalization(false);
+        }
+
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void competingQuickAndLiveTransactionsKeepTheLiveResultWhenItLocksFirst() throws Exception {
+                assertConcurrentMatchFinalization(true);
+        }
+
+        private void assertConcurrentMatchFinalization(boolean liveFirst) throws Exception {
+                String key = liveFirst ? "race-live-first" : "race-quick-first";
+                String email = key + "@test.fr";
+                createPlayableClub(users.saveAndFlush(new User(key, email, "hashedPassword")), key);
+                long club = clubs.findByOwner_Email(email).orElseThrow().getId();
+                long season = seasonService.initializePilotSeason(email).seasonId();
+                var match = calendar.findFirstPlayerMatch(season).orElseThrow();
+                long fixture = match.matchId();
+                var kickoff = liveSessions.start(email, fixture);
+                var side = match.playerAtHome() ? LiveMatchEngine.Side.HOME : LiveMatchEngine.Side.AWAY;
+                var own = match.playerAtHome() ? kickoff.home() : kickoff.away();
+                long replacement = own.squad().stream().filter(player -> !player.position().equals("G"))
+                                .mapToLong(player -> player.id()).filter(id -> !own.starterIds().contains(id))
+                                .findFirst().orElseThrow();
+                long outgoing = own.squad().stream().filter(player -> !player.position().equals("G"))
+                                .mapToLong(player -> player.id()).filter(own.starterIds()::contains)
+                                .findFirst().orElseThrow();
+                seedFinishedMatchEvents(kickoff, fixture, List.of(
+                                new LiveMatchEngine.Event(60, side, LiveMatchEngine.EventType.SUBSTITUTION, outgoing, replacement),
+                                new LiveMatchEngine.Event(87, side, LiveMatchEngine.EventType.GOAL, replacement, null)));
+
+                int home = match.playerAtHome() ? 1 : 0;
+                int away = match.playerAtHome() ? 0 : 1;
+                var target = AopTestUtils.getUltimateTargetObject(simulationService);
+                var original = ReflectionTestUtils.getField(target, "scoreSimulator");
+                var fixed = mock(MatchScoreSimulator.class);
+                when(fixed.simulate(anyDouble(), anyDouble(), any())).thenReturn(new MatchScoreSimulator.Score(home, away));
+                ReflectionTestUtils.setField(target, "scoreSimulator", fixed);
+                var tx = new TransactionTemplate(transactions);
+                var firstLocked = new CountDownLatch(1);
+                var releaseFirst = new CountDownLatch(1);
+                var secondBackend = new CompletableFuture<Integer>();
+                var executor = Executors.newFixedThreadPool(2);
+                try {
+                        var first = executor.submit(() -> tx.execute(status -> {
+                                clubs.findByOwnerEmailForUpdate(email).orElseThrow();
+                                firstLocked.countDown();
+                                awaitRelease(releaseFirst);
+                                return finalizeMatch(email, fixture, liveFirst);
+                        }));
+                        awaitRelease(firstLocked);
+                        var second = executor.submit(() -> tx.execute(status -> {
+                                secondBackend.complete(jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                                return finalizeMatch(email, fixture, !liveFirst);
+                        }));
+                        int waitingBackend = secondBackend.get(10, TimeUnit.SECONDS);
+                        assertBackendIsBlocked(waitingBackend);
+                        releaseFirst.countDown();
+                        assertEquals(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS));
+                        tx.executeWithoutResult(status -> {
+                                var official = calendar.findPlayablePlayerFixture(club, fixture).orElseThrow();
+                                assertEquals(home, official.homeGoals());
+                                assertEquals(away, official.awayGoals());
+                                assertEquals(1L, countMatchCoverage(fixture));
+                                assertEquals(liveFirst ? "LIVE" : "QUICK", jdbc.queryForObject("""
+                                                SELECT source FROM career_match_coverage WHERE fixture_id = ?
+                                                """, String.class, fixture));
+                                assertRoundPerformances(season, "PILOT_LEAGUE", match.round(), 4);
+                                var scorers = playerMatchStats.findMatchScorers(fixture);
+                                assertEquals(1, scorers.size());
+                                var scorer = scorers.getFirst();
+                                assertEquals(1L, scorer.goals());
+                                assertEquals(liveFirst, scorer.playerId() == replacement);
+                                assertEquals(!liveFirst, own.starterIds().contains(scorer.playerId()));
+                                assertEquals(List.of(scorer.playerId()), jdbc.queryForList("""
+                                                SELECT p.player_number
+                                                FROM career_match_performances p JOIN career_teams t ON t.id = p.team_id
+                                                WHERE p.fixture_id = ? AND t.player_controlled AND p.goals = 1
+                                                """, Long.class, fixture));
+                                var articles = clubNews.findLatest(club, 20);
+                                assertEquals(2, articles.size());
+                                assertTrue(articles.stream().anyMatch(a -> a.category() == ClubNewsRepository.Category.RECORD
+                                                && a.title().equals("Premier but recensé de " + scorer.playerName())));
+                                var article = articles.stream().filter(a -> a.category() == ClubNewsRepository.Category.MATCH)
+                                                .findFirst().orElseThrow();
+                                assertEquals(home, article.score().homeGoals());
+                                assertEquals(away, article.score().awayGoals());
+                                assertEquals(liveFirst, article.description().contains("but de la victoire"));
+                        });
+                } finally {
+                        releaseFirst.countDown();
+                        executor.shutdownNow();
+                        executor.awaitTermination(15, TimeUnit.SECONDS);
+                        ReflectionTestUtils.setField(target, "scoreSimulator", original);
+                }
+        }
+
+        private CareerMatchSimulationService.MatchResult finalizeMatch(String email, long fixture, boolean live) {
+                return live ? liveSessions.finish(email, fixture) : simulationService.playMatch(email, fixture);
+        }
+
+        private void awaitRelease(CountDownLatch latch) {
+                try {
+                        assertTrue(latch.await(15, TimeUnit.SECONDS), "Synchronisation des validations");
+                } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new AssertionError(exception);
+                }
+        }
+
+        private void assertBackendIsBlocked(int backend) throws InterruptedException {
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+                while (System.nanoTime() < deadline) {
+                        if (Boolean.TRUE.equals(jdbc.queryForObject(
+                                        "SELECT cardinality(pg_blocking_pids(?)) > 0", Boolean.class, backend))) {
+                                return;
+                        }
+                        Thread.sleep(25);
+                }
+                throw new AssertionError("La seconde validation n'a pas attendu le verrou PostgreSQL du club.");
+        }
+
+        @Test
+        void countsRivalGoalsAndSavesFromTheLiveSnapshotUsingTheRosterSlot() throws Exception {
+                String email = "live-rival-stats@test.fr";
+                createPlayableClub(users.saveAndFlush(new User("live-rival-stats", email, "hashedPassword")),
+                                "live-rival-stats");
+                long season = seasonService.initializePilotSeason(email).seasonId();
+                var fixture = calendar.findFirstPlayerMatch(season).orElseThrow();
+                long matchId = fixture.matchId();
+                String path = "/api/clubs/me/calendar/matches/" + matchId + "/live";
+                mockMvc.perform(post(path).with(user(email)).with(csrf())).andExpect(status().isOk());
+                var kickoff = json.readValue(jdbc.queryForObject("""
+                                SELECT kickoff::text FROM career_live_match_sessions WHERE fixture_id = ?
+                                """, String.class, matchId), LiveMatchSessionService.Kickoff.class);
+                var opponent = fixture.playerAtHome() ? kickoff.away() : kickoff.home();
+                var side = fixture.playerAtHome() ? LiveMatchEngine.Side.AWAY : LiveMatchEngine.Side.HOME;
+                var scorer = opponent.squad().stream().filter(p -> p.position().equals("BU")
+                                && opponent.starterIds().contains(p.id())).findFirst().orElseThrow();
+                var keeper = opponent.squad().stream().filter(p -> p.position().equals("G")
+                                && opponent.starterIds().contains(p.id())).findFirst().orElseThrow();
+                seedFinishedMatchEvents(kickoff, matchId, List.of(
+                                new LiveMatchEngine.Event(8, side, LiveMatchEngine.EventType.GOAL, scorer.id(), null),
+                                new LiveMatchEngine.Event(20, side, LiveMatchEngine.EventType.SAVE, keeper.id(), null)));
+
+                for (int i = 0; i < 2; i++) {
+                        mockMvc.perform(post(path + "/finish").with(user(email)).with(csrf()))
+                                        .andExpect(status().isOk())
+                                        .andExpect(jsonPath(fixture.playerAtHome() ? "$.awayGoals" : "$.homeGoals").value(1));
+                }
+                var scored = jdbc.queryForMap("""
+                                SELECT p.player_number, p.player_name, p.goals
+                                FROM career_match_performances p JOIN career_teams t ON t.id = p.team_id
+                                WHERE p.fixture_id = ? AND NOT t.player_controlled AND p.goals > 0
+                                """, matchId);
+                assertEquals((long) opponent.squad().indexOf(scorer) + 1, scored.get("player_number"));
+                assertEquals(scorer.name(), scored.get("player_name"));
+                assertEquals(1, scored.get("goals"));
+                assertEquals(1, jdbc.queryForObject("""
+                                SELECT saves FROM career_match_performances
+                                WHERE fixture_id = ? AND player_number = ? AND saves > 0
+                                """, Integer.class, matchId, opponent.squad().indexOf(keeper) + 1L));
+                assertTrue(playerMatchStats.findMatchScorers(matchId).isEmpty());
         }
 
         @Test
@@ -1425,6 +1625,7 @@ class CareerCalendarSchemaTest {
                                 .andReturn().getResponse().getContentAsString();
 
                 assertEquals(firstResult, repeatedResult);
+                assertRoundPerformances(seasonId, "NATIONAL_CUP", 1, 3);
                 assertPublishedMatchNews(
                                 email,
                                 quarter.matchId(),
@@ -1493,7 +1694,7 @@ class CareerCalendarSchemaTest {
         void savesTheLiveLeagueScoreWithoutReplayingTheRound() {
                 String email = "live-league-result@test.fr";
                 User owner = users.saveAndFlush(new User("live-league-result", email, "hashedPassword"));
-                clubs.saveAndFlush(new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
+                createPlayableClub(owner, "live-league-result");
 
                 long seasonId = seasonService.initializePilotSeason(email).seasonId();
                 var fixture = calendar.findFirstPlayerMatch(seasonId).orElseThrow();
@@ -1501,13 +1702,15 @@ class CareerCalendarSchemaTest {
                 int homeGoals = fixture.playerAtHome() ? 4 : 1;
                 int awayGoals = fixture.playerAtHome() ? 1 : 4;
 
-                var result = simulationService.saveLiveResult(email, fixture.matchId(), homeGoals, awayGoals);
+                var kickoff = liveSessions.start(email, fixture.matchId());
+                seedFinishedMatchEvents(kickoff, fixture.matchId(), goalsForBothTeams(kickoff, homeGoals, awayGoals));
+                var result = liveSessions.finish(email, fixture.matchId());
 
                 assertEquals(homeGoals, result.homeGoals());
                 assertEquals(awayGoals, result.awayGoals());
                 assertTrue(result.homePenalties() == null && result.awayPenalties() == null);
-                assertEquals(result,
-                                simulationService.saveLiveResult(email, fixture.matchId(), homeGoals, awayGoals));
+                assertEquals(result, liveSessions.finish(email, fixture.matchId()));
+                assertRoundPerformances(seasonId, "PILOT_LEAGUE", fixture.round(), 4);
 
                 var standing = calendar.findPilotLeagueStandings(seasonId).stream()
                                 .filter(CareerLeagueStanding::playerControlled)
@@ -1518,15 +1721,16 @@ class CareerCalendarSchemaTest {
                 assertEquals(3, standing.points());
                 assertEquals(2, calendar.findFirstPlayerMatch(seasonId).orElseThrow().round());
 
+                seedFinishedMatchEvents(kickoff, fixture.matchId(), List.of());
                 assertThrows(CareerMatchSimulationService.MatchNotPlayableException.class,
-                                () -> simulationService.saveLiveResult(email, fixture.matchId(), 0, 0));
+                                () -> liveSessions.finish(email, fixture.matchId()));
         }
 
         @Test
         void savesATiedLiveCupMatchWithItsShootout() {
                 String email = "live-cup-result@test.fr";
                 User owner = users.saveAndFlush(new User("live-cup-result", email, "hashedPassword"));
-                clubs.saveAndFlush(new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France"));
+                createPlayableClub(owner, "live-cup-result");
 
                 long seasonId = seasonService.initializePilotSeason(email).seasonId();
                 finishLeagueRoundsThrough(seasonId, 4);
@@ -1535,7 +1739,9 @@ class CareerCalendarSchemaTest {
                 assertEquals("NATIONAL_CUP", fixture.competitionCode());
                 var standingsBefore = calendar.findPilotLeagueStandings(seasonId);
 
-                var result = simulationService.saveLiveResult(email, fixture.matchId(), 0, 0);
+                var kickoff = liveSessions.start(email, fixture.matchId());
+                seedFinishedMatchEvents(kickoff, fixture.matchId(), List.of());
+                var result = liveSessions.finish(email, fixture.matchId());
 
                 assertEquals(0, result.homeGoals());
                 assertEquals(0, result.awayGoals());
@@ -1545,9 +1751,256 @@ class CareerCalendarSchemaTest {
                 var semifinals = calendar.findNationalCupRound(seasonId, findNationalCupId(seasonId), 2);
                 assertEquals(2, semifinals.size());
 
-                assertEquals(result, simulationService.saveLiveResult(email, fixture.matchId(), 0, 0));
+                assertEquals(result, liveSessions.finish(email, fixture.matchId()));
                 assertEquals(semifinals, calendar.findNationalCupRound(seasonId, findNationalCupId(seasonId), 2));
                 assertEquals(standingsBefore, calendar.findPilotLeagueStandings(seasonId));
+                assertRoundPerformances(seasonId, "NATIONAL_CUP", fixture.round(), 4);
+        }
+
+        private List<LiveMatchEngine.Event> goalsForBothTeams(LiveMatchSessionService.Kickoff kickoff,
+                        int homeGoals, int awayGoals) {
+                return IntStream.range(0, homeGoals + awayGoals).mapToObj(index -> {
+                        boolean home = index < homeGoals;
+                        var team = home ? kickoff.home() : kickoff.away();
+                        return new LiveMatchEngine.Event(20 + index,
+                                        home ? LiveMatchEngine.Side.HOME : LiveMatchEngine.Side.AWAY,
+                                        LiveMatchEngine.EventType.GOAL, team.starterIds().getFirst(), null);
+                }).toList();
+        }
+
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void resumesLegacyQuickCupWithoutAnElevenWhenTheClubDoesNotScore() {
+                assertLegacyQuickCupWithTwoKeepers(0);
+        }
+
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void keepsLineupValidationWhenTheLegacyClubScoresInTheQuickCup() {
+                assertLegacyQuickCupWithTwoKeepers(1);
+        }
+
+        private void assertLegacyQuickCupWithTwoKeepers(int goals) {
+                String key = "legacy-cup-coverage-" + goals;
+                String email = key + "@test.fr";
+                var owner = users.saveAndFlush(new User(key, email, "hashedPassword"));
+                var club = new Club(owner, "Malo FC", "Coach Arena", "Montpellier", "France");
+                var squad = players.saveAllAndFlush(IntStream.range(0, 11)
+                                .mapToObj(index -> new Player(key + " " + index, index < 2 ? "G" : "DC", (short) 80))
+                                .toList());
+                club.applyPackRecruitment(Set.of(), squad);
+                long clubId = clubs.saveAndFlush(club).getId();
+                long season = seasonService.initializePilotSeason(email).seasonId();
+                finishLeagueRoundsThrough(season, 4);
+                var fixture = calendar.findFirstPlayerMatch(season).orElseThrow();
+                assertEquals("NATIONAL_CUP", fixture.competitionCode());
+                long cup = findNationalCupId(season);
+                var target = AopTestUtils.getUltimateTargetObject(cupRounds);
+                var original = ReflectionTestUtils.getField(target, "resolver");
+                var fixed = mock(NationalCupMatchResolver.class);
+                int home = fixture.playerAtHome() ? goals : 2;
+                int away = fixture.playerAtHome() ? 2 : goals;
+                var winner = fixture.playerAtHome() ? NationalCupMatchResolver.Side.AWAY
+                                : NationalCupMatchResolver.Side.HOME;
+                when(fixed.resolve(anyInt(), anyInt(), any())).thenReturn(
+                                new NationalCupMatchResolver.Result(home, away, winner, null));
+                ReflectionTestUtils.setField(target, "resolver", fixed);
+                try {
+                        if (goals > 0) {
+                                assertThrows(IllegalStateException.class, () -> simulationService.playMatch(email, fixture.matchId()));
+                                assertEquals(fixture, calendar.findFirstPlayerMatch(season).orElseThrow());
+                                assertEquals(0L, countMatchCoverage(fixture.matchId()));
+                                assertTrue(calendar.findNationalCupRound(season, cup, 2).isEmpty());
+                                return;
+                        }
+                        var result = simulationService.playMatch(email, fixture.matchId());
+                        assertEquals(home, result.homeGoals());
+                        assertEquals(away, result.awayGoals());
+                        assertEquals(result, simulationService.playMatch(email, fixture.matchId()));
+                        assertEquals(1L, countMatchCoverage(fixture.matchId()));
+                        assertEquals(false, jdbc.queryForObject("""
+                                        SELECT complete FROM career_match_coverage WHERE fixture_id = ?
+                                        """, Boolean.class, fixture.matchId()));
+                        var performances = jdbc.queryForMap("""
+                                        SELECT COUNT(*) AS players, SUM(p.goals) AS goals,
+                                            COUNT(*) FILTER (WHERE t.player_controlled) AS own_players
+                                        FROM career_match_performances p JOIN career_teams t ON t.id = p.team_id
+                                        WHERE p.fixture_id = ?
+                                        """, fixture.matchId());
+                        assertEquals(11L, performances.get("players"));
+                        assertEquals(2L, performances.get("goals"));
+                        assertEquals(0L, performances.get("own_players"));
+                        assertTrue(playerMatchStats.findMatchScorers(fixture.matchId()).isEmpty());
+                        assertTrue(jdbc.queryForList("SELECT 1 FROM club_lineup_slots WHERE club_id = ?", clubId).isEmpty());
+                        assertEquals(2, calendar.findNationalCupRound(season, cup, 2).size());
+                        assertEquals(0L, awardCount(season));
+                } finally {
+                        ReflectionTestUtils.setField(target, "resolver", original);
+                }
+        }
+
+        private long countMatchCoverage(long fixture) {
+                return jdbc.queryForObject("SELECT COUNT(*) FROM career_match_coverage WHERE fixture_id = ?",
+                                Long.class, fixture);
+        }
+
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void rollsBackScoresPerformancesAwardsCupAdvancementAndNewsAfterLatePublicationFailure() {
+                String key = "match-publication-rollback";
+                String email = key + "@test.fr";
+                createPlayableClub(users.saveAndFlush(new User(key, email, "hashedPassword")), key);
+                long club = clubs.findByOwner_Email(email).orElseThrow().getId();
+                long season = calendar.insertSeason(club, SEASON_START);
+                long own = createTeam(season, "Coach FC", true);
+                var rivals = PilotOpponentCatalog.names().stream().map(name -> createTeam(season, name, false)).toList();
+                long league = createCompetition(season);
+                calendar.insertFixtures(season, league, SEASON_START, List.of(
+                                new LeagueScheduleGenerator.Fixture(1, own, rivals.get(0)),
+                                new LeagueScheduleGenerator.Fixture(1, rivals.get(1), rivals.get(2)),
+                                new LeagueScheduleGenerator.Fixture(1, rivals.get(3), rivals.get(4)),
+                                new LeagueScheduleGenerator.Fixture(1, rivals.get(5), rivals.get(6))));
+                long cup = calendar.insertCompetition(season, "NATIONAL_CUP", "Coupe nationale");
+                calendar.insertNationalCupFixture(season, cup, 2, 1, SEASON_START.plusDays(1), rivals.get(1), rivals.get(2));
+                calendar.insertNationalCupFixture(season, cup, 2, 2, SEASON_START.plusDays(1), rivals.get(3), rivals.get(4));
+                var next = calendar.findFirstPlayerMatch(season).orElseThrow();
+                long fixture = next.matchId();
+                var tx = new TransactionTemplate(transactions);
+                var target = AopTestUtils.getUltimateTargetObject(simulationService);
+                var original = ReflectionTestUtils.getField(target, "scoreSimulator");
+                var fixed = mock(MatchScoreSimulator.class);
+                when(fixed.simulate(anyDouble(), anyDouble(), any())).thenReturn(new MatchScoreSimulator.Score(1, 0));
+                ReflectionTestUtils.setField(target, "scoreSimulator", fixed);
+                try {
+                        jdbc.execute("""
+                                        ALTER TABLE club_news ADD CONSTRAINT test_match_publication_failure
+                                        CHECK (club_id <> %d OR event_key <> 'match:%d:result')
+                                        """.formatted(club, fixture));
+                        try {
+                                var failure = assertThrows(DataIntegrityViolationException.class,
+                                                () -> simulationService.playMatch(email, fixture));
+                                assertTrue(failure.getMessage().contains("test_match_publication_failure"));
+                                tx.executeWithoutResult(status -> {
+                                        var scores = jdbc.queryForMap("""
+                                                        SELECT COUNT(*) AS fixtures, COUNT(home_goals) AS home,
+                                                            COUNT(away_goals) AS away, COUNT(home_penalties) AS penalties
+                                                        FROM career_fixtures WHERE season_id = ?
+                                                        """, season);
+                                        assertEquals(6L, scores.get("fixtures"));
+                                        assertEquals(0L, scores.get("home"));
+                                        assertEquals(0L, scores.get("away"));
+                                        assertEquals(0L, scores.get("penalties"));
+                                        for (String table : List.of("career_match_coverage",
+                                                        "career_match_performances", "career_player_match_stats")) {
+                                                assertEquals(0L, jdbc.queryForObject("""
+                                                                SELECT COUNT(*) FROM %s written
+                                                                JOIN career_fixtures f ON f.id = written.fixture_id
+                                                                WHERE f.season_id = ?
+                                                                """.formatted(table), Long.class, season));
+                                        }
+                                        assertEquals(0L, awardCount(season));
+                                        assertTrue(calendar.findNationalCupRound(season, cup, 3).isEmpty());
+                                        assertEquals(next, calendar.findFirstPlayerMatch(season).orElseThrow());
+                                        assertFalse(calendar.isSeasonCompleted(season));
+                                        assertTrue(clubNews.findLatest(club, 50).isEmpty());
+                                });
+                        } finally {
+                                jdbc.execute("ALTER TABLE club_news DROP CONSTRAINT test_match_publication_failure");
+                        }
+
+                        assertEquals(1, simulationService.playMatch(email, fixture).homeGoals());
+                        tx.executeWithoutResult(status -> {
+                                assertRoundPerformances(season, "PILOT_LEAGUE", 1, 4);
+                                assertRoundPerformances(season, "NATIONAL_CUP", 2, 2);
+                                assertRoundPerformances(season, "NATIONAL_CUP", 3, 1);
+                                assertEquals(2L, awardCount(season));
+                                assertTrue(calendar.isSeasonCompleted(season));
+                                assertEquals(1, playerMatchStats.findMatchScorers(fixture).size());
+                                var articles = clubNews.findLatest(club, 50);
+                                assertTrue(articles.stream().anyMatch(a -> a.category() == ClubNewsRepository.Category.AWARD));
+                                assertTrue(articles.stream().anyMatch(a -> a.score() != null
+                                                && a.score().homeTeam().equals("Coach FC")));
+                        });
+                } finally {
+                        ReflectionTestUtils.setField(target, "scoreSimulator", original);
+                }
+        }
+
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void publishesALiveCupFinalWonOnPenaltiesWithoutCountingShootoutGoals() {
+                String key = "complete-live-cup-final";
+                String email = key + "@test.fr";
+                createPlayableClub(users.saveAndFlush(new User(key, email, "hashedPassword")), key);
+                long club = clubs.findByOwner_Email(email).orElseThrow().getId();
+                long season = calendar.insertSeason(club, SEASON_START);
+                long own = createTeam(season, "Coach FC", true);
+                long rival = createTeam(season, "Union Nord", false);
+                long cup = calendar.insertCompetition(season, "NATIONAL_CUP", "Coupe nationale");
+                calendar.insertNationalCupFixture(season, cup, 3, 1, SEASON_START, own, rival);
+                long fixture = calendar.findFirstPlayerMatch(season).orElseThrow().matchId();
+                var kickoff = liveSessions.start(email, fixture);
+                var events = goalsForBothTeams(kickoff, 1, 1);
+                var finished = seedFinishedMatchEvents(kickoff, fixture, events);
+                assertThrows(IllegalTransactionStateException.class,
+                                () -> simulationService.saveLiveResult(email, fixture, kickoff, finished));
+                assertEquals(0L, countMatchCoverage(fixture));
+                assertEquals(fixture, calendar.findFirstPlayerMatch(season).orElseThrow().matchId());
+
+                var target = AopTestUtils.getUltimateTargetObject(cupRounds);
+                var original = (NationalCupMatchResolver) ReflectionTestUtils.getField(target, "resolver");
+                var seeded = mock(NationalCupMatchResolver.class);
+                when(seeded.resolve(anyInt(), anyInt(), any())).thenAnswer(call ->
+                                original.resolve(call.getArgument(0), call.getArgument(1), new Random(0)));
+                ReflectionTestUtils.setField(target, "resolver", seeded);
+                try {
+                        var result = liveSessions.finish(email, fixture);
+                        assertEquals(new CareerMatchSimulationService.MatchResult(fixture, 3, 1, 1, 4, 3), result);
+                        var tx = new TransactionTemplate(transactions);
+                        tx.executeWithoutResult(status -> {
+                                assertEquals(own, jdbc.queryForObject("""
+                                                SELECT CASE WHEN home_penalties > away_penalties THEN home_team_id ELSE away_team_id END
+                                                FROM career_fixtures WHERE id = ?
+                                                """, Long.class, fixture));
+                                assertEquals(1L, clubHistoryService.findTrophyCounts(club).nationalCup());
+                                assertRoundPerformances(season, "NATIONAL_CUP", 3, 1);
+                                assertEquals("LIVE", jdbc.queryForObject("""
+                                                SELECT source FROM career_match_coverage WHERE fixture_id = ? AND complete
+                                                """, String.class, fixture));
+                                var rivalScorer = kickoff.away().squad().stream()
+                                                .filter(player -> player.id() == events.getLast().playerId()).findFirst().orElseThrow();
+                                assertEquals(List.of(
+                                                java.util.Map.of("team_id", own, "player_number", events.getFirst().playerId(), "goals", 1),
+                                                java.util.Map.of("team_id", rival, "player_number",
+                                                                kickoff.away().squad().indexOf(rivalScorer) + 1L, "goals", 1)),
+                                                jdbc.queryForList("""
+                                                                SELECT team_id, player_number, goals
+                                                                FROM career_match_performances WHERE fixture_id = ? AND goals > 0
+                                                                ORDER BY team_id
+                                                                """, fixture));
+                                var legacy = playerMatchStats.findMatchScorers(fixture);
+                                assertEquals(1, legacy.size());
+                                assertEquals(events.getFirst().playerId(), legacy.getFirst().playerId());
+                                assertEquals(1L, legacy.getFirst().goals());
+                        });
+                        var articles = clubNews.findLatest(club, 50);
+                        var article = articles.stream()
+                                        .filter(a -> a.category() == ClubNewsRepository.Category.MATCH).findFirst().orElseThrow();
+                        assertEquals(new ClubNewsRepository.Score("Coach FC", "Union Nord", 1, 1), article.score());
+                        assertTrue(article.description().contains("4-3"));
+                        assertTrue(articles.stream().anyMatch(a -> a.category() == ClubNewsRepository.Category.TROPHY
+                                        && a.title().contains("coupe nationale")));
+                        var rows = jdbc.queryForList("""
+                                        SELECT * FROM career_match_performances WHERE fixture_id = ? ORDER BY team_id, player_number
+                                        """, fixture);
+                        assertEquals(result, liveSessions.finish(email, fixture));
+                        assertEquals(articles, clubNews.findLatest(club, 50));
+                        assertEquals(rows, jdbc.queryForList("""
+                                        SELECT * FROM career_match_performances WHERE fixture_id = ? ORDER BY team_id, player_number
+                                        """, fixture));
+                } finally {
+                        ReflectionTestUtils.setField(target, "resolver", original);
+                }
         }
 
         private long findNationalCupId(long seasonId) {
@@ -3300,6 +3753,7 @@ class CareerCalendarSchemaTest {
 
                 String email = "history-league-title@test.fr";
                 long nextSeasonId = seasonService.startNextSeason(email).seasonId();
+                assertEquals(0L, awardCount(seasonId));
                 long firstMatchId = calendar.findFirstPlayerMatch(nextSeasonId).orElseThrow().matchId();
                 assertEquals(1, calendar.saveFixtureScore(firstMatchId, 0, 0));
                 clubNewsService.publishMatchResult(email, nextSeasonId, firstMatchId);
@@ -3386,6 +3840,255 @@ class CareerCalendarSchemaTest {
                 assertEquals(first.getFirst(), trophies.getLast());
                 assertTrue(trophies.stream().anyMatch(a -> a.date().equals(end) && a.title().contains("doublé")));
                 assertTrue(trophies.stream().anyMatch(a -> a.date().equals(end) && a.title().contains("champion")));
+        }
+
+        @Test
+        void recordsBothSidesOfEveryQuickCupMatchOnce() {
+                String email = "cup-complete-stats@test.fr";
+                createPlayableClub(users.saveAndFlush(new User("cup-complete-stats", email, "hashedPassword")),
+                                "cup-complete-stats");
+                long season = seasonService.initializePilotSeason(email).seasonId();
+                finishLeagueRoundsThrough(season, 4);
+                var fixture = calendar.findFirstPlayerMatch(season).orElseThrow();
+                assertEquals("NATIONAL_CUP", fixture.competitionCode());
+                var result = simulationService.playMatch(email, fixture.matchId());
+                assertEquals(result, simulationService.playMatch(email, fixture.matchId()));
+                assertRoundPerformances(season, "NATIONAL_CUP", 1, 4);
+                int goals = fixture.playerAtHome() ? result.homeGoals() : result.awayGoals();
+                assertEquals(goals, playerMatchStats.findMatchScorers(fixture.matchId()).stream()
+                                .mapToLong(CareerPlayerMatchStatsRepository.PlayerGoals::goals).sum());
+        }
+
+        @Test
+        void ranksTheSamePlayerAcrossNameAndPositionChangesWithoutMergingIdenticalNamesOrNumbers() {
+                long season = createSeason("award-catalog-change");
+                long own = createTeam(season, "Coach FC", true);
+                long rival = createTeam(season, "FC Valmont", false);
+                long league = createCompetition(season);
+                LocalDate first = SEASON_START;
+                LocalDate second = first.plusWeeks(1);
+                insertFixture(season, league, 1, first, own, rival);
+                insertFixture(season, league, 2, second, own, rival);
+                var cataloguePlayer = players.saveAndFlush(new Player("Original", "BU", (short) 80));
+                long number = cataloguePlayer.getId();
+                long otherNumber = number + 1;
+                var fixtures = matchPerformances.findMatches(List.of(
+                                saveAwardFixture(season, league, 1, own, 2),
+                                saveAwardFixture(season, league, 2, own, 1)));
+                assertTrue(matchPerformances.insert(fixtures.getFirst(), "QUICK", List.of(
+                                new CareerMatchPerformanceRepository.Performance(number, "Original", "BU", 90, 2, null),
+                                new CareerMatchPerformanceRepository.Performance(otherNumber, "Corrigé", "DC", 90, 0, null)),
+                                List.of(new CareerMatchPerformanceRepository.Performance(number, "Corrigé", "DC", 90, 0, null))));
+                assertTrue(matchPerformances.insert(fixtures.getLast(), "LIVE", List.of(
+                                new CareerMatchPerformanceRepository.Performance(number, "Corrigé", "DC", 30, 1, null),
+                                new CareerMatchPerformanceRepository.Performance(otherNumber, "Corrigé", "DC", 90, 0, null)),
+                                List.of(new CareerMatchPerformanceRepository.Performance(number, "Corrigé", "DC", 90, 0, null))));
+
+                long otherSeason = createSeason("award-catalog-other");
+                long otherLeague = createCompetition(otherSeason);
+                long otherOwn = createTeam(otherSeason, "Coach FC", true);
+                long otherRival = createTeam(otherSeason, "FC Valmont", false);
+                insertFixture(otherSeason, otherLeague, 1, first, otherOwn, otherRival);
+                var otherMatch = matchPerformances.findMatch(saveAwardFixture(otherSeason, otherLeague, 1, otherOwn, 20));
+                assertTrue(matchPerformances.insert(otherMatch, "QUICK",
+                                List.of(new CareerMatchPerformanceRepository.Performance(number, "Corrigé", "DC", 90, 20, null)),
+                                List.of(new CareerMatchPerformanceRepository.Performance(number, "Corrigé", "DC", 90, 0, null))));
+
+                var ranking = careerAwards.rankings(season, league, first, second.plusDays(1),
+                                null, null, false, 2, 120, false);
+                assertEquals(List.of(own, own, rival), ranking.stream().map(CareerAwardRepository.Candidate::teamId).toList());
+                assertEquals(List.of(number, otherNumber, number),
+                                ranking.stream().map(CareerAwardRepository.Candidate::number).toList());
+                var winner = ranking.getFirst();
+                assertEquals("Corrigé", winner.name());
+                assertEquals("DC", winner.position());
+                assertEquals(2, winner.appearances());
+                assertEquals(3, winner.goals());
+                assertEquals(16, winner.points());
+                assertTrue(careerAwards.rankings(season, league, first, second.plusDays(1),
+                                null, null, false, 2, 121, false).stream().noneMatch(
+                                        candidate -> candidate.teamId() == own && candidate.number() == number));
+                assertEquals(winner, careerAwards.rankings(season, league, first, second.plusDays(1),
+                                null, null, false, 1, 0, true).getFirst());
+
+                competitionJournal.afterLeagueRound(fixtures.getLast());
+                var period = first.withDayOfMonth(1);
+                assertAward(season, "month", period, own, "Corrigé", second, 16);
+                assertAward(season, "player-of-season", first, own, "Corrigé", second, 16);
+                assertAward(season, "top-scorer", first, own, "Corrigé", second, 16);
+                jdbc.update("""
+                                UPDATE career_match_performances SET player_name = 'Nouvelle correction'
+                                WHERE team_id = ? AND player_number = ?
+                                """, own, number);
+                competitionJournal.afterLeagueRound(fixtures.getLast());
+                assertEquals(3L, awardCount(season));
+                assertAward(season, "player-of-season", first, own, "Corrigé", second, 16);
+        }
+
+        private long saveAwardFixture(long season, long league, int round, long own, int goals) {
+                long fixture = calendar.findRoundFixtureIds(season, league, round).getFirst();
+                setStandingTestScore(league, round, own, goals, 0);
+                return fixture;
+        }
+
+        @Test
+        void leagueAndBallonOrUseOfficialCoverageDatesAndKeepRecordedWinners() {
+                String email = "career-awards@test.fr";
+                long season = createSeason("career-awards");
+                long club = clubs.findByOwner_Email(email).orElseThrow().getId();
+                long rival = createTeam(season, "FC Valmont", false);
+                long own = createTeam(season, "Coach FC", true);
+                long league = createCompetition(season);
+                long cup = calendar.insertCompetition(season, "NATIONAL_CUP", "Coupe nationale");
+                LocalDate first = SEASON_START;
+                LocalDate second = first.plusWeeks(1);
+                LocalDate lastLeague = first.plusWeeks(3);
+                LocalDate finalDate = first.plusWeeks(8);
+                insertFixture(season, league, 1, first, own, rival);
+                insertFixture(season, league, 2, second, own, rival);
+                insertFixture(season, league, 3, lastLeague, own, rival);
+                calendar.insertNationalCupFixture(season, cup, 3, 1, finalDate, own, rival);
+
+                recordCoveredFixture(season, league, 1, own, 0, 0, 0, 0, 0);
+                assertEquals(0L, awardCount(season));
+                var ranking = careerAwards.rankings(season, league, first, first.plusDays(1),
+                                null, null, false, 1, 60, false);
+                assertEquals(List.of("Gardien adverse", "Défenseur adverse", "Défenseur du club"),
+                                ranking.stream().map(CareerAwardRepository.Candidate::name).toList());
+                assertEquals(ranking.get(1).points(), ranking.get(2).points());
+                assertTrue(ranking.get(1).teamId() < ranking.get(2).teamId());
+                recordCoveredFixture(season, league, 2, own, 1, 0, 1, 0, 0);
+                assertEquals(1L, awardCount(season));
+                assertAward(season, "month", first.withDayOfMonth(1), own, "Défenseur du club", second, 17);
+                assertFalse(calendar.isSeasonCompleted(season));
+
+                recordCoveredFixture(season, league, 3, own, 0, 3, 0, 3, 0);
+                assertEquals(4L, awardCount(season));
+                assertAward(season, "month", lastLeague.withDayOfMonth(1), rival, "Buteur adverse", lastLeague, 14);
+                assertAward(season, "player-of-season", first, own, "Défenseur du club", lastLeague, 17);
+                assertAward(season, "top-scorer", first, rival, "Buteur adverse", lastLeague, 15);
+                var news = clubNews.findLatest(club, 30);
+                assertTrue(news.stream().anyMatch(a -> a.category() == ClubNewsRepository.Category.PERFORMANCE
+                                && a.title().contains("Buteur adverse") && a.date().equals(lastLeague)));
+                assertTrue(news.stream().anyMatch(a -> a.category() == ClubNewsRepository.Category.TROPHY
+                                && a.title().contains("FC Valmont") && a.date().equals(lastLeague)));
+
+                recordCoveredFixture(season, cup, 3, own, 0, 4, 0, 0, 4);
+                assertEquals(4L, awardCount(season));
+                assertTrue(calendar.isSeasonCompleted(season));
+                assertTrue(clubNews.findLatest(club, 30).stream().anyMatch(a ->
+                                a.category() == ClubNewsRepository.Category.TROPHY
+                                        && a.title().contains("coupe nationale") && a.date().equals(finalDate)));
+
+                LocalDate nextStart = first.plusYears(1);
+                seasonService.startNextSeason(email);
+                assertEquals(5L, awardCount(season));
+                assertAward(season, "ballon-or", first, rival, "Défenseur adverse", nextStart, 68);
+                var ballon = clubNews.findLatest(club, 30).getFirst();
+                assertEquals(nextStart, ballon.date());
+                assertTrue(ballon.title().contains("Ballon d’Or de Coach"));
+                assertTrue(ballon.description().contains("Podium"));
+                jdbc.update("""
+                                UPDATE career_match_performances SET goals = 20
+                                WHERE team_id = ? AND player_number = 1
+                                """, own);
+                competitionJournal.publishBallonOr(club, season, first, nextStart);
+                assertEquals(5L, awardCount(season));
+                assertAward(season, "ballon-or", first, rival, "Défenseur adverse", nextStart, 68);
+                assertEquals(ballon, clubNews.findLatest(club, 30).getFirst());
+                assertTrue(clubHistory.findHistoricalScorers(club).isEmpty());
+        }
+
+        @Test
+        void publishesRivalScoringStreakAtFiveMatchesAndKeepsCareersIsolated() {
+                long firstSeason = createSeason("rival-run");
+                long firstClub = clubs.findByOwner_Email("rival-run@test.fr").orElseThrow().getId();
+                long firstLeague = createCompetition(firstSeason);
+                long own = createTeam(firstSeason, "Coach FC", true);
+                long rival = createTeam(firstSeason, "FC Valmont", false);
+                for (int round = 1; round <= 6; round++) {
+                        insertFixture(firstSeason, firstLeague, round, SEASON_START.plusWeeks(round - 1L), own, rival);
+                }
+
+                long otherSeason = createSeason("rival-run-other");
+                long otherClub = clubs.findByOwner_Email("rival-run-other@test.fr").orElseThrow().getId();
+                long otherLeague = createCompetition(otherSeason);
+                long otherOwn = createTeam(otherSeason, "Coach FC", true);
+                long otherRival = createTeam(otherSeason, "FC Valmont", false);
+                insertFixture(otherSeason, otherLeague, 1, SEASON_START, otherOwn, otherRival);
+                recordCoveredFixture(otherSeason, otherLeague, 1, otherOwn, 0, 1, 0, 1, 0);
+
+                for (int round = 1; round <= 4; round++) {
+                        recordCoveredFixture(firstSeason, firstLeague, round, own, 0, 1, 0, 1, 0);
+                }
+                assertTrue(clubNews.findLatest(firstClub, 30).stream().noneMatch(a -> a.title().contains("enchaîne les buts")));
+                recordCoveredFixture(firstSeason, firstLeague, 5, own, 0, 1, 0, 1, 0);
+                recordCoveredFixture(firstSeason, firstLeague, 6, own, 0, 1, 0, 1, 0);
+                var series = clubNews.findLatest(firstClub, 30).stream()
+                                .filter(a -> a.title().contains("enchaîne les buts")).toList();
+                assertEquals(1, series.size());
+                assertEquals(SEASON_START.plusWeeks(4), series.getFirst().date());
+                assertTrue(series.getFirst().description().contains("5 rencontres consécutives"));
+                assertTrue(clubNews.findLatest(otherClub, 30).stream().noneMatch(a -> a.title().contains("enchaîne les buts")));
+                assertTrue(clubHistory.findHistoricalScorers(firstClub).isEmpty());
+        }
+
+        private void recordCoveredFixture(long season, long competition, int round, long own,
+                        int scored, int conceded, int ownDefender, int rivalScorer, int rivalDefender) {
+                setStandingTestScore(competition, round, own, scored, conceded);
+                var match = matchPerformances.findMatch(calendar.findRoundFixtureIds(season, competition, round)
+                                .getFirst());
+                var home = List.of(new CareerMatchPerformanceRepository.Performance(
+                                1, "Défenseur du club", "DC", 90, ownDefender, null));
+                var away = List.of(
+                        new CareerMatchPerformanceRepository.Performance(
+                                1, "Buteur adverse", "BU", 90, rivalScorer, null),
+                        new CareerMatchPerformanceRepository.Performance(
+                                2, "Défenseur adverse", "DC", 90, rivalDefender, null),
+                        new CareerMatchPerformanceRepository.Performance(
+                                3, "Gardien adverse", "G", 90, 0, null));
+                assertTrue(matchPerformances.insert(match, "QUICK", home, away));
+                competitionJournal.afterFixture(match, home, away);
+                competitionJournal.afterLeagueRound(match);
+        }
+
+        private long awardCount(long season) {
+                return jdbc.queryForObject("SELECT COUNT(*) FROM career_player_awards WHERE season_id = ?",
+                                Long.class, season);
+        }
+
+        private void assertAward(long season, String type, LocalDate period, long team,
+                        String winner, LocalDate date, long points) {
+                var actual = jdbc.queryForMap("""
+                                SELECT winner_team_id, winner_name, awarded_on::text AS awarded_on, points
+                                FROM career_player_awards WHERE season_id = ? AND distinction = ? AND period_start = ?
+                                """, season, type, period);
+                assertEquals(team, actual.get("winner_team_id"));
+                assertEquals(winner, actual.get("winner_name"));
+                assertEquals(date.toString(), actual.get("awarded_on"));
+                assertEquals(points, actual.get("points"));
+        }
+
+        private void assertRoundPerformances(long season, String code, int round, int expectedFixtures) {
+                var recorded = jdbc.queryForList("""
+                                SELECT f.id,
+                                    f.home_goals, f.away_goals,
+                                    SUM(p.goals) FILTER (WHERE p.team_id = f.home_team_id) AS home_attributed,
+                                    SUM(p.goals) FILTER (WHERE p.team_id = f.away_team_id) AS away_attributed,
+                                    COUNT(*) FILTER (WHERE p.team_id NOT IN (f.home_team_id, f.away_team_id)) AS wrong_team
+                                FROM career_fixtures f
+                                JOIN career_competitions c ON c.id = f.competition_id
+                                JOIN career_match_coverage covered ON covered.fixture_id = f.id AND covered.complete
+                                JOIN career_match_performances p ON p.fixture_id = f.id
+                                WHERE f.season_id = ? AND c.code = ? AND f.round_no = ?
+                                GROUP BY f.id
+                                """, season, code, round);
+                assertEquals(expectedFixtures, recorded.size());
+                for (var fixture : recorded) {
+                        assertEquals(((Number) fixture.get("home_goals")).longValue(), fixture.get("home_attributed"));
+                        assertEquals(((Number) fixture.get("away_goals")).longValue(), fixture.get("away_attributed"));
+                        assertEquals(0L, fixture.get("wrong_team"));
+                }
         }
 
         @Test

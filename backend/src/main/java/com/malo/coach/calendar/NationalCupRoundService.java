@@ -20,13 +20,15 @@ public class NationalCupRoundService {
 
     private final ClubRepository clubs;
     private final CareerCalendarRepository calendar;
+    private final CareerMatchPerformanceService performances;
     private final NationalCupMatchResolver resolver = new NationalCupMatchResolver();
 
     public NationalCupRoundService(
             ClubRepository clubs,
-            CareerCalendarRepository calendar) {
+            CareerCalendarRepository calendar, CareerMatchPerformanceService performances) {
         this.clubs = clubs;
         this.calendar = calendar;
+        this.performances = performances;
     }
 
     @Transactional
@@ -94,6 +96,10 @@ public class NationalCupRoundService {
 
             winners.add(winnerId);
         }
+
+        var quickFixtures = fixtures.stream().map(CareerCalendarRepository.CupFixture::id)
+                .filter(id -> liveScore == null || id != liveScore.fixtureId()).toList();
+        performances.recordQuickRound(ownerEmail, quickFixtures, false);
 
         if (round < FINAL_ROUND) {
             LocalDate nextDate = findNextRoundDate(seasonId, roundDate);

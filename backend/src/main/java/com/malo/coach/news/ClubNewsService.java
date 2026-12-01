@@ -3,6 +3,7 @@ package com.malo.coach.news;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.HashSet;
 
 import com.malo.coach.calendar.CareerCalendarRepository;
 import com.malo.coach.club.ClubRepository;
@@ -38,22 +39,19 @@ public class ClubNewsService {
     }
 
     public void publishMatchResult(String ownerEmail, long seasonId, long matchId) {
-        publishMatchResult(ownerEmail, seasonId, matchId, List.of());
+        publishMatchResult(ownerEmail, seasonId, matchId, MatchEditorialFacts.NONE);
     }
 
-    public void publishMatchResult(String ownerEmail, long seasonId, long matchId, List<String> matchFacts) {
-        long clubId = clubs.findByOwner_Email(ownerEmail)
-                .orElseThrow(() -> new IllegalStateException("Club introuvable."))
-                .getId();
+    public void publishMatchResult(String ownerEmail, long seasonId, long matchId, MatchEditorialFacts matchFacts) {
+        var club = clubs.findByOwner_Email(ownerEmail)
+                .orElseThrow(() -> new IllegalStateException("Club introuvable."));
+        long clubId = club.getId();
         var match = calendar.findCompletedPlayerMatch(clubId, seasonId, matchId)
                 .orElseThrow(() -> new IllegalStateException("Le résultat du match est indisponible."));
         var context = new MatchContext(matchId, match.scheduledOn(), match.homeTeam(), match.awayTeam(),
                 match.playerAtHome(), match.homeGoals(), match.awayGoals(), match.homePenalties(), match.awayPenalties());
-        var article = generator.generateMatchArticle(context);
-        String description = article.description() + competitions.matchDetail(match);
-        if (!matchFacts.isEmpty()) {
-            description += " " + String.join(" ", matchFacts);
-        }
+        var article = generator.generateMatchArticle(context, matchFacts);
+        String description = article.description() + competitions.matchDetail(match, matchFacts.lateWinner() != null);
         if (!news.insert(clubId, new NewArticle(article.eventKey(), article.date(), article.category(),
                 article.title(), description, article.score()))) {
             return;
@@ -66,7 +64,13 @@ public class ClubNewsService {
         var recent = history.recentBefore(clubId, context.date(), matchId);
         long played = before.played() + 1;
         if (ClubNewsEditorial.hasChronicle(played)) {
-            news.insert(clubId, ClubNewsEditorial.chronicle(context, played));
+            long wins = current.won() ? 1 + recent.stream().takeWhile(Result::won).count() : 0;
+            long losses = scored < conceded ? 1 + recent.stream().takeWhile(r -> r.scored() < r.conceded()).count() : 0;
+            var chronicle = new ClubNewsEditorial.ChronicleContext(club.getName(), club.getStadiumName(),
+                    match.playerAtHome() ? match.awayTeam() : match.homeTeam(), scored, conceded, wins, losses);
+            news.insert(clubId, ClubNewsEditorial.chronicle(context, played, chronicle,
+                    () -> new HashSet<>(news.recentChronicleTitles(clubId)),
+                    () -> news.fictionalOpponentForChronicle(matchId)));
         }
 
         if (scored > 0) {
