@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)][ValidateRange(1900, 9999)][int]$Season,
-    [ValidateSet('All', '61', '39', '140', '78', '135')][string]$League = 'All',
+    [ValidatePattern('^(All|[1-9][0-9]{0,8})$')][string]$League = 'All',
     [ValidateSet('Free', 'Pro')][string]$Plan = 'Free',
     [ValidateSet('Squads', 'PlayerStatistics', 'ClubStatistics', 'Standings', 'PlayerEnrichment', 'MatchLineups')][string]$Mode = 'Squads',
     [ValidatePattern('^\d{4}-\d{2}-\d{2}$')][string]$LineupThrough,
@@ -24,6 +24,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$mainLeagues = '61', '39', '140', '78', '135'
+if ($Mode -ne 'MatchLineups' -and $League -ne 'All' -and $League -notin $mainLeagues) {
+    throw 'Les autres identifiants de compétition sont réservés au mode MatchLineups.'
+}
 if (!$PSBoundParameters.ContainsKey('DailyLimit')) { $DailyLimit = if ($Plan -eq 'Pro') { 7500 } else { 100 } }
 if (!$PSBoundParameters.ContainsKey('RequestsPerMinute')) { $RequestsPerMinute = if ($Plan -eq 'Pro') { 300 } else { 10 } }
 if (!$PSBoundParameters.ContainsKey('MaxStatisticsPages')) { $MaxStatisticsPages = if ($Plan -eq 'Pro') { 0 } else { 3 } }
@@ -41,7 +45,7 @@ if ($EnrichmentRequests -and $Mode -ne 'PlayerEnrichment') { throw 'Les requête
 if ($Mode -eq 'MatchLineups') {
     if (!$LineupThrough) { $LineupThrough = (Get-Date).AddDays(-1).ToString('yyyy-MM-dd') }
     $null = [datetime]::ParseExact($LineupThrough, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
-    if ($LineupThrough -clt "$Season-07-01") { throw 'La borne de collecte précède le début du périmètre de saison (1er juillet).' }
+    if ($LineupThrough -clt "$Season-01-01") { throw 'La borne de collecte précède la saison demandée.' }
     . (Join-Path $PSScriptRoot 'Invoke-CatalogLineupCollection.ps1')
 } elseif ($LineupThrough -or $LineupFixtureLimit -or $LineupTeam -or $RetryIncompleteLineups -or $SingleFixtureLineups) {
     throw 'Les options de composition exigent MatchLineups.'
@@ -59,7 +63,7 @@ if ($root.Equals($repo, [StringComparison]::OrdinalIgnoreCase) -or
     $root.StartsWith($repo + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
     throw 'Le cache doit être situé hors du dépôt.'
 }
-$ids = if ($League -eq 'All') { @('61', '39', '140', '78', '135') } else { @($League) }
+$ids = if ($League -eq 'All') { $mainLeagues } else { @($League) }
 $scope = if ($IncludeStatistics) { 'squads-and-statistics' } else { $Mode.ToLowerInvariant() }
 if ($RefreshPage) { $scope += "-refresh-page-$RefreshPage" }
 if ($RefreshLeague) { $scope += '-refresh-league' }

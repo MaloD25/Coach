@@ -47,3 +47,43 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $collector -Mode MatchLineup
 Le backend soustrait à la note générale le malus de la matrice poste naturel × poste occupé, avec un plancher à zéro. Le gardien est réservé à la cage. Les postes secondaires ne participent pas au calcul. Le championnat rapide exploite la note effective via `TeamStrengthCalculator`. Le direct l’utilise lors de la préparation du onze et pour la note d’un joueur installé sur un emplacement. La matrice ne connaît aujourd’hui que dix postes et rejette MG, MD, DGL et DDL.
 
 L’intégration future doit examiner la matrice et ses tests, les contraintes SQL et l’import des postes, les emplacements de formation côté serveur et leur miroir Angular, puis les familles de postes utilisées par la sélection automatique, la réparation, le direct, les buts simulés, les distinctions et les filtres d’affichage. Les règles validées de compatibilité des couloirs et d’assimilation des pistons seront traitées à cette étape. [Calcul du malus](../backend/src/main/java/com/malo/coach/club/PositionRatingCalculator.java) · [Règles métier](business-rules.md)
+
+## Coupes et divisions complémentaires
+
+`-Mode MatchLineups -League <id>` accepte un identifiant fournisseur explicite. `-League All` conserve le périmètre des cinq championnats. Pour une compétition hors de ce périmètre, la découverte utilise le début publié par le fournisseur ou le 1er janvier de l’année demandée si la date manque. Elle réutilise le cache par match, les lots de 20 rencontres et les protections du collecteur.
+
+| Coupe | Identifiant API-Football |
+|---|---:|
+| Coupe de France | 66 |
+| FA Cup | 45 |
+| Coupe de la Ligue anglaise (League Cup) | 48 |
+| Coupe du Roi | 143 |
+| Coupe d’Allemagne | 81 |
+| Coupe d’Italie | 137 |
+| Ligue des champions | 2 |
+| Ligue Europa | 3 |
+| Ligue Conférence | 848 |
+
+Les neuf identifiants sont recoupés avec les réponses statistiques API-Football de CAT-04 et les compétitions du catalogue public officiel. Le détail `coverage.fixtures.lineups` des coupes pour 2025 et 2026 est à confirmer par `leagues?id=<id>` lors de la collecte. Un indicateur vrai ne garantit pas la présence des compositions pour chaque match. Le collecteur évite les appels de matchs lorsque la couverture est explicitement absente pour la saison. [Catalogue officiel](https://www.api-football.com/coverage/) · [Documentation de la couverture](https://www.api-football.com/documentation-v3)
+
+Dans une session PowerShell depuis la racine du dépôt, partir du rapport d’analyse local et prévisualiser un lot d’au plus 20 matchs par compétition et par saison. Le filtre retient d’abord les clubs qui regroupent le plus de joueurs sans poste. Les appels API commencent uniquement si l’on retire `-Preview`.
+
+```powershell
+$report = Get-Content -LiteralPath $positions -Raw -Encoding UTF8 | ConvertFrom-Json
+$collector = '.\scripts\catalog\Invoke-CatalogCollection.ps1'
+foreach ($group in ($report.complementaryCupTargets | Group-Object season, apiCompetitionId)) {
+    $target = $group.Group[0]
+    $teams = @($group.Group | Sort-Object -Property @{Expression='unresolved';Descending=$true},
+        @{Expression={$_.players.Count};Descending=$true}, apiClubId | Select-Object -First 12 -ExpandProperty apiClubId)
+    $through = if ($target.season -eq 2025) { '2026-06-30' } else { (Get-Date).AddDays(-1).ToString('yyyy-MM-dd') }
+    & $collector -Mode MatchLineups -Plan Pro -Season $target.season -League $target.apiCompetitionId -LineupThrough $through -LineupTeam $teams -LineupFixtureLimit 20 -MaxRequests 3 -Preview
+}
+```
+
+Le même filtre par équipe permet de visiter les anciennes divisions listées dans `formerClubTargets`. Cet exemple cible Stuttgart II et Hoffenheim II en 3. Liga en 2026.
+
+```powershell
+& $collector -Mode MatchLineups -Plan Pro -Season 2026 -League 80 -LineupThrough '2026-12-01' -LineupTeam 12867,9364 -LineupFixtureLimit 20 -MaxRequests 3 -Preview
+```
+
+Pour reprendre un lot, conserver sa borne de date et ses filtres. Recalculer le rapport après un premier passage avant d’élargir la sélection.

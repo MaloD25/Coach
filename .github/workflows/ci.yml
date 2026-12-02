@@ -120,3 +120,11 @@ jobs:
       - name: Tester la collecte des compositions
         shell: pwsh
         run: ./scripts/catalog/Test-CatalogLineupCollection.ps1
+
+      - name: Tester l'analyse des postes naturels
+        shell: pwsh
+        run: ./scripts/catalog/Test-CatalogPositionAnalysis.ps1
+
+      - name: Tester la consolidation des postes naturels
+        shell: pwsh
+        run: ./scripts/catalog/Test-CatalogPositionConsolidation.ps1

@@ -94,8 +94,15 @@ function Invoke-LineupCollection {
             Add-Entry $leagueId 'lineup-coverage' 'coverage-unavailable'
             continue
         }
+        $from = if ($leagueId -in $mainLeagues) { "$Season-07-01" }
+            elseif ([string]$reference.start -match '^\d{4}-\d{2}-\d{2}$') { [string]$reference.start }
+            else { "$Season-01-01" }
+        if ($LineupThrough -clt $from) {
+            Add-Entry $leagueId 'lineup-season' 'season-not-started'
+            continue
+        }
         $fixtures = Get-Response $leagueId 'fixtures' @{
-            from = "$Season-07-01"; league = $leagueId; season = $Season; status = 'FT-AET-PEN'; to = $LineupThrough
+            from = $from; league = $leagueId; season = $Season; status = 'FT-AET-PEN'; to = $LineupThrough
         }
         Show-LineupProgress
         if (!$fixtures) {

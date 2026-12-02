@@ -3,7 +3,7 @@ $collector = Join-Path $PSScriptRoot 'Invoke-CatalogCollection.ps1'
 $testRoot = Join-Path ([IO.Path]::GetTempPath()) "coach-lineups-$([Guid]::NewGuid().ToString('N'))"
 $previousKey = $env:API_FOOTBALL_KEY
 $env:API_FOOTBALL_KEY = 'simulated-lineup-secret'
-$fake = @{ requests = [Collections.Generic.List[string]]::new(); mode = 'normal'; count = 21 }
+$fake = @{ requests = [Collections.Generic.List[string]]::new(); mode = 'normal'; count = 21; league = 39 }
 $progressMessages = [Collections.Generic.List[string]]::new()
 
 function Assert($Condition, $Message) { if (!$Condition) { throw $Message } }
@@ -16,7 +16,7 @@ function Write-Progress {
 function New-Fixture($Id) {
     @{
         fixture = @{ id = [int]$Id; status = @{ short = 'FT' }; date = '2026-11-01T12:00:00Z'; timestamp = 1793534400 }
-        league = @{ id = 39; season = 2026 }
+        league = @{ id = $fake.league; season = 2026 }
         teams = @{ home = @{ id = 51 }; away = @{ id = 52 } }
     }
 }
@@ -44,6 +44,13 @@ function Invoke-WebRequest {
         '^/leagues\?id=39$' {
             @{ league = @{ id = 39 }; seasons = @(@{ year = 2026; coverage = @{ fixtures = @{ lineups = $true } } }) }
             if ($fake.mode -eq 'quota') { $responseHeaders['x-ratelimit-requests-remaining'] = '5' }
+        }
+        '^/leagues\?id=66$' {
+            @{ league = @{ id = 66 }; seasons = @(@{ year = 2026; start = '2026-06-15'
+                coverage = @{ fixtures = @{ lineups = $true } } }) }
+        }
+        '^/fixtures\?from=2026-06-15&league=66&season=2026&status=FT-AET-PEN&to=2026-12-02$' {
+            New-Fixture 1001
         }
         '^/fixtures\?from=2026-07-01&league=39&season=2026&status=FT-AET-PEN&to=2026-12-02$' {
             for ($number = 1; $number -le $fake.count; $number++) { New-Fixture (1000 + $number) }
@@ -120,6 +127,18 @@ try {
     foreach ($file in Get-ChildItem -LiteralPath $parameters.CacheRoot -Filter '*.json') {
         Assert (!((Get-Content -LiteralPath $file.FullName -Raw).Contains($env:API_FOOTBALL_KEY))) 'Secret persisted.'
     }
+    $parameters.CacheRoot = Join-Path $testRoot 'cup'
+    $parameters.League = 66
+    $fake.league = 66
+    $fake.mode = 'normal'
+    $cup = & $collector @parameters -LineupTeam 51
+    $cupResume = & $collector @parameters -LineupTeam 51,52
+    Assert ($cup.complete -and $cup.attempts -eq 3 -and $cup.lineups.leagueCoverage['66'] -and
+        $cupResume.complete -and $cupResume.attempts -eq 0) 'Une coupe ciblée ou son cache ne fonctionne pas.'
+    $invalidScope = $false
+    try { $null = & $collector -Season 2026 -League 66 -Mode Squads -CacheRoot $parameters.CacheRoot -Preview }
+    catch { $invalidScope = $_.Exception.Message -like '*MatchLineups*' }
+    Assert $invalidScope 'La sélection des coupes affecte le périmètre des effectifs.'
     'OK : fixture discovery, grouped and single lineups, missing data, cache, resume, quotas and secrets.'
 } finally {
     $env:API_FOOTBALL_KEY = $previousKey
