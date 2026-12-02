@@ -137,8 +137,9 @@
 }
 
 .wallet-icon {
-    color: #00653d;
-    font-size: 24px;
+    width: 21px;
+    height: 21px;
+    flex-shrink: 0;
 }
 
 .profile-placeholder {
@@ -311,6 +312,21 @@
 .wallet {
     font-family: 'Inter', Arial, sans-serif;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #004b2a;
+}
+
+@media (max-width: 650px) {
+    .wallet {
+        gap: 5px;
+        padding-inline: 8px;
+        font-size: 13px;
+    }
+
+    .wallet-icon {
+        width: 18px;
+        height: 18px;
+    }
 }
 @media (min-width: 961px) and (max-width: 1250px) {
     :host(.locker-navbar) .private-navbar {

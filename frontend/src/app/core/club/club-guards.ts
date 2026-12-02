@@ -2,7 +2,7 @@
 import { inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CanActivateFn, Router } from '@angular/router';
-import { catchError, map, of } from 'rxjs';
+import { catchError, defaultIfEmpty, map, of } from 'rxjs';
 
 import { ClubApi } from './club-api';
 
@@ -39,7 +39,8 @@ function checkClubAccess(requiresClub: boolean): CanActivateFn {
         return of(
           router.createUrlTree(['/service-unavailable'])
         );
-      })
+      }),
+      defaultIfEmpty(false)
     );
   };
 }

@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import {
@@ -8,9 +8,9 @@ import {
   Layers3,
   CalendarDays,
   Shield,
-  Coins,
   CircleUserRound
 } from 'lucide-angular';
+import { CurrentClub } from '../../../core/club/current-club';
 
 @Component({
   selector: 'app-private-navbar',
@@ -24,8 +24,14 @@ export class PrivateNavbar {
   readonly Layers3 = Layers3;
   readonly CalendarDays = CalendarDays;
   readonly Shield = Shield;
-  readonly Coins = Coins;
   readonly CircleUserRound = CircleUserRound;
   readonly clubLogoUrl = input<string | null>(null);
   readonly clubName = input<string>('Mon club');
+
+  private readonly currentClub = inject(CurrentClub);
+  private readonly formatter = new Intl.NumberFormat('fr-FR');
+  readonly formattedBalance = computed(() => {
+    const balance = this.currentClub.club()?.balance;
+    return typeof balance === 'number' && Number.isFinite(balance) ? this.formatter.format(balance) : null;
+  });
 }

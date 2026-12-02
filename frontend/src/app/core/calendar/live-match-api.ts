@@ -1,9 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { switchMap, type Observable } from 'rxjs';
+import { switchMap, tap, type Observable } from 'rxjs';
 
 import { Auth } from '../auth/auth';
 import type { SquadPlayerResponse, TacticCode } from '../club/club-api';
+import { CurrentClub } from '../club/current-club';
 import type { CareerCalendarMatch, CareerMatchResult } from './career-calendar-api';
 
 export interface LiveMatchTeam {
@@ -64,6 +65,7 @@ export interface LiveMatchSubstitution {
 export class LiveMatchApi {
     private readonly http = inject(HttpClient);
     private readonly auth = inject(Auth);
+    private readonly currentClub = inject(CurrentClub);
     private readonly baseUrl = '/api/clubs/me/calendar/matches';
 
     start(matchId: number): Observable<LiveMatchKickoff> {
@@ -88,7 +90,9 @@ export class LiveMatchApi {
     }
 
     finish(matchId: number): Observable<CareerMatchResult> {
-        return this.http.post<CareerMatchResult>(`${this.url(matchId)}/finish`, null);
+        return this.http.post<CareerMatchResult>(`${this.url(matchId)}/finish`, null).pipe(
+            tap(() => this.currentClub.refresh()),
+        );
     }
 
     private url(matchId: number): string {

@@ -84,7 +84,11 @@ class CareerUpgradeMigrationTest {
                     List.of(new CareerMatchPerformanceRepository.Performance(1, "Buteur adverse", "BU", 90, 0, null))));
         }
 
+        Flyway.configure().dataSource(source).target("27").load().migrate();
+        jdbc.update("UPDATE clubs SET balance = 375 WHERE id = ?", club);
         Flyway.configure().dataSource(source).load().migrate();
+        assertEquals(375L, jdbc.queryForObject("SELECT balance FROM clubs WHERE id = ?", Long.class, club));
+        assertTrue(jdbc.queryForList("SELECT * FROM club_economy_transactions").isEmpty());
         assertEquals(0L, jdbc.queryForObject("SELECT supporters_count FROM clubs WHERE id = ?", Long.class, club));
         assertTrue(jdbc.queryForList("SELECT * FROM club_supporter_events").isEmpty());
         assertEquals(club, jdbc.queryForObject("SELECT club_id FROM career_seasons WHERE id = ?", Long.class, season));

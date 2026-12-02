@@ -154,6 +154,7 @@ class ClubControllerTest {
                 when(club.getCountry()).thenReturn("France");
 
                 when(club.getSupportersName()).thenReturn("Les Coachois");
+                when(club.getBalance()).thenReturn(515L);
                 when(club.getLogoId()).thenReturn("lion");
                 when(club.getHomeKitId()).thenReturn("classique");
                 when(club.getPrimaryColor()).thenReturn("#006341");
@@ -169,6 +170,7 @@ class ClubControllerTest {
                                 .andExpect(jsonPath("$.name").value("Coach FC"))
                                 .andExpect(jsonPath("$.supportersName").value("Les Coachois"))
                                 .andExpect(jsonPath("$.supportersCount").value(0))
+                                .andExpect(jsonPath("$.balance").value(515))
                                 .andExpect(jsonPath("$.logoId").value("lion"))
                                 .andExpect(jsonPath("$.homeKitId").value("classique"))
                                 .andExpect(jsonPath("$.primaryColor").value("#006341"))

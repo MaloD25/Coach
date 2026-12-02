@@ -9,40 +9,20 @@ import org.springframework.stereotype.Component;
 @Component
 class CareerSupporterService {
     private final JdbcTemplate jdbc;
-    private final CareerCalendarRepository calendar;
-    private final CareerSeasonReportRepository reports;
 
-    CareerSupporterService(JdbcTemplate jdbc, CareerCalendarRepository calendar,
-            CareerSeasonReportRepository reports) {
+    CareerSupporterService(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
-        this.calendar = calendar;
-        this.reports = reports;
     }
 
     // Called for a newly official fixture with the managed club already locked.
-    void afterMatch(Club club, long fixtureId, CareerCalendarRepository.PlayableFixture fixture) {
-        var competition = SupporterCompetition.valueOf(fixture.competitionCode());
-        var pilotRating = PilotOpponentCatalog.findRating(fixture.opponentName());
+    void afterMatch(Club club, OfficialCareerResult result) {
+        var competition = SupporterCompetition.valueOf(result.competitionCode());
+        var pilotRating = PilotOpponentCatalog.findRating(result.opponentName());
         var rating = pilotRating.isPresent() ? OptionalDouble.of(pilotRating.getAsInt()) : OptionalDouble.empty();
-        boolean atHome = fixture.playerAtHome();
-        int delta = competition.matchDelta(
-                atHome ? fixture.homeGoals() : fixture.awayGoals(),
-                atHome ? fixture.awayGoals() : fixture.homeGoals(),
-                atHome ? fixture.homePenalties() : fixture.awayPenalties(),
-                atHome ? fixture.awayPenalties() : fixture.homePenalties(),
-                rating);
-        record(club, fixtureId, null, delta);
+        record(club, result.fixtureId(), null, competition.matchDelta(result.outcome(), rating));
 
-        boolean wonTitle = switch (competition) {
-            case PILOT_LEAGUE -> calendar.isCompetitionCompleted(fixture.competitionId())
-                    && calendar.findPilotLeagueStandings(fixture.seasonId()).stream().findFirst()
-                            .filter(CareerLeagueStanding::playerControlled).isPresent();
-            case NATIONAL_CUP -> fixture.round() == 3 && reports.findCupWinner(fixture.seasonId())
-                    .filter(CareerSeasonReportRepository.CupWinner::playerControlled).isPresent();
-            case EUROPA_LEAGUE, CHAMPIONS_LEAGUE -> false;
-        };
-        if (wonTitle) {
-            record(club, null, fixture.competitionId(), competition.trophyBonus());
+        if (result.wonTitle()) {
+            record(club, null, result.competitionId(), competition.trophyBonus());
         }
     }
 

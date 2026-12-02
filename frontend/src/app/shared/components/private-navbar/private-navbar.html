@@ -34,10 +34,17 @@
     </nav>
 
     <div class="navbar-actions">
-        <div class="wallet" aria-label="Solde fictif de démonstration">
-            <lucide-icon [img]="Coins" [size]="25" [strokeWidth]="2" aria-hidden="true" />
-            <span>12 450 €</span>
+        @if (formattedBalance(); as balance) {
+        <div class="wallet" role="img" [attr.aria-label]="'Solde en Moskitos : ' + balance">
+            <svg class="wallet-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10.5" fill="#f3c45d" stroke="#996312" />
+                <circle cx="12" cy="12" r="8" fill="none" stroke="#d09226" />
+                <path d="M8 16V8l4 4 4-4v8" fill="none" stroke="#67420a" stroke-width="1.6"
+                    stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>{{ balance }}</span>
         </div>
+        }
 
         @if (clubLogoUrl(); as logoUrl) {
         <img class="navbar-club-logo" [src]="logoUrl" [alt]="'Blason de ' + clubName()" [title]="clubName()" />
