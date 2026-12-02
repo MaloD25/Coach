@@ -24,6 +24,8 @@ public class CareerMatchSimulationService {
     private final CareerMatchPerformanceService performances;
     private final ClubTeamStrengthService teamStrength;
     private final CareerSupporterService supporters;
+    private final CareerEconomyService economy;
+    private final CareerSeasonReportRepository reports;
 
     private final MatchScoreSimulator scoreSimulator = new MatchScoreSimulator();
     private final ClubNewsService news;
@@ -35,7 +37,9 @@ public class CareerMatchSimulationService {
             CareerMatchPerformanceService performances,
             ClubTeamStrengthService teamStrength,
             ClubNewsService news,
-            CareerSupporterService supporters) {
+            CareerSupporterService supporters,
+            CareerEconomyService economy,
+            CareerSeasonReportRepository reports) {
 
         this.clubs = clubs;
         this.calendar = calendar;
@@ -44,6 +48,8 @@ public class CareerMatchSimulationService {
         this.teamStrength = teamStrength;
         this.news = news;
         this.supporters = supporters;
+        this.economy = economy;
+        this.reports = reports;
     }
 
     @Transactional
@@ -109,7 +115,9 @@ public class CareerMatchSimulationService {
                 .orElseThrow(() -> new IllegalStateException(
                         "Le résultat du match est introuvable."));
 
-        supporters.afterMatch(club, matchId, official);
+        var sportingResult = sportingResult(matchId, official);
+        supporters.afterMatch(club, sportingResult);
+        economy.afterMatch(club, sportingResult);
         if (live != null) {
             performances.recordLive(matchId, live.kickoff(), live.state());
         }
@@ -119,6 +127,25 @@ public class CareerMatchSimulationService {
 
         return toResult(matchId, official);
 
+    }
+
+    private OfficialCareerResult sportingResult(long fixtureId, CareerCalendarRepository.PlayableFixture fixture) {
+        boolean atHome = fixture.playerAtHome();
+        var outcome = OfficialCareerResult.Outcome.fromScore(
+                atHome ? fixture.homeGoals() : fixture.awayGoals(),
+                atHome ? fixture.awayGoals() : fixture.homeGoals(),
+                atHome ? fixture.homePenalties() : fixture.awayPenalties(),
+                atHome ? fixture.awayPenalties() : fixture.homePenalties());
+        boolean wonTitle = switch (fixture.competitionCode()) {
+            case "PILOT_LEAGUE" -> calendar.isCompetitionCompleted(fixture.competitionId())
+                    && calendar.findPilotLeagueStandings(fixture.seasonId()).stream().findFirst()
+                            .filter(CareerLeagueStanding::playerControlled).isPresent();
+            case "NATIONAL_CUP" -> fixture.round() == 3 && reports.findCupWinner(fixture.seasonId())
+                    .filter(CareerSeasonReportRepository.CupWinner::playerControlled).isPresent();
+            default -> false;
+        };
+        return new OfficialCareerResult(fixtureId, fixture.competitionId(), fixture.competitionCode(),
+                fixture.opponentName(), outcome, wonTitle);
     }
 
     private boolean playLeagueRound(

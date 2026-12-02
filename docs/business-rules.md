@@ -168,10 +168,29 @@ Chaque club commence à zéro, y compris les clubs déjà créés lors de la mis
 
 Références — [Calcul et enregistrement des supporters](../backend/src/main/java/com/malo/coach/calendar/CareerSupporterService.java), [barèmes](../backend/src/main/java/com/malo/coach/calendar/SupporterCompetition.java), [migration](../backend/src/main/resources/db/migration/V27__track_club_supporters.sql).
 
-## Stade et finances
+## Économie du club
 
-- **Implémenté.** Le club enregistre le nom du stade, le nom facultatif des supporters et un solde initial de zéro. Le solde est renvoyé avec les informations du club.
+Le Moskito est la monnaie de Coach. Un nouveau club commence à zéro. Le solde est un nombre entier positif ou nul, conservé d’une saison à l’autre et exposé par `GET /api/clubs/me` dans le champ `balance`. La lecture du club ne déclenche aucun calcul.
+
+| Compétition | Victoire | Titre |
+| --- | ---: | ---: |
+| Championnat | 25 | 1 000 |
+| Coupe nationale | 15 | 500 |
+| Ligue Europa | 50 | 2 500 |
+| Ligue des champions | 100 | 10 000 |
+
+- En rapide et en direct, le crédit intervient à la validation officielle. Un nul ou une défaite ne change pas le solde. En coupe, les tirs au but départagent le résultat économique. La note adverse ne donne aucun bonus.
+- Les revenus utilisent les mêmes résultats sportifs que les supporters. Le titre de ligue est acquis au classement définitif après le dernier match de championnat. Le titre de coupe est acquis à la victoire en finale. La prime se cumule avec le gain du match et n’est créditée qu’une fois par compétition et par saison.
+- Les variations économiques ont leur propre historique, identifié par le match gagné ou la compétition remportée. Le crédit et son historique partagent la transaction du résultat. Un dépassement de capacité du solde fait échouer la transaction sans crédit partiel.
+- La migration conserve les soldes existants et ouvre un historique vide. Les matchs et titres déjà officiels ne sont pas crédités rétroactivement.
+- Les packs restent gratuits. Les supporters et distinctions individuelles ne génèrent aucun revenu. Les salaires, les frais d’entretien, la billetterie, le sponsoring et les achats en boutique ne sont pas implémentés. Les barèmes européens sont définis pour une intégration future.
+
+Références — [Attribution des revenus](../backend/src/main/java/com/malo/coach/calendar/CareerEconomyService.java), [barèmes](../backend/src/main/java/com/malo/coach/calendar/EconomyCompetition.java), [migration](../backend/src/main/resources/db/migration/V28__track_club_economy.sql).
+
+## Stade
+
+- **Implémenté.** Le club enregistre le nom du stade et le nom facultatif des supporters.
 - **Provisoire.** Vie du club et Boutique utilisent un niveau de stade de démonstration fixé à 4. Le catalogue d’affichage comprend cinq niveaux, avec des capacités et des prix indicatifs. L’achat d’une amélioration est indisponible. L’interface de Vie du club n’exploite pas encore le compteur de supporters exposé par le serveur.
-- **Fonctionnalités non relevées.** L’application ne gère actuellement ni progression persistante du stade, ni affluence, ni recettes, dépenses ou achats effectifs liés à ces éléments.
+- **Fonctionnalités non relevées.** L’application ne gère actuellement ni progression persistante du stade ni affluence.
 
 Références — [Données du club](../backend/src/main/java/com/malo/coach/club/Club.java), [affichage de la vie du club](../frontend/src/app/pages/club-life/club-life.ts), [catalogue de démonstration](../frontend/src/app/core/club/stadium-catalog.ts), [boutique de stade](../frontend/src/app/pages/club-shop/stadium-shop/stadium-shop.html).

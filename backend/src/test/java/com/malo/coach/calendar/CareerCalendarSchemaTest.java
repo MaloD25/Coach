@@ -436,12 +436,20 @@ class CareerCalendarSchemaTest {
                 createPlayableClub(owner, "calendar-concurrent-play");
                 long club = clubs.findByOwner_Email(email).orElseThrow().getId();
                 assertEquals(0L, supportersCount(club));
+                assertEconomy(club, 0, 0);
 
                 long seasonId = seasonService.initializePilotSeason(email).seasonId();
                 long matchId = calendar.findFirstPlayerMatch(seasonId).orElseThrow().matchId();
 
                 var start = new CyclicBarrier(2);
                 var executor = Executors.newFixedThreadPool(2);
+                boolean atHome = calendar.findPlayablePlayerFixture(club, matchId).orElseThrow().playerAtHome();
+                var target = AopTestUtils.getUltimateTargetObject(simulationService);
+                var original = ReflectionTestUtils.getField(target, "scoreSimulator");
+                var fixed = mock(MatchScoreSimulator.class);
+                when(fixed.simulate(anyDouble(), anyDouble(), any())).thenReturn(
+                                atHome ? new MatchScoreSimulator.Score(1, 0) : new MatchScoreSimulator.Score(0, 1));
+                ReflectionTestUtils.setField(target, "scoreSimulator", fixed);
 
                 try {
                         Callable<CareerMatchSimulationService.MatchResult> play = () -> {
@@ -468,6 +476,7 @@ class CareerCalendarSchemaTest {
                                         """, Long.class, seasonId);
 
                         assertEquals(4L, playedFixtures);
+                        assertEconomy(club, 25, 1);
                         assertEquals(1L, jdbc.queryForObject("""
                                         SELECT COUNT(*) FROM club_supporter_events WHERE club_id = ? AND fixture_id = ?
                                         """, Long.class, club, matchId));
@@ -478,6 +487,7 @@ class CareerCalendarSchemaTest {
                         assertEquals(2, calendar.findFirstPlayerMatch(seasonId).orElseThrow().round());
                 } finally {
                         executor.shutdownNow();
+                        ReflectionTestUtils.setField(target, "scoreSimulator", original);
                 }
         }
 
@@ -1909,6 +1919,7 @@ class CareerCalendarSchemaTest {
                                         }
                                         assertEquals(0L, awardCount(season));
                                         assertEquals(0L, supportersCount(club));
+                                        assertEconomy(club, 0, 0);
                                         assertTrue(jdbc.queryForList("""
                                                         SELECT * FROM club_supporter_events WHERE club_id = ?
                                                         """, club).isEmpty());
@@ -1928,6 +1939,7 @@ class CareerCalendarSchemaTest {
                                 assertRoundPerformances(season, "NATIONAL_CUP", 3, 1);
                                 assertEquals(2L, awardCount(season));
                                 assertEquals(3150L, supportersCount(club));
+                                assertEconomy(club, 1025, 2);
                                 assertTrue(calendar.isSeasonCompleted(season));
                                 assertEquals(1, playerMatchStats.findMatchScorers(fixture).size());
                                 var articles = clubNews.findLatest(club, 50);
@@ -2009,6 +2021,14 @@ class CareerCalendarSchemaTest {
                                         """, fixture);
                         assertEquals(result, liveSessions.finish(email, fixture));
                         assertEquals(2500L, supportersCount(club));
+                        assertEconomy(club, 515, 2);
+                        assertEquals(List.of(
+                                        java.util.Map.of("source_type", "COMPETITION_TITLE", "source_id", cup, "amount", 500L),
+                                        java.util.Map.of("source_type", "MATCH_WIN", "source_id", fixture, "amount", 15L)),
+                                        jdbc.queryForList("""
+                                                        SELECT source_type, source_id, amount FROM club_economy_transactions
+                                                        WHERE club_id = ? ORDER BY source_type
+                                                        """, club));
                         assertEquals(List.of(500, 2000), jdbc.queryForList("""
                                         SELECT applied_delta FROM club_supporter_events WHERE club_id = ?
                                         ORDER BY applied_delta
@@ -2032,6 +2052,17 @@ class CareerCalendarSchemaTest {
 
         private long supportersCount(long club) {
                 return jdbc.queryForObject("SELECT supporters_count FROM clubs WHERE id = ?", Long.class, club);
+        }
+
+        private void assertEconomy(long club, long expectedBalance, long expectedTransactions) {
+                assertEquals(expectedBalance, jdbc.queryForObject(
+                                "SELECT balance FROM clubs WHERE id = ?", Long.class, club));
+                var totals = jdbc.queryForMap("""
+                                SELECT COUNT(*) AS entries, COALESCE(SUM(amount), 0)::bigint AS total
+                                FROM club_economy_transactions WHERE club_id = ?
+                                """, club);
+                assertEquals(expectedTransactions, totals.get("entries"));
+                assertEquals(expectedBalance, totals.get("total"));
         }
 
         @Test
@@ -2073,10 +2104,14 @@ class CareerCalendarSchemaTest {
                                 win, draw, draw, draw);
                 ReflectionTestUtils.setField(target, "scoreSimulator", fixed);
                 try {
-                        for (long expected : List.of(0L, 150L, 100L, 100L, 3550L)) {
+                        var supporterTotals = List.of(0L, 150L, 100L, 100L, 3550L);
+                        var balances = List.of(0L, 25L, 25L, 25L, 1050L);
+                        var transactions = List.of(0L, 1L, 1L, 1L, 3L);
+                        for (int round = 0; round < supporterTotals.size(); round++) {
                                 long fixture = calendar.findFirstPlayerMatch(season).orElseThrow().matchId();
                                 simulationService.playMatch(email, fixture);
-                                assertEquals(expected, supportersCount(club));
+                                assertEquals(supporterTotals.get(round), supportersCount(club));
+                                assertEconomy(club, balances.get(round), transactions.get(round));
                         }
                         assertFalse(calendar.isSeasonCompleted(season));
                         assertEquals(0L, clubHistoryService.findTrophyCounts(club).league());
@@ -2107,9 +2142,12 @@ class CareerCalendarSchemaTest {
                 when(resolver.resolve(anyInt(), anyInt(), any())).thenReturn(new NationalCupMatchResolver.Result(
                                 1, 1, NationalCupMatchResolver.Side.AWAY, new NationalCupMatchResolver.PenaltyScore(3, 4)));
                 assertEquals(0L, supportersCount(club));
+                assertEconomy(club, 0, 0);
                 simulationService.playMatch(email, fixture);
                 assertEquals(2500L, supportersCount(club));
                 assertEquals(2500L, supportersCount(liveClub));
+                assertEconomy(club, 515, 2);
+                assertEconomy(liveClub, 515, 2);
         }
 
         private void createPlayableClub(User owner, String key) {
@@ -2517,6 +2555,7 @@ class CareerCalendarSchemaTest {
                                 new Player("Attaquant test", "BU", (short) 85)));
 
                 club.applyPackRecruitment(Set.of(), recruits);
+                club.applyBalanceChange(250);
                 club = clubs.saveAndFlush(club);
 
                 long clubId = club.getId();
@@ -2541,6 +2580,9 @@ class CareerCalendarSchemaTest {
 
                 // Créer la saison suivante.
                 long secondSeasonId = seasonService.startNextSeason(email).seasonId();
+                assertEquals(250L, clubs.findByOwner_Email(email).orElseThrow().getBalance());
+                assertTrue(jdbc.queryForList(
+                                "SELECT * FROM club_economy_transactions WHERE club_id = ?", clubId).isEmpty());
 
                 // Les saisons sont distinctes.
                 assertTrue(firstSeasonId != secondSeasonId);

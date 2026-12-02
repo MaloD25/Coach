@@ -16,16 +16,11 @@ enum SupporterCompetition {
         this.trophyBonus = trophyBonus;
     }
 
-    int matchDelta(int goals, int conceded, Integer penalties, Integer opposingPenalties,
-            OptionalDouble opponentRating) {
-        int outcome = Integer.compare(goals, conceded);
-        if (outcome == 0 && penalties != null && opposingPenalties != null) {
-            outcome = Integer.compare(penalties, opposingPenalties);
-        }
+    int matchDelta(OfficialCareerResult.Outcome outcome, OptionalDouble opponentRating) {
         return switch (outcome) {
-            case 1 -> winBonus + (opponentRating.orElse(0) > 83 ? 300 : 0);
-            case -1 -> -50;
-            default -> 0;
+            case WIN -> winBonus + (opponentRating.orElse(0) > 83 ? 300 : 0);
+            case LOSS -> -50;
+            case DRAW -> 0;
         };
     }
 

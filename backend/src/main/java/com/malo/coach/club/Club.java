@@ -148,6 +148,14 @@ public class Club {
         return balance;
     }
 
+    public void applyBalanceChange(long amount) {
+        long updated = Math.addExact(balance, amount);
+        if (updated < 0) {
+            throw new IllegalArgumentException("Le solde du club ne peut pas être négatif.");
+        }
+        balance = updated;
+    }
+
     public long getSupportersCount() {
         return supportersCount;
     }
