@@ -168,6 +168,7 @@ class ClubControllerTest {
                                 .andExpect(jsonPath("$.id").value(1))
                                 .andExpect(jsonPath("$.name").value("Coach FC"))
                                 .andExpect(jsonPath("$.supportersName").value("Les Coachois"))
+                                .andExpect(jsonPath("$.supportersCount").value(0))
                                 .andExpect(jsonPath("$.logoId").value("lion"))
                                 .andExpect(jsonPath("$.homeKitId").value("classique"))
                                 .andExpect(jsonPath("$.primaryColor").value("#006341"))

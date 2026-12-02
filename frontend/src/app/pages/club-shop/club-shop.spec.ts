@@ -55,6 +55,7 @@ describe('ClubShop', () => {
     secondaryColor: '#006341',
     detailColor: '#003322',
     balance: 0,
+    supportersCount: 0,
   };
 
   const clubApiMock = {

@@ -122,7 +122,8 @@ describe('ClubCreation', () => {
     request.flush({
       ...request.request.body,
       id: 1,
-      balance: 0
+      balance: 0,
+      supportersCount: 0
     }, {
       status: 201,
       statusText: 'Created'
@@ -222,7 +223,8 @@ describe('ClubCreation', () => {
     requests[0].flush({
       ...requests[0].request.body,
       id: 1,
-      balance: 0
+      balance: 0,
+      supportersCount: 0
     }, {
       status: 201,
       statusText: 'Created'

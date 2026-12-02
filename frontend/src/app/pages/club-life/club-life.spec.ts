@@ -1,9 +1,11 @@
+import { Component } from '@angular/core';
 import {
     ComponentFixture,
     TestBed,
 } from '@angular/core/testing';
 
 import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -16,6 +18,9 @@ import {
 } from '../../core/club/club-api';
 
 import { ClubLife } from './club-life';
+
+@Component({ template: '' })
+class MatchPageStub {}
 
 describe('ClubLife', () => {
 
@@ -35,6 +40,7 @@ describe('ClubLife', () => {
         secondaryColor: '#F6F0DC',
         detailColor: '#F4BB36',
         balance: 0,
+        supportersCount: 0,
     };
 
     const testHistory: ClubHistoryResponse = {
@@ -112,7 +118,10 @@ describe('ClubLife', () => {
             imports: [ClubLife],
 
             providers: [
-                provideRouter([]),
+                provideRouter([
+                    { path: 'club/life', component: ClubLife },
+                    { path: 'club/match/:matchId', component: MatchPageStub },
+                ]),
 
                 {
                     provide: ClubApi,
@@ -195,6 +204,25 @@ describe('ClubLife', () => {
 
         expect(element.textContent)
             .toContain('Vie du club');
+
+        expect(element.querySelector('.supporters-count')?.textContent?.trim()).toBe('0');
+    });
+
+    it('recharge et affiche le nombre de supporters au retour du match', async () => {
+        fixture.destroy();
+        clubApiMock.getMyClub.mockReturnValue(of({ ...testClub, supportersCount: 150 }));
+
+        const router = await RouterTestingHarness.create();
+        await router.navigateByUrl('/club/life', ClubLife);
+        expect(router.routeNativeElement?.querySelector('.supporters-count')?.textContent?.trim())
+            .toBe('150');
+
+        await router.navigateByUrl('/club/match/1', MatchPageStub);
+        clubApiMock.getMyClub.mockReturnValue(of({ ...testClub, supportersCount: 1234567 }));
+        await router.navigateByUrl('/club/life', ClubLife);
+        expect(clubApiMock.getMyClub).toHaveBeenCalledTimes(2);
+        expect(router.routeNativeElement?.querySelector('.supporters-count')?.textContent?.trim())
+            .toBe('1\u202f234\u202f567');
     });
 
     it('affiche un chargement avant la réponse', () => {
@@ -212,6 +240,7 @@ describe('ClubLife', () => {
 
         expect(fixture.nativeElement.textContent)
             .toContain('Chargement du club');
+        expect(fixture.nativeElement.querySelector('.supporters-count')).toBeNull();
 
         response.next(testClub);
         response.complete();
@@ -235,6 +264,7 @@ describe('ClubLife', () => {
             .toContain(
                 'Impossible de charger les informations du club.'
             );
+        expect(fixture.nativeElement.querySelector('.supporters-count')).toBeNull();
     });
 
     it('gère une absence de club', () => {

@@ -2,6 +2,7 @@
 package com.malo.coach.calendar;
 
 import java.util.List;
+import java.util.OptionalInt;
 
 public final class PilotOpponentCatalog {
 
@@ -33,15 +34,16 @@ public final class PilotOpponentCatalog {
 
     // Retrouver le niveau d'un adversaire.
     public static int ratingFor(String teamName) {
+        return findRating(teamName).orElseThrow(() ->
+                new IllegalArgumentException("Adversaire pilote inconnu : " + teamName));
+    }
+
+    static OptionalInt findRating(String teamName) {
         return OPPONENTS.stream()
                 .filter(opponent ->
                         opponent.name().equals(teamName))
-                .findFirst()
-                .map(Opponent::rating)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Adversaire pilote inconnu : "
-                                        + teamName));
+                .mapToInt(Opponent::rating)
+                .findFirst();
     }
 
     public record Opponent(

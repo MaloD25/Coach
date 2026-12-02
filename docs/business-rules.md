@@ -148,10 +148,30 @@ Références — [Distinctions internes](../backend/src/main/java/com/malo/coach
 
 Références — [Calcul du Ballon d’Or](../backend/src/main/java/com/malo/coach/calendar/CareerAwardService.java), [publication et podium](../backend/src/main/java/com/malo/coach/calendar/CareerCompetitionJournal.java), [tests de couverture et d’attribution](../backend/src/test/java/com/malo/coach/calendar/CareerCalendarSchemaTest.java).
 
-## Stade, supporters et finances
+## Supporters
+
+Chaque club commence à zéro, y compris les clubs déjà créés lors de la mise à jour. Les anciens matchs et trophées ne sont pas recalculés. Le compteur ne descend jamais sous zéro et ne possède pas de plafond métier.
+
+| Compétition | Victoire | Nul | Défaite | Titre |
+| --- | ---: | ---: | ---: | ---: |
+| Championnat | +150 | 0 | −50 | +3 000 |
+| Coupe nationale | +200 | 0 | −50 | +2 000 |
+| Ligue Europa | +250 | 0 | −50 | +5 000 |
+| Ligue des champions | +500 | 0 | −50 | +10 000 |
+
+- En rapide et en direct, le résultat compte à sa validation officielle. En cas de tirs au but, la séance détermine la victoire ou la défaite pour les supporters. Les statistiques historiques et les buts individuels suivent leurs règles habituelles.
+- Une victoire ajoute 300 supporters si la note générale de l’adversaire est strictement supérieure à 83. Les deux modes utilisent la note fixe du catalogue pilote, qui sert déjà de force adverse en championnat rapide et de référence pour générer l’effectif adverse en direct. La comparaison utilise cette valeur sans arrondi. Parmi les adversaires actuels, le FC Valmont vaut 86 et donne le bonus. Le Stade Belval vaut 83. Les remplacements et événements du direct ne changent pas la référence. Si la note est inconnue, seul le barème normal s’applique.
+- Le titre de ligue rapporte son bonus quand tous les matchs du championnat sont officiels et que le club est premier au classement définitif. Le titre de coupe le rapporte dès la victoire en finale. Le bonus s’ajoute à la variation du match et ne peut être attribué qu’une fois par compétition et par saison. Le palmarès conserve ses propres conditions d’affichage.
+- Les séries, les recrutements, les joueurs prestigieux, les récompenses individuelles, le stade et les finances ne génèrent aucune variation. Le nombre de supporters n’a aucun effet sur le jeu, l’affluence ou les finances.
+- Le serveur conserve le compteur et un historique technique des variations demandées et appliquées. Chaque événement est identifié par le match ou par la compétition remportée. Le résultat, l’événement et le compteur partagent la même transaction. La réponse du club connecté expose `supportersCount` et sa lecture ne déclenche aucun recalcul.
+- **Limite.** Les barèmes européens sont définis côté serveur en vue de leur intégration. Les compétitions correspondantes restent indisponibles.
+
+Références — [Calcul et enregistrement des supporters](../backend/src/main/java/com/malo/coach/calendar/CareerSupporterService.java), [barèmes](../backend/src/main/java/com/malo/coach/calendar/SupporterCompetition.java), [migration](../backend/src/main/resources/db/migration/V27__track_club_supporters.sql).
+
+## Stade et finances
 
 - **Implémenté.** Le club enregistre le nom du stade, le nom facultatif des supporters et un solde initial de zéro. Le solde est renvoyé avec les informations du club.
-- **Provisoire.** Vie du club et Boutique utilisent un niveau de stade de démonstration fixé à 4. Le catalogue d’affichage comprend cinq niveaux, avec des capacités et des prix indicatifs. L’achat d’une amélioration est indisponible. Le nombre de supporters est transmis comme donnée absente à l’affichage.
-- **Fonctionnalités non relevées.** L’application ne gère actuellement ni progression persistante du stade, ni affluence ou évolution chiffrée des supporters, ni recettes, dépenses ou achats effectifs liés à ces éléments.
+- **Provisoire.** Vie du club et Boutique utilisent un niveau de stade de démonstration fixé à 4. Le catalogue d’affichage comprend cinq niveaux, avec des capacités et des prix indicatifs. L’achat d’une amélioration est indisponible. L’interface de Vie du club n’exploite pas encore le compteur de supporters exposé par le serveur.
+- **Fonctionnalités non relevées.** L’application ne gère actuellement ni progression persistante du stade, ni affluence, ni recettes, dépenses ou achats effectifs liés à ces éléments.
 
 Références — [Données du club](../backend/src/main/java/com/malo/coach/club/Club.java), [affichage de la vie du club](../frontend/src/app/pages/club-life/club-life.ts), [catalogue de démonstration](../frontend/src/app/core/club/stadium-catalog.ts), [boutique de stade](../frontend/src/app/pages/club-shop/stadium-shop/stadium-shop.html).

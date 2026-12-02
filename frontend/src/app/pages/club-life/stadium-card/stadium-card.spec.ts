@@ -58,7 +58,7 @@ describe('StadiumCard', () => {
       .toBe('Stade des Cimes');
   });
 
-  it('affiche le nombre de supporters', () => {
+  it('affiche le nombre de supporters avec les séparateurs français', () => {
 
     fixture.detectChanges();
 
@@ -67,9 +67,7 @@ describe('StadiumCard', () => {
         '.supporters-count'
       );
 
-    expect(
-      supporters.textContent.replace(/\s/g, '')
-    ).toBe('18420');
+    expect(supporters.textContent.trim()).toBe('18\u202f420');
   });
 
   it.each([

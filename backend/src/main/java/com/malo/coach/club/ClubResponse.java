@@ -14,7 +14,8 @@ public record ClubResponse(
         String primaryColor,
         String secondaryColor,
         String detailColor,
-        long balance
+        long balance,
+        long supportersCount
 
 ) {
 
@@ -32,7 +33,8 @@ public record ClubResponse(
                 club.getPrimaryColor(),
                 club.getSecondaryColor(),
                 club.getDetailColor(),
-                club.getBalance()
+                club.getBalance(),
+                club.getSupportersCount()
         );
     }
 }

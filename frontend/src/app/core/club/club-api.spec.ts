@@ -35,7 +35,8 @@ describe('ClubApi', () => {
   const savedClub: ClubResponse = {
     ...clubData,
     id: 1,
-    balance: 0
+    balance: 0,
+    supportersCount: 0
   };
 
   beforeEach(() => {
@@ -85,9 +86,10 @@ describe('ClubApi', () => {
 
     expect(request.request.method).toBe('GET');
 
-    request.flush(savedClub);
+    const updatedClub = { ...savedClub, supportersCount: 1350 };
+    request.flush(updatedClub);
 
-    expect(response).toEqual(savedClub);
+    expect(response).toEqual(updatedClub);
   });
 
   it('récupère les actualités du club avec une limite et un offset', () => {
