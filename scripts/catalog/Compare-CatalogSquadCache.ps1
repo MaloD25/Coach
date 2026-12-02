@@ -10,15 +10,17 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if ([string]::IsNullOrWhiteSpace($CachePath)) {
+    . (Join-Path $PSScriptRoot 'Read-CatalogSquadPayload.ps1')
     $cacheRoot = Join-Path $env:LOCALAPPDATA 'Coach\catalog-cache'
-    $CachePath = Join-Path (Join-Path $cacheRoot 'squads') "$ApiTeamId.json"
+    $CachePath = Join-Path $cacheRoot "squads/$ApiTeamId.json"
+    $cache = Read-CatalogSquadPayload $cacheRoot $ApiTeamId
+} elseif (Test-Path -LiteralPath $CachePath -PathType Leaf) {
+    $cache = Get-Content -LiteralPath $CachePath -Raw -Encoding UTF8 | ConvertFrom-Json
 }
 
-if (-not (Test-Path -LiteralPath $CachePath -PathType Leaf)) {
+if (!$cache) {
     throw "Cache d'effectif introuvable : $CachePath. Aucun appel API n'a ete effectue."
 }
-$cache = Get-Content -LiteralPath $CachePath -Raw -Encoding UTF8 |
-    ConvertFrom-Json
 
 if ($null -eq $cache.errors -or
     @($cache.errors.PSObject.Properties.Name | Where-Object { $_ }).Count -gt 0 -and

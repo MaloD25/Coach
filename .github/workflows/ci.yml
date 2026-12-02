@@ -103,4 +103,8 @@ jobs:
 
       - name: Tester la generation du TSV de controle
         shell: pwsh
-        run: ./scripts/catalog/Test-PlayerCatalogPreview.ps1  
+        run: ./scripts/catalog/Test-PlayerCatalogPreview.ps1
+
+      - name: Tester la collecte avec une API simulee
+        shell: pwsh
+        run: ./scripts/catalog/Test-CatalogCollection.ps1

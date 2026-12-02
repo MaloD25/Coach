@@ -9,13 +9,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$squadsDir = Join-Path $env:LOCALAPPDATA 'Coach/catalog-cache/squads'
-$cachePath = Join-Path $squadsDir "$ApiTeamId.json"
-if (-not (Test-Path -LiteralPath $cachePath -PathType Leaf)) {
-    throw "Cache introuvable : $cachePath. Aucun appel API effectue."
+. (Join-Path $PSScriptRoot 'Read-CatalogSquadPayload.ps1')
+$cache = Read-CatalogSquadPayload (Join-Path $env:LOCALAPPDATA 'Coach/catalog-cache') $ApiTeamId
+if (!$cache) {
+    throw "Cache introuvable pour le club $ApiTeamId. Aucun appel API effectue."
 }
 
-$cache = Get-Content -LiteralPath $cachePath -Raw -Encoding UTF8 | ConvertFrom-Json
 $squads = @($cache.response)
 if ($squads.Count -ne 1 -or $squads[0].team.id -ne $ApiTeamId) {
     throw "Le cache ne contient pas l'effectif attendu pour le club API $ApiTeamId."
