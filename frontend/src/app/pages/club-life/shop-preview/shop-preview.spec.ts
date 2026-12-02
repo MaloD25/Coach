@@ -25,6 +25,7 @@ import {
   template: '',
 })
 class KitPreviewStub {
+  @Input() kitStyle = 'classique';
   @Input() primary = '';
   @Input() secondary = '';
   @Input() details = '';
@@ -50,6 +51,7 @@ describe('ShopPreview', () => {
     detailColor: '#F4BB36',
     balance: 0,
     supportersCount: 0,
+    stadiumLevel: 1,
   };
 
   beforeEach(async () => {
@@ -74,8 +76,8 @@ describe('ShopPreview', () => {
     fixture.componentRef.setInput('club', club);
 
     fixture.componentRef.setInput(
-      'stadiumLevel',
-      3
+      'nextStadium',
+      { level: 4, name: 'Stade professionnel', capacity: 35000, price: 20000 }
     );
   });
 
@@ -100,7 +102,7 @@ describe('ShopPreview', () => {
       .toContain('Nouveaux stades');
   });
 
-  it('propose automatiquement le stade supérieur', () => {
+  it('affiche le stade supérieur transmis par la page', () => {
 
     fixture.detectChanges();
 
@@ -116,8 +118,8 @@ describe('ShopPreview', () => {
     fixture.detectChanges();
 
     fixture.componentRef.setInput(
-      'stadiumLevel',
-      4
+      'nextStadium',
+      { level: 5, name: 'Stade international', capacity: 70000, price: 100000 }
     );
 
     fixture.detectChanges();
@@ -129,9 +131,10 @@ describe('ShopPreview', () => {
   it('conserve l’illustration sans proposer de stade après le niveau maximal', () => {
 
     fixture.componentRef.setInput(
-      'stadiumLevel',
-      5
+      'nextStadium',
+      null
     );
+    fixture.componentRef.setInput('maxLevelReached', true);
 
     fixture.detectChanges();
 
@@ -160,7 +163,7 @@ describe('ShopPreview', () => {
   it('gère un niveau de stade indisponible', () => {
 
     fixture.componentRef.setInput(
-      'stadiumLevel',
+      'nextStadium',
       null
     );
 

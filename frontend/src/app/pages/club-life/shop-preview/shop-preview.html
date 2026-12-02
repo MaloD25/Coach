@@ -17,6 +17,7 @@
       <div class="shop-product-image shop-kit">
 
         <app-kit-preview
+          [kitStyle]="club().homeKitId"
           [primary]="club().primaryColor"
           [secondary]="club().secondaryColor"
           [details]="club().detailColor"
@@ -68,7 +69,7 @@
             {{ formatNumber(stadium.capacity) }} places
           </strong>
 
-        } @else if (stadiumLevel() === 5) {
+        } @else if (maxLevelReached()) {
 
           <p>Niveau maximal atteint !</p>
 

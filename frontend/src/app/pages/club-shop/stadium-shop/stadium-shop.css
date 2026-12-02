@@ -219,6 +219,21 @@
   opacity: .8;
 }
 
+.stadium-buy-button:enabled,
+.stadium-secondary-button {
+  cursor: pointer;
+}
+
+.stadium-secondary-button {
+  margin-top: 6px;
+  padding: 5px 10px;
+  border: 1px solid #bd9b54;
+  border-radius: 6px;
+  background: #fff9ee;
+  color: #103b25;
+  font: inherit;
+}
+
 .stadium-purchase-notice {
   margin: 10px 0 0;
 

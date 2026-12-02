@@ -20,9 +20,11 @@ import {
     SquadPlayerResponse,
 } from '../../core/club/club-api';
 import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
+import type { ClubKitCollection } from '../../core/club/club-kits';
+import { CurrentClub } from '../../core/club/current-club';
 import { PlayerCard } from '../../shared/components/player-card/player-card';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
-import { loadKitImage, renderClassicKit } from '../../shared/kit/kit-renderer';
+import { isKitStyle, loadKitImage, renderClassicKit } from '../../shared/kit/kit-renderer';
 import { FORMATION_LAYOUTS } from './formation-layouts';
 import { TACTIC_OPTIONS } from './tactic-options';
 
@@ -47,12 +49,13 @@ export const CLUB_SQUAD_KIT_IMAGE_LOADER = new InjectionToken<typeof loadKitImag
 
 @Component({
     selector: 'app-club-squad',
-    imports: [PrivateNavbar, NgTemplateOutlet, PlayerCard],
+    imports: [PrivateNavbar, NgTemplateOutlet, PlayerCard, KitPreview],
     templateUrl: './club-squad.html',
     styleUrl: './club-squad.css',
 })
 export class ClubSquad implements OnInit {
     private readonly clubApi = inject(ClubApi);
+    private readonly currentClub = inject(CurrentClub);
     private readonly destroyRef = inject(DestroyRef);
     private readonly selectedId = signal<number | null>(null);
     private readonly loadKitImage = inject(CLUB_SQUAD_KIT_IMAGE_LOADER);
@@ -61,6 +64,11 @@ export class ClubSquad implements OnInit {
     readonly errorMessage = signal('');
     readonly club = signal<ClubResponse | null>(null);
     readonly homeKitImage = signal<string | null>(null);
+    private kitRenderVersion = 0;
+    readonly kitCollection = signal<ClubKitCollection | null>(null);
+    readonly selectedKitId = signal<string | null>(null);
+    readonly activatingKit = signal(false);
+    readonly kitError = signal('');
     readonly lineup = signal<LineupSlot[]>([]);
     readonly matchConfiguration = signal<ClubMatchConfiguration | null>(null);
 
@@ -142,8 +150,9 @@ export class ClubSquad implements OnInit {
                 next: club => {
                     this.club.set(club);
 
-                    if (club?.homeKitId === 'classique') {
+                    if (club) {
                         void this.prepareHomeKit(club);
+                        this.loadKits();
                     }
                 },
                 error: () => this.club.set(null),
@@ -572,8 +581,56 @@ export class ClubSquad implements OnInit {
         return TIER_LABELS[tier];
     }
 
+    private loadKits(): void {
+        this.clubApi.getMyKits().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: collection => this.kitCollection.set(collection),
+            error: () => this.kitCollection.set(null),
+        });
+    }
+
+    openKitDialog(dialog: HTMLDialogElement): void {
+        const collection = this.kitCollection();
+        if (!collection || collection.owned.length < 2 || dialog.open) return;
+        this.selectedKitId.set(collection.activeModelId);
+        this.kitError.set('');
+        dialog.showModal();
+    }
+
+    confirmKit(dialog: HTMLDialogElement): void {
+        const collection = this.kitCollection();
+        const selected = this.selectedKitId();
+        if (!collection || !selected || selected === collection.activeModelId || this.activatingKit() ||
+            !collection.owned.some(kit => kit.modelId === selected)) return;
+
+        this.activatingKit.set(true);
+        this.kitError.set('');
+        this.clubApi.activateKit(selected).pipe(
+            takeUntilDestroyed(this.destroyRef),
+            finalize(() => this.activatingKit.set(false)),
+        ).subscribe({
+            next: result => {
+                this.kitCollection.set(result);
+                const club = this.currentClub.club();
+                if (club && club.id === this.club()?.id) {
+                    this.club.set(club);
+                    void this.prepareHomeKit(club);
+                }
+                dialog.close();
+            },
+            error: () => this.kitError.set('Impossible de confirmer le maillot actif. Réessayez.'),
+        });
+    }
+
+    kitLabel(modelId: string): string {
+        const names: Record<string, string> = { classique: 'Classique', rayures: 'Rayures', diagonale: 'Diagonale' };
+        return names[modelId] ?? modelId;
+    }
+
     private async prepareHomeKit(club: ClubResponse): Promise<void> {
-        const base = '/images/club-creation/maillots/classique/';
+        const version = ++this.kitRenderVersion;
+        this.homeKitImage.set(null);
+        if (!isKitStyle(club.homeKitId)) return;
+        const base = `/images/club-creation/maillots/${club.homeKitId}/`;
         const logoUrl = this.clubLogoUrl();
 
         try {
@@ -586,7 +643,7 @@ export class ClubSquad implements OnInit {
                     logoUrl ? loadKitImage(logoUrl).catch(() => null) : Promise.resolve(null),
                 ]);
 
-            if (this.destroyRef.destroyed) return;
+            if (this.destroyRef.destroyed || version !== this.kitRenderVersion) return;
 
             const canvas = document.createElement('canvas');
             renderClassicKit(
@@ -603,7 +660,7 @@ export class ClubSquad implements OnInit {
             this.homeKitImage.set(this.createKitThumbnail(canvas));
         } catch {
             // Si les images ne chargent pas, le maillot de secours reste visible.
-            if (!this.destroyRef.destroyed) {
+            if (!this.destroyRef.destroyed && version === this.kitRenderVersion) {
                 this.homeKitImage.set(null);
             }
         }

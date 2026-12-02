@@ -16,14 +16,14 @@
 
       <img
         class="stadium-image"
-        [src]="currentStadium.image"
+        [src]="stadiumImage(currentStadium.level)"
         [alt]="currentStadium.name"
       />
 
     } @else {
 
       <div class="stadium-unavailable">
-        Stade non renseigné
+        {{ loading() ? 'Chargement du stade…' : 'Stade indisponible' }}
       </div>
 
     }

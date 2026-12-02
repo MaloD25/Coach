@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, Injector, signal } from '@angular/core';
 import { defer, finalize, Observable, of, shareReplay, Subject, takeUntil, tap } from 'rxjs';
 import type { ClubResponse } from './club-api';
+import type { ClubKitCollection } from './club-kits';
 
 @Injectable({ providedIn: 'root' })
 export class CurrentClub {
@@ -33,6 +34,23 @@ export class CurrentClub {
   invalidate(): void {
     this.value.set(undefined);
     this.invalidated.next();
+  }
+
+  applyShopUpdate(before: ClubResponse | null | undefined,
+    update: { balance: number; stadiumLevel?: ClubResponse['stadiumLevel'] }): void {
+    if (before && this.value() === before &&
+      (before.balance !== update.balance ||
+        (update.stadiumLevel !== undefined && before.stadiumLevel !== update.stadiumLevel))) {
+      this.value.set({ ...before, ...update });
+    }
+  }
+
+  applyActiveKit(clubId: number | undefined, collection: ClubKitCollection): void {
+    const current = this.value();
+    const active = collection.owned.find(kit => kit.modelId === collection.activeModelId);
+    if (current && current.id === clubId && active) {
+      this.value.set({ ...current, homeKitId: active.modelId, ...active.palette });
+    }
   }
 
   refresh(): void {

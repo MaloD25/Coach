@@ -139,7 +139,7 @@ class ClubServiceTest {
 
                 Club club = mock(Club.class);
 
-                when(clubRepository.findByOwner_Email("coach@test.fr"))
+                when(clubRepository.findWithKitsByOwner_Email("coach@test.fr"))
                                 .thenReturn(Optional.of(club));
 
                 Optional<Club> result = clubService.getMyClub("coach@test.fr");
@@ -147,13 +147,13 @@ class ClubServiceTest {
                 assertTrue(result.isPresent());
                 assertSame(club, result.get());
 
-                verify(clubRepository).findByOwner_Email("coach@test.fr");
+                verify(clubRepository).findWithKitsByOwner_Email("coach@test.fr");
         }
 
         @Test
         void shouldReturnEmptyWhenUserHasNoClub() {
 
-                when(clubRepository.findByOwner_Email("coach@test.fr"))
+                when(clubRepository.findWithKitsByOwner_Email("coach@test.fr"))
                                 .thenReturn(Optional.empty());
 
                 Optional<Club> result = clubService.getMyClub("coach@test.fr");

@@ -1,6 +1,5 @@
 import {
   Component,
-  computed,
   input,
 } from '@angular/core';
 
@@ -11,8 +10,8 @@ import {
 } from 'lucide-angular';
 
 import {
-  STADIUM_CATALOG,
-  type StadiumLevel,
+  stadiumImage,
+  type StadiumDefinition,
 } from '../../../core/club/stadium-catalog';
 
 @Component({
@@ -25,7 +24,8 @@ export class StadiumCard {
 
   readonly stadiumName = input.required<string>();
 
-  readonly level = input<StadiumLevel | null>(null);
+  readonly stadium = input<StadiumDefinition | null>(null);
+  readonly loading = input(false);
 
   readonly supporters = input<number | null>(null);
 
@@ -34,14 +34,7 @@ export class StadiumCard {
   readonly Users = Users;
   readonly Ticket = Ticket;
 
-  readonly stadium = computed(() => {
-
-    const level = this.level();
-
-    return level === null
-      ? null
-      : STADIUM_CATALOG[level];
-  });
+  readonly stadiumImage = stadiumImage;
 
   private readonly numberFormatter =
     new Intl.NumberFormat('fr-FR');

@@ -36,7 +36,8 @@ describe('ClubApi', () => {
     ...clubData,
     id: 1,
     balance: 0,
-    supportersCount: 0
+    supportersCount: 0,
+    stadiumLevel: 1
   };
 
   it('partage la lecture du club entre le garde et la page, puis réutilise la réponse', () => {

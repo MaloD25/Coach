@@ -375,6 +375,21 @@
   opacity: .8;
 }
 
+.kit-buy-button:enabled,
+.kit-secondary-button {
+  cursor: pointer;
+}
+
+.kit-secondary-button {
+  margin-top: 6px;
+  padding: 5px 10px;
+  border: 1px solid #bd9b54;
+  border-radius: 6px;
+  background: #fff9ee;
+  color: #103b25;
+  font: inherit;
+}
+
 .purchase-notice {
   margin: -12px 0 0;
 

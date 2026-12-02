@@ -15,7 +15,8 @@ public record ClubResponse(
         String secondaryColor,
         String detailColor,
         long balance,
-        long supportersCount
+        long supportersCount,
+        int stadiumLevel
 
 ) {
 
@@ -34,7 +35,8 @@ public record ClubResponse(
                 club.getSecondaryColor(),
                 club.getDetailColor(),
                 club.getBalance(),
-                club.getSupportersCount()
+                club.getSupportersCount(),
+                club.getStadiumLevel()
         );
     }
 }

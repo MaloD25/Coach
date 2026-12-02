@@ -49,6 +49,7 @@ describe('ClubPacks', () => {
             detailColor: '#F4BB36',
             balance: 0,
             supportersCount: 0,
+            stadiumLevel: 1,
         }));
     });
 

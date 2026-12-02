@@ -41,7 +41,8 @@ describe('Login', () => {
     secondaryColor: '#F6F0DC',
     detailColor: '#F4BB36',
     balance: 0,
-    supportersCount: 0
+    supportersCount: 0,
+    stadiumLevel: 1
   };
 
   beforeEach(async () => {

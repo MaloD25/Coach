@@ -50,6 +50,7 @@ import { ClubDashboard } from './club-dashboard';
   template: '',
 })
 class KitPreviewStub {
+  @Input() kitStyle = 'classique';
 
   @Input() primary = '';
   @Input() secondary = '';
@@ -94,6 +95,7 @@ describe('ClubDashboard', () => {
     detailColor: '#F4BB36',
     balance: 0,
     supportersCount: 0,
+    stadiumLevel: 1,
   };
 
   const testSquad: SquadPlayerResponse[] = [

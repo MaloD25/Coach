@@ -1,10 +1,12 @@
 
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { switchMap, tap } from 'rxjs';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { defer, Observable } from 'rxjs';
+import { catchError, shareReplay, switchMap, tap, throwError } from 'rxjs';
 import { Auth } from '../auth/auth';
 import { CurrentClub } from './current-club';
+import type { ClubStadium, StadiumDefinition, StadiumLevel } from './stadium-catalog';
+import type { ClubKitCollection, KitOffer, StoredKitPalette } from './club-kits';
 
 export interface CreateClubRequest {
   name: string;
@@ -23,6 +25,7 @@ export interface ClubResponse extends CreateClubRequest {
   id: number;
   balance: number;
   supportersCount: number;
+  stadiumLevel: StadiumLevel;
 }
 export interface SquadPlayerResponse {
   id: number;
@@ -139,6 +142,81 @@ export class ClubApi {
 
   getMyClub(): Observable<ClubResponse | null> {
     return this.currentClub.load();
+  }
+
+  getStadiumCatalog(): Observable<readonly StadiumDefinition[]> {
+    return this.http.get<readonly StadiumDefinition[]>(`${this.apiUrl}/me/stadium/catalog`);
+  }
+
+  getMyStadium(): Observable<ClubStadium> {
+    return defer(() => {
+      const before = this.currentClub.club();
+      return this.http.get<ClubStadium>(`${this.apiUrl}/me/stadium`).pipe(
+        tap(stadium => this.currentClub.applyShopUpdate(before, {
+          balance: stadium.balance, stadiumLevel: stadium.current.level,
+        })),
+      );
+    });
+  }
+
+  buyStadiumUpgrade(targetLevel: StadiumLevel): Observable<ClubStadium> {
+    return this.purchase<ClubStadium>('stadium/upgrades', { targetLevel },
+      stadium => ({ balance: stadium.balance, stadiumLevel: stadium.current.level }));
+  }
+
+  getKitCatalog(): Observable<readonly KitOffer[]> {
+    return this.http.get<readonly KitOffer[]>(`${this.apiUrl}/me/kits/catalog`);
+  }
+
+  getMyKits(): Observable<ClubKitCollection> {
+    return defer(() => {
+      const before = this.currentClub.club();
+      return this.http.get<ClubKitCollection>(`${this.apiUrl}/me/kits`).pipe(
+        tap(collection => this.currentClub.applyShopUpdate(before, { balance: collection.balance })),
+      );
+    });
+  }
+
+  buyKit(modelId: KitOffer['id'], palette: StoredKitPalette): Observable<ClubKitCollection> {
+    return this.purchase<ClubKitCollection>('kits/purchases', { modelId, palette },
+      collection => ({ balance: collection.balance }));
+  }
+
+  activateKit(modelId: string): Observable<ClubKitCollection> {
+    return defer(() => {
+      const clubId = this.currentClub.club()?.id;
+      return this.auth.initializeCsrf().pipe(
+        switchMap(() => this.http.put<ClubKitCollection>(`${this.apiUrl}/me/kits/active`, { modelId })),
+        tap(collection => this.currentClub.applyActiveKit(clubId, collection)),
+      );
+    }).pipe(shareReplay({ bufferSize: 1, refCount: false }));
+  }
+
+  private purchase<T>(path: string, body: object,
+    update: (result: T) => { balance: number; stadiumLevel?: StadiumLevel }): Observable<T> {
+    return defer(() => {
+      const before = this.currentClub.club();
+      return this.auth.initializeCsrf().pipe(
+        switchMap(() => this.http.post<T>(`${this.apiUrl}/me/${path}`, body)),
+        tap(result => {
+          if (before && this.currentClub.club()?.id === before.id) {
+            if (this.currentClub.club() === before) {
+              this.currentClub.applyShopUpdate(before, update(result));
+            } else {
+              this.currentClub.refresh();
+            }
+          }
+        }),
+        catchError((error: unknown) => {
+          if (before && this.currentClub.club()?.id === before.id &&
+            (!(error instanceof HttpErrorResponse) || error.status === 0 || error.status === 409 ||
+              error.status >= 500 || (error.status >= 200 && error.status < 300))) {
+            this.currentClub.refresh();
+          }
+          return throwError(() => error);
+        }),
+      );
+    }).pipe(shareReplay({ bufferSize: 1, refCount: false }));
   }
 
   getMyHistory(): Observable<ClubHistoryResponse> {

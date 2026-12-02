@@ -182,15 +182,39 @@ Le Moskito est la monnaie de Coach. Un nouveau club commence à zéro. Le solde 
 - En rapide et en direct, le crédit intervient à la validation officielle. Un nul ou une défaite ne change pas le solde. En coupe, les tirs au but départagent le résultat économique. La note adverse ne donne aucun bonus.
 - Les revenus utilisent les mêmes résultats sportifs que les supporters. Le titre de ligue est acquis au classement définitif après le dernier match de championnat. Le titre de coupe est acquis à la victoire en finale. La prime se cumule avec le gain du match et n’est créditée qu’une fois par compétition et par saison.
 - Les variations économiques ont leur propre historique, identifié par le match gagné ou la compétition remportée. Le crédit et son historique partagent la transaction du résultat. Un dépassement de capacité du solde fait échouer la transaction sans crédit partiel.
-- La migration conserve les soldes existants et ouvre un historique vide. Les matchs et titres déjà officiels ne sont pas crédités rétroactivement.
-- Les packs restent gratuits. Les supporters et distinctions individuelles ne génèrent aucun revenu. Les salaires, les frais d’entretien, la billetterie, le sponsoring et les achats en boutique ne sont pas implémentés. Les barèmes européens sont définis pour une intégration future.
+- V28 conserve le solde d’ouverture des clubs existants et crée un historique vide. Le solde courant correspond au solde d’ouverture augmenté de la somme des transactions signées enregistrées depuis V28. Les matchs et titres déjà officiels ne sont pas crédités rétroactivement.
+- Les améliorations du stade et les modèles payants de maillots sont achetés en Moskitos. Les packs restent gratuits. Les supporters et distinctions individuelles ne génèrent aucun revenu. Les salaires, les frais d’entretien, la billetterie et le sponsoring ne sont pas implémentés. Les barèmes européens sont définis pour une intégration future.
 
 Références — [Attribution des revenus](../backend/src/main/java/com/malo/coach/calendar/CareerEconomyService.java), [barèmes](../backend/src/main/java/com/malo/coach/calendar/EconomyCompetition.java), [migration](../backend/src/main/resources/db/migration/V28__track_club_economy.sql).
 
 ## Stade
 
-- **Implémenté.** Le club enregistre le nom du stade et le nom facultatif des supporters.
-- **Provisoire.** Vie du club et Boutique utilisent un niveau de stade de démonstration fixé à 4. Le catalogue d’affichage comprend cinq niveaux, avec des capacités et des prix indicatifs. L’achat d’une amélioration est indisponible. L’interface de Vie du club n’exploite pas encore le compteur de supporters exposé par le serveur.
-- **Fonctionnalités non relevées.** L’application ne gère actuellement ni progression persistante du stade ni affluence.
+| Niveau | Capacité | Prix en Moskitos |
+| --- | ---: | ---: |
+| 1 — Stade municipal | 1 000 | 0 |
+| 2 — Stade local | 5 000 | 1 000 |
+| 3 — Stade régional | 15 000 | 5 000 |
+| 4 — Stade professionnel | 35 000 | 20 000 |
+| 5 — Stade international | 70 000 | 100 000 |
 
-Références — [Données du club](../backend/src/main/java/com/malo/coach/club/Club.java), [affichage de la vie du club](../frontend/src/app/pages/club-life/club-life.ts), [catalogue de démonstration](../frontend/src/app/core/club/stadium-catalog.ts), [boutique de stade](../frontend/src/app/pages/club-shop/stadium-shop/stadium-shop.html).
+- Tout club commence au niveau 1, y compris les clubs présents lors de V29. Le nom personnalisé et le niveau sont conservés entre les saisons.
+- Le club peut acheter uniquement le niveau immédiatement supérieur, au prix officiel du serveur. L’achat exige un solde suffisant et devient définitif dès sa validation. Le niveau 5 est le maximum. Répéter une demande visant le niveau déjà atteint renvoie l’état actuel sans débit. Demander un niveau inférieur est refusé.
+- Le paiement, le niveau et la transaction économique sont enregistrés ensemble sous le verrou du club. Le stade n’a pas d’effet sur les résultats, les supporters ou les revenus. Aucun seuil de supporters ni aucune gestion d’affluence ne s’appliquent.
+- **Provisoire.** Vie du club et Boutique affichent encore leur catalogue de démonstration. La progression persistante et l’achat sont disponibles via l’API du backend.
+
+Références — [Catalogue officiel](../backend/src/main/java/com/malo/coach/club/StadiumCatalog.java), [contrat HTTP de la boutique](club-shop-api.md).
+
+## Maillots du club
+
+| Modèle | Identifiant | Prix en Moskitos |
+| --- | --- | ---: |
+| Classique | `classique` | 0 |
+| Rayures | `rayures` | 2 500 |
+| Diagonale | `diagonale` | 5 000 |
+
+- À la création, le club possède et porte le Classique avec ses trois couleurs choisies. V30 reprend chaque modèle actif existant et sa palette, sans débit. En l’absence d’identifiant historique, le modèle repris est le Classique. Un club historique doté d’un autre modèle peut obtenir le Classique gratuitement.
+- Chaque club peut posséder un seul exemplaire de chaque modèle. Le joueur choisit les trois couleurs hexadécimales lors de l’achat et le logo reste celui du club. L’achat conserve le maillot actif. Le prix officiel, le débit et la possession sont validés ensemble sous le verrou du club. Répéter un achat renvoie la collection sans débit ou changement de palette.
+- Le joueur peut activer gratuitement tout maillot possédé. L’équipe porte un seul maillot à la fois, avec la palette de cette possession. Les modèles et le choix actif sont conservés entre les saisons, après actualisation et après reconnexion. Le choix n’a aucun effet sur la simulation.
+- La revente, la modification ultérieure des palettes, les maillots extérieurs et les modèles collectors restent indisponibles. L’activation et l’achat sont disponibles via l’API du backend.
+
+Références — [Catalogue](../backend/src/main/java/com/malo/coach/club/KitCatalog.java), [migration des possessions](../backend/src/main/resources/db/migration/V30__track_club_kits.sql), [contrat HTTP de la boutique](club-shop-api.md#maillots).

@@ -1,6 +1,5 @@
 import {
   Component,
-  computed,
   input,
 } from '@angular/core';
 
@@ -15,8 +14,7 @@ import {
 } from '../../../core/club/club-api';
 
 import {
-  STADIUM_CATALOG,
-  type StadiumLevel,
+  type StadiumDefinition,
 } from '../../../core/club/stadium-catalog';
 
 @Component({
@@ -32,21 +30,8 @@ export class ShopPreview {
 
   readonly club = input.required<ClubResponse>();
 
-  readonly stadiumLevel =
-    input<StadiumLevel | null>(null);
-
-  readonly nextStadium = computed(() => {
-
-    const level = this.stadiumLevel();
-
-    if (level === null || level >= 5) {
-      return null;
-    }
-
-    return STADIUM_CATALOG[
-      (level + 1) as StadiumLevel
-    ];
-  });
+  readonly nextStadium = input<StadiumDefinition | null>(null);
+  readonly maxLevelReached = input(false);
 
   private readonly numberFormatter =
     new Intl.NumberFormat('fr-FR');

@@ -86,9 +86,27 @@ class CareerUpgradeMigrationTest {
 
         Flyway.configure().dataSource(source).target("27").load().migrate();
         jdbc.update("UPDATE clubs SET balance = 375 WHERE id = ?", club);
+        Flyway.configure().dataSource(source).target("28").load().migrate();
+        Flyway.configure().dataSource(source).target("29").load().migrate();
+        jdbc.update("""
+                UPDATE clubs SET home_kit_id = 'rayures', primary_color = '#a1b2c3',
+                    secondary_color = '#112233', detail_color = '#DDEEFF'
+                WHERE id = ?
+                """, club);
         Flyway.configure().dataSource(source).load().migrate();
         assertEquals(375L, jdbc.queryForObject("SELECT balance FROM clubs WHERE id = ?", Long.class, club));
+        assertEquals(1, jdbc.queryForObject("SELECT stadium_level FROM clubs WHERE id = ?", Integer.class, club));
+        assertThrows(DataIntegrityViolationException.class,
+                () -> jdbc.update("UPDATE clubs SET stadium_level = 6 WHERE id = ?", club));
         assertTrue(jdbc.queryForList("SELECT * FROM club_economy_transactions").isEmpty());
+        assertEquals("rayures", jdbc.queryForObject("SELECT home_kit_id FROM clubs WHERE id = ?", String.class, club));
+        assertEquals(List.of(Map.of("model_id", "rayures", "primary_color", "#a1b2c3",
+                        "secondary_color", "#112233", "detail_color", "#DDEEFF")),
+                jdbc.queryForList("""
+                        SELECT model_id, primary_color, secondary_color, detail_color FROM club_kits WHERE club_id = ?
+                        """, club));
+        assertThrows(DataIntegrityViolationException.class,
+                () -> jdbc.update("UPDATE clubs SET home_kit_id = 'diagonale' WHERE id = ?", club));
         assertEquals(0L, jdbc.queryForObject("SELECT supporters_count FROM clubs WHERE id = ?", Long.class, club));
         assertTrue(jdbc.queryForList("SELECT * FROM club_supporter_events").isEmpty());
         assertEquals(club, jdbc.queryForObject("SELECT club_id FROM career_seasons WHERE id = ?", Long.class, season));
