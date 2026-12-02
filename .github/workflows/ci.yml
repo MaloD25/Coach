@@ -108,3 +108,7 @@ jobs:
       - name: Tester la collecte avec une API simulee
         shell: pwsh
         run: ./scripts/catalog/Test-CatalogCollection.ps1
+
+      - name: Tester le rapprochement hors ligne du catalogue
+        shell: pwsh
+        run: ./scripts/catalog/Test-CatalogReconciliation.ps1

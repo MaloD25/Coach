@@ -1,0 +1,9 @@
+action,api_football_id,coach_key,season,club_id,excluded_club_id,provenance,reason
+reject,750,api-football:284300,,,,Validation CAT-03 par le responsable du projet,Alvaro Fidalgo est un joueur distinct
+reject,47016,api-football:284300,,,,Validation CAT-03 par le responsable du projet,Alvaro Fernandez est gardien et distinct de la fiche proposee
+reject,47448,api-football:284300,,,,Validation CAT-03 par le responsable du projet,Aitor Fernandez est un joueur distinct
+reject,162236,api-football:653,,,,Validation CAT-03 par le responsable du projet,Le joueur 162236 est distinct de la fiche Ferland Mendy publiee
+reject,182617,api-football:744,,,,Validation CAT-03 par le responsable du projet,Benat Prados est distinct de Brahim Diaz
+reject,326757,wikidata:Q66241169,,,,Validation CAT-03 par le responsable du projet,Jobe Bellingham est distinct de Jude Bellingham
+assign,41157,,2026,4665,532,https://www.realracingclub.es/noticias/racing-y-valencia-cf-acuerdan-la-cesion-de-andre-almeida-hasta-el-30-de-junio-de-2027,Pret de Valencia au Racing Santander jusqu'au 30 juin 2027
+include,10009,api-football:10009,2026,541,,https://www.realmadrid.com/en-US/football/first-team/players | https://www.uefa.com/uefachampionsleague/clubs/players/250132829--rodrygo/,Rodrygo figure dans l'effectif officiel du Real Madrid
