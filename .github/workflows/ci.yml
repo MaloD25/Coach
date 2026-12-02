@@ -116,3 +116,7 @@ jobs:
       - name: Tester la consolidation et l'enrichissement du catalogue
         shell: pwsh
         run: ./scripts/catalog/Test-CatalogEnrichment.ps1
+
+      - name: Tester la collecte des compositions
+        shell: pwsh
+        run: ./scripts/catalog/Test-CatalogLineupCollection.ps1

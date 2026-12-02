@@ -2,7 +2,12 @@ param(
     [Parameter(Mandatory)][ValidateRange(1900, 9999)][int]$Season,
     [ValidateSet('All', '61', '39', '140', '78', '135')][string]$League = 'All',
     [ValidateSet('Free', 'Pro')][string]$Plan = 'Free',
-    [ValidateSet('Squads', 'PlayerStatistics', 'ClubStatistics', 'Standings', 'PlayerEnrichment')][string]$Mode = 'Squads',
+    [ValidateSet('Squads', 'PlayerStatistics', 'ClubStatistics', 'Standings', 'PlayerEnrichment', 'MatchLineups')][string]$Mode = 'Squads',
+    [ValidatePattern('^\d{4}-\d{2}-\d{2}$')][string]$LineupThrough,
+    [ValidateRange(1, 2000)][int]$LineupFixtureLimit,
+    [ValidateRange(1, 2147483647)][int[]]$LineupTeam,
+    [switch]$RetryIncompleteLineups,
+    [switch]$SingleFixtureLineups,
     [string[]]$EnrichmentRequests,
     [ValidateRange(1, 2147483647)][int]$MaxRequests,
     [ValidateRange(1, 2147483647)][int]$DailyLimit,
@@ -33,6 +38,14 @@ if ($Team -and ($Mode -ne 'ClubStatistics' -or $League -eq 'All')) {
     throw 'Team exige le mode ClubStatistics et une ligue précise.'
 }
 if ($EnrichmentRequests -and $Mode -ne 'PlayerEnrichment') { throw 'Les requêtes ciblées exigent PlayerEnrichment.' }
+if ($Mode -eq 'MatchLineups') {
+    if (!$LineupThrough) { $LineupThrough = (Get-Date).AddDays(-1).ToString('yyyy-MM-dd') }
+    $null = [datetime]::ParseExact($LineupThrough, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
+    if ($LineupThrough -clt "$Season-07-01") { throw 'La borne de collecte précède le début du périmètre de saison (1er juillet).' }
+    . (Join-Path $PSScriptRoot 'Invoke-CatalogLineupCollection.ps1')
+} elseif ($LineupThrough -or $LineupFixtureLimit -or $LineupTeam -or $RetryIncompleteLineups -or $SingleFixtureLineups) {
+    throw 'Les options de composition exigent MatchLineups.'
+}
 $enrichmentJobs = @(foreach ($request in ($EnrichmentRequests | Select-Object -Unique)) {
     if ($request -cmatch '^players/profiles\?player=([1-9][0-9]{0,18})$') {
         @{ endpoint = 'players/profiles'; parameters = @{ player = $Matches[1] } }
@@ -114,6 +127,7 @@ function Test-Payload($Payload, $Endpoint, $Parameters) {
             $Payload.response.league.id -eq $Parameters.league -and
             $Payload.response.league.season -eq $Parameters.season -and $null -ne $Payload.response.fixtures
     }
+    if ($Endpoint -in 'fixtures', 'fixtures/lineups') { return Test-FixturePayload $Payload $Endpoint $Parameters }
     if ($Payload.response -isnot [array]) { return $false }
     if ($Endpoint -ne 'players' -and [int]$Payload.paging.total -gt 1) { return $false }
     $rows = @($Payload.response)
@@ -227,7 +241,7 @@ function Wait-RequestSlot {
     $state.dayAttempts++
 }
 
-function Get-Response($LeagueId, $Endpoint, $Parameters, [switch]$Stage, [switch]$CacheOnly) {
+function Get-Response($LeagueId, $Endpoint, $Parameters, [switch]$Stage, [switch]$CacheOnly, [switch]$NoCache) {
     $query = ($Parameters.GetEnumerator() | Sort-Object Key | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join '&'
     $request = "$Endpoint" + '?' + $query
     $cacheKey = $Endpoint.Replace('/', '-') + '-' + $query.Replace('&', '-')
@@ -235,7 +249,7 @@ function Get-Response($LeagueId, $Endpoint, $Parameters, [switch]$Stage, [switch
     $file = Join-Path $root "v1-$cacheKey.json"
     $cached = if ($Endpoint -eq 'players' -and $activePages.ContainsKey([int]$Parameters.page)) {
         $activePages[[int]$Parameters.page]
-    } elseif (!$Stage) { Read-Json $file }
+    } elseif (!$Stage -and !$NoCache) { Read-Json $file }
     $captured = [DateTimeOffset]::MinValue
     $dated = [DateTimeOffset]::TryParse([string]$cached.acquiredAt, [ref]$captured)
     if (!$Stage -and $cached -and $cached.request -ceq $request -and $dated -and
@@ -324,7 +338,7 @@ function Get-Response($LeagueId, $Endpoint, $Parameters, [switch]$Stage, [switch
     $acquiredAt = [DateTimeOffset]::UtcNow.ToString('o')
     $envelope = @{ request = $request; acquiredAt = $acquiredAt; origin = 'api-football'; payload = $payload }
     if ($Stage) { $stagedPages[[int]$Parameters.page] = $envelope }
-    else { Write-CacheJson $file $envelope }
+    elseif (!$NoCache) { Write-CacheJson $file $envelope }
     $state.successes++
     $status = if ($Stage) { 'staged' } else { 'downloaded' }
     if ($Mode -eq 'PlayerEnrichment' -and !$payload.response.Count) { $status = 'no-data' }
@@ -333,6 +347,7 @@ function Get-Response($LeagueId, $Endpoint, $Parameters, [switch]$Stage, [switch
 }
 
 $lock = $null
+$lineupSummary = $null
 try {
     if (!$Preview) {
         New-Item -ItemType Directory -Path $root -Force | Out-Null
@@ -341,9 +356,10 @@ try {
         $clock = Read-Json (Join-Path $root 'last-request.json')
         $state.dayAttempts = if ($clock.day -eq $state.utcDay) { [int]$clock.attempts } else { 0 }
     }
+    if ($Mode -eq 'MatchLineups') { $lineupSummary = Invoke-LineupCollection }
     $teamsByLeague = @{}
     foreach ($id in $ids) {
-        if ($Mode -in 'PlayerStatistics', 'PlayerEnrichment') { continue }
+        if ($Mode -in 'PlayerStatistics', 'PlayerEnrichment', 'MatchLineups') { continue }
         $info = if (!$Team) { Get-Response $id 'leagues' @{ id = $id } }
         $teams = Get-Response $id 'teams' @{ league = $id; season = $Season }
         if ($Mode -eq 'ClubStatistics' -or $Mode -eq 'Standings') {
@@ -466,10 +482,11 @@ try {
         attempts = $state.attempts; successes = $state.successes; stopReason = $state.stop
         limits = @{ plan = $Plan; daily = $DailyLimit; perMinute = $RequestsPerMinute
             perRun = $MaxRequests; reserve = $QuotaReserve; statisticsPages = $MaxStatisticsPages }
-        quota = $state.quota; entries = $entries.ToArray()
+        quota = $state.quota; entries = $entries.ToArray(); lineups = $lineupSummary
     }
     if (!$Preview) { Write-CacheJson $manifestPath $report }
     [pscustomobject]$report
 } finally {
+    if ($Mode -eq 'MatchLineups' -and !$Preview) { Write-Progress -Activity 'Collecte des compositions' -Completed }
     if ($lock) { $lock.Dispose() }
 }

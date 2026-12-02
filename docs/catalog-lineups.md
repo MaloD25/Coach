@@ -1,0 +1,49 @@
+# Collecte des compositions réelles
+
+CAT-05A.1 prépare les observations nécessaires à la future attribution des postes. Les compositions sont mémorisées hors Git par identifiant de match. Elles contiennent la date, la saison, la compétition, les clubs, les formations et les titulaires avec leurs identifiants, positions génériques et coordonnées brutes.
+
+## Endpoints et couverture
+
+| Endpoint | Usage |
+| --- | --- |
+| `leagues?id=<ligue>` | Lire la couverture des compositions pour la saison. |
+| `fixtures?from=<début>&league=<ligue>&season=<année>&status=FT-AET-PEN&to=<fin>` | Lister les rencontres terminées, y compris celles terminées après prolongation ou tirs au but. |
+| `fixtures?ids=<id-id-…>` | Charger jusqu’à 20 rencontres avec leurs compositions. La réponse groupée contient aussi des données que le cache de compositions écarte. |
+| `fixtures/lineups?fixture=<id>` | Demander la composition d’une seule rencontre avec `-SingleFixtureLineups`. |
+
+Le cache des métadonnées annonce `coverage.fixtures.lineups=true` pour les cinq ligues en 2025 et 2026. La présence effective des deux onze, des formations et du champ `grid` reste variable. Le manifeste signale les compositions absentes ou incomplètes, les rencontres omises et les données de position manquantes. Une réponse partielle observée est conservée. `-RetryIncompleteLineups` permet de la redemander. Une rencontre omise de la réponse groupée reste à collecter. [Documentation API-Football](https://www.api-football.com/documentation-v3) · [Détails sur les requêtes groupées](https://www.api-football.com/news/post/how-to-optimize-api-sports-calls-and-quota-usage)
+
+Le fournisseur documente `grid=X:Y`. `X` compte les lignes depuis le gardien, à la ligne 1. `Y` augmente de gauche à droite dans une même ligne de la grille. La perspective sur le terrain et le comportement domicile/extérieur ne sont pas explicités. Le collecteur conserve les coordonnées brutes. Vérifier la latéralité sur des titulaires connus des deux équipes avant de déduire un poste. La formation de départ et la grille fournissent une observation, avec une précision variable et sans information sur les permutations en cours de jeu. [Convention API-Football](https://www.api-football.com/news/post/players-positions-on-the-grid)
+
+## Stratégie et budget
+
+Collecter d’abord les rencontres terminées des cinq ligues en 2026‑2027. Les classements locaux comptent 597 rencontres et donnent une estimation de 32 lots de compositions, plus 5 listes de matchs. Ajouter jusqu’à 5 appels de couverture si les métadonnées ont expiré. Sur les seules journées régulières d’une saison entière, 1 752 matchs représentent 89 lots, plus 5 listes et jusqu’à 5 appels de couverture.
+
+Après comptage des observations 2026, limiter la collecte 2025‑2026 aux clubs pertinents pour les joueurs peu observés, à partir de leur historique de clubs dans CAT-04. `-LineupTeam` filtre les équipes et `-LineupFixtureLimit` limite le résultat aux rencontres terminées les plus récentes **par ligue**, après filtrage. Les compositions déjà en cache restent réutilisables si la sélection ou la date évolue.
+
+## Commandes PowerShell
+
+```powershell
+$collector = '.\scripts\catalog\Invoke-CatalogCollection.ps1'
+$through = '2026-12-01'
+
+# Prévisualiser les appels connus et les ligues dont la liste manque
+powershell -NoProfile -ExecutionPolicy Bypass -File $collector -Mode MatchLineups -Plan Pro -Season 2026 -LineupThrough $through -Preview
+
+# Test réel sur trois matchs récents de Premier League, au plus trois appels à froid
+powershell -NoProfile -ExecutionPolicy Bypass -File $collector -Mode MatchLineups -Plan Pro -Season 2026 -League 39 -LineupThrough $through -LineupFixtureLimit 3 -MaxRequests 3
+
+# Collecter les cinq ligues. Répéter cette commande pour reprendre le lot.
+powershell -NoProfile -ExecutionPolicy Bypass -File $collector -Mode MatchLineups -Plan Pro -Season 2026 -LineupThrough $through
+
+# Exemple de complément historique borné au Real Madrid (ID 541)
+powershell -NoProfile -ExecutionPolicy Bypass -File $collector -Mode MatchLineups -Plan Pro -Season 2025 -League 140 -LineupThrough 2026-06-30 -LineupTeam 541 -LineupFixtureLimit 10
+```
+
+`-LineupThrough` fixe la date de la liste de matchs en cache. Sa valeur par défaut est la veille. Utiliser une date fixe pour reprendre le même périmètre et déplacer la borne pour intégrer de nouvelles rencontres. Une prévisualisation sans liste de matchs peut chiffrer les appels de découverte et signale les ligues dont le nombre de lots reste inconnu. Pendant la collecte, la progression compte les requêtes envoyées, réussies et échouées. Le manifeste distingue ce résultat technique de la complétude effective des compositions.
+
+## Performance hors poste dans Coach
+
+Le backend soustrait à la note générale le malus de la matrice poste naturel × poste occupé, avec un plancher à zéro. Le gardien est réservé à la cage. Les postes secondaires ne participent pas au calcul. Le championnat rapide exploite la note effective via `TeamStrengthCalculator`. Le direct l’utilise lors de la préparation du onze et pour la note d’un joueur installé sur un emplacement. La matrice ne connaît aujourd’hui que dix postes et rejette MG, MD, DGL et DDL.
+
+L’intégration future doit examiner la matrice et ses tests, les contraintes SQL et l’import des postes, les emplacements de formation côté serveur et leur miroir Angular, puis les familles de postes utilisées par la sélection automatique, la réparation, le direct, les buts simulés, les distinctions et les filtres d’affichage. Les règles validées de compatibilité des couloirs et d’assimilation des pistons seront traitées à cette étape. [Calcul du malus](../backend/src/main/java/com/malo/coach/club/PositionRatingCalculator.java) · [Règles métier](business-rules.md)
