@@ -21,6 +21,7 @@ export interface CreateClubRequest {
 export interface ClubResponse extends CreateClubRequest {
   id: number;
   balance: number;
+  supportersCount: number;
 }
 export interface SquadPlayerResponse {
   id: number;

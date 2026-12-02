@@ -129,13 +129,10 @@ export class ClubLife implements OnInit {
         () => this.history()?.topScorer ?? null
     );
 
-    // Fonctionnalités encore en attente du backend.
+    // Niveau du stade encore en attente du backend.
 
     readonly stadiumLevel =
         signal<StadiumLevel | null>(DEMO_STADIUM_LEVEL);
-
-    readonly supportersCount =
-        signal<number | null>(null);
 
     readonly journalArticles = signal<readonly ClubNewsArticle[]>([]);
     readonly journalLoading = signal(false);
