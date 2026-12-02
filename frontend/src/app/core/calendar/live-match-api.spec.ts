@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { CurrentClub } from '../club/current-club';
 
 import { LiveMatchApi, type LiveMatchKickoff, type LiveMatchProgress } from './live-match-api';
 
@@ -103,8 +104,11 @@ describe('LiveMatchApi', () => {
 
         const request = http.expectOne({ method: 'POST', url: `${url}/finish` });
         expect(request.request.body).toBeNull();
+        http.expectNone('/api/clubs/me');
         request.flush(score);
 
         expect(result).toHaveBeenCalledWith(score);
+        http.expectOne('/api/clubs/me').flush({ balance: 515 });
+        expect(TestBed.inject(CurrentClub).club()?.balance).toBe(515);
     });
 });

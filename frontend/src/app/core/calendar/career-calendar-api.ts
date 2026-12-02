@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { switchMap } from 'rxjs';
+import { switchMap, tap } from 'rxjs';
+import { CurrentClub } from '../club/current-club';
 
 import { Auth } from '../auth/auth';
 
@@ -130,6 +131,7 @@ export function cupOutcomeLabel(
 export class CareerCalendarApi {
     private readonly http = inject(HttpClient);
     private readonly auth = inject(Auth);
+    private readonly currentClub = inject(CurrentClub);
     private readonly baseUrl = '/api/clubs/me/calendar';
 
     getSeasonOverview() {
@@ -155,6 +157,7 @@ export class CareerCalendarApi {
             switchMap(() =>
                 this.http.post<CareerSeasonInitialization>(`${this.baseUrl}/season`, {}),
             ),
+            tap(() => this.currentClub.refresh()),
         );
     }
 
@@ -192,6 +195,7 @@ export class CareerCalendarApi {
                     {},
                 ),
             ),
+            tap(() => this.currentClub.refresh()),
         );
     }
 
@@ -204,6 +208,7 @@ export class CareerCalendarApi {
                     {},
                 ),
             ),
+            tap(() => this.currentClub.refresh()),
         );
     }
 }

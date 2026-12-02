@@ -6,6 +6,7 @@ import {
 } from '@angular/common/http/testing';
 
 import { Auth } from './auth';
+import { CurrentClub } from '../club/current-club';
 
 describe('Auth', () => {
   let service: Auth;
@@ -84,6 +85,11 @@ describe('Auth', () => {
     request.flush(expectedUser);
   });
   it('should logout the current user', () => {
+    const club = TestBed.inject(CurrentClub);
+    club.load().subscribe();
+    httpMock.expectOne('/api/clubs/me').flush({ balance: 100 });
+    expect(club.club()?.balance).toBe(100);
+
     let logoutCompleted = false;
 
     service.logout().subscribe(() => {
@@ -102,6 +108,7 @@ describe('Auth', () => {
     });
 
     expect(logoutCompleted).toBe(true);
+    expect(club.club()).toBeUndefined();
   });
   it('should retrieve the current authenticated user', () => {
     const expectedEmail = 'coachtest@example.com';
@@ -116,5 +123,34 @@ describe('Auth', () => {
     expect(request.request.responseType).toBe('text');
 
     request.flush(expectedEmail);
+  });
+
+  it('annule la lecture du club précédent lors d’un changement de compte', () => {
+    const club = TestBed.inject(CurrentClub);
+    service.getCurrentUser().subscribe();
+    httpMock.expectOne('/api/auth/me').flush('first@example.test');
+    club.load().subscribe();
+    const oldRequest = httpMock.expectOne('/api/clubs/me');
+
+    service.getCurrentUser().subscribe();
+    httpMock.expectOne('/api/auth/me').flush('second@example.test');
+    expect(oldRequest.cancelled).toBe(true);
+    expect(club.club()).toBeUndefined();
+
+    club.load().subscribe();
+    httpMock.expectOne('/api/clubs/me').flush({ id: 2, balance: 0 });
+    expect(club.club()?.balance).toBe(0);
+  });
+
+  it('conserve la première lecture du club lorsque le garde confirme la session en parallèle', () => {
+    const club = TestBed.inject(CurrentClub);
+    service.getCurrentUser().subscribe();
+    club.load().subscribe();
+    const currentRequest = httpMock.expectOne('/api/clubs/me');
+
+    httpMock.expectOne('/api/auth/me').flush('coach@example.test');
+    expect(currentRequest.cancelled).toBe(false);
+    currentRequest.flush({ id: 1, balance: 25 });
+    expect(club.club()?.balance).toBe(25);
   });
 });

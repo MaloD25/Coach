@@ -12,6 +12,7 @@ import {
     type CareerSeasonReport,
     type CareerPlayerGoals,
 } from './career-calendar-api';
+import { CurrentClub } from '../club/current-club';
 
 describe('CareerCalendarApi', () => {
     const baseUrl = '/api/clubs/me/calendar';
@@ -100,6 +101,7 @@ describe('CareerCalendarApi', () => {
         );
 
         expect(result).toEqual({ seasonId: 42, created: true });
+        httpMock.expectOne('/api/clubs/me').flush({ balance: 0 });
     });
 
     it('récupère le bilan de la saison terminée', () => {
@@ -188,6 +190,33 @@ describe('CareerCalendarApi', () => {
             seasonId: 43,
             created: true,
         });
+        httpMock.expectOne('/api/clubs/me').flush({ balance: 250 });
+        expect(TestBed.inject(CurrentClub).club()?.balance).toBe(250);
+    });
+
+    it('recharge le solde une fois après une simulation rapide validée', () => {
+        const club = TestBed.inject(CurrentClub);
+        club.load().subscribe();
+        httpMock.expectOne('/api/clubs/me').flush({ balance: 100 });
+
+        api.playMatch(42).subscribe();
+        httpMock.expectOne('/api/auth/csrf').flush(null);
+        const match = httpMock.expectOne({ method: 'POST', url: `${baseUrl}/matches/42/play` });
+        httpMock.expectNone('/api/clubs/me');
+        match.flush({ matchId: 42, homeGoals: 1, awayGoals: 0 });
+
+        expect(club.club()).toBeUndefined();
+        club.load().subscribe();
+        httpMock.expectOne('/api/clubs/me').flush({ balance: 125 });
+        expect(club.club()?.balance).toBe(125);
+    });
+
+    it('ne recharge pas le solde lorsque la simulation rapide échoue', () => {
+        api.playMatch(42).subscribe({ error: () => {} });
+        httpMock.expectOne('/api/auth/csrf').flush(null);
+        httpMock.expectOne({ method: 'POST', url: `${baseUrl}/matches/42/play` })
+            .flush(null, { status: 409, statusText: 'Conflict' });
+        httpMock.expectNone('/api/clubs/me');
     });
 
     it('récupère les meilleurs buteurs de la saison actuelle', () => {

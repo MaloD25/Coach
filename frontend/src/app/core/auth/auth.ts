@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
+import { CurrentClub } from '../club/current-club';
 
 export interface AuthUser {
   id: number;
@@ -24,6 +25,7 @@ export interface LoginRequest {
 })
 export class Auth {
   private readonly http = inject(HttpClient);
+  private readonly currentClub = inject(CurrentClub);
   private readonly apiUrl = '/api/auth';
 
   register(data: RegisterRequest): Observable<AuthUser> {
@@ -31,17 +33,24 @@ export class Auth {
   }
 
   login(data: LoginRequest): Observable<AuthUser> {
-    return this.http.post<AuthUser>(`${this.apiUrl}/login`, data);
+    return this.http.post<AuthUser>(`${this.apiUrl}/login`, data).pipe(
+      tap(user => this.currentClub.resetSession(user.email)),
+    );
   }
 
   getCurrentUser(): Observable<string> {
     return this.http.get(`${this.apiUrl}/me`, {
       responseType: 'text',
-    });
+    }).pipe(tap({
+      next: email => this.currentClub.setUser(email),
+      error: () => this.currentClub.resetSession(null),
+    }));
   }
 
   logout(): Observable<void> {
-    return this.http.post<void>(`${this.apiUrl}/logout`, {});
+    return this.http.post<void>(`${this.apiUrl}/logout`, {}).pipe(
+      tap(() => this.currentClub.resetSession(null)),
+    );
   }
 
   initializeCsrf(): Observable<void> {

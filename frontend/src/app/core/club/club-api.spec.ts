@@ -39,6 +39,19 @@ describe('ClubApi', () => {
     supportersCount: 0
   };
 
+  it('partage la lecture du club entre le garde et la page, puis réutilise la réponse', () => {
+    const guard = vi.fn();
+    const page = vi.fn();
+    service.getMyClub().subscribe(guard);
+    service.getMyClub().subscribe(page);
+    httpMock.expectOne('/api/clubs/me').flush(savedClub);
+    service.getMyClub().subscribe(page);
+
+    expect(guard).toHaveBeenCalledWith(savedClub);
+    expect(page.mock.calls).toEqual([[savedClub], [savedClub]]);
+    httpMock.expectNone('/api/clubs/me');
+  });
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [

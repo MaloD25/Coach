@@ -8,7 +8,7 @@ import {
 } from '@angular/router';
 
 import { HttpErrorResponse } from '@angular/common/http';
-import { firstValueFrom, Observable, of, throwError } from 'rxjs';
+import { EMPTY, firstValueFrom, Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { ClubApi, ClubResponse } from './club-api';
@@ -69,6 +69,12 @@ describe('Club guards', () => {
     clubApi.getMyClub.mockReturnValue(of(existingClub));
 
     expect(await executeGuard(clubRequiredGuard)).toBe(true);
+  });
+
+  it('annule la navigation si la lecture du club a été invalidée', async () => {
+    clubApi.getMyClub.mockReturnValue(EMPTY);
+
+    expect(await executeGuard(clubRequiredGuard)).toBe(false);
   });
 
   it('redirige vers la création si aucun club', async () => {

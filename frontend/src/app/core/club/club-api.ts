@@ -2,8 +2,9 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { switchMap } from 'rxjs';
+import { switchMap, tap } from 'rxjs';
 import { Auth } from '../auth/auth';
+import { CurrentClub } from './current-club';
 
 export interface CreateClubRequest {
   name: string;
@@ -127,14 +128,17 @@ export interface ClubMatchConfiguration {
 export class ClubApi {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(Auth);
+  private readonly currentClub = inject(CurrentClub);
   private readonly apiUrl = '/api/clubs';
 
   createClub(data: CreateClubRequest): Observable<ClubResponse> {
-    return this.http.post<ClubResponse>(this.apiUrl, data);
+    return this.http.post<ClubResponse>(this.apiUrl, data).pipe(
+      tap(() => this.currentClub.invalidate()),
+    );
   }
 
   getMyClub(): Observable<ClubResponse | null> {
-    return this.http.get<ClubResponse | null>(`${this.apiUrl}/me`);
+    return this.currentClub.load();
   }
 
   getMyHistory(): Observable<ClubHistoryResponse> {
