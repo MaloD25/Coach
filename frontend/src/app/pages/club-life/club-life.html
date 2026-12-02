@@ -42,12 +42,6 @@
                     {{ historyError() }}
                 </small>
 
-                } @else {
-
-                <small class="club-life-demo-label">
-                    Niveau du stade provisoire
-                </small>
-
                 }
 
             </header>
@@ -70,12 +64,14 @@
 
             <!-- STADE ET SUPPORTERS -->
 
-            <app-stadium-card class="club-life-stadium" [stadiumName]="currentClub.stadiumName" [level]="stadiumLevel()"
+            <app-stadium-card class="club-life-stadium" [stadiumName]="currentClub.stadiumName" [stadium]="stadium()"
+                [loading]="stadiumLoading()"
                 [supporters]="currentClub.supportersCount" [preview]="true" />
 
             <!-- APERÇU DE LA BOUTIQUE -->
 
-            <app-shop-preview class="club-life-shop" [club]="currentClub" [stadiumLevel]="stadiumLevel()" />
+            <app-shop-preview class="club-life-shop" [club]="currentClub" [nextStadium]="nextStadium()"
+                [maxLevelReached]="!!stadium() && !nextStadium()" />
 
             }
 

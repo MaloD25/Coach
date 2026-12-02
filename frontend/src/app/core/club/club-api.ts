@@ -1,10 +1,11 @@
 
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { switchMap, tap } from 'rxjs';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { defer, Observable } from 'rxjs';
+import { catchError, shareReplay, switchMap, tap, throwError } from 'rxjs';
 import { Auth } from '../auth/auth';
 import { CurrentClub } from './current-club';
+import type { ClubStadium, StadiumDefinition, StadiumLevel } from './stadium-catalog';
 
 export interface CreateClubRequest {
   name: string;
@@ -23,6 +24,7 @@ export interface ClubResponse extends CreateClubRequest {
   id: number;
   balance: number;
   supportersCount: number;
+  stadiumLevel: StadiumLevel;
 }
 export interface SquadPlayerResponse {
   id: number;
@@ -139,6 +141,45 @@ export class ClubApi {
 
   getMyClub(): Observable<ClubResponse | null> {
     return this.currentClub.load();
+  }
+
+  getStadiumCatalog(): Observable<readonly StadiumDefinition[]> {
+    return this.http.get<readonly StadiumDefinition[]>(`${this.apiUrl}/me/stadium/catalog`);
+  }
+
+  getMyStadium(): Observable<ClubStadium> {
+    return defer(() => {
+      const before = this.currentClub.club();
+      return this.http.get<ClubStadium>(`${this.apiUrl}/me/stadium`).pipe(
+        tap(stadium => this.currentClub.applyStadium(before, stadium)),
+      );
+    });
+  }
+
+  buyStadiumUpgrade(targetLevel: StadiumLevel): Observable<ClubStadium> {
+    return defer(() => {
+      const before = this.currentClub.club();
+      return this.auth.initializeCsrf().pipe(
+        switchMap(() => this.http.post<ClubStadium>(`${this.apiUrl}/me/stadium/upgrades`, { targetLevel })),
+        tap(stadium => {
+          if (before && this.currentClub.club()?.id === before.id) {
+            if (this.currentClub.club() === before) {
+              this.currentClub.applyStadium(before, stadium);
+            } else {
+              this.currentClub.refresh();
+            }
+          }
+        }),
+        catchError((error: unknown) => {
+          if (before && this.currentClub.club()?.id === before.id &&
+            (!(error instanceof HttpErrorResponse) || error.status === 0 || error.status === 409 ||
+              error.status >= 500 || (error.status >= 200 && error.status < 300))) {
+            this.currentClub.refresh();
+          }
+          return throwError(() => error);
+        }),
+      );
+    }).pipe(shareReplay({ bufferSize: 1, refCount: false }));
   }
 
   getMyHistory(): Observable<ClubHistoryResponse> {

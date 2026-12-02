@@ -1,12 +1,13 @@
 <section class="stadium-shop-panel" aria-label="Boutique des stades">
 
-    @if (displayedStadium(); as stadium) {
+    @if (stadium(); as state) {
+    @let displayed = state.nextUpgrade ?? state.current;
 
     <!-- GRANDE IMAGE DU STADE -->
 
     <div class="stadium-shop-visual">
 
-        <img class="stadium-shop-image" [src]="stadium.image" [alt]="stadium.name" />
+        <img class="stadium-shop-image" [src]="stadiumImage(displayed.level)" [alt]="displayed.name" />
 
     </div>
 
@@ -16,15 +17,15 @@
 
         <header class="stadium-shop-header">
 
-            <h2>{{ stadium.name }}</h2>
+            <h2>{{ displayed.name }}</h2>
 
             <strong class="stadium-shop-capacity">
-                {{ formatNumber(stadium.capacity) }} places
+                {{ formatNumber(displayed.capacity) }} places
             </strong>
 
         </header>
 
-        @if (nextStadium(); as next) {
+        @if (state.nextUpgrade; as next) {
 
         <!-- COMPARAISON DES CAPACITÉS -->
 
@@ -33,7 +34,7 @@
             <div class="capacity-box current-capacity">
 
                 <strong>
-                    {{ formatNumber(currentStadium()!.capacity) }}
+                    {{ formatNumber(state.current.capacity) }}
                 </strong>
 
                 <span>places</span>
@@ -60,14 +61,22 @@
 
         <div class="stadium-purchase">
 
-            <button class="stadium-buy-button" type="button" disabled>
-
-                Acheter · {{ formatNumber(upgradePrice()!) }} €
-
-            </button>
-
-            <p class="stadium-purchase-notice">
-                Niveau simulé et prix indicatif — achats bientôt disponibles. </p>
+            @if (confirming()) {
+                <p class="stadium-purchase-notice" id="stadium-confirmation">
+                    Confirmer l’achat du niveau {{ next.level }} pour {{ formatNumber(next.price) }} Moskitos ?
+                </p>
+                <button class="stadium-buy-button" type="button" aria-describedby="stadium-confirmation"
+                    (click)="$event.detail < 2 && buy()">Confirmer l’achat</button>
+                <button class="stadium-secondary-button" type="button" (click)="confirming.set(false)">Annuler</button>
+            } @else {
+                <button class="stadium-buy-button" type="button" [disabled]="purchasing() || insufficientBalance()"
+                    (click)="confirming.set(true)">
+                    {{ purchasing() ? 'Achat en cours…' : 'Acheter · ' + formatNumber(next.price) + ' Moskitos' }}
+                </button>
+            }
+            @if (insufficientBalance()) {
+                <p class="stadium-purchase-notice">Solde de Moskitos insuffisant.</p>
+            }
 
         </div>
 
@@ -88,18 +97,29 @@
 
         }
 
+        @if (purchaseMessage()) {
+            <p class="stadium-purchase-notice" role="status">{{ purchaseMessage() }}</p>
+        }
+        @if (purchaseError()) {
+            <p class="stadium-purchase-notice" role="alert">{{ purchaseError() }}</p>
+        }
+
     </div>
 
     } @else {
 
     <div class="stadium-shop-empty">
 
-        <h2>Stade indisponible</h2>
-
-        <p>
-            Les informations du stade n'ont pas pu
-            être récupérées.
-        </p>
+        @if (purchaseError()) {
+            <p role="alert">{{ purchaseError() }}</p>
+        }
+        @if (loading()) {
+            <p role="status">Chargement du stade…</p>
+        } @else {
+            <h2>Stade indisponible</h2>
+            <p role="alert">{{ loadError() }}</p>
+            <button class="stadium-secondary-button" type="button" (click)="loadStadium()">Réessayer</button>
+        }
 
     </div>
 

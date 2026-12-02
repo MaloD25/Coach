@@ -26,6 +26,7 @@ const CLUB: ClubResponse = {
     detailColor: '#F4BB36',
     balance: 0,
     supportersCount: 0,
+    stadiumLevel: 1,
 };
 
 const OLISE: SquadPlayerResponse = {

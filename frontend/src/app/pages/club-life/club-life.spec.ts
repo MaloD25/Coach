@@ -41,6 +41,7 @@ describe('ClubLife', () => {
         detailColor: '#F4BB36',
         balance: 0,
         supportersCount: 0,
+        stadiumLevel: 1,
     };
 
     const testHistory: ClubHistoryResponse = {
@@ -90,6 +91,7 @@ describe('ClubLife', () => {
 
     const clubApiMock = {
         getMyClub: vi.fn(),
+        getStadiumCatalog: vi.fn(),
         getMyHistory: vi.fn(),
         getMyHistoricalScorers: vi.fn(),
         getMyNews: vi.fn(),
@@ -98,6 +100,10 @@ describe('ClubLife', () => {
     beforeEach(async () => {
 
         clubApiMock.getMyClub.mockReset();
+        clubApiMock.getStadiumCatalog.mockReset().mockReturnValue(of([
+            { level: 1, name: 'Stade municipal', capacity: 1000, price: 0 },
+            { level: 2, name: 'Stade local', capacity: 5000, price: 1000 },
+        ]));
         clubApiMock.getMyHistory.mockReset();
         clubApiMock.getMyHistoricalScorers.mockReset();
         clubApiMock.getMyNews.mockReset().mockReturnValue(of([]));
@@ -206,6 +212,8 @@ describe('ClubLife', () => {
             .toContain('Vie du club');
 
         expect(element.querySelector('.supporters-count')?.textContent?.trim()).toBe('0');
+        expect(element.querySelector('.stadium-capacity')?.textContent?.trim()).toBe('1\u202f000');
+        expect(element.querySelector('.shop-capacity')?.textContent?.trim()).toBe('5\u202f000 places');
     });
 
     it('recharge et affiche le nombre de supporters au retour du match', async () => {
@@ -218,11 +226,13 @@ describe('ClubLife', () => {
             .toBe('150');
 
         await router.navigateByUrl('/club/match/1', MatchPageStub);
-        clubApiMock.getMyClub.mockReturnValue(of({ ...testClub, supportersCount: 1234567 }));
+        clubApiMock.getMyClub.mockReturnValue(of({ ...testClub, supportersCount: 1234567, stadiumLevel: 2 }));
         await router.navigateByUrl('/club/life', ClubLife);
         expect(clubApiMock.getMyClub).toHaveBeenCalledTimes(2);
         expect(router.routeNativeElement?.querySelector('.supporters-count')?.textContent?.trim())
             .toBe('1\u202f234\u202f567');
+        expect(router.routeNativeElement?.querySelector('.stadium-capacity')?.textContent?.trim())
+            .toBe('5\u202f000');
     });
 
     it('affiche un chargement avant la réponse', () => {

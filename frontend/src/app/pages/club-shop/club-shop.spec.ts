@@ -56,6 +56,7 @@ describe('ClubShop', () => {
     detailColor: '#003322',
     balance: 0,
     supportersCount: 0,
+    stadiumLevel: 1,
   };
 
   const clubApiMock = {

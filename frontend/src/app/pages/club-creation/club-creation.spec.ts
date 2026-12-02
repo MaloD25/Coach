@@ -123,7 +123,8 @@ describe('ClubCreation', () => {
       ...request.request.body,
       id: 1,
       balance: 0,
-      supportersCount: 0
+      supportersCount: 0,
+      stadiumLevel: 1
     }, {
       status: 201,
       statusText: 'Created'
@@ -224,7 +225,8 @@ describe('ClubCreation', () => {
       ...requests[0].request.body,
       id: 1,
       balance: 0,
-      supportersCount: 0
+      supportersCount: 0,
+      stadiumLevel: 1
     }, {
       status: 201,
       statusText: 'Created'

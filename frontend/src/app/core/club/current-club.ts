@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, Injector, signal } from '@angular/core';
 import { defer, finalize, Observable, of, shareReplay, Subject, takeUntil, tap } from 'rxjs';
 import type { ClubResponse } from './club-api';
+import type { ClubStadium } from './stadium-catalog';
 
 @Injectable({ providedIn: 'root' })
 export class CurrentClub {
@@ -33,6 +34,13 @@ export class CurrentClub {
   invalidate(): void {
     this.value.set(undefined);
     this.invalidated.next();
+  }
+
+  applyStadium(before: ClubResponse | null | undefined, stadium: ClubStadium): void {
+    if (before && this.value() === before &&
+      (before.balance !== stadium.balance || before.stadiumLevel !== stadium.current.level)) {
+      this.value.set({ ...before, balance: stadium.balance, stadiumLevel: stadium.current.level });
+    }
   }
 
   refresh(): void {

@@ -11,9 +11,6 @@ import {
 } from './stadium-shop/stadium-shop';
 
 import {
-  DEMO_STADIUM_LEVEL,
-} from '../../core/club/stadium-catalog';
-import {
   takeUntilDestroyed,
   toSignal,
 } from '@angular/core/rxjs-interop';
@@ -73,7 +70,6 @@ export class ClubShop implements OnInit {
   readonly loading = signal(true);
 
   readonly errorMessage = signal('');
-  readonly stadiumLevel = DEMO_STADIUM_LEVEL;
   private readonly fragment = toSignal(
     this.route.fragment,
     {

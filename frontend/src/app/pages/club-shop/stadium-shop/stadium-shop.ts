@@ -1,14 +1,9 @@
-import {
-  Component,
-  computed,
-  input,
-} from '@angular/core';
-
-import {
-  STADIUM_CATALOG,
-  STADIUM_UPGRADE_PRICES,
-  type StadiumLevel,
-} from '../../../core/club/stadium-catalog';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
+import { ClubApi } from '../../../core/club/club-api';
+import { stadiumImage, type ClubStadium } from '../../../core/club/stadium-catalog';
 
 @Component({
   selector: 'app-stadium-shop',
@@ -16,50 +11,69 @@ import {
   templateUrl: './stadium-shop.html',
   styleUrl: './stadium-shop.css',
 })
-export class StadiumShop {
+export class StadiumShop implements OnInit {
+  private readonly clubApi = inject(ClubApi);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly formatter = new Intl.NumberFormat('fr-FR');
 
-  readonly level =
-    input<StadiumLevel | null>(null);
-
-  readonly currentStadium = computed(() => {
-
-    const level = this.level();
-
-    return level === null
-      ? null
-      : STADIUM_CATALOG[level];
+  readonly stadium = signal<ClubStadium | null>(null);
+  readonly loading = signal(true);
+  readonly loadError = signal('');
+  readonly purchaseError = signal('');
+  readonly purchaseMessage = signal('');
+  readonly confirming = signal(false);
+  readonly purchasing = signal(false);
+  readonly stadiumImage = stadiumImage;
+  readonly insufficientBalance = computed(() => {
+    const stadium = this.stadium();
+    return !!stadium?.nextUpgrade && stadium.balance < stadium.nextUpgrade.price;
   });
 
-  readonly nextStadium = computed(() => {
+  ngOnInit(): void {
+    this.loadStadium();
+  }
 
-    const level = this.level();
+  loadStadium(): void {
+    this.loading.set(true);
+    this.loadError.set('');
+    this.clubApi.getMyStadium().pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.loading.set(false)),
+    ).subscribe({
+      next: stadium => this.stadium.set(stadium),
+      error: () => this.loadError.set('Impossible de charger le stade.'),
+    });
+  }
 
-    if (level === null || level === 5) {
-      return null;
+  buy(): void {
+    const next = this.stadium()?.nextUpgrade;
+    if (!next || !this.confirming() || this.purchasing() || this.loading() || this.insufficientBalance()) {
+      return;
     }
-
-    return STADIUM_CATALOG[
-      (level + 1) as StadiumLevel
-    ];
-  });
-
-  readonly upgradePrice = computed(() => {
-
-    const stadium = this.nextStadium();
-
-    return stadium
-      ? STADIUM_UPGRADE_PRICES[stadium.level]
-      : null;
-  });
-
-  readonly displayedStadium = computed(() =>
-    this.nextStadium() ?? this.currentStadium()
-  );
-
-  private readonly numberFormatter =
-    new Intl.NumberFormat('fr-FR');
+    this.confirming.set(false);
+    this.purchasing.set(true);
+    this.purchaseError.set('');
+    this.purchaseMessage.set('');
+    this.clubApi.buyStadiumUpgrade(next.level).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.purchasing.set(false)),
+    ).subscribe({
+      next: stadium => {
+        this.stadium.set(stadium);
+        this.purchaseMessage.set('Amélioration confirmée.');
+      },
+      error: (error: unknown) => {
+        const detail = error instanceof HttpErrorResponse ? error.error?.detail : undefined;
+        this.purchaseError.set(typeof detail === 'string'
+          ? detail
+          : 'Le paiement n’a pas pu être confirmé. Vérification du stade auprès du serveur.');
+        this.stadium.set(null);
+        this.loadStadium();
+      },
+    });
+  }
 
   formatNumber(value: number): string {
-    return this.numberFormatter.format(value);
+    return this.formatter.format(value);
   }
 }

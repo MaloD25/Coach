@@ -45,8 +45,7 @@ import {
 } from './stadium-card/stadium-card';
 
 import {
-    DEMO_STADIUM_LEVEL,
-    type StadiumLevel,
+    type StadiumDefinition,
 } from '../../core/club/stadium-catalog';
 
 import {
@@ -129,10 +128,16 @@ export class ClubLife implements OnInit {
         () => this.history()?.topScorer ?? null
     );
 
-    // Niveau du stade encore en attente du backend.
-
-    readonly stadiumLevel =
-        signal<StadiumLevel | null>(DEMO_STADIUM_LEVEL);
+    private readonly stadiumCatalog = signal<readonly StadiumDefinition[]>([]);
+    readonly stadiumLoading = signal(true);
+    readonly stadium = computed(() =>
+        this.stadiumCatalog().find(entry => entry.level === this.club()?.stadiumLevel) ?? null);
+    readonly nextStadium = computed(() => {
+        const current = this.stadium();
+        return current
+            ? this.stadiumCatalog().find(entry => entry.level === current.level + 1) ?? null
+            : null;
+    });
 
     readonly journalArticles = signal<readonly ClubNewsArticle[]>([]);
     readonly journalLoading = signal(false);
@@ -183,6 +188,13 @@ export class ClubLife implements OnInit {
 
                     this.loadHistory();
                     this.loadNewsPage();
+                    this.clubApi.getStadiumCatalog().pipe(
+                        takeUntilDestroyed(this.destroyRef),
+                        finalize(() => this.stadiumLoading.set(false)),
+                    ).subscribe({
+                        next: catalog => this.stadiumCatalog.set(catalog),
+                        error: () => this.stadiumCatalog.set([]),
+                    });
                 },
 
                 error: () => {

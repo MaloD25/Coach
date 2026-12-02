@@ -30,7 +30,7 @@ describe('StadiumCard', () => {
       'Stade des Cimes'
     );
 
-    fixture.componentRef.setInput('level', 3);
+    fixture.componentRef.setInput('stadium', { level: 3, name: 'Stade régional', capacity: 15000, price: 5000 });
 
     fixture.componentRef.setInput(
       'supporters',
@@ -81,8 +81,8 @@ describe('StadiumCard', () => {
     (level: StadiumLevel, capacity: number) => {
 
       fixture.componentRef.setInput(
-        'level',
-        level
+        'stadium',
+        { level, capacity, name: 'Stade officiel', price: 0 }
       );
 
       fixture.detectChanges();
@@ -105,7 +105,7 @@ describe('StadiumCard', () => {
 
     fixture.detectChanges();
 
-    fixture.componentRef.setInput('level', 4);
+    fixture.componentRef.setInput('stadium', { level: 4, name: 'Stade professionnel', capacity: 35000, price: 20000 });
 
     fixture.detectChanges();
 
@@ -121,7 +121,7 @@ describe('StadiumCard', () => {
 
   it('affiche un état indisponible sans inventer de données', () => {
 
-    fixture.componentRef.setInput('level', null);
+    fixture.componentRef.setInput('stadium', null);
 
     fixture.componentRef.setInput(
       'supporters',
