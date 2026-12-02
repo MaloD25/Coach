@@ -2,6 +2,7 @@
 package com.malo.coach.club;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.EntityGraph;
 import java.util.Optional;
 import jakarta.persistence.LockModeType;
 import java.util.Set;
@@ -16,6 +17,9 @@ public interface ClubRepository extends JpaRepository<Club, Long> {
     boolean existsByOwner_Id(Long userId);
 
     Optional<Club> findByOwner_Email(String email);
+
+    @EntityGraph(attributePaths = "kits")
+    Optional<Club> findWithKitsByOwner_Email(String email);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Club c where c.owner.email = :email")

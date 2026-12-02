@@ -65,9 +65,9 @@ public class ClubService {
                 supportersName,
                 request.logoId(),
                 request.homeKitId(),
-                request.primaryColor().toUpperCase(),
-                request.secondaryColor().toUpperCase(),
-                request.detailColor().toUpperCase());
+                request.primaryColor(),
+                request.secondaryColor(),
+                request.detailColor());
 
         // Tirer l'effectif avant d'enregistrer le club.
         starterSquadDraw.draw(
@@ -80,7 +80,7 @@ public class ClubService {
     @Transactional(readOnly = true)
     public Optional<Club> getMyClub(String authenticatedEmail) {
 
-        return clubRepository.findByOwner_Email(authenticatedEmail);
+        return clubRepository.findWithKitsByOwner_Email(authenticatedEmail);
     }
 
     @Transactional(readOnly = true)

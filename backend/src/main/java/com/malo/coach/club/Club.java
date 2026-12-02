@@ -9,6 +9,8 @@ import java.time.OffsetDateTime;
 
 import com.malo.coach.catalog.player.Player;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.List;
 
@@ -50,20 +52,16 @@ public class Club {
     @Column(name = "logo_id", length = 100)
     private String logoId;
 
-    @Column(name = "home_kit_id", length = 100)
+    @Column(name = "home_kit_id", nullable = false, length = 100)
     private String homeKitId;
 
     @Column(name = "away_kit_id", length = 100)
     private String awayKitId;
 
-    @Column(name = "primary_color", nullable = false, length = 7)
-    private String primaryColor = "#006341";
-
-    @Column(name = "secondary_color", nullable = false, length = 7)
-    private String secondaryColor = "#F6F0DC";
-
-    @Column(name = "detail_color", nullable = false, length = 7)
-    private String detailColor = "#F4BB36";
+    @ElementCollection
+    @CollectionTable(name = "club_kits", joinColumns = @JoinColumn(name = "club_id"))
+    @MapKeyColumn(name = "model_id", length = 100)
+    private Map<String, KitPalette> kits = new HashMap<>();
 
     @Column(nullable = false)
     private long balance = 0L;
@@ -101,6 +99,8 @@ public class Club {
         this.stadiumName = stadiumName;
         this.city = city;
         this.country = country;
+        this.homeKitId = KitCatalog.STARTER;
+        kits.put(homeKitId, new KitPalette("#006341", "#F6F0DC", "#F4BB36"));
     }
 
     public Long getId() {
@@ -183,15 +183,15 @@ public class Club {
     }
 
     public String getPrimaryColor() {
-        return primaryColor;
+        return kits.get(homeKitId).primaryColor();
     }
 
     public String getSecondaryColor() {
-        return secondaryColor;
+        return kits.get(homeKitId).secondaryColor();
     }
 
     public String getDetailColor() {
-        return detailColor;
+        return kits.get(homeKitId).detailColor();
     }
 
     public void customize(
@@ -202,12 +202,34 @@ public class Club {
             String secondaryColor,
             String detailColor) {
 
+        if (id != null || !KitCatalog.STARTER.equals(homeKitId)) {
+            throw new IllegalStateException("La personnalisation initiale exige un nouveau club et le maillot Classique.");
+        }
         this.supportersName = supportersName;
         this.logoId = logoId;
-        this.homeKitId = homeKitId;
-        this.primaryColor = primaryColor;
-        this.secondaryColor = secondaryColor;
-        this.detailColor = detailColor;
+        kits.put(homeKitId, new KitPalette(primaryColor, secondaryColor, detailColor).normalized());
+        activateKit(homeKitId);
+    }
+
+    Map<String, KitPalette> getKits() {
+        return Map.copyOf(kits);
+    }
+
+    boolean ownsKit(String modelId) {
+        return kits.containsKey(modelId);
+    }
+
+    void addKit(String modelId, KitPalette palette) {
+        if (kits.putIfAbsent(modelId, palette) != null) {
+            throw new IllegalStateException("Ce modèle de maillot est déjà possédé.");
+        }
+    }
+
+    void activateKit(String modelId) {
+        if (!ownsKit(modelId)) {
+            throw new IllegalArgumentException("Ce modèle de maillot n’appartient pas au club.");
+        }
+        homeKitId = modelId;
     }
 
     public FormationCode getFormationCode() {

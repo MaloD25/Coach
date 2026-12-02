@@ -1,6 +1,8 @@
-# API de la boutique du stade
+# API de la boutique
 
-Toutes les routes exigent une session authentifiée. Les routes de consultation ou d’achat propres au club utilisent le compte de la session pour retrouver le club. La requête d’achat exige aussi le jeton CSRF employé par les autres opérations privées.
+Toutes les routes exigent une session authentifiée. Les routes propres au club utilisent le compte de la session pour retrouver le club. Les écritures exigent aussi le jeton CSRF employé par les autres opérations privées.
+
+## Stade
 
 | Méthode et route | Réponse en cas de succès |
 | --- | --- |
@@ -21,3 +23,36 @@ L’état du stade contient `stadiumName` (nom personnalisé), `current` (entré
 | `409` | Solde insuffisant, saut de niveau ou demande d’un niveau d’achat inférieur au niveau actuel. |
 
 Les refus métier renvoient un objet `ProblemDetail` dont le champ `detail` explique le refus. Répéter un achat du niveau actuellement détenu retourne son état et son solde courants sans nouveau débit. Après une autre amélioration, une demande pour un ancien niveau acheté retourne `409`. Le journal identifie un débit par le club, la source `STADIUM_UPGRADE` et le niveau cible.
+
+## Maillots
+
+| Méthode et route | Réponse en cas de succès |
+| --- | --- |
+| `GET /api/clubs/me/kits/catalog` | `200` et tableau d’entrées contenant `id`, `name` et `price` en Moskitos. |
+| `GET /api/clubs/me/kits` | `200` et état de la collection du club. |
+| `POST /api/clubs/me/kits/purchases` | `200` et collection courante après achat ou répétition. |
+| `PUT /api/clubs/me/kits/active` | `200` et collection avec le modèle actif demandé. Corps attendu `{"modelId":"rayures"}`. |
+
+Exemple de corps d’achat
+
+```json
+{
+  "modelId": "rayures",
+  "palette": {
+    "primaryColor": "#006341",
+    "secondaryColor": "#F6F0DC",
+    "detailColor": "#F4BB36"
+  }
+}
+```
+
+Les trois couleurs sont obligatoires et utilisent le format `#RRGGBB`. Les couleurs des nouveaux achats sont enregistrées en majuscules. Le serveur fixe le prix et identifie le club. La réponse contient `owned` (liste d’objets `modelId` et `palette`), `activeModelId` et `balance`. Les champs `homeKitId`, `primaryColor`, `secondaryColor` et `detailColor` de `GET /api/clubs/me` représentent la possession active. Le logo reste accessible via `logoId`.
+
+| Statut | Situation |
+| --- | --- |
+| `400` | Corps invalide, identifiant absent ou palette incomplète ou invalide. |
+| `403` | Session absente ou, lors d’une écriture, jeton CSRF invalide ou absent. |
+| `404` | Club introuvable pour la collection ou une écriture, ou modèle inconnu. |
+| `409` | Solde insuffisant ou activation d’un modèle connu qui n’appartient pas au club. |
+
+Les refus métier exposent l’explication dans `detail`. Les erreurs de validation utilisent la réponse de validation existante. Avec un corps valide, répéter l’achat d’un modèle possédé renvoie la collection et la palette d’origine, sans nouveau débit. Un achat ne sélectionne aucun maillot. L’activation est gratuite et peut être répétée.

@@ -43,6 +43,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -77,6 +78,10 @@ import tools.jackson.databind.ObjectMapper;
 class CareerCalendarSchemaTest {
 
         private static final LocalDate SEASON_START = LocalDate.of(2026, 8, 15);
+        private static final String KIT_API = "/api/clubs/me/kits";
+        private static final String KIT_PALETTE = """
+                {"primaryColor":"#abcdef","secondaryColor":"#123456","detailColor":"#aabbcc"}
+                """;
 
         @Container
         static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
@@ -2126,12 +2131,12 @@ class CareerCalendarSchemaTest {
 
         @Test
         @Transactional(propagation = Propagation.NOT_SUPPORTED)
-        void serializesDuplicateStadiumPurchasesAndASportingCredit() throws Exception {
+        void serializesStadiumPurchasesAKitPurchaseAndASportingCredit() throws Exception {
                 String key = "stadium-concurrent";
                 String email = key + "@test.fr";
                 createPlayableClub(users.saveAndFlush(new User(key, email, "hashedPassword")), key);
                 long club = clubs.findByOwner_Email(email).orElseThrow().getId();
-                jdbc.update("UPDATE clubs SET balance = 1000 WHERE id = ?", club);
+                jdbc.update("UPDATE clubs SET balance = 3500 WHERE id = ?", club);
                 long season = seasonService.initializePilotSeason(email).seasonId();
                 long match = calendar.findFirstPlayerMatch(season).orElseThrow().matchId();
                 boolean atHome = calendar.findPlayablePlayerFixture(club, match).orElseThrow().playerAtHome();
@@ -2141,22 +2146,28 @@ class CareerCalendarSchemaTest {
                 when(fixed.simulate(anyDouble(), anyDouble(), any())).thenReturn(
                                 atHome ? new MatchScoreSimulator.Score(1, 0) : new MatchScoreSimulator.Score(0, 1));
                 ReflectionTestUtils.setField(target, "scoreSimulator", fixed);
-                var start = new CyclicBarrier(3);
-                try (var executor = Executors.newFixedThreadPool(3)) {
+                var start = new CyclicBarrier(4);
+                try (var executor = Executors.newFixedThreadPool(4)) {
                         Callable<ClubStadiumService.StadiumResponse> purchase = () -> {
                                 start.await(10, TimeUnit.SECONDS);
                                 return stadiums.buyUpgrade(email, 2);
                         };
                         var first = executor.submit(purchase);
                         var second = executor.submit(purchase);
+                        var kit = executor.submit(() -> {
+                                start.await(10, TimeUnit.SECONDS);
+                                return requestKitPurchase(email, "rayures", KIT_PALETTE).andReturn().getResponse().getStatus();
+                        });
                         var credit = executor.submit(() -> {
                                 start.await(10, TimeUnit.SECONDS);
                                 return simulationService.playMatch(email, match);
                         });
                         assertEquals(2, first.get(20, TimeUnit.SECONDS).current().level());
                         assertEquals(2, second.get(20, TimeUnit.SECONDS).current().level());
+                        assertEquals(200, kit.get(20, TimeUnit.SECONDS));
                         assertEquals(match, credit.get(20, TimeUnit.SECONDS).matchId());
                         assertStadiumAccount(club, 2, 25, List.of(-1000L));
+                        assertEquals(List.of(-2500L), kitDebits(club));
                         assertEquals(List.of(25L), jdbc.queryForList("""
                                         SELECT amount FROM club_economy_transactions
                                         WHERE club_id = ? AND source_type = 'MATCH_WIN' AND source_id = ?
@@ -2165,6 +2176,140 @@ class CareerCalendarSchemaTest {
                 } finally {
                         ReflectionTestUtils.setField(target, "scoreSimulator", original);
                 }
+        }
+
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void buysAndActivatesOwnedKitsWithTheirOwnPalettes() throws Exception {
+                var buyer = createStadiumClub("kit-buyer", 7500);
+                var other = createStadiumClub("kit-other", 2499);
+                String email = buyer.getOwner().getEmail();
+                mockMvc.perform(get(KIT_API + "/catalog")).andExpect(status().isForbidden());
+                mockMvc.perform(get(KIT_API + "/catalog").with(user(email))).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.length()").value(3))
+                        .andExpect(jsonPath("$[0].id").value("classique"))
+                        .andExpect(jsonPath("$[0].price").value(0))
+                        .andExpect(jsonPath("$[1].id").value("rayures"))
+                        .andExpect(jsonPath("$[1].price").value(2500))
+                        .andExpect(jsonPath("$[2].id").value("diagonale"))
+                        .andExpect(jsonPath("$[2].price").value(5000));
+                mockMvc.perform(get(KIT_API).with(user(email))).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.activeModelId").value("classique"))
+                        .andExpect(jsonPath("$.owned.length()").value(1))
+                        .andExpect(jsonPath("$.owned[0].palette.primaryColor").value("#006341"));
+                requestKitPurchase(email, "inconnu", KIT_PALETTE).andExpect(status().isNotFound());
+                requestKitPurchase(email, "rayures", "{\"primaryColor\":\"red\"}")
+                        .andExpect(status().isBadRequest());
+                requestKitPurchase(other.getOwner().getEmail(), "rayures", KIT_PALETTE)
+                        .andExpect(status().isConflict());
+                activateKit(email, "rayures").andExpect(status().isConflict());
+
+                requestKitPurchase(email, "rayures", KIT_PALETTE).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.balance").value(5000))
+                        .andExpect(jsonPath("$.activeModelId").value("classique"));
+                requestKitPurchase(email, "rayures", KIT_PALETTE.replace("#abcdef", "#000000"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.owned[1].palette.primaryColor").value("#ABCDEF"));
+                requestKitPurchase(email, "diagonale", KIT_PALETTE).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.balance").value(0));
+                activateKit(email, "rayures").andExpect(status().isOk())
+                        .andExpect(jsonPath("$.activeModelId").value("rayures"))
+                        .andExpect(jsonPath("$.balance").value(0));
+                mockMvc.perform(get("/api/clubs/me").with(user(email))).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.homeKitId").value("rayures"))
+                        .andExpect(jsonPath("$.primaryColor").value("#ABCDEF"))
+                        .andExpect(jsonPath("$.secondaryColor").value("#123456"))
+                        .andExpect(jsonPath("$.detailColor").value("#AABBCC"));
+                activateKit(email, "classique").andExpect(status().isOk());
+                mockMvc.perform(get("/api/clubs/me").with(user(email))).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.homeKitId").value("classique"))
+                        .andExpect(jsonPath("$.primaryColor").value("#006341"));
+                activateKit(other.getOwner().getEmail(), "rayures").andExpect(status().isConflict());
+                assertEquals(List.of(-2500L, -5000L), kitDebits(buyer.getId()));
+                assertEquals(0L, clubs.findById(buyer.getId()).orElseThrow().getBalance());
+                assertTrue(kitDebits(other.getId()).isEmpty());
+                assertEquals(2499L, clubs.findById(other.getId()).orElseThrow().getBalance());
+        }
+
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void rollsBackKitDebitWhenThePossessionInsertFails() throws Exception {
+                var club = createStadiumClub("kit-rollback", 2500);
+                jdbc.execute("""
+                        ALTER TABLE club_kits ADD CONSTRAINT test_kit_write_failure
+                        CHECK (club_id <> %d OR model_id <> 'rayures')
+                        """.formatted(club.getId()));
+                try {
+                        assertThrows(jakarta.servlet.ServletException.class,
+                                () -> requestKitPurchase(club.getOwner().getEmail(), "rayures", KIT_PALETTE));
+                        assertEquals(2500L, clubs.findById(club.getId()).orElseThrow().getBalance());
+                        assertTrue(kitDebits(club.getId()).isEmpty());
+                        assertEquals(List.of("classique"), kitModels(club.getId()));
+                } finally {
+                        jdbc.execute("ALTER TABLE club_kits DROP CONSTRAINT test_kit_write_failure");
+                }
+                requestKitPurchase(club.getOwner().getEmail(), "rayures", KIT_PALETTE).andExpect(status().isOk());
+                assertEquals(List.of(-2500L), kitDebits(club.getId()));
+        }
+
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void serializesDuplicateKitPurchasesAndPreventsOverspendingWithStadiumPurchases() throws Exception {
+                var duplicate = createStadiumClub("kit-duplicate", 2500);
+                String email = duplicate.getOwner().getEmail();
+                var duplicateResults = racePurchases(
+                        () -> requestKitPurchase(email, "rayures", KIT_PALETTE).andReturn().getResponse().getStatus(),
+                        () -> requestKitPurchase(email, "rayures", KIT_PALETTE).andReturn().getResponse().getStatus());
+                assertEquals(List.of(200, 200), duplicateResults);
+                assertEquals(List.of("classique", "rayures"), kitModels(duplicate.getId()));
+                assertEquals(List.of(-2500L), kitDebits(duplicate.getId()));
+                assertEquals(0L, clubs.findById(duplicate.getId()).orElseThrow().getBalance());
+
+                var budget = createStadiumClub("kit-shared-budget", 2500);
+                var results = racePurchases(
+                        () -> requestKitPurchase(budget.getOwner().getEmail(), "rayures", KIT_PALETTE).andReturn().getResponse().getStatus(),
+                        () -> requestStadiumUpgrade(budget, "{\"targetLevel\":2}").andReturn().getResponse().getStatus());
+                assertEquals(List.of(200, 409), results.stream().sorted().toList());
+                if (results.getFirst() == 200) {
+                        assertStadiumAccount(budget.getId(), 1, 0, List.of());
+                        assertEquals(List.of("classique", "rayures"), kitModels(budget.getId()));
+                        assertEquals(List.of(-2500L), kitDebits(budget.getId()));
+                } else {
+                        assertStadiumAccount(budget.getId(), 2, 1500, List.of(-1000L));
+                        assertEquals(List.of("classique"), kitModels(budget.getId()));
+                        assertTrue(kitDebits(budget.getId()).isEmpty());
+                }
+        }
+
+        private List<Integer> racePurchases(Callable<Integer> first, Callable<Integer> second) throws Exception {
+                var start = new CyclicBarrier(2);
+                try (var executor = Executors.newFixedThreadPool(2)) {
+                        var one = executor.submit(() -> { start.await(10, TimeUnit.SECONDS); return first.call(); });
+                        var two = executor.submit(() -> { start.await(10, TimeUnit.SECONDS); return second.call(); });
+                        return List.of(one.get(20, TimeUnit.SECONDS), two.get(20, TimeUnit.SECONDS));
+                }
+        }
+
+        private org.springframework.test.web.servlet.ResultActions requestKitPurchase(String email, String model, String palette)
+                        throws Exception {
+                return mockMvc.perform(post(KIT_API + "/purchases").with(user(email)).with(csrf())
+                        .contentType("application/json").content("{\"modelId\":\"" + model + "\",\"palette\":" + palette + "}"));
+        }
+
+        private org.springframework.test.web.servlet.ResultActions activateKit(String email, String model) throws Exception {
+                return mockMvc.perform(put(KIT_API + "/active").with(user(email)).with(csrf())
+                        .contentType("application/json").content("{\"modelId\":\"" + model + "\"}"));
+        }
+
+        private List<String> kitModels(long club) {
+                return jdbc.queryForList("SELECT model_id FROM club_kits WHERE club_id = ? ORDER BY model_id", String.class, club);
+        }
+
+        private List<Long> kitDebits(long club) {
+                return jdbc.queryForList("""
+                        SELECT amount FROM club_economy_transactions
+                        WHERE club_id = ? AND source_type = 'KIT_PURCHASE' ORDER BY source_id
+                        """, Long.class, club);
         }
 
         private Club createStadiumClub(String key, long balance) {

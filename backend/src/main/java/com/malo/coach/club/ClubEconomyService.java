@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(propagation = Propagation.MANDATORY)
 public class ClubEconomyService {
     public enum Source {
-        MATCH_WIN, COMPETITION_TITLE, STADIUM_UPGRADE
+        MATCH_WIN, COMPETITION_TITLE, STADIUM_UPGRADE, KIT_PURCHASE
     }
 
     public static class InsufficientFundsException extends RuntimeException {
