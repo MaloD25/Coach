@@ -1253,3 +1253,114 @@ button {
   opacity: 0.6;
   cursor: wait;
 }
+.kit-selector {
+    width: min(660px, calc(100% - 24px));
+    max-height: 90dvh;
+    padding: 20px;
+    border: 1px solid #a68b53;
+    border-radius: 12px;
+    background: #fff9ee;
+    color: #174630;
+}
+
+.kit-selector::backdrop {
+    background: #10251db3;
+}
+
+.kit-selector h2 {
+    margin-top: 0;
+}
+
+.kit-selector-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.kit-selector-option {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 4px;
+    padding: 8px;
+    border: 1px solid #d5c7a6;
+    border-radius: 8px;
+}
+
+.kit-selector-option:has(input:checked) {
+    border-color: #17633a;
+    background: #e8efdf;
+}
+
+.kit-selector-option app-kit-preview {
+    display: block;
+    width: 100%;
+    max-width: 140px;
+}
+
+.kit-selector-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.tactics-board-heading {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) 30px;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.tactics-board-heading h2 {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+}
+
+.kit-selector-actions button {
+    padding: 6px 12px;
+    border: 1px solid #17633a;
+    border-radius: 6px;
+    background: #fff9ee;
+    color: #174630;
+    font: inherit;
+    cursor: pointer;
+}
+
+.kit-selector-trigger {
+    grid-column: 1;
+    grid-row: 1;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 28px;
+    padding: 4px;
+    border: 1px solid #a5b59c;
+    border-radius: 6px;
+    background: transparent;
+    color: #174630;
+    cursor: pointer;
+}
+
+.kit-selector-trigger:hover {
+    background: #e8efdf;
+}
+
+.kit-selector-trigger svg {
+    width: 18px;
+    height: 18px;
+}
+
+.kit-selector-actions button:last-child {
+    background: #17633a;
+    color: #fff9ee;
+}
+
+.kit-selector-actions button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}

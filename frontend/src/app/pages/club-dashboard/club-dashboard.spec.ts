@@ -50,6 +50,7 @@ import { ClubDashboard } from './club-dashboard';
   template: '',
 })
 class KitPreviewStub {
+  @Input() kitStyle = 'classique';
 
   @Input() primary = '';
   @Input() secondary = '';

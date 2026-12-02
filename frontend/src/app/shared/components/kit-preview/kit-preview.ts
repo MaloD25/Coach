@@ -13,7 +13,7 @@ import {
 
 import {
   type KitAssets,
-  type KitStyle,
+  isKitStyle,
   loadKitImage,
   renderClassicKit,
 } from '../../kit/kit-renderer';
@@ -47,7 +47,7 @@ export class KitPreview
   @Input() details = '#d7ba79';
   @Input() logoId = 'lion';
 
-  @Input() kitStyle: KitStyle = 'classique';
+  @Input() kitStyle = 'classique';
 
   @ViewChild('kitCanvas')
   private canvas?: ElementRef<HTMLCanvasElement>;
@@ -122,6 +122,11 @@ export class KitPreview
     const version = ++this.renderVersion;
 
     this.error.set('');
+
+    if (!isKitStyle(this.kitStyle)) {
+      this.error.set('Aperçu du maillot indisponible.');
+      return;
+    }
 
     const base =
       `/images/club-creation/maillots/${this.kitStyle}/`;

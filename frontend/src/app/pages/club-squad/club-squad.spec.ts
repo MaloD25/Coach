@@ -81,9 +81,65 @@ describe('ClubSquad', () => {
 
     afterEach(() => http.verify());
 
-    function respondWithClub(): void {
+    const starterKit = { modelId: 'classique', palette: {
+        primaryColor: CLUB.primaryColor, secondaryColor: CLUB.secondaryColor, detailColor: CLUB.detailColor,
+    } };
+    const stripedKit = { modelId: 'rayures', palette: {
+        primaryColor: '#112233', secondaryColor: '#123456', detailColor: '#DDEEFF',
+    } };
+
+    function respondWithClub(owned = [starterKit]): void {
         http.expectOne({ method: 'GET', url: '/api/clubs/me' }).flush(CLUB);
+        http.expectOne({ method: 'GET', url: '/api/clubs/me/kits' }).flush({
+            owned, activeModelId: 'classique', balance: CLUB.balance,
+        });
     }
+
+    it('affiche la sélection uniquement avec plusieurs maillots et confirme avec la palette du serveur', () => {
+        respondWithClub([starterKit, stripedKit]);
+        respondWithSquad(makeSquad());
+        fixture.detectChanges();
+
+        const dialog = page.querySelector<HTMLDialogElement>('.kit-selector')!;
+        dialog.showModal = () => { dialog.open = true; };
+        dialog.close = () => { dialog.open = false; };
+        const trigger = page.querySelector<HTMLButtonElement>('.tactics-board-heading .kit-selector-trigger')!;
+        expect(page.querySelector('.page-heading .kit-selector-trigger')).toBeNull();
+        expect(trigger.getAttribute('aria-label')).toBe('Mes maillots');
+        expect(trigger.title).toBe('Mes maillots');
+        expect(trigger.querySelector('svg')).not.toBeNull();
+        trigger.click();
+        fixture.detectChanges();
+        expect(dialog.querySelectorAll('app-kit-preview')).toHaveLength(2);
+        expect(dialog.querySelector('strong')?.textContent).toBe('Équipé');
+        const confirm = dialog.querySelector<HTMLButtonElement>('.kit-selector-actions button:last-child')!;
+        expect(confirm.disabled).toBe(true);
+
+        dialog.querySelectorAll<HTMLInputElement>('input')[1].click();
+        fixture.detectChanges();
+        confirm.click();
+        fixture.detectChanges();
+        expect(confirm.disabled).toBe(true);
+        http.expectOne('/api/auth/csrf').flush(null);
+        const request = http.expectOne({ method: 'PUT', url: '/api/clubs/me/kits/active' });
+        expect(request.request.body).toEqual({ modelId: 'rayures' });
+        request.flush({ owned: [starterKit, stripedKit], activeModelId: 'rayures', balance: CLUB.balance });
+        fixture.detectChanges();
+        expect(dialog.open).toBe(false);
+        expect(fixture.componentInstance.club()).toMatchObject({
+            homeKitId: 'rayures', ...stripedKit.palette, balance: CLUB.balance,
+        });
+        expect(TestBed.inject(CLUB_SQUAD_KIT_IMAGE_LOADER)).toHaveBeenCalledWith(
+            '/images/club-creation/maillots/rayures/mask-primary.png',
+        );
+    });
+
+    it('masque la sélection pour un club qui possède uniquement son maillot initial', () => {
+        respondWithClub();
+        respondWithSquad(makeSquad());
+        fixture.detectChanges();
+        expect(page.querySelector('.kit-selector-trigger')).toBeNull();
+    });
 
     function respondWithSquad(players: SquadPlayerResponse[]): void {
         http.expectOne({

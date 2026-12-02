@@ -4,6 +4,9 @@ export type KitStyle =
   | 'classique'
   | 'rayures'
   | 'diagonale';
+export function isKitStyle(value: string): value is KitStyle {
+  return value === 'classique' || value === 'rayures' || value === 'diagonale';
+}
 export interface KitAssets {
   primaryMask: HTMLImageElement;
   secondaryMask: HTMLImageElement;

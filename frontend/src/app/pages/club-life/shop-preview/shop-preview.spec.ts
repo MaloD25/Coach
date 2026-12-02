@@ -25,6 +25,7 @@ import {
   template: '',
 })
 class KitPreviewStub {
+  @Input() kitStyle = 'classique';
   @Input() primary = '';
   @Input() secondary = '';
   @Input() details = '';

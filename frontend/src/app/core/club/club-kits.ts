@@ -12,8 +12,13 @@ export interface StoredKitPalette {
   readonly detailColor: string;
 }
 
+export interface OwnedKit {
+  readonly modelId: string;
+  readonly palette: StoredKitPalette;
+}
+
 export interface ClubKitCollection {
-  readonly owned: readonly { readonly modelId: string; readonly palette: StoredKitPalette }[];
+  readonly owned: readonly OwnedKit[];
   readonly activeModelId: string;
   readonly balance: number;
 }

@@ -422,7 +422,7 @@
 
             @if (club(); as currentClub) {
 
-            <app-kit-preview [primary]="currentClub.primaryColor" [secondary]="currentClub.secondaryColor"
+            <app-kit-preview [kitStyle]="currentClub.homeKitId" [primary]="currentClub.primaryColor" [secondary]="currentClub.secondaryColor"
               [details]="currentClub.detailColor" [logoId]="currentClub.logoId" />
 
             } @else {

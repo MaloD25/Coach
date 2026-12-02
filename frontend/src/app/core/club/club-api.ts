@@ -182,6 +182,16 @@ export class ClubApi {
       collection => ({ balance: collection.balance }));
   }
 
+  activateKit(modelId: string): Observable<ClubKitCollection> {
+    return defer(() => {
+      const clubId = this.currentClub.club()?.id;
+      return this.auth.initializeCsrf().pipe(
+        switchMap(() => this.http.put<ClubKitCollection>(`${this.apiUrl}/me/kits/active`, { modelId })),
+        tap(collection => this.currentClub.applyActiveKit(clubId, collection)),
+      );
+    }).pipe(shareReplay({ bufferSize: 1, refCount: false }));
+  }
+
   private purchase<T>(path: string, body: object,
     update: (result: T) => { balance: number; stadiumLevel?: StadiumLevel }): Observable<T> {
     return defer(() => {

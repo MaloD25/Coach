@@ -339,9 +339,18 @@
 
         <aside class="tactics-board" aria-label="Composition et fiche joueur">
 
-            <h2>
-                Mon onze <span>· {{ formation().label }}</span>
-            </h2>
+            <header class="tactics-board-heading">
+                @if ((kitCollection()?.owned?.length ?? 0) >= 2) {
+                    <button class="kit-selector-trigger" type="button" aria-haspopup="dialog"
+                        aria-label="Mes maillots" title="Mes maillots" (click)="openKitDialog(kitDialog)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M8 4 3 6l-2 5 5 2 1-3v10h10V10l1 3 5-2-2-5-5-2a4 4 0 0 1-8 0Z" />
+                        </svg>
+                    </button>
+                }
+                <h2>Mon onze <span>· {{ formation().label }}</span></h2>
+            </header>
 
             <!-- TERRAIN -->
 
@@ -546,6 +555,39 @@
     </ng-template>
 
     <!-- FENÊTRE DE LA CARTE DU JOUEUR -->
+
+    <dialog #kitDialog class="kit-selector" aria-labelledby="kit-selector-title"
+        (cancel)="activatingKit() && $event.preventDefault()">
+        <h2 id="kit-selector-title">Mes maillots</h2>
+        @if (kitDialog.open && kitCollection(); as collection) {
+            <fieldset class="kit-selector-options" [disabled]="activatingKit()">
+                <legend>Choisir le maillot de l’équipe</legend>
+                @for (kit of collection.owned; track kit.modelId) {
+                    <label class="kit-selector-option">
+                        <app-kit-preview [kitStyle]="kit.modelId" [primary]="kit.palette.primaryColor"
+                            [secondary]="kit.palette.secondaryColor" [details]="kit.palette.detailColor"
+                            [logoId]="club()?.logoId ?? ''" />
+                        <span>
+                            <input type="radio" name="active-kit" [checked]="selectedKitId() === kit.modelId"
+                                (change)="selectedKitId.set(kit.modelId)" />
+                            {{ kitLabel(kit.modelId) }}
+                        </span>
+                        @if (kit.modelId === collection.activeModelId) {
+                            <strong>Équipé</strong>
+                        }
+                    </label>
+                }
+            </fieldset>
+            @if (kitError()) {
+                <p role="alert">{{ kitError() }}</p>
+            }
+            <div class="kit-selector-actions">
+                <button type="button" [disabled]="activatingKit()" (click)="kitDialog.close()">Annuler</button>
+                <button type="button" [disabled]="activatingKit() || selectedKitId() === collection.activeModelId"
+                    (click)="confirmKit(kitDialog)">{{ activatingKit() ? 'Activation…' : 'Équiper' }}</button>
+            </div>
+        }
+    </dialog>
 
     <dialog #playerCardDialog class="player-card-dialog" aria-label="Carte du joueur sélectionné" (click)="
             $event.target === playerCardDialog &&
