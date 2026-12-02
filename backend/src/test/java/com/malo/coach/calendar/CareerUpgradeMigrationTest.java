@@ -86,8 +86,12 @@ class CareerUpgradeMigrationTest {
 
         Flyway.configure().dataSource(source).target("27").load().migrate();
         jdbc.update("UPDATE clubs SET balance = 375 WHERE id = ?", club);
+        Flyway.configure().dataSource(source).target("28").load().migrate();
         Flyway.configure().dataSource(source).load().migrate();
         assertEquals(375L, jdbc.queryForObject("SELECT balance FROM clubs WHERE id = ?", Long.class, club));
+        assertEquals(1, jdbc.queryForObject("SELECT stadium_level FROM clubs WHERE id = ?", Integer.class, club));
+        assertThrows(DataIntegrityViolationException.class,
+                () -> jdbc.update("UPDATE clubs SET stadium_level = 6 WHERE id = ?", club));
         assertTrue(jdbc.queryForList("SELECT * FROM club_economy_transactions").isEmpty());
         assertEquals(0L, jdbc.queryForObject("SELECT supporters_count FROM clubs WHERE id = ?", Long.class, club));
         assertTrue(jdbc.queryForList("SELECT * FROM club_supporter_events").isEmpty());

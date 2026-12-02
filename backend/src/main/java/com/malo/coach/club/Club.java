@@ -68,6 +68,9 @@ public class Club {
     @Column(nullable = false)
     private long balance = 0L;
 
+    @Column(name = "stadium_level", nullable = false)
+    private int stadiumLevel = 1;
+
     @Column(name = "supporters_count", nullable = false)
     private long supportersCount;
 
@@ -146,6 +149,17 @@ public class Club {
 
     public long getBalance() {
         return balance;
+    }
+
+    public int getStadiumLevel() {
+        return stadiumLevel;
+    }
+
+    void upgradeStadiumTo(int targetLevel) {
+        if (targetLevel != stadiumLevel + 1 || StadiumCatalog.at(targetLevel) == null) {
+            throw new IllegalArgumentException("Seul le niveau de stade suivant est accessible.");
+        }
+        stadiumLevel = targetLevel;
     }
 
     public void applyBalanceChange(long amount) {

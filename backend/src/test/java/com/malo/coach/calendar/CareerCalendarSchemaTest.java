@@ -11,6 +11,7 @@ import com.malo.coach.auth.User;
 import com.malo.coach.auth.UserRepository;
 import com.malo.coach.club.Club;
 import com.malo.coach.club.ClubRepository;
+import com.malo.coach.club.ClubStadiumService;
 import com.malo.coach.club.ClubLineupService;
 import com.malo.coach.club.ClubLineupRepository.LineupSlot;
 import com.malo.coach.club.LineupFormation;
@@ -98,6 +99,9 @@ class CareerCalendarSchemaTest {
 
         @Autowired
         private ClubRepository clubs;
+
+        @Autowired
+        private ClubStadiumService stadiums;
 
         @Autowired
         private CareerSeasonService seasonService;
@@ -2054,6 +2058,136 @@ class CareerCalendarSchemaTest {
                 return jdbc.queryForObject("SELECT supporters_count FROM clubs WHERE id = ?", Long.class, club);
         }
 
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void buysOnlyTheNextStadiumLevelAndKeepsPurchasesIsolated() throws Exception {
+                var buyer = createStadiumClub("stadium-buyer", 126_000);
+                var other = createStadiumClub("stadium-other", 999);
+                String url = "/api/clubs/me/stadium";
+                var login = user(buyer.getOwner().getEmail());
+                mockMvc.perform(get(url + "/catalog")).andExpect(status().isForbidden());
+                var catalog = mockMvc.perform(get(url + "/catalog").with(login)).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.length()").value(5));
+                var capacities = List.of(1_000, 5_000, 15_000, 35_000, 70_000);
+                var prices = List.of(0, 1_000, 5_000, 20_000, 100_000);
+                for (int index = 0; index < prices.size(); index++) {
+                        catalog.andExpect(jsonPath("$[%d].level".formatted(index)).value(index + 1))
+                                .andExpect(jsonPath("$[%d].price".formatted(index)).value(prices.get(index)))
+                                .andExpect(jsonPath("$[%d].capacity".formatted(index)).value(capacities.get(index)));
+                }
+                mockMvc.perform(get("/api/clubs/me").with(login)).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.stadiumLevel").value(1));
+                mockMvc.perform(get(url).with(login)).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.current.level").value(1))
+                        .andExpect(jsonPath("$.nextUpgrade.price").value(1_000));
+                mockMvc.perform(post(url + "/upgrades").with(login)
+                                .contentType("application/json").content("{\"targetLevel\":2}"))
+                        .andExpect(status().isForbidden());
+                requestStadiumUpgrade(buyer, "{\"targetLevel\":2.5}").andExpect(status().isBadRequest());
+                requestStadiumUpgrade(buyer, "{\"targetLevel\":3}").andExpect(status().isConflict());
+                requestStadiumUpgrade(other, "{\"targetLevel\":2,\"price\":0}").andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.detail").value("Solde de Moskitos insuffisant."));
+                requestStadiumUpgrade(buyer, "{\"targetLevel\":2,\"price\":0,\"clubId\":" + other.getId() + "}")
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.balance").value(125_000))
+                        .andExpect(jsonPath("$.stadiumName").value("Coach Arena"));
+                requestStadiumUpgrade(buyer, "{\"targetLevel\":2}").andExpect(status().isOk())
+                        .andExpect(jsonPath("$.balance").value(125_000));
+                for (int level = 3; level <= 5; level++) {
+                        requestStadiumUpgrade(buyer, "{\"targetLevel\":" + level + "}")
+                                .andExpect(status().isOk()).andExpect(jsonPath("$.current.level").value(level));
+                }
+                requestStadiumUpgrade(buyer, "{\"targetLevel\":5}").andExpect(status().isOk())
+                        .andExpect(jsonPath("$.balance").value(0))
+                        .andExpect(jsonPath("$.nextUpgrade").isEmpty());
+                requestStadiumUpgrade(buyer, "{\"targetLevel\":4}").andExpect(status().isConflict());
+                requestStadiumUpgrade(buyer, "{\"targetLevel\":6}").andExpect(status().isBadRequest());
+                assertStadiumAccount(buyer.getId(), 5, 0, List.of(-1_000L, -5_000L, -20_000L, -100_000L));
+                assertStadiumAccount(other.getId(), 1, 999, List.of());
+        }
+
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void rollsBackStadiumPaymentWhenTheClubUpdateFails() {
+                var club = createStadiumClub("stadium-rollback", 1000);
+                jdbc.execute("""
+                                ALTER TABLE clubs ADD CONSTRAINT test_stadium_update_failure
+                                CHECK (id <> %d OR stadium_level = 1)
+                                """.formatted(club.getId()));
+                try {
+                        assertThrows(DataIntegrityViolationException.class,
+                                () -> stadiums.buyUpgrade(club.getOwner().getEmail(), 2));
+                        assertStadiumAccount(club.getId(), 1, 1000, List.of());
+                } finally {
+                        jdbc.execute("ALTER TABLE clubs DROP CONSTRAINT test_stadium_update_failure");
+                }
+                stadiums.buyUpgrade(club.getOwner().getEmail(), 2);
+                assertStadiumAccount(club.getId(), 2, 0, List.of(-1000L));
+        }
+
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void serializesDuplicateStadiumPurchasesAndASportingCredit() throws Exception {
+                String key = "stadium-concurrent";
+                String email = key + "@test.fr";
+                createPlayableClub(users.saveAndFlush(new User(key, email, "hashedPassword")), key);
+                long club = clubs.findByOwner_Email(email).orElseThrow().getId();
+                jdbc.update("UPDATE clubs SET balance = 1000 WHERE id = ?", club);
+                long season = seasonService.initializePilotSeason(email).seasonId();
+                long match = calendar.findFirstPlayerMatch(season).orElseThrow().matchId();
+                boolean atHome = calendar.findPlayablePlayerFixture(club, match).orElseThrow().playerAtHome();
+                var target = AopTestUtils.getUltimateTargetObject(simulationService);
+                var original = ReflectionTestUtils.getField(target, "scoreSimulator");
+                var fixed = mock(MatchScoreSimulator.class);
+                when(fixed.simulate(anyDouble(), anyDouble(), any())).thenReturn(
+                                atHome ? new MatchScoreSimulator.Score(1, 0) : new MatchScoreSimulator.Score(0, 1));
+                ReflectionTestUtils.setField(target, "scoreSimulator", fixed);
+                var start = new CyclicBarrier(3);
+                try (var executor = Executors.newFixedThreadPool(3)) {
+                        Callable<ClubStadiumService.StadiumResponse> purchase = () -> {
+                                start.await(10, TimeUnit.SECONDS);
+                                return stadiums.buyUpgrade(email, 2);
+                        };
+                        var first = executor.submit(purchase);
+                        var second = executor.submit(purchase);
+                        var credit = executor.submit(() -> {
+                                start.await(10, TimeUnit.SECONDS);
+                                return simulationService.playMatch(email, match);
+                        });
+                        assertEquals(2, first.get(20, TimeUnit.SECONDS).current().level());
+                        assertEquals(2, second.get(20, TimeUnit.SECONDS).current().level());
+                        assertEquals(match, credit.get(20, TimeUnit.SECONDS).matchId());
+                        assertStadiumAccount(club, 2, 25, List.of(-1000L));
+                        assertEquals(List.of(25L), jdbc.queryForList("""
+                                        SELECT amount FROM club_economy_transactions
+                                        WHERE club_id = ? AND source_type = 'MATCH_WIN' AND source_id = ?
+                                        """, Long.class, club, match));
+                        assertTrue(supportersCount(club) >= 150);
+                } finally {
+                        ReflectionTestUtils.setField(target, "scoreSimulator", original);
+                }
+        }
+
+        private Club createStadiumClub(String key, long balance) {
+                var owner = users.saveAndFlush(new User(key, key + "@test.fr", "hashedPassword"));
+                var club = new Club(owner, "Coach FC", "Coach Arena", "Montpellier", "France");
+                club.applyBalanceChange(balance);
+                return clubs.saveAndFlush(club);
+        }
+
+        private org.springframework.test.web.servlet.ResultActions requestStadiumUpgrade(Club club, String body) throws Exception {
+                return mockMvc.perform(post("/api/clubs/me/stadium/upgrades").with(user(club.getOwner().getEmail()))
+                                .with(csrf()).contentType("application/json").content(body));
+        }
+
+        private void assertStadiumAccount(long club, int level, long balance, List<Long> debits) {
+                assertEquals(level, jdbc.queryForObject("SELECT stadium_level FROM clubs WHERE id = ?", Integer.class, club));
+                assertEquals(balance, jdbc.queryForObject("SELECT balance FROM clubs WHERE id = ?", Long.class, club));
+                assertEquals(debits, jdbc.queryForList("""
+                                SELECT amount FROM club_economy_transactions
+                                WHERE club_id = ? AND source_type = 'STADIUM_UPGRADE' ORDER BY source_id
+                                """, Long.class, club));
+        }
+
         private void assertEconomy(long club, long expectedBalance, long expectedTransactions) {
                 assertEquals(expectedBalance, jdbc.queryForObject(
                                 "SELECT balance FROM clubs WHERE id = ?", Long.class, club));
@@ -2555,10 +2689,11 @@ class CareerCalendarSchemaTest {
                                 new Player("Attaquant test", "BU", (short) 85)));
 
                 club.applyPackRecruitment(Set.of(), recruits);
-                club.applyBalanceChange(250);
+                club.applyBalanceChange(1250);
                 club = clubs.saveAndFlush(club);
 
                 long clubId = club.getId();
+                stadiums.buyUpgrade(email, 2);
 
                 Set<Long> playersBefore = clubs.findSquadPlayerIds(clubId);
 
@@ -2581,8 +2716,9 @@ class CareerCalendarSchemaTest {
                 // Créer la saison suivante.
                 long secondSeasonId = seasonService.startNextSeason(email).seasonId();
                 assertEquals(250L, clubs.findByOwner_Email(email).orElseThrow().getBalance());
-                assertTrue(jdbc.queryForList(
-                                "SELECT * FROM club_economy_transactions WHERE club_id = ?", clubId).isEmpty());
+                assertEquals(2, clubs.findByOwner_Email(email).orElseThrow().getStadiumLevel());
+                assertEquals(List.of(-1000L), jdbc.queryForList(
+                                "SELECT amount FROM club_economy_transactions WHERE club_id = ?", Long.class, clubId));
 
                 // Les saisons sont distinctes.
                 assertTrue(firstSeasonId != secondSeasonId);
