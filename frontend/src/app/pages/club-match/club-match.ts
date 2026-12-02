@@ -81,7 +81,7 @@ const CLUB_LOGO_IMAGES: Readonly<Partial<Record<string, string>>> = {
 
 const BENCH_POSITION_ORDER: Readonly<Partial<Record<string, number>>> = {
   AG: 0, BU: 1, AD: 2,
-  MC: 3, MDC: 4, MOC: 5,
+  MG: 3, MC: 3, MDC: 4, MOC: 5, MD: 5,
   DG: 6, DC: 7, DD: 8,
   G: 10, GB: 10,
 };

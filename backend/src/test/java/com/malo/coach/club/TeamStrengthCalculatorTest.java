@@ -75,11 +75,11 @@ class TeamStrengthCalculatorTest {
                 FormationCode.F433,
                 starters);
 
-        assertEquals(89, result.players().get(0).effectiveRating());
+        assertEquals(88, result.players().get(0).effectiveRating());
 
-        // Un point perdu sur un total de 11 joueurs.
+        // Deux points perdus sur un total de 11 joueurs.
         assertEquals(
-                89.90909,
+                89.81818,
                 result.averageRating(),
                 0.001);
     }

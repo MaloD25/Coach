@@ -1,6 +1,8 @@
 
 package com.malo.coach.catalog.importer;
 
+import com.malo.coach.catalog.player.PlayerPosition;
+
 import com.malo.coach.catalog.organization.RealClub;
 import com.malo.coach.catalog.organization.RealClubRepository;
 import com.malo.coach.catalog.player.Player;
@@ -28,11 +30,6 @@ public class PlayerCatalogImportService {
             + "overall_rating\tnationality\tsecondary_positions\t"
             + "club_source\tclub_source_id";
 
-    private static final Set<String> VALID_POSITIONS = Set.of(
-            "G", "DC", "DG", "DD", "DGL", "DDL",
-            "MDC", "MC", "MOC", "MG", "MD",
-            "AG", "AD", "BU"
-    );
 
     private final PlayerRepository playerRepository;
     private final RealClubRepository realClubRepository;
@@ -128,7 +125,7 @@ public class PlayerCatalogImportService {
                         || nationality.length() > 100
                         || clubSource.length() > 40
                         || clubExternalId.length() > 120
-                        || !VALID_POSITIONS.contains(position)) {
+                        || !PlayerPosition.accepts(position)) {
 
                     throw new IllegalArgumentException(
                             "Données invalides, ligne " + lineNumber
@@ -165,7 +162,7 @@ public class PlayerCatalogImportService {
 
                         String secondary = value.trim();
 
-                        if (!VALID_POSITIONS.contains(secondary)
+                        if (!PlayerPosition.accepts(secondary)
                                 || secondary.equals(position)
                                 || !secondaryPositions.add(secondary)) {
 

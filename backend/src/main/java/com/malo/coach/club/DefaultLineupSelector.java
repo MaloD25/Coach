@@ -1,6 +1,8 @@
 
 package com.malo.coach.club;
 
+import com.malo.coach.catalog.player.PlayerPosition;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -12,32 +14,45 @@ public final class DefaultLineupSelector {
 
     public static Selection select(List<SquadPlayerResponse> squad) {
 
+        return select(squad, FormationCode.F433);
+    }
+
+    public static Selection select(List<SquadPlayerResponse> squad, FormationCode formation) {
+        var positions = LineupFormation.positionsFor(formation);
         var available = new ArrayList<>(squad);
         var starters = new ArrayList<SquadPlayerResponse>();
 
         // Premier passage : rechercher un joueur à chaque poste.
-        for (String position : LineupFormation.POSITIONS) {
+        for (String position : positions) {
             starters.add(takeFirst(
                     available,
                     player -> position.equals(player.position())));
         }
 
-        // Deuxième passage : compléter les emplacements vacants.
+        // Réserver les joueurs sans malus avant les remplacements par famille.
+        for (int i = 0; i < starters.size(); i++) {
+            if (starters.get(i) == null) {
+                var wanted = PlayerPosition.valueOf(positions.get(i)).ratingPosition();
+                starters.set(i, takeFirst(available,
+                        player -> PlayerPosition.valueOf(player.position()).ratingPosition() == wanted));
+            }
+        }
+
         for (int i = 0; i < starters.size(); i++) {
             if (starters.get(i) != null) {
                 continue;
             }
 
-            Role role = roleOf(LineupFormation.POSITIONS.get(i));
+            var role = PlayerPosition.valueOf(positions.get(i)).family();
 
             var replacement = takeFirst(
                     available,
-                    player -> roleOf(player.position()) == role);
+                    player -> PlayerPosition.valueOf(player.position()).family() == role);
 
-            if (replacement == null && role != Role.GOALKEEPER) {
+            if (replacement == null && role != PlayerPosition.Family.GOALKEEPER) {
                 replacement = takeFirst(
                         available,
-                        player -> roleOf(player.position()) != Role.GOALKEEPER);
+                        player -> PlayerPosition.valueOf(player.position()).family() != PlayerPosition.Family.GOALKEEPER);
             }
 
             if (replacement == null) {
@@ -62,21 +77,6 @@ public final class DefaultLineupSelector {
         }
 
         return null;
-    }
-
-    private static Role roleOf(String position) {
-        return switch (position) {
-            case "G" -> Role.GOALKEEPER;
-            case "DG", "DC", "DD" -> Role.DEFENDER;
-            case "MDC", "MC", "MOC" -> Role.MIDFIELDER;
-            case "AG", "BU", "AD" -> Role.FORWARD;
-            default -> throw new IllegalArgumentException(
-                    "Poste inconnu : " + position);
-        };
-    }
-
-    private enum Role {
-        GOALKEEPER, DEFENDER, MIDFIELDER, FORWARD
     }
 
     public record Selection(

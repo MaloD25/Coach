@@ -606,7 +606,11 @@ public class LiveMatchSessionService {
                 }
 
                 public Team {
-                        squad = List.copyOf(squad);
+                        squad = squad.stream().map(player -> {
+                                String position = normalizeLegacyPosition(player.position());
+                                return position.equals(player.position()) ? player : new SquadPlayerResponse(
+                                                player.id(), player.name(), position, player.overallRating(), player.cardTier());
+                        }).toList();
                         starterIds = List.copyOf(starterIds);
 
                         if (effectiveStarters != null) {
@@ -614,8 +618,16 @@ public class LiveMatchSessionService {
                         }
 
                         if (assignedPositions != null) {
-                                assignedPositions = List.copyOf(assignedPositions);
+                                assignedPositions = assignedPositions.stream().map(Team::normalizeLegacyPosition).toList();
                         }
+                }
+
+                private static String normalizeLegacyPosition(String position) {
+                        return switch (position) {
+                                case "DGL" -> "DG";
+                                case "DDL" -> "DD";
+                                default -> position;
+                        };
                 }
 
                 static Team from(

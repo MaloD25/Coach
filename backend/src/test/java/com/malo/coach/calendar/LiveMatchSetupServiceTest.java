@@ -13,6 +13,7 @@ import com.malo.coach.club.FormationCode;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
@@ -141,6 +142,28 @@ class LiveMatchSetupServiceTest {
         // -------------------------------------------------------
         // TEST 1 : MATCH À DOMICILE
         // -------------------------------------------------------
+
+        @Test
+        void selectsWideMidfieldersForBothWingsAndAppliesTheSameRatingInLiveAndQuickPlay() {
+                var squad = new ArrayList<>(ownSquad());
+                squad.set(0, player(1, "MG"));
+                squad.set(2, player(3, "MD"));
+                var lineup = LiveMatchSetupService.selectLineup(squad);
+                assertEquals(1L, lineup.starters().get(0).id());
+                assertEquals(3L, lineup.starters().get(2).id());
+                var starters = IntStream.range(0, 11)
+                                .mapToObj(index -> {
+                                        var player = squad.get(index);
+                                        return new TeamStrengthCalculator.Starter(
+                                                        index, player.id(), player.position(), player.overallRating());
+                                }).toList();
+                var quick = TeamStrengthCalculator.calculate(FormationCode.F433, starters);
+                for (int slot : List.of(0, 2)) {
+                        var live = LiveMatchSetupService.toEnginePlayer(squad.get(slot), quick.players().get(slot).assignedPosition());
+                        assertEquals(80, live.rating());
+                        assertEquals(quick.players().get(slot).effectiveRating(), live.rating());
+                }
+        }
 
         @Test
         void preparesALeagueMatchWithTheRealSquadAtHome() {
@@ -487,7 +510,7 @@ class LiveMatchSetupServiceTest {
                 assertEquals(3L, starters.get(0).id());
 
                 // AD aligné AG : une pénalité d'un point.
-                assertEquals(79, starters.get(0).rating());
+                assertEquals(78, starters.get(0).rating());
 
                 // Le joueur à son poste naturel garde sa note.
                 assertEquals(80, starters.get(1).rating());

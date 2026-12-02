@@ -160,8 +160,8 @@ class ClubTeamStrengthIntegrationTest {
         assertEquals("AG", firstPlayer.naturalPosition());
         assertEquals("BU", firstPlayer.assignedPosition());
 
-        // AG noté 90 en BU : note effective de 86.
-        assertEquals(86, firstPlayer.effectiveRating());
+        // AG noté 90 en BU : note effective de 87.
+        assertEquals(87, firstPlayer.effectiveRating());
 
         // La nouvelle formation entraîne des malus.
         assertTrue(

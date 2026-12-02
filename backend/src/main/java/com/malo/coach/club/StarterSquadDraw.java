@@ -1,5 +1,7 @@
 package com.malo.coach.club;
 
+import com.malo.coach.catalog.player.PlayerPosition;
+
 import com.malo.coach.catalog.player.Player;
 
 import java.util.ArrayList;
@@ -39,7 +41,8 @@ final class StarterSquadDraw {
                         "Identifiant joueur absent ou en double : " + id);
             }
 
-            byPosition.computeIfAbsent(player.getPosition(), key -> new ArrayList<>())
+            String position = PlayerPosition.valueOf(player.getPosition()).ratingPosition().name();
+            byPosition.computeIfAbsent(position, key -> new ArrayList<>())
                     .add(player);
         }
 

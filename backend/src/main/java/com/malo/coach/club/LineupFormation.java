@@ -35,14 +35,14 @@ public final class LineupFormation {
 
             case F442 -> List.of(
                     List.of("BU", "BU"),
-                    List.of("AG", "MC", "MC", "AD"),
+                    List.of("MG", "MC", "MC", "MD"),
                     List.of("DG", "DC", "DC", "DD"),
                     List.of("G")
             );
 
             case F451 -> List.of(
                     List.of("BU"),
-                    List.of("AG", "MC", "MDC", "MC", "AD"),
+                    List.of("MG", "MC", "MDC", "MC", "MD"),
                     List.of("DG", "DC", "DC", "DD"),
                     List.of("G")
             );
@@ -56,7 +56,7 @@ public final class LineupFormation {
 
             case F352 -> List.of(
                     List.of("BU", "BU"),
-                    List.of("AG", "MC", "MDC", "MC", "AD"),
+                    List.of("MG", "MC", "MDC", "MC", "MD"),
                     List.of("DC", "DC", "DC"),
                     List.of("G")
             );
@@ -70,7 +70,7 @@ public final class LineupFormation {
 
             case F4141 -> List.of(
                     List.of("BU"),
-                    List.of("AG", "MC", "MOC", "AD"),
+                    List.of("MG", "MC", "MOC", "MD"),
                     List.of("MDC"),
                     List.of("DG", "DC", "DC", "DD"),
                     List.of("G")

@@ -21,9 +21,7 @@ final class LiveMatchNewsFacts {
         var own = home ? kickoff.home() : kickoff.away();
         var opponent = home ? kickoff.away() : kickoff.home();
         boolean wonOnScore = home ? state.homeGoals() > state.awayGoals() : state.awayGoals() > state.homeGoals();
-        boolean upset = wonOnScore && own.effectiveStarters() != null
-                && opponent.effectiveStarters() != null
-                && averageRating(opponent) - averageRating(own) >= 5;
+        boolean upset = wonOnScore && averageBaseRating(opponent) - averageBaseRating(own) >= 5;
         return extract(state.events(), side, event -> {
             var squad = event.side() == side ? own.squad() : opponent.squad();
             return squad.stream().filter(player -> player.id() == event.playerId())
@@ -31,9 +29,9 @@ final class LiveMatchNewsFacts {
         }, upset);
     }
 
-    private static double averageRating(LiveMatchSessionService.Team team) {
-        return team.effectiveStarters().stream().mapToInt(LiveMatchEngine.Player::rating)
-                .average().orElseThrow();
+    private static double averageBaseRating(LiveMatchSessionService.Team team) {
+        return team.squad().stream().filter(player -> team.starterIds().contains(player.id()))
+                .mapToInt(SquadPlayerResponse::overallRating).average().orElse(Double.NaN);
     }
 
     static MatchEditorialFacts extract(List<Event> events, Side clubSide,

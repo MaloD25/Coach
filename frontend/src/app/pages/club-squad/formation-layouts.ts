@@ -11,7 +11,7 @@ export const FORMATION_LAYOUTS: Record<FormationCode, FormationLayout> = {
         label: '4-3-3',
         lines: [
             ['AG', 'BU', 'AD'],
-            ['MC', 'MC', 'MOC'],
+            ['MC', 'MDC', 'MOC'],
             ['DG', 'DC', 'DC', 'DD'],
             ['G'],
         ],
@@ -30,7 +30,7 @@ export const FORMATION_LAYOUTS: Record<FormationCode, FormationLayout> = {
         label: '4-4-2',
         lines: [
             ['BU', 'BU'],
-            ['AG', 'MC', 'MC', 'AD'],
+            ['MG', 'MC', 'MC', 'MD'],
             ['DG', 'DC', 'DC', 'DD'],
             ['G'],
         ],
@@ -39,7 +39,7 @@ export const FORMATION_LAYOUTS: Record<FormationCode, FormationLayout> = {
         label: '4-5-1',
         lines: [
             ['BU'],
-            ['AG', 'MC', 'MDC', 'MC', 'AD'],
+            ['MG', 'MC', 'MDC', 'MC', 'MD'],
             ['DG', 'DC', 'DC', 'DD'],
             ['G'],
         ],
@@ -57,7 +57,7 @@ export const FORMATION_LAYOUTS: Record<FormationCode, FormationLayout> = {
         label: '3-5-2',
         lines: [
             ['BU', 'BU'],
-            ['AG', 'MC', 'MDC', 'MC', 'AD'],
+            ['MG', 'MC', 'MDC', 'MC', 'MD'],
             ['DC', 'DC', 'DC'],
             ['G'],
         ],
@@ -75,7 +75,7 @@ export const FORMATION_LAYOUTS: Record<FormationCode, FormationLayout> = {
         label: '4-1-4-1',
         lines: [
             ['BU'],
-            ['AG', 'MC', 'MOC', 'AD'],
+            ['MG', 'MC', 'MOC', 'MD'],
             ['MDC'],
             ['DG', 'DC', 'DC', 'DD'],
             ['G'],

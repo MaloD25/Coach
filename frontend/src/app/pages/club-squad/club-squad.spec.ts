@@ -460,7 +460,7 @@ describe('ClubSquad', () => {
 
     it('permet de glisser un remplaçant sur un titulaire', () => {
         respondWithClub();
-        respondWithSquad(makeSquad());
+        respondWithSquad(makeSquad().map(player => player.id === 12 ? { ...player, position: 'MG' } : player));
 
         const substitute = page.querySelector<HTMLButtonElement>(
             'section[aria-labelledby="substitutes-title"] .player-card'

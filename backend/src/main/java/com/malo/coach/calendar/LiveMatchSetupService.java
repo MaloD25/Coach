@@ -1,5 +1,7 @@
 package com.malo.coach.calendar;
 
+import com.malo.coach.catalog.player.PlayerPosition;
+
 import com.malo.coach.catalog.player.CardTier;
 import com.malo.coach.club.ClubService;
 import com.malo.coach.club.SquadPlayerResponse;
@@ -210,13 +212,7 @@ public class LiveMatchSetupService {
         }
 
         private static LiveMatchEngine.Role roleOf(String position) {
-                return switch (position) {
-                        case "G" -> LiveMatchEngine.Role.GOALKEEPER;
-                        case "DG", "DC", "DD" -> LiveMatchEngine.Role.DEFENDER;
-                        case "MDC", "MC", "MOC" -> LiveMatchEngine.Role.MIDFIELDER;
-                        case "AG", "BU", "AD" -> LiveMatchEngine.Role.FORWARD;
-                        default -> throw new IllegalArgumentException("Poste inconnu : " + position);
-                };
+                return LiveMatchEngine.Role.valueOf(PlayerPosition.valueOf(position).family().name());
         }
 
         static List<SquadPlayerResponse> createOpponentSquad(

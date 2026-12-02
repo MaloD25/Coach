@@ -27,47 +27,39 @@ class PositionRatingCalculatorTest {
     }
 
     @Test
-    void appliesExpectedPenaltiesToRightWinger() {
-
-        assertEquals(
-                90,
-                PositionRatingCalculator.effectiveRating(
-                        90, "AD", "AD"));
-
-        assertEquals(
-                89,
-                PositionRatingCalculator.effectiveRating(
-                        90, "AD", "AG"));
-
-        assertEquals(
-                86,
-                PositionRatingCalculator.effectiveRating(
-                        90, "AD", "BU"));
-
-        assertEquals(
-                82,
-                PositionRatingCalculator.effectiveRating(
-                        90, "AD", "MOC"));
-
-        assertEquals(
-                78,
-                PositionRatingCalculator.effectiveRating(
-                        90, "AD", "MC"));
-
-        assertEquals(
-                60,
-                PositionRatingCalculator.effectiveRating(
-                        90, "AD", "DC"));
+    void appliesAllValidatedPenaltiesIncludingBothWingEquivalences() {
+        List<List<String>> positions = List.of(
+                List.of("DG"), List.of("DC"), List.of("DD"), List.of("MDC"), List.of("MC"),
+                List.of("MOC"), List.of("AG", "MG"), List.of("BU"), List.of("AD", "MD"));
+        int[][] expected = {
+        {  0,  3,  2,  7, 10, 13, 10, 15, 13 },
+        {  3,  0,  3,  3, 10, 15, 20, 20, 20 },
+        {  2,  3,  0,  7, 10, 13, 13, 15, 10 },
+        {  7,  5,  7,  0,  1,  7, 10, 13, 10 },
+        { 10, 10, 10,  1,  0,  1,  7, 10,  7 },
+        { 13, 15, 13,  4,  1,  0,  5,  5,  5 },
+        { 10, 20, 13, 10,  7,  4,  0,  3,  2 },
+        { 15, 20, 15, 13, 10,  5,  3,  0,  3 },
+        { 13, 20, 10, 10,  7,  5,  2,  3,  0 }
+        };
+        for (int row = 0; row < positions.size(); row++) {
+            for (int column = 0; column < positions.size(); column++) {
+                for (String natural : positions.get(row)) {
+                    for (String assigned : positions.get(column)) {
+                        assertEquals(90 - expected[row][column],
+                                PositionRatingCalculator.effectiveRating(90, natural, assigned),
+                                natural + " -> " + assigned);
+                    }
+                }
+            }
+        }
     }
 
     @Test
-    void usesSymmetricPenaltiesForOppositeWings() {
-
-        assertEquals(
-                PositionRatingCalculator.effectiveRating(
-                        90, "AD", "AG"),
-                PositionRatingCalculator.effectiveRating(
-                        90, "AG", "AD"));
+    void ratesTheValidatedExampleForALeftWingerRated90() {
+        var occupied = List.of("AG", "MG", "AD", "MD", "BU", "MOC", "MC", "MDC", "DG", "DD", "DC");
+        assertEquals(List.of(90, 90, 88, 88, 87, 86, 83, 80, 80, 77, 70), occupied.stream()
+                .map(position -> PositionRatingCalculator.effectiveRating(90, "AG", position)).toList());
     }
 
     @Test
@@ -76,7 +68,7 @@ class PositionRatingCalculatorTest {
         assertEquals(
                 0,
                 PositionRatingCalculator.effectiveRating(
-                        20, "AD", "DC"));
+                        19, "AD", "DC"));
     }
 
     @Test

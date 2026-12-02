@@ -53,7 +53,25 @@ Références — [Stock](../backend/src/main/java/com/malo/coach/pack/PackStock.
 - **Provisoire.** Le club peut enregistrer une tactique (équilibrée par défaut, pressing haut, défense compacte, jeu sur les ailes, possession patiente ou contre-attaque rapide). Le direct conserve ce choix au coup d’envoi. Aucun effet de ce choix sur le moteur n’a été relevé.
 - **À valider.** La règle de retrait individuel autorise de descendre à 11 joueurs avec plusieurs gardiens. Selon la composition restante, cela peut laisser moins de dix joueurs de champ. Une composition à réparer ou un match à préparer peut alors échouer.
 
-Références — [Retrait](../backend/src/main/java/com/malo/coach/club/ClubPlayerRemovalService.java), [réparation](../backend/src/main/java/com/malo/coach/club/ClubLineupRepairService.java), [notes aux postes](../backend/src/main/java/com/malo/coach/club/PositionRatingCalculator.java), [tests du onze](../backend/src/test/java/com/malo/coach/club/ClubLineupServiceTest.java), [migration formation et tactique](../backend/src/main/resources/db/migration/V23__add_club_formation_and_tactic.sql).
+Les douze postes officiels sont **G, DG, DC, DD, MG, MDC, MC, MOC, MD, AG, BU et AD**. Un joueur garde un seul poste naturel. Les postes secondaires hérités ne participent ni à la sélection ni au malus. MG et AG ont les mêmes coefficients dans les deux sens, comme MD et AD. La migration V31 convertit les anciens codes DGL en DG et DDL en DD dans le catalogue et les positions secondaires héritées. L’effectif de départ reste à 22 joueurs. MG peut satisfaire le quota d’AG et MD celui d’AD.
+
+La note effective est la note générale diminuée du malus, avec un minimum de zéro. Un gardien joue uniquement en G et garde sa note générale. Le championnat rapide et le direct utilisent la même matrice. Chaque ligne représente le poste naturel et chaque colonne le poste occupé.
+
+La note effective et le malus servent uniquement au moteur. L’interface conserve la note générale, le poste naturel et la rareté du joueur, y compris en direct après un remplacement. Aucun avertissement de placement hors poste n’est affiché. Par exemple, un AG noté 88 placé en BU reste affiché à 88 et joue avec une note effective de 85.
+
+| Naturel / Occupé | DG | DC | DD | MDC | MC | MOC | AG/MG | BU | AD/MD |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| DG | 0 | 3 | 2 | 7 | 10 | 13 | 10 | 15 | 13 |
+| DC | 3 | 0 | 3 | 3 | 10 | 15 | 20 | 20 | 20 |
+| DD | 2 | 3 | 0 | 7 | 10 | 13 | 13 | 15 | 10 |
+| MDC | 7 | 5 | 7 | 0 | 1 | 7 | 10 | 13 | 10 |
+| MC | 10 | 10 | 10 | 1 | 0 | 1 | 7 | 10 | 7 |
+| MOC | 13 | 15 | 13 | 4 | 1 | 0 | 5 | 5 | 5 |
+| AG/MG | 10 | 20 | 13 | 10 | 7 | 4 | 0 | 3 | 2 |
+| BU | 15 | 20 | 15 | 13 | 10 | 5 | 3 | 0 | 3 |
+| AD/MD | 13 | 20 | 10 | 10 | 7 | 5 | 2 | 3 | 0 |
+
+Références — [Retrait](../backend/src/main/java/com/malo/coach/club/ClubPlayerRemovalService.java), [réparation](../backend/src/main/java/com/malo/coach/club/ClubLineupRepairService.java), [notes aux postes](../backend/src/main/java/com/malo/coach/club/PositionRatingCalculator.java), [tests du onze](../backend/src/test/java/com/malo/coach/club/ClubLineupServiceTest.java), [migration V31](../backend/src/main/resources/db/migration/V31__normalize_player_positions.sql).
 
 ## Saisons et calendrier
 

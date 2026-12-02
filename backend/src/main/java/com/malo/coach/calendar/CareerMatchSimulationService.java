@@ -190,10 +190,10 @@ public class CareerMatchSimulationService {
         // Pour un match rapide, calculer la puissance
         // à partir de la véritable composition enregistrée.
         // En direct, le score du joueur est déjà connu.
-        double ownStrength = liveScore == null
-                ? teamStrength.calculateForClub(ownerEmail)
-                        .averageRating()
-                : Double.NaN;
+        var ownLineup = liveScore == null ? teamStrength.calculateForClub(ownerEmail) : null;
+        double ownStrength = ownLineup == null ? Double.NaN : ownLineup.averageRating();
+        double ownBaseRating = ownLineup == null ? Double.NaN : ownLineup.players().stream()
+                .mapToInt(player -> player.baseRating()).average().orElse(Double.NaN);
 
         boolean upset = false;
         for (var match : matches) {
@@ -232,9 +232,9 @@ public class CareerMatchSimulationService {
                 homeGoals = score.homeGoals();
                 awayGoals = score.awayGoals();
                 if (match.homePlayerControlled()) {
-                    upset = homeGoals > awayGoals && awayStrength - homeStrength >= 5;
+                    upset = homeGoals > awayGoals && awayStrength - ownBaseRating >= 5;
                 } else if (match.awayPlayerControlled()) {
-                    upset = awayGoals > homeGoals && homeStrength - awayStrength >= 5;
+                    upset = awayGoals > homeGoals && homeStrength - ownBaseRating >= 5;
                 }
             }
 

@@ -147,10 +147,10 @@
               <div class="opponent-player-card">
 
                 <span class="opponent-player-position">
-                  {{ slot.position }}
+                  {{ player.position }}
                 </span>
 
-                <strong class="opponent-player-rating">
+                <strong class="opponent-player-rating" [attr.aria-label]="'Note générale ' + player.overallRating">
                   {{ player.overallRating }}
                 </strong>
 

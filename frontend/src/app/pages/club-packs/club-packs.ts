@@ -134,7 +134,7 @@ export class ClubPacks implements OnInit {
         const players = this.squadPlayers();
         const definitions = [
             { label: 'Gardiens & défense', positions: ['G', 'GB', 'DG', 'DC', 'DD'] },
-            { label: 'Milieux', positions: ['MDC', 'MC', 'MOC'] },
+            { label: 'Milieux', positions: ['MG', 'MDC', 'MC', 'MOC', 'MD'] },
             { label: 'Attaquants', positions: ['AG', 'BU', 'AD'] },
         ];
 

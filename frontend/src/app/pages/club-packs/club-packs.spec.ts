@@ -61,6 +61,16 @@ describe('ClubPacks', () => {
         httpMock.expectOne({ method: 'GET', url }).flush(status);
     }
 
+    it('classe MG et MD parmi les milieux lors du choix des départs', () => {
+        const fixture = TestBed.createComponent(ClubPacks);
+        fixture.componentInstance.squadPlayers.set([
+            { ...openedPack.cards[0], position: 'MG' },
+            { ...openedPack.cards[1], position: 'MD' },
+        ]);
+        expect(fixture.componentInstance.departureGroups().find(group => group.label === 'Milieux')
+            ?.players.map(player => player.position)).toEqual(['MG', 'MD']);
+    });
+
     it('affiche un pack en réserve et active le bouton d’ouverture', () => {
         const fixture = TestBed.createComponent(ClubPacks);
         fixture.detectChanges();

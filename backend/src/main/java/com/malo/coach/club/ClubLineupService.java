@@ -54,7 +54,7 @@ public class ClubLineupService {
                 .orElseThrow(() -> new IllegalStateException("Effectif introuvable."));
 
         // 3. Réutiliser la sélection automatique existante.
-        var selection = DefaultLineupSelector.select(squad);
+        var selection = DefaultLineupSelector.select(squad, club.getFormationCode());
 
         // 4. Associer chaque titulaire à un emplacement.
         List<LineupSlot> slots = IntStream

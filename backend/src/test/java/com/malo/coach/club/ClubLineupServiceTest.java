@@ -256,6 +256,8 @@ class ClubLineupServiceTest {
         when(squads.getMySquad(EMAIL))
                 .thenReturn(Optional.of(startingPlayers()));
 
+        when(clubs.findByOwnerEmailForUpdate(EMAIL).orElseThrow().getFormationCode())
+                .thenReturn(FormationCode.F433);
         var result = service.getOrInitializeMyLineup(EMAIL);
 
         var expected = lineup(100L);
