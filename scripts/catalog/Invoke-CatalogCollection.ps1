@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory)][ValidateRange(1900, 9999)][int]$Season,
     [ValidateSet('All', '61', '39', '140', '78', '135')][string]$League = 'All',
     [ValidateSet('Free', 'Pro')][string]$Plan = 'Free',
-    [ValidateSet('Squads', 'PlayerStatistics', 'ClubStatistics', 'Standings')][string]$Mode = 'Squads',
+    [ValidateSet('Squads', 'PlayerStatistics', 'ClubStatistics', 'Standings', 'PlayerEnrichment')][string]$Mode = 'Squads',
+    [string[]]$EnrichmentRequests,
     [ValidateRange(1, 2147483647)][int]$MaxRequests,
     [ValidateRange(1, 2147483647)][int]$DailyLimit,
     [ValidateRange(1, 2147483647)][int]$RequestsPerMinute,
@@ -31,6 +32,14 @@ if ($refresh -and ($Mode -ne 'PlayerStatistics' -or $League -eq 'All' -or $Previ
 if ($Team -and ($Mode -ne 'ClubStatistics' -or $League -eq 'All')) {
     throw 'Team exige le mode ClubStatistics et une ligue précise.'
 }
+if ($EnrichmentRequests -and $Mode -ne 'PlayerEnrichment') { throw 'Les requêtes ciblées exigent PlayerEnrichment.' }
+$enrichmentJobs = @(foreach ($request in ($EnrichmentRequests | Select-Object -Unique)) {
+    if ($request -cmatch '^players/profiles\?player=([1-9][0-9]{0,18})$') {
+        @{ endpoint = 'players/profiles'; parameters = @{ player = $Matches[1] } }
+    } elseif ($request -cmatch '^players\?id=([1-9][0-9]{0,18})&season=([1-9][0-9]{3})$') {
+        @{ endpoint = 'players'; parameters = @{ id = $Matches[1]; season = $Matches[2] } }
+    } else { throw 'Requête d’enrichissement invalide.' }
+})
 $root = [IO.Path]::GetFullPath($CacheRoot).TrimEnd('/', '\')
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..')).TrimEnd('/', '\')
 if ($root.Equals($repo, [StringComparison]::OrdinalIgnoreCase) -or
@@ -109,6 +118,19 @@ function Test-Payload($Payload, $Endpoint, $Parameters) {
     if ($Endpoint -ne 'players' -and [int]$Payload.paging.total -gt 1) { return $false }
     $rows = @($Payload.response)
     if ($null -ne $Payload.results -and [int]$Payload.results -ne $rows.Count) { return $false }
+    if ($Endpoint -eq 'players/profiles' -or ($Endpoint -eq 'players' -and $Parameters.ContainsKey('id'))) {
+        $playerId = if ($Endpoint -eq 'players/profiles') { $Parameters.player } else { $Parameters.id }
+        if ([int]$Payload.paging.total -gt 1 -or $rows.Count -gt 1 -or
+            ($rows.Count -eq 1 -and [string]$rows[0].player.id -cne $playerId)) { return $false }
+        if ($Endpoint -eq 'players' -and $rows.Count -eq 1) {
+            if ($rows[0].statistics -isnot [array]) { return $false }
+            foreach ($block in $rows[0].statistics) {
+                if ($block.league.season -ne $Parameters.season -or
+                    !(Test-Ids @([string]$block.league.id)) -or !(Test-Ids @([string]$block.team.id))) { return $false }
+            }
+        }
+        return $true
+    }
     switch ($Endpoint) {
         'leagues' { return $rows.Count -eq 1 -and $rows[0].league.id -eq $Parameters.id }
         'teams' { return Test-Ids @($rows | ForEach-Object { [string]$_.team.id }) }
@@ -305,6 +327,7 @@ function Get-Response($LeagueId, $Endpoint, $Parameters, [switch]$Stage, [switch
     else { Write-CacheJson $file $envelope }
     $state.successes++
     $status = if ($Stage) { 'staged' } else { 'downloaded' }
+    if ($Mode -eq 'PlayerEnrichment' -and !$payload.response.Count) { $status = 'no-data' }
     Add-Entry $LeagueId $request $status $acquiredAt
     return $payload
 }
@@ -320,7 +343,7 @@ try {
     }
     $teamsByLeague = @{}
     foreach ($id in $ids) {
-        if ($Mode -eq 'PlayerStatistics') { continue }
+        if ($Mode -in 'PlayerStatistics', 'PlayerEnrichment') { continue }
         $info = if (!$Team) { Get-Response $id 'leagues' @{ id = $id } }
         $teams = Get-Response $id 'teams' @{ league = $id; season = $Season }
         if ($Mode -eq 'ClubStatistics' -or $Mode -eq 'Standings') {
@@ -334,6 +357,9 @@ try {
         } else {
             $teamsByLeague[$id] = $teams.response
         }
+    }
+    foreach ($job in $enrichmentJobs) {
+        $null = Get-Response $null $job.endpoint $job.parameters
     }
     foreach ($id in $ids) {
         switch ($Mode) {
@@ -436,7 +462,7 @@ try {
     $report = [ordered]@{
         season = $Season; league = $League; scope = $scope; preview = [bool]$Preview
         checkedAt = [DateTimeOffset]::UtcNow.ToString('o')
-        complete = @($entries | Where-Object { $_.status -notin 'downloaded', 'cached', 'legacy-cache', 'staged', 'activated' }).Count -eq 0
+        complete = @($entries | Where-Object { $_.status -notin 'downloaded', 'cached', 'legacy-cache', 'staged', 'activated', 'no-data' }).Count -eq 0
         attempts = $state.attempts; successes = $state.successes; stopReason = $state.stop
         limits = @{ plan = $Plan; daily = $DailyLimit; perMinute = $RequestsPerMinute
             perRun = $MaxRequests; reserve = $QuotaReserve; statisticsPages = $MaxStatisticsPages }

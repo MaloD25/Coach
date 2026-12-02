@@ -112,3 +112,7 @@ jobs:
       - name: Tester le rapprochement hors ligne du catalogue
         shell: pwsh
         run: ./scripts/catalog/Test-CatalogReconciliation.ps1
+
+      - name: Tester la consolidation et l'enrichissement du catalogue
+        shell: pwsh
+        run: ./scripts/catalog/Test-CatalogEnrichment.ps1

@@ -168,6 +168,7 @@ $leagueResults = @(foreach ($leagueId in $leagueIds) {
                 }
                 Add-IndexValue $memberships ([string]$row.id) ([pscustomobject][ordered]@{
                     apiClubId = $teamId; club = $team.name; name = $row.name; position = $row.position
+                    age = $row.age; number = $row.number; photo = $row.photo
                 })
             }
         }
