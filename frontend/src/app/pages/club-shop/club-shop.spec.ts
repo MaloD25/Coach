@@ -1,35 +1,16 @@
-import {
-  Component,
-  Input,
-} from '@angular/core';
-
-import {
-  ComponentFixture,
-  TestBed,
-} from '@angular/core/testing';
-
+import { Component, Input } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-
-import { of, throwError } from 'rxjs';
-import { vi } from 'vitest';
-
 import { ClubShop } from './club-shop';
+import type { ClubResponse } from '../../core/club/club-api';
+import { CurrentClub } from '../../core/club/current-club';
+import type { ClubKitCollection, KitOffer } from '../../core/club/club-kits';
+import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
 
-import {
-  ClubApi,
-  type ClubResponse,
-} from '../../core/club/club-api';
-
-import {
-  KitPreview,
-} from '../../shared/components/kit-preview/kit-preview';
-
-@Component({
-  selector: 'app-kit-preview',
-  template: '',
-})
+@Component({ selector: 'app-kit-preview', template: '' })
 class KitPreviewStub {
-
   @Input() primary = '';
   @Input() secondary = '';
   @Input() details = '';
@@ -38,189 +19,194 @@ class KitPreviewStub {
 }
 
 describe('ClubShop', () => {
-
-  let fixture: ComponentFixture<ClubShop>;
-  let component: ClubShop;
-
+  const clubUrl = '/api/clubs/me';
+  const kitUrl = clubUrl + '/kits';
   const club: ClubResponse = {
-    id: 1,
-    name: 'FC Doudou',
-    stadiumName: 'Stade de la Rivière',
-    city: 'Montpellier',
-    country: 'France',
-    supportersName: 'Les supporters',
-    logoId: 'montagne',
-    homeKitId: 'classique',
-    primaryColor: '#ffffff',
-    secondaryColor: '#006341',
-    detailColor: '#003322',
-    balance: 0,
-    supportersCount: 0,
-    stadiumLevel: 1,
+    id: 1, name: 'FC Doudou', stadiumName: 'Arena Coach', city: 'Montpellier', country: 'France',
+    supportersName: null, logoId: 'montagne', homeKitId: 'classique', primaryColor: '#ffffff',
+    secondaryColor: '#006341', detailColor: '#003322', balance: 5000, supportersCount: 0, stadiumLevel: 1,
   };
-
-  const clubApiMock = {
-    getMyClub: vi.fn(),
+  const catalogue: readonly KitOffer[] = [
+    { id: 'classique', name: 'Classique', price: 0 },
+    { id: 'rayures', name: 'Rayures', price: 2500 },
+    { id: 'diagonale', name: 'Diagonale', price: 5000 },
+  ];
+  const initial: ClubKitCollection = {
+    activeModelId: 'classique', balance: 5000,
+    owned: [{ modelId: 'classique', palette: {
+      primaryColor: '#ffffff', secondaryColor: '#006341', detailColor: '#003322',
+    } }],
   };
+  const palette = { primaryColor: '#AABBCC', secondaryColor: '#123456', detailColor: '#ABCDEF' };
+  const purchased: ClubKitCollection = {
+    ...initial, balance: 0, owned: [...initial.owned, { modelId: 'diagonale', palette }],
+  };
+  let fixture: ComponentFixture<ClubShop>;
+  let http: HttpTestingController;
 
-  beforeEach(async () => {
-
-    clubApiMock.getMyClub.mockReset();
-
-    clubApiMock.getMyClub.mockReturnValue(
-      of(club)
-    );
-
-    await TestBed.configureTestingModule({
-
+  beforeEach(() => {
+    TestBed.configureTestingModule({
       imports: [ClubShop],
-
-      providers: [
-        provideRouter([]),
-        {
-          provide: ClubApi,
-          useValue: clubApiMock,
-        },
-      ],
-
-    })
-      .overrideComponent(ClubShop, {
-        remove: {
-          imports: [KitPreview],
-        },
-        add: {
-          imports: [KitPreviewStub],
-        },
-      })
-      .compileComponents();
-
-    fixture = TestBed.createComponent(ClubShop);
-    component = fixture.componentInstance;
-  });
-
-  it('crée la boutique', () => {
-
-    fixture.detectChanges();
-
-    expect(component).toBeTruthy();
-  });
-
-  it('affiche les deux catégories', () => {
-
-    fixture.detectChanges();
-
-    const element =
-      fixture.nativeElement as HTMLElement;
-
-    expect(element.querySelector('.shop-tabs')
-      ?.textContent).toContain('Maillots');
-
-    expect(element.querySelector('.shop-tabs')
-      ?.textContent).toContain('Stades');
-  });
-
-  it('charge les couleurs du club', () => {
-
-    fixture.detectChanges();
-
-    expect(component.palette()).toEqual({
-      primary: '#ffffff',
-      secondary: '#006341',
-      details: '#003322',
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).overrideComponent(ClubShop, {
+      remove: { imports: [KitPreview] },
+      add: { imports: [KitPreviewStub] },
     });
+    fixture = TestBed.createComponent(ClubShop);
+    http = TestBed.inject(HttpTestingController);
   });
 
-  it('affiche les deux styles de maillots', () => {
+  afterEach(() => http.verify());
 
+  function show(collection = initial): void {
     fixture.detectChanges();
+    http.match(clubUrl).forEach(request => request.flush({ ...club, balance: collection.balance }));
+    fixture.detectChanges();
+    http.expectOne(kitUrl + '/catalog').flush(catalogue);
+    http.expectOne(kitUrl).flush(collection);
+    fixture.detectChanges();
+  }
 
-    expect(
-      fixture.nativeElement.querySelectorAll(
-        '.kit-option'
-      )
-    ).toHaveLength(2);
+  function button(): HTMLButtonElement {
+    return fixture.nativeElement.querySelector('.kit-buy-button');
+  }
+
+  function select(index: number): void {
+    fixture.nativeElement.querySelectorAll('.kit-option')[index].click();
+    fixture.detectChanges();
+  }
+
+  function confirm() {
+    button().click();
+    fixture.detectChanges();
+    button().click();
+    http.expectOne('/api/auth/csrf').flush(null);
+    return http.expectOne({ method: 'POST', url: kitUrl + '/purchases' });
+  }
+
+  it('conserve les catégories et affiche le catalogue officiel en Moskitos', () => {
+    show();
+    expect(fixture.nativeElement.querySelector('.shop-tabs').textContent).toContain('Maillots');
+    expect(fixture.nativeElement.querySelector('.shop-tabs').textContent).toContain('Stades');
+    const prices = [...fixture.nativeElement.querySelectorAll('.kit-price')].map(entry => entry.textContent.trim());
+    expect(prices).toEqual(['Possédé', '2\u202f500 Moskitos', '5\u202f000 Moskitos']);
+    expect(fixture.componentInstance.palette()).toEqual({
+      primary: '#ffffff', secondary: '#006341', details: '#003322',
+    });
+    select(1);
+    expect(fixture.nativeElement.querySelector('.kit-customization h2').textContent.trim()).toBe('Rayures');
   });
 
-  it('change le modèle sélectionné au clic', () => {
-
-    fixture.detectChanges();
-
-    const button =
-      fixture.nativeElement.querySelector(
-        '.kit-option'
-      ) as HTMLButtonElement;
-
-    button.click();
-
-    fixture.detectChanges();
-
-    expect(component.selectedKitId())
-      .toBe('rayures');
-
-    expect(
-      fixture.nativeElement.querySelector(
-        '.kit-customization h2'
-      ).textContent.trim()
-    ).toBe('Rayures');
+  it('affiche la palette du maillot possédé sans autoriser de modification ou de paiement', () => {
+    show(purchased);
+    expect(button()).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Maillot possédé.');
+    const colors = [...fixture.nativeElement.querySelectorAll('input[type=color]')] as HTMLInputElement[];
+    expect(colors.every(color => color.disabled)).toBe(true);
+    expect(colors.map(color => color.value)).toEqual(['#aabbcc', '#123456', '#abcdef']);
+    select(0);
+    expect(fixture.nativeElement.textContent).toContain('Maillot possédé et actif.');
   });
 
-  it('actualise la couleur sans modifier le club', () => {
-
+  it('envoie les trois couleurs une seule fois, actualise le solde et conserve le maillot actif', () => {
+    show();
+    const colors = [...fixture.nativeElement.querySelectorAll('input[type=color]')] as HTMLInputElement[];
+    ['#aabbcc', '#123456', '#abcdef'].forEach((value, index) => {
+      colors[index].value = value;
+      colors[index].dispatchEvent(new Event('input'));
+    });
+    const payment = confirm();
+    expect(payment.request.body).toEqual({
+      modelId: 'diagonale',
+      palette: { primaryColor: '#aabbcc', secondaryColor: '#123456', detailColor: '#abcdef' },
+    });
     fixture.detectChanges();
-
-    const input =
-      fixture.nativeElement.querySelector(
-        'input[type="color"]'
-      ) as HTMLInputElement;
-
-    input.value = '#ff0000';
-
-    input.dispatchEvent(new Event('input'));
-
+    expect(button().disabled).toBe(true);
+    button().click();
+    http.expectNone(kitUrl + '/purchases');
+    payment.flush(purchased);
     fixture.detectChanges();
-
-    expect(component.palette().primary)
-      .toBe('#ff0000');
-
-    expect(component.club()?.primaryColor)
-      .toBe('#ffffff');
+    expect(button()).toBeNull();
+    expect(fixture.nativeElement.querySelector('.wallet').textContent.trim()).toBe('0');
+    const shared = TestBed.inject(CurrentClub).club();
+    expect(shared?.homeKitId).toBe('classique');
+    expect(shared?.primaryColor).toBe('#ffffff');
+    expect(fixture.componentInstance.collection()?.activeModelId).toBe('classique');
   });
 
-  it('désactive les achats provisoires', () => {
-
+  it('permet d’annuler et ignore un double clic sur la confirmation', () => {
+    show();
+    button().click();
     fixture.detectChanges();
-
-    const button =
-      fixture.nativeElement.querySelector(
-        '.kit-buy-button'
-      ) as HTMLButtonElement;
-
-    expect(button.disabled).toBe(true);
+    button().dispatchEvent(new MouseEvent('click', { detail: 2 }));
+    expect(fixture.nativeElement.textContent).toContain('Confirmer l’achat du modèle Diagonale');
+    fixture.nativeElement.querySelector('.kit-secondary-button').click();
+    fixture.detectChanges();
+    expect(button().textContent).toContain('Acheter');
+    http.expectNone('/api/auth/csrf');
   });
 
-  it('gère une erreur de chargement', () => {
+  it('désactive un achat si le solde est insuffisant', () => {
+    show({ ...initial, balance: 4999 });
+    expect(button().disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Solde de Moskitos insuffisant.');
+  });
 
-    clubApiMock.getMyClub.mockReturnValue(
-      throwError(() => new Error('Erreur serveur'))
-    );
-
+  it('bloque tout nouvel achat pendant la resynchronisation après une erreur réseau', () => {
+    show();
+    confirm().error(new ProgressEvent('error'));
     fixture.detectChanges();
+    expect(button()).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Le paiement n’a pas pu être confirmé');
+    http.expectOne(clubUrl).flush({ ...club, balance: 0 });
+    http.expectOne(kitUrl).flush(purchased);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Maillot possédé.');
+    expect(button()).toBeNull();
+  });
 
-    expect(fixture.nativeElement.textContent)
-      .toContain(
-        'Impossible de charger la boutique.'
-      );
+  it('relit la collection lors du retour dans la boutique et après réinitialisation du club', () => {
+    show();
+    confirm().flush(purchased);
+    fixture.destroy();
+    fixture = TestBed.createComponent(ClubShop);
+    show(purchased);
+    expect(button()).toBeNull();
+
+    fixture.destroy();
+    TestBed.inject(CurrentClub).invalidate();
+    fixture = TestBed.createComponent(ClubShop);
+    show(purchased);
+    expect(fixture.nativeElement.textContent).toContain('Maillot possédé.');
+  });
+
+  it('garde le paiement indisponible si la relecture échoue et laisse relancer la consultation', () => {
+    show();
+    confirm().flush({ detail: 'Solde de Moskitos insuffisant.' }, { status: 409, statusText: 'Conflict' });
+    http.expectOne(clubUrl).flush({ ...club, balance: 100 });
+    http.expectOne(kitUrl).flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(button()).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Solde de Moskitos insuffisant.');
+
+    fixture.nativeElement.querySelector('.kit-secondary-button').click();
+    http.expectOne(kitUrl).flush({ ...initial, balance: 100 });
+    fixture.detectChanges();
+    expect(button().disabled).toBe(true);
+    http.expectNone(kitUrl + '/purchases');
+  });
+
+  it('affiche une erreur si le club est indisponible', () => {
+    fixture.detectChanges();
+    http.expectOne(clubUrl).flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Impossible de charger la boutique.');
   });
 
   it('gère une absence de club', () => {
-
-    clubApiMock.getMyClub.mockReturnValue(
-      of(null)
-    );
-
     fixture.detectChanges();
-
-    expect(fixture.nativeElement.textContent)
-      .toContain('Aucun club trouvé.');
+    http.expectOne(clubUrl).flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Aucun club trouvé.');
   });
 });

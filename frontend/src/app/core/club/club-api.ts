@@ -6,6 +6,7 @@ import { catchError, shareReplay, switchMap, tap, throwError } from 'rxjs';
 import { Auth } from '../auth/auth';
 import { CurrentClub } from './current-club';
 import type { ClubStadium, StadiumDefinition, StadiumLevel } from './stadium-catalog';
+import type { ClubKitCollection, KitOffer, StoredKitPalette } from './club-kits';
 
 export interface CreateClubRequest {
   name: string;
@@ -151,20 +152,46 @@ export class ClubApi {
     return defer(() => {
       const before = this.currentClub.club();
       return this.http.get<ClubStadium>(`${this.apiUrl}/me/stadium`).pipe(
-        tap(stadium => this.currentClub.applyStadium(before, stadium)),
+        tap(stadium => this.currentClub.applyShopUpdate(before, {
+          balance: stadium.balance, stadiumLevel: stadium.current.level,
+        })),
       );
     });
   }
 
   buyStadiumUpgrade(targetLevel: StadiumLevel): Observable<ClubStadium> {
+    return this.purchase<ClubStadium>('stadium/upgrades', { targetLevel },
+      stadium => ({ balance: stadium.balance, stadiumLevel: stadium.current.level }));
+  }
+
+  getKitCatalog(): Observable<readonly KitOffer[]> {
+    return this.http.get<readonly KitOffer[]>(`${this.apiUrl}/me/kits/catalog`);
+  }
+
+  getMyKits(): Observable<ClubKitCollection> {
+    return defer(() => {
+      const before = this.currentClub.club();
+      return this.http.get<ClubKitCollection>(`${this.apiUrl}/me/kits`).pipe(
+        tap(collection => this.currentClub.applyShopUpdate(before, { balance: collection.balance })),
+      );
+    });
+  }
+
+  buyKit(modelId: KitOffer['id'], palette: StoredKitPalette): Observable<ClubKitCollection> {
+    return this.purchase<ClubKitCollection>('kits/purchases', { modelId, palette },
+      collection => ({ balance: collection.balance }));
+  }
+
+  private purchase<T>(path: string, body: object,
+    update: (result: T) => { balance: number; stadiumLevel?: StadiumLevel }): Observable<T> {
     return defer(() => {
       const before = this.currentClub.club();
       return this.auth.initializeCsrf().pipe(
-        switchMap(() => this.http.post<ClubStadium>(`${this.apiUrl}/me/stadium/upgrades`, { targetLevel })),
-        tap(stadium => {
+        switchMap(() => this.http.post<T>(`${this.apiUrl}/me/${path}`, body)),
+        tap(result => {
           if (before && this.currentClub.club()?.id === before.id) {
             if (this.currentClub.club() === before) {
-              this.currentClub.applyStadium(before, stadium);
+              this.currentClub.applyShopUpdate(before, update(result));
             } else {
               this.currentClub.refresh();
             }

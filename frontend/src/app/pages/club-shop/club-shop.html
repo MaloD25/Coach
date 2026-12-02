@@ -62,21 +62,28 @@
 
         @if (activeSection() === 'maillots') {
 
+        @if (kitsLoading() || !collection() && !kitsError()) {
+            <p class="shop-notice" role="status">Chargement des maillots…</p>
+        } @else if (kitsError()) {
+            <p class="shop-notice" role="alert">{{ kitsError() }}</p>
+            <button type="button" class="kit-secondary-button" (click)="loadKits()">Réessayer</button>
+        } @else if (selectedKit(); as selected) {
         <section id="maillots" class="kit-shop-panel">
 
             <!-- COLONNE GAUCHE : MODÈLES -->
 
             <div class="kit-list">
 
-                @for (kit of kits; track kit.id) {
+                @for (kit of kits(); track kit.id) {
+                @let colors = paletteFor(kit.id);
 
                 <button type="button" class="kit-option" [class.selected]="selectedKitId() === kit.id"
-                    [attr.aria-pressed]="selectedKitId() === kit.id" (click)="selectKit(kit.id)">
+                    [attr.aria-pressed]="selectedKitId() === kit.id" [disabled]="purchasing()" (click)="selectKit(kit.id)">
 
                     <div class="kit-thumbnail">
 
-                        <app-kit-preview [kitStyle]="kit.id" [primary]="palette().primary"
-                            [secondary]="palette().secondary" [details]="palette().details"
+                        <app-kit-preview [kitStyle]="kit.id" [primary]="colors.primary"
+                            [secondary]="colors.secondary" [details]="colors.details"
                             [logoId]="currentClub.logoId" />
 
                     </div>
@@ -86,7 +93,7 @@
                         <h3>{{ kit.name }}</h3>
 
                         <span class="kit-price">
-                            {{ kit.price }} €
+                            {{ ownedKits().has(kit.id) ? 'Possédé' : formatPrice(kit.price) }}
                         </span>
 
                     </div>
@@ -105,7 +112,7 @@
 
             <div class="kit-main-preview">
 
-                <app-kit-preview [kitStyle]="selectedKitId()" [primary]="palette().primary"
+                <app-kit-preview [kitStyle]="selected.id" [primary]="palette().primary"
                     [secondary]="palette().secondary" [details]="palette().details" [logoId]="currentClub.logoId" />
 
             </div>
@@ -114,7 +121,7 @@
 
             <div class="kit-customization">
 
-                <h2>{{ selectedKit().name }}</h2>
+                <h2>{{ selected.name }}</h2>
 
                 <h3>Couleurs</h3>
 
@@ -124,15 +131,15 @@
 
                         <span>Maillot</span>
 
-                        <input type="color" [value]="palette().primary" (input)="updateColor('primary', $event)" />
+                        <input type="color" [value]="palette().primary" [disabled]="selectedOwned() || confirming() || purchasing()" (input)="updateColor('primary', $event)" />
 
                     </label>
 
                     <label class="color-option">
 
-                        <span>{{ selectedKit().name }}</span>
+                        <span>{{ selected.name }}</span>
 
-                        <input type="color" [value]="palette().secondary" (input)="updateColor('secondary', $event)" />
+                        <input type="color" [value]="palette().secondary" [disabled]="selectedOwned() || confirming() || purchasing()" (input)="updateColor('secondary', $event)" />
 
                     </label>
 
@@ -140,25 +147,44 @@
 
                         <span>Finitions</span>
 
-                        <input type="color" [value]="palette().details" (input)="updateColor('details', $event)" />
+                        <input type="color" [value]="palette().details" [disabled]="selectedOwned() || confirming() || purchasing()" (input)="updateColor('details', $event)" />
 
                     </label>
 
                 </div>
 
-                <button class="kit-buy-button" type="button" disabled>
+                @if (selectedOwned()) {
+                    <p class="purchase-notice">{{ collection()?.activeModelId === selected.id ? 'Maillot possédé et actif.' : 'Maillot possédé.' }}</p>
+                } @else if (confirming()) {
+                    <p class="purchase-notice" id="kit-confirmation">
+                        Confirmer l’achat du modèle {{ selected.name }} pour {{ formatPrice(selected.price) }} ?
+                    </p>
+                    <button class="kit-buy-button" type="button" aria-describedby="kit-confirmation"
+                        (click)="$event.detail < 2 && buyKit()">Confirmer l’achat</button>
+                    <button class="kit-secondary-button" type="button" (click)="confirming.set(false)">Annuler</button>
+                } @else {
+                    <button class="kit-buy-button" type="button" [disabled]="purchasing() || insufficientBalance()"
+                        (click)="confirming.set(true)">
+                        {{ purchasing() ? 'Achat en cours…' : 'Acheter · ' + formatPrice(selected.price) }}
+                    </button>
+                    @if (insufficientBalance()) {
+                        <p class="purchase-notice">Solde de Moskitos insuffisant.</p>
+                    }
+                }
 
-                    Acheter · {{ selectedKit().price }} €
-
-                </button>
-
-                <p class="purchase-notice">
-                    Prix indicatif — achats bientôt disponibles.
-                </p>
+                @if (purchaseMessage()) {
+                    <p class="purchase-notice" role="status">{{ purchaseMessage() }}</p>
+                }
 
             </div>
 
         </section>
+        } @else {
+            <p class="shop-notice">Aucun maillot disponible.</p>
+        }
+        @if (purchaseError()) {
+            <p class="shop-notice" role="alert">{{ purchaseError() }}</p>
+        }
 
         } @else {
 

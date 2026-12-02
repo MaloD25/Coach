@@ -55,6 +55,21 @@ describe('StadiumShop', () => {
     return http.expectOne({ method: 'POST', url: stadiumUrl + '/upgrades' });
   }
 
+  it('n’affiche aucun achat si le stade est indisponible et permet de recharger', () => {
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Chargement du stade');
+    http.expectOne(stadiumUrl).flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Stade indisponible');
+    expect(fixture.nativeElement.querySelector('.stadium-shop-image')).toBeNull();
+    expect(buyButton()).toBeNull();
+
+    fixture.nativeElement.querySelector('.stadium-secondary-button').click();
+    http.expectOne(stadiumUrl).flush(initial);
+    fixture.detectChanges();
+    expect(buyButton().disabled).toBe(false);
+  });
+
   it('affiche les capacités et le prix renvoyés par le serveur', () => {
     show();
     expect(buyButton().textContent?.trim()).toBe('Acheter · 1\u202f000 Moskitos');
