@@ -11,10 +11,11 @@ from statistics import mean, median
 from urllib.parse import urlsplit
 
 from finalize_overall_ratings import (
-    HEADERS, PUBLISHED, REGISTRY, ROOT, catalog_ids, finalize, read_registry, review_values, validated_overrides,
+    HEADERS, PUBLISHED, REGISTRY, catalog_ids, finalize, read_registry, review_values, validated_overrides,
 )
 from preview_overall_ratings import (
-    SEASONS, TIERS, compare, configuration, load_inputs, number, read_json, round_coach, standings, tier,
+    SEASONS, TIERS, catalog_cache, catalog_file, catalog_output, compare, configuration, load_inputs,
+    number, read_json, round_coach, standings, tier,
 )
 
 ANCHORS = [(50, 50), (60, 60), (70, 70), (75, 75), (80, 80), (85, 86), (88, 89),
@@ -63,7 +64,7 @@ def club_context(cache, ranks):
     continental = defaultdict(float)
     seen = set()
     for path in sorted(cache.glob("v1-fixtures-from=*-league=*-season=*-status=FT-AET-PEN-to=*.json")):
-        for item in read_json(path)["payload"]["response"]:
+        for item in read_json(path, root=cache)["payload"]["response"]:
             league, fixture = item["league"], item["fixture"]
             season, competition = league["season"], league["id"]
             if season not in SEASONS or competition not in LEAGUES | EUROPE.keys() or fixture["id"] in seen:
@@ -314,22 +315,21 @@ def main():
     parser.add_argument("--model", type=Path, help="Coefficients exportés lors d’une calibration précédente.")
     args = parser.parse_args()
     try:
-        output = args.output.resolve()
-        if any(root == output or root in output.parents for root in (ROOT, args.cache.resolve())):
-            raise ValueError("L’export doit être hors du dépôt et du cache.")
+        cache = catalog_cache(args.cache)
+        output = catalog_output(args.output, cache)
         players, history, positions = load_inputs(args.catalog, args.positions, PUBLISHED)
         ids = catalog_ids(players)
         overrides = read_registry(REGISTRY, ids)
-        benchmark = load_reference(args.benchmark, ids, benchmark=True)
-        licensed = load_reference(args.licensed_reference, ids)
+        benchmark = load_reference(catalog_file(args.benchmark, ".csv") if args.benchmark else None, ids, benchmark=True)
+        licensed = load_reference(catalog_file(args.licensed_reference, ".csv") if args.licensed_reference else None, ids)
         if benchmark.keys() & licensed.keys():
             raise ValueError("Les joueurs témoins doivent rester distincts des références individuelles injectées.")
         cfg = configuration(None)
         threshold = cfg["reliable_minutes"]
-        ranks = standings(args.cache)
+        ranks = standings(cache)
         rows, _ = compare(players, ranks, history, positions, cfg)
         finalize(rows, players, overrides, threshold)
-        contexts = club_context(args.cache, ranks)
+        contexts = club_context(cache, ranks)
         centers = role_centers(rows)
         for player, row in zip(players, rows, strict=True):
             row["features"] = contextual_features(player, row, contexts, centers)

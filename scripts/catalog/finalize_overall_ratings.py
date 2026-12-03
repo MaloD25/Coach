@@ -11,7 +11,7 @@ from statistics import median
 from tempfile import NamedTemporaryFile
 
 from preview_overall_ratings import (
-    SEASONS, TIERS, compare, configuration, load_inputs, number, read_json,
+    SEASONS, TIERS, catalog_cache, catalog_file, catalog_output, compare, configuration, load_inputs, number, read_json,
     round_coach, standings, tier,
 )
 
@@ -207,7 +207,7 @@ def main():
                 raise ValueError("Un export CAT-04 de la saison 2026 est requis.")
             ids = catalog_ids(catalog["players"])
             current = read_registry(REGISTRY, ids)
-            proposals = read_workbook(args.workbook, ids)
+            proposals = read_workbook(catalog_file(args.workbook, ".xlsx"), ids)
             changes = {ident: score for ident, score in proposals.items() if current.get(ident) != score}
             for ident, score in sorted(changes.items(), key=lambda pair: int(pair[0])):
                 print(f"{ident} : {current.get(ident, '—')} → {score}")
@@ -215,9 +215,8 @@ def main():
                 write_registry(REGISTRY, current | changes)
             print(f"{len(changes)} modification(s)" + (" validée(s)." if args.apply else " en prévisualisation."))
             return
-        output = args.output.resolve()
-        if any(output == root or root in output.parents for root in (ROOT, args.cache.resolve())):
-            raise ValueError("L’export doit être hors du dépôt et du cache.")
+        cache = catalog_cache(args.cache)
+        output = catalog_output(args.output, cache)
         players, history, positions = load_inputs(args.catalog, args.positions, PUBLISHED)
         ids = catalog_ids(players)
         overrides = read_registry(REGISTRY, ids)
@@ -225,7 +224,7 @@ def main():
         if args.with_review_drafts:
             proposals = validated_overrides(DRAFTS.items(), ids) | overrides
         cfg = configuration(None)
-        rows, _ = compare(players, standings(args.cache), history, positions, cfg)
+        rows, _ = compare(players, standings(cache), history, positions, cfg)
         finalize(rows, players, overrides, cfg["reliable_minutes"])
         payload = {"headers": HEADERS, "tiers": TIERS,
                    "rows": [review_values(row, proposals.get(row["id"])) for row in rows]}

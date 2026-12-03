@@ -1,12 +1,57 @@
 import assert from "node:assert/strict";
+import { constants } from "node:fs";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
-import { SpreadsheetFile, Workbook } from "@oai/artifact-tool";
 
-const directory = process.argv[2];
-const { title = "Notes générales 2026-2027", headers, tiers, rows } = JSON.parse(
-  await fs.readFile(path.join(directory, "revue.json"), "utf8"),
-);
+function isWithin(directory, root) {
+  const relative = path.relative(root, directory);
+  return relative !== "" && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+async function reviewDirectory(argument) {
+  if (!argument?.trim()) throw new Error("Un répertoire de revue est requis.");
+  const candidate = path.resolve(argument);
+  const roots = [os.tmpdir(), process.env.OneDrive, process.env.OneDriveConsumer, process.env.OneDriveCommercial,
+    ...(process.env.COACH_CATALOG_ROOTS ?? "").split(path.delimiter)];
+  for (const root of roots) {
+    if (!root || !path.isAbsolute(root)) continue;
+    const trusted = await fs.realpath(root).catch((error) => {
+      if (error.code !== "ENOENT") throw error;
+    });
+    if (trusted && trusted !== path.parse(trusted).root
+      && (isWithin(candidate, path.resolve(root)) || isWithin(candidate, trusted))) {
+      const directory = await fs.realpath(candidate);
+      if (isWithin(directory, trusted) && (await fs.stat(directory)).isDirectory()) return directory;
+    }
+  }
+  throw new Error("Répertoire de revue hors des emplacements autorisés.");
+}
+
+async function readReview(directory) {
+  const source = path.join(directory, "revue.json");
+  if (!(await fs.lstat(source)).isFile()) throw new Error("revue.json doit être un fichier ordinaire.");
+  const input = await fs.open(source, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    if (!(await input.stat()).isFile()) throw new Error("revue.json doit être un fichier ordinaire.");
+    return JSON.parse(await input.readFile("utf8"));
+  } finally {
+    await input.close();
+  }
+}
+
+const directory = await reviewDirectory(process.argv[2]);
+const workbookName = "notes-generales-coach.xlsx";
+const inspectionName = `${workbookName}.inspect.ndjson`;
+const previews = [["controle-profils.png", "A1:H12"], ["controle-notes.png", "I6:R14"]];
+for (const name of [workbookName, inspectionName, ...previews.map(([name]) => name)]) {
+  const exists = await fs.lstat(path.join(directory, name)).catch((error) => {
+    if (error.code !== "ENOENT") throw error;
+  });
+  if (exists) throw new Error(`Le fichier ${name} existe déjà. Utilisez un nouveau dossier de revue.`);
+}
+const { title = "Notes générales 2026-2027", headers, tiers, rows } = await readReview(directory);
+const { SpreadsheetFile, Workbook } = await import("@oai/artifact-tool");
 const workbook = Workbook.create();
 const sheet = workbook.worksheets.add("Joueurs");
 const last = 6 + rows.length;
@@ -94,8 +139,21 @@ workbook.recalculate();
 assert.deepEqual(sheet.getRange("Q7:R7").values, [displayed[0]]);
 
 const file = await SpreadsheetFile.exportXlsx(workbook);
-await file.save(path.join(directory, "notes-generales-coach.xlsx"));
-for (const [name, range] of [["profils", "A1:H12"], ["notes", "I6:R14"]]) {
+const staging = await fs.mkdtemp(path.join(os.tmpdir(), "coach-review-"));
+const stagedFile = path.join(staging, workbookName);
+const stagedInspection = path.join(staging, inspectionName);
+try {
+  await file.save(stagedFile);
+  await fs.copyFile(stagedFile, path.join(directory, workbookName), constants.COPYFILE_EXCL);
+  await fs.copyFile(stagedInspection, path.join(directory, inspectionName), constants.COPYFILE_EXCL).catch((error) => {
+    if (error.code !== "ENOENT") throw error;
+  });
+} finally {
+  await fs.rm(stagedFile, { force: true });
+  await fs.rm(stagedInspection, { force: true });
+  await fs.rmdir(staging);
+}
+for (const [name, range] of previews) {
   const image = await workbook.render({ sheetName: "Joueurs", range, scale: 1, format: "png" });
-  await fs.writeFile(path.join(directory, `controle-${name}.png`), new Uint8Array(await image.arrayBuffer()));
+  await fs.writeFile(path.join(directory, name), new Uint8Array(await image.arrayBuffer()), { flag: "wx" });
 }

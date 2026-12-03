@@ -289,9 +289,9 @@ $historicalBudget = @(foreach ($league in ($plan | Group-Object apiLeagueId | So
     $leagueId = [int]$league.Name
     $clubsInLeague = if ($leagueId -in 61,78) { 18 } else { 20 }
     $clubsTargeted = [Math]::Min($clubsInLeague, $league.Count)
-    $matches = $clubsTargeted * (2 * $clubsInLeague - $clubsTargeted - 1)
+    $footballMatches = $clubsTargeted * (2 * $clubsInLeague - $clubsTargeted - 1)
     [pscustomobject][ordered]@{ apiLeagueId = $leagueId; targetedClubs = $league.Count
-        regularMatches = $matches; batchRequests = [int][Math]::Ceiling($matches / 20) }
+        regularMatches = $footballMatches; batchRequests = [int][Math]::Ceiling($footballMatches / 20) }
 })
 $report = [pscustomobject][ordered]@{
     season = 2026

@@ -9,9 +9,13 @@ import math
 import os
 from pathlib import Path
 from statistics import mean, median
+from tempfile import gettempdir
 
 
 SEASONS = (2025, 2026)
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO = SCRIPT_DIR.parents[1]
+PUBLISHED_DIR = REPO / "backend/src/main/resources/catalog"
 VARIANTS = "ABC"
 ANCHORS = [(5, 45), (5.5, 55), (6, 64), (6.4, 69), (6.6, 73), (6.8, 77),
            (7, 81), (7.2, 85), (7.4, 88), (7.6, 91), (7.8, 94), (8, 96), (8.5, 99), (10, 100)]
@@ -33,8 +37,57 @@ DEFAULTS = {
 }
 
 
-def read_json(path):
-    return json.loads(Path(path).read_text(encoding="utf-8-sig"))
+def workspace_roots():
+    configured = os.environ.get("COACH_CATALOG_ROOTS", "").split(os.pathsep)
+    onedrive = [os.environ.get(name) for name in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial")]
+    return [Path(gettempdir()), *(Path(value) for value in [*onedrive, *configured] if value)]
+
+
+def scoped_path(path, roots, *, must_exist=True):
+    absolute = Path(os.path.abspath(path))
+    for root in roots:
+        if not root.is_absolute() or not root.is_dir():
+            continue
+        trusted = root.resolve()
+        if trusted == trusted.parent:
+            continue
+        if absolute.is_relative_to(root) or absolute.is_relative_to(trusted):
+            resolved = absolute.resolve(strict=must_exist)
+            if resolved.is_relative_to(trusted):
+                return resolved
+    raise ValueError("Chemin hors des répertoires autorisés pour le catalogue.")
+
+
+def catalog_cache(path):
+    roots = workspace_roots()
+    if local_data := os.environ.get("LOCALAPPDATA"):
+        roots.append(Path(local_data) / "Coach/catalog-cache")
+    directory = scoped_path(path, roots)
+    if not directory.is_dir():
+        raise ValueError("Un répertoire de cache est requis.")
+    return directory
+
+
+def catalog_output(path, cache):
+    directory = scoped_path(path, workspace_roots(), must_exist=False)
+    if any(directory.is_relative_to(root) for root in (REPO, cache)):
+        raise ValueError("L’export doit être hors du dépôt et du cache.")
+    return directory
+
+
+def catalog_file(path, suffix, *, root=None):
+    source = Path(path)
+    if source.suffix.lower() != suffix:
+        raise ValueError(f"Un fichier {suffix} est requis.")
+    roots = [root] if root is not None else [*workspace_roots(), SCRIPT_DIR, PUBLISHED_DIR]
+    resolved = scoped_path(source, roots)
+    if source.is_symlink() or resolved.suffix.lower() != suffix or not resolved.is_file():
+        raise ValueError(f"Un fichier {suffix} ordinaire est requis.")
+    return resolved
+
+
+def read_json(path, *, root=None):
+    return json.loads(catalog_file(path, ".json", root=root).read_text(encoding="utf-8-sig"))
 
 
 def number(value):
@@ -93,7 +146,7 @@ def configuration(path):
 def standings(cache):
     results = {}
     for path in sorted(cache.glob("v1-standings-league=*-season=2026.json")):
-        for item in read_json(path)["payload"]["response"]:
+        for item in read_json(path, root=cache)["payload"]["response"]:
             league = item["league"]
             if league["season"] != 2026:
                 raise ValueError(f"Saison de classement inattendue dans {path.name}.")
@@ -309,10 +362,10 @@ def load_inputs(catalog_path, positions_path, published_path):
     catalog = read_json(catalog_path)
     if catalog["season"] != 2026:
         raise ValueError("Un export CAT-04 de la saison 2026 est requis.")
-    with positions_path.open(encoding="utf-8-sig", newline="") as stream:
+    with catalog_file(positions_path, ".csv").open(encoding="utf-8-sig", newline="") as stream:
         position_rows = list(csv.DictReader(stream))
     positions = {row["apiPlayerId"]: row["position"] or None for row in position_rows}
-    with published_path.open(encoding="utf-8-sig", newline="") as stream:
+    with catalog_file(published_path, ".tsv").open(encoding="utf-8-sig", newline="") as stream:
         history = {f"{row['source']}:{row['source_player_id']}": int(row["overall_rating"])
                    for row in csv.DictReader(stream, delimiter="\t")}
     players = sorted(catalog["players"], key=lambda player: int(player["apiPlayerId"]))
@@ -331,15 +384,16 @@ def main():
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--config", type=Path)
-    repo = Path(__file__).resolve().parents[2]
-    parser.add_argument("--published", type=Path, default=repo / "backend/src/main/resources/catalog/players-pilot.tsv")
+    parser.add_argument("--published", type=Path, default=PUBLISHED_DIR / "players-pilot.tsv")
     args = parser.parse_args()
-    output = args.output.resolve()
-    if any(output == root or root in output.parents for root in (repo, args.cache.resolve())):
-        parser.error("L’export doit être hors du dépôt et du cache.")
-    cfg = configuration(args.config)
-    players, history, positions = load_inputs(args.catalog, args.positions, args.published)
-    rows, corrections = compare(players, standings(args.cache), history, positions, cfg)
+    try:
+        cache = catalog_cache(args.cache)
+        output = catalog_output(args.output, cache)
+        cfg = configuration(args.config)
+        players, history, positions = load_inputs(args.catalog, args.positions, args.published)
+        rows, corrections = compare(players, standings(cache), history, positions, cfg)
+    except (OSError, ValueError, RuntimeError) as error:
+        parser.error(str(error))
     if {row["coach_key"] for row in rows if row["published_rating"] is not None} != history.keys():
         parser.error("Les identités publiées ne sont pas toutes représentées dans l’export CAT-04.")
     report = markdown(rows, corrections, cfg, AUDIT_IDS)

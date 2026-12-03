@@ -56,6 +56,10 @@ Copy-Item .\scripts\catalog\build_rating_review.mjs $out
 
 `--with-review-drafts` préremplit les huit propositions de la première revue. Omettre cette option pour reprendre uniquement les corrections déjà validées. Le registre l’emporte si une proposition et une correction validée portent sur le même joueur.
 
+Les outils acceptent les fichiers de travail depuis le dossier temporaire du système, les dossiers OneDrive indiqués par l’environnement et les répertoires de travail autorisés dans `COACH_CATALOG_ROOTS`. Cette variable contient des chemins absolus séparés par `;` sous Windows ou `:` sous Linux. Pour un emplacement supplémentaire, renseigner un dossier dédié au catalogue, par exemple `$env:COACH_CATALOG_ROOTS = 'D:\Données Coach\Catalogue'`.
+
+Python reconnaît aussi le cache standard `Coach/catalog-cache` dans `LOCALAPPDATA` et les références fournies dans le dépôt. Les lectures du cache restent confinées au cache sélectionné. Les aperçus Python créent un nouveau dossier hors du dépôt et du cache. Le générateur Excel lit `revue.json` dans un sous-dossier de travail autorisé et refuse la génération si l’un des fichiers de sortie existe déjà. Créer un nouveau dossier pour régénérer une revue tout en conservant la copie modifiée.
+
 ### Réintégrer les corrections validées
 
 Dans l’onglet **Joueurs**, renseigner la colonne **Correction manuelle** pour les propositions à conserver, effacer les propositions écartées et enregistrer le classeur. La note finale et la rareté se recalculent dans Excel. Conserver les identifiants, les en-têtes et toutes les lignes. Le tri ou le filtrage du tableau est possible.

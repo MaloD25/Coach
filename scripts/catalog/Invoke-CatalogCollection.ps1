@@ -20,7 +20,8 @@ param(
     [switch]$RefreshLeague,
     [ValidateRange(1, 2147483647)][int]$Team,
     [string]$CacheRoot = (Join-Path $env:LOCALAPPDATA 'Coach/catalog-cache'),
-    [ValidateRange(0, 30)][int]$LegacyMaxAgeDays = 0
+    [ValidateRange(0, 30)][int]$LegacyMaxAgeDays = 0,
+    [scriptblock]$WaitForRateLimit = { param([int]$Milliseconds) Start-Sleep -Milliseconds $Milliseconds }
 )
 
 $ErrorActionPreference = 'Stop'
@@ -236,7 +237,7 @@ function Wait-RequestSlot {
     if ($clock.at) {
         $elapsed = ([DateTimeOffset]::UtcNow - [DateTimeOffset]$clock.at).TotalMilliseconds
         $delay = [int][Math]::Ceiling($spacing - [Math]::Max(0, $elapsed))
-        if ($delay -gt 0) { Start-Sleep -Milliseconds $delay }
+        if ($delay -gt 0) { & $WaitForRateLimit $delay }
     }
     $now = [DateTimeOffset]::UtcNow
     $day = $now.ToString('yyyy-MM-dd')

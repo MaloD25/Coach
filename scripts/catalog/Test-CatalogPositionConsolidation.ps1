@@ -34,8 +34,8 @@ try {
     $profiles[6].statistics = @($profiles[3].statistics + (Stats 2026 'Attacker'))
     $profiles[7].genericPosition = $null
     $profiles[7].statistics = @()
-    $assessments = @(foreach ($profile in $profiles) {
-        @{ apiPlayerId = $profile.apiPlayerId; coachKey = $profile.coachKey; position = $null
+    $assessments = @(foreach ($playerProfile in $profiles) {
+        @{ apiPlayerId = $playerProfile.apiPlayerId; coachKey = $playerProfile.coachKey; position = $null
             method = 'insufficient-observations'; confidence = 'none'; evidence = @(); historicalPosition = @{} }
     })
     $assessments[0].position = 'DD'

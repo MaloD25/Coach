@@ -10,7 +10,7 @@ $calls = [Collections.Generic.List[string]]::new()
 $fake = @{ echo = $false }
 
 function Assert($Condition, $Message) { if (!$Condition) { throw $Message } }
-function Start-Sleep { param([int]$Milliseconds) }
+$PSDefaultParameterValues = @{ 'Invoke-CatalogCollection.ps1:WaitForRateLimit' = { {} } }
 function Invoke-WebRequest {
     param($Uri, $Headers, [switch]$UseBasicParsing, $TimeoutSec, $MaximumRedirection)
     if ($Headers['x-apisports-key'] -cne $env:API_FOOTBALL_KEY) { throw 'Incorrect credentials in test.' }

@@ -120,21 +120,21 @@ $records = @(foreach ($id in ($current.Keys | Sort-Object { [decimal]$_ })) {
         throw "Club ou championnat de référence invalide pour $id."
     }
     $observations = @($item.profiles | Sort-Object @{Expression={$_.rank}}, @{Expression={$_.source.request}})
-    $profile = [ordered]@{}
+    $playerProfile = [ordered]@{}
     $provenance = [ordered]@{}
     foreach ($field in $profileFields.Keys) {
-        $profile[$field] = $null
+        $playerProfile[$field] = $null
         foreach ($observation in $observations) {
             $value = $observation.player
             foreach ($part in ($profileFields[$field] -split '\.')) { $value = $value.$part }
             if ($null -ne $value -and ![string]::IsNullOrWhiteSpace([string]$value)) {
-                $profile[$field] = $value
+                $playerProfile[$field] = $value
                 $provenance[$field] = $observation.source
                 break
             }
         }
-        if ($null -eq $profile[$field] -and $field -in 'age', 'photo' -and $null -ne $assignment.$field) {
-            $profile[$field] = $assignment.$field
+        if ($null -eq $playerProfile[$field] -and $field -in 'age', 'photo' -and $null -ne $assignment.$field) {
+            $playerProfile[$field] = $assignment.$field
             $provenance[$field] = 'CAT-03/affectation'
         }
     }
@@ -146,10 +146,10 @@ $records = @(foreach ($id in ($current.Keys | Sort-Object { [decimal]$_ })) {
             observations = @($variants | ForEach-Object { $_.source }) }
     })
     $available = @($blocks.season | Where-Object { $_ } | Sort-Object -Unique)
-    $missing = @($requiredFields | Where-Object { $null -eq $profile[$_] })
+    $missing = @($requiredFields | Where-Object { $null -eq $playerProfile[$_] })
     $noStats = !$available.Count
-    $priority = if ($noStats -and !$profile.nationality) { 1 } elseif ($noStats) { 2 }
-        elseif (!$profile.nationality) { 3 } else { 4 }
+    $priority = if ($noStats -and !$playerProfile.nationality) { 1 } elseif ($noStats) { 2 }
+        elseif (!$playerProfile.nationality) { 3 } else { 4 }
     $profileRequest = "players/profiles?player=$id"
     if ($missing.Count -and !$completedRequests.ContainsKey($profileRequest)) {
         $jobs.Add([pscustomobject][ordered]@{ apiPlayerId = $id; priority = $priority; request = $profileRequest })
@@ -162,7 +162,7 @@ $records = @(foreach ($id in ($current.Keys | Sort-Object { [decimal]$_ })) {
             }
         }
     }
-    $fullName = if ($profile.firstName -and $profile.lastName) { "$($profile.firstName) $($profile.lastName)" }
+    $fullName = if ($playerProfile.firstName -and $playerProfile.lastName) { "$($playerProfile.firstName) $($playerProfile.lastName)" }
     $genericPositions = 'Goalkeeper', 'Defender', 'Midfielder', 'Attacker'
     $genericPosition = $null
     $positionSource = $null
@@ -186,7 +186,7 @@ $records = @(foreach ($id in ($current.Keys | Sort-Object { [decimal]$_ })) {
         currentClub = $club; currentLeague = $leagues[[int]$club.apiLeagueIds[0]]
         identityProvenance = [pscustomobject][ordered]@{ method = $row.method; confirmedAlias = $row.confirmedAlias
             rejectedMatches = $row.rejectedMatches; squadDecision = $row.squadDecision; rawAssignments = $row.rawAssignments }
-        profile = $profile; profileProvenance = $provenance; statistics = $blocks
+        profile = $playerProfile; profileProvenance = $provenance; statistics = $blocks
         coverage = [pscustomobject][ordered]@{ seasons = $available; missingProfileFields = $missing }
     }
 })

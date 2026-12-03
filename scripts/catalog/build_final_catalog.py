@@ -10,7 +10,7 @@ import re
 import unicodedata
 
 from finalize_overall_ratings import REGISTRY, ROOT, canonical_id, catalog_ids, read_registry
-from preview_overall_ratings import TIERS, read_json, tier
+from preview_overall_ratings import TIERS, catalog_cache, catalog_file, catalog_output, read_json, tier
 
 PUBLISHED = ROOT / "backend/src/main/resources/catalog"
 FAMILIES = {
@@ -109,7 +109,7 @@ def approved_ratings(ratings, overrides, ids):
 
 def squad_positions(cache, club_id):
     path = cache / f"v1-players-squads-team={club_id}-reference=2026.json"
-    payload = read_json(path)["payload"]
+    payload = read_json(path, root=cache)["payload"]
     response = payload["response"]
     if payload["errors"] or len(response) != 1 or str(response[0]["team"]["id"]) != club_id:
         raise ValueError(f"Effectif 2026 invalide pour le club {club_id}.")
@@ -188,7 +188,7 @@ def assemble(players, positions, ratings, scores, overrides, published, aliases,
 
         league_name = checked_text(league["name"], 100)
         if league_id not in tables["leagues"]:
-            league_payload = read_json(cache / f"v1-leagues-id={league_id}.json")["payload"]
+            league_payload = read_json(cache / f"v1-leagues-id={league_id}.json", root=cache)["payload"]
             entries = league_payload["response"]
             if (league_payload["errors"] or len(entries) != 1 or str(entries[0]["league"]["id"]) != league_id
                     or entries[0]["league"]["type"] != "League"
@@ -315,22 +315,22 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     args = parser.parse_args()
     try:
-        output = args.output.resolve()
-        if any(root == output or root in output.parents for root in (ROOT, args.cache.resolve())):
-            raise ValueError("L’export doit être hors du dépôt et du cache.")
+        cache = catalog_cache(args.cache)
+        output = catalog_output(args.output, cache)
         catalog = read_json(args.catalog)
         players = catalog["players"]
         ids = catalog_ids(players)
         if catalog["season"] != 2026 or len(ids) != 2977:
             raise ValueError("Un export CAT-04 de 2 977 joueurs de la saison 2026 est requis.")
         overrides = read_registry(REGISTRY, ids)
-        positions = index_unique(read_table(args.positions, ","), lambda row: canonical_id(row["apiPlayerId"]))
-        ratings, scores = approved_ratings(read_table(args.ratings, ";"), overrides, ids)
+        positions = index_unique(read_table(catalog_file(args.positions, ".csv"), ","),
+                                 lambda row: canonical_id(row["apiPlayerId"]))
+        ratings, scores = approved_ratings(read_table(catalog_file(args.ratings, ".csv"), ";"), overrides, ids)
         if (positions.keys() != ids or len(overrides) != 143 or sum(not row["position"] for row in positions.values()) != 45
                 or Counter(map(tier, scores.values())) != RARITIES):
             raise ValueError("Périmètre différent des décisions CAT-05A.2/CAT-05E.")
         published, aliases = read_published(PUBLISHED, REGISTRY.parent)
-        tables, resolved = assemble(players, positions, ratings, scores, overrides, published, aliases, args.cache)
+        tables, resolved = assemble(players, positions, ratings, scores, overrides, published, aliases, cache)
         if ({int(ident) for ident in tables["leagues"]} != LEAGUES or len(tables["clubs"]) != 96
                 or len(aliases["players"]) != 51):
             raise ValueError("Le périmètre des organisations ou des clés historiques a changé.")

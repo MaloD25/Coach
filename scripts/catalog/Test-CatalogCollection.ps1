@@ -10,7 +10,11 @@ function Assert($Condition, $Message) {
     if (!$Condition) { throw $Message }
 }
 
-function Start-Sleep { param([int]$Milliseconds) $fake.sleeps.Add($Milliseconds) }
+$PSDefaultParameterValues = @{
+    'Invoke-CatalogCollection.ps1:WaitForRateLimit' = {
+        { param([int]$Milliseconds) $fake.sleeps.Add($Milliseconds) }
+    }
+}
 
 function Invoke-WebRequest {
     param($Uri, $Headers, [switch]$UseBasicParsing, $TimeoutSec, $MaximumRedirection)

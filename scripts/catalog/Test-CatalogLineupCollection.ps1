@@ -7,7 +7,7 @@ $fake = @{ requests = [Collections.Generic.List[string]]::new(); mode = 'normal'
 $progressMessages = [Collections.Generic.List[string]]::new()
 
 function Assert($Condition, $Message) { if (!$Condition) { throw $Message } }
-function Start-Sleep { param([int]$Milliseconds) }
+$PSDefaultParameterValues = @{ 'Invoke-CatalogCollection.ps1:WaitForRateLimit' = { {} } }
 function Write-Progress {
     param($Activity, $Status, [switch]$Completed)
     if (!$Completed) { $progressMessages.Add($Status) }

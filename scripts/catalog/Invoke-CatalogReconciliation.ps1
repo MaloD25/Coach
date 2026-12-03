@@ -254,8 +254,8 @@ $seen = @{}
 $review = @{}
 $playerResults = @(foreach ($playerId in ($memberships.Keys | Sort-Object { [decimal]$_ })) {
     $assignments = @($memberships[$playerId] | Sort-Object apiClubId)
-    $profile = @($profiles[$playerId] | Where-Object { $_ })
-    $names = @($assignments.name; $profile.name; foreach ($p in $profile) {
+    $playerProfiles = @($profiles[$playerId] | Where-Object { $_ })
+    $names = @($assignments.name; $playerProfiles.name; foreach ($p in $playerProfiles) {
         if ($p.firstname -and $p.lastname) { "$($p.firstname) $($p.lastname)" }
     })
     $rejected = @($rejections[$playerId] | Sort-Object coach_key)
@@ -277,8 +277,8 @@ $playerResults = @(foreach ($playerId in ($memberships.Keys | Sort-Object { [dec
         method = $link.method; coachKey = $link.coachKey; assignments = $assignments; candidates = $candidateRows
         rejectedMatches = $rejected; squadDecision = $seasonDecisions[$playerId]; rawAssignments = $rawAssignments[$playerId]
         confirmedAlias = @($playerAliases | Where-Object { $_.api_football_id -eq $playerId -and $_.provenance })
-        birthDates = @($profile.birth.date | Where-Object { $_ } | Sort-Object -Unique)
-        nationalities = @($profile.nationality | Where-Object { $_ } | Sort-Object -Unique) }
+        birthDates = @($playerProfiles.birth.date | Where-Object { $_ } | Sort-Object -Unique)
+        nationalities = @($playerProfiles.nationality | Where-Object { $_ } | Sort-Object -Unique) }
 })
 
 $existing = @(foreach ($key in ($players.records.Keys | Sort-Object)) {
