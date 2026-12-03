@@ -4,6 +4,9 @@ package com.malo.coach.calendar;
 import java.util.Objects;
 import java.util.random.RandomGenerator;
 
+import org.springframework.stereotype.Component;
+
+@Component
 final class MatchScoreSimulator {
 
     private static final double HOME_EXPECTED_GOALS = 1.35;

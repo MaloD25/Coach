@@ -1,9 +1,13 @@
 package com.malo.coach.calendar;
 
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
+import java.util.OptionalDouble;
 import java.util.concurrent.ThreadLocalRandom;
 
+import com.malo.coach.calendar.CareerOpponentMatchService.Comparison;
+import com.malo.coach.calendar.CareerOpponentMatchService.Rating;
 import com.malo.coach.club.ClubRepository;
 import com.malo.coach.club.ClubTeamStrengthService;
 import com.malo.coach.news.ClubNewsService;
@@ -27,7 +31,8 @@ public class CareerMatchSimulationService {
     private final CareerEconomyService economy;
     private final CareerSeasonReportRepository reports;
 
-    private final MatchScoreSimulator scoreSimulator = new MatchScoreSimulator();
+    private final MatchScoreSimulator scoreSimulator;
+    private final CareerOpponentMatchService opponents;
     private final ClubNewsService news;
 
     public CareerMatchSimulationService(
@@ -39,7 +44,9 @@ public class CareerMatchSimulationService {
             ClubNewsService news,
             CareerSupporterService supporters,
             CareerEconomyService economy,
-            CareerSeasonReportRepository reports) {
+            CareerSeasonReportRepository reports,
+            MatchScoreSimulator scoreSimulator,
+            CareerOpponentMatchService opponents) {
 
         this.clubs = clubs;
         this.calendar = calendar;
@@ -50,6 +57,8 @@ public class CareerMatchSimulationService {
         this.supporters = supporters;
         this.economy = economy;
         this.reports = reports;
+        this.scoreSimulator = scoreSimulator;
+        this.opponents = opponents;
     }
 
     @Transactional
@@ -92,19 +101,11 @@ public class CareerMatchSimulationService {
                 .filter(next -> next.matchId() == matchId)
                 .orElseThrow(MatchNotPlayableException::new);
 
-        boolean upset = false;
-        switch (fixture.competitionCode()) {
-            case "PILOT_LEAGUE" ->
-                upset = playLeagueRound(ownerEmail, fixture, liveScore);
-            case "NATIONAL_CUP" -> {
-                if (liveScore == null) {
-                    cupRounds.playRound(ownerEmail, fixture.competitionId(), fixture.round());
-                } else {
-                    cupRounds.playRound(ownerEmail, fixture.competitionId(), fixture.round(), liveScore);
-                }
-            }
+        Comparison comparison = switch (fixture.competitionCode()) {
+            case "PILOT_LEAGUE" -> playLeagueRound(ownerEmail, fixture, liveScore);
+            case "NATIONAL_CUP" -> cupRounds.playRound(ownerEmail, fixture.competitionId(), fixture.round(), liveScore);
             default -> throw new IllegalStateException("Compétition non prise en charge.");
-        }
+        };
 
         advanceNeutralCupRounds(ownerEmail, fixture.seasonId(), nextMatch.scheduledOn());
 
@@ -115,13 +116,15 @@ public class CareerMatchSimulationService {
                 .orElseThrow(() -> new IllegalStateException(
                         "Le résultat du match est introuvable."));
 
-        var sportingResult = sportingResult(matchId, official);
+        var sportingResult = sportingResult(matchId, official, supporterRating(fixture, comparison, live));
         supporters.afterMatch(club, sportingResult);
         economy.afterMatch(club, sportingResult);
         if (live != null) {
             performances.recordLive(matchId, live.kickoff(), live.state());
         }
-        var facts = live == null ? MatchEditorialFacts.quick(upset)
+        boolean wonOnScore = official.playerAtHome() ? official.homeGoals() > official.awayGoals()
+                : official.awayGoals() > official.homeGoals();
+        var facts = live == null ? MatchEditorialFacts.quick(comparison != null && comparison.isUpset(wonOnScore))
                 : LiveMatchNewsFacts.fromMatch(live.kickoff(), live.state());
         news.publishMatchResult(ownerEmail, fixture.seasonId(), matchId, facts);
 
@@ -129,7 +132,28 @@ public class CareerMatchSimulationService {
 
     }
 
-    private OfficialCareerResult sportingResult(long fixtureId, CareerCalendarRepository.PlayableFixture fixture) {
+    private static OptionalDouble supporterRating(CareerCalendarRepository.PlayableFixture fixture,
+            Comparison comparison, CompletedLiveMatch live) {
+        if (live != null) {
+            var kickoff = live.kickoff();
+            if (!kickoff.opponent().opponentIdentities().isEmpty()) {
+                return OptionalDouble.of(kickoff.opponent().averageOriginalRating());
+            }
+            var saved = kickoff.fixture();
+            return PilotOpponentCatalog.findRating(saved.playerAtHome() ? saved.awayTeam() : saved.homeTeam())
+                    .stream().asDoubleStream().findFirst();
+        }
+        if (fixture.realOpponent()) {
+            if (comparison == null) {
+                throw new IllegalStateException("Note de référence de l'adversaire réel introuvable.");
+            }
+            return OptionalDouble.of(comparison.opponentOriginal());
+        }
+        return PilotOpponentCatalog.findRating(fixture.opponentName()).stream().asDoubleStream().findFirst();
+    }
+
+    private OfficialCareerResult sportingResult(long fixtureId, CareerCalendarRepository.PlayableFixture fixture,
+            OptionalDouble opponentRating) {
         boolean atHome = fixture.playerAtHome();
         var outcome = OfficialCareerResult.Outcome.fromScore(
                 atHome ? fixture.homeGoals() : fixture.awayGoals(),
@@ -145,10 +169,10 @@ public class CareerMatchSimulationService {
             default -> false;
         };
         return new OfficialCareerResult(fixtureId, fixture.competitionId(), fixture.competitionCode(),
-                fixture.opponentName(), outcome, wonTitle);
+                opponentRating, outcome, wonTitle);
     }
 
-    private boolean playLeagueRound(
+    private Comparison playLeagueRound(
             String ownerEmail,
             CareerCalendarRepository.PlayableFixture fixture,
             CareerFixtureScore liveScore) {
@@ -190,12 +214,16 @@ public class CareerMatchSimulationService {
         // Pour un match rapide, calculer la puissance
         // à partir de la véritable composition enregistrée.
         // En direct, le score du joueur est déjà connu.
-        var ownLineup = liveScore == null ? teamStrength.calculateForClub(ownerEmail) : null;
-        double ownStrength = ownLineup == null ? Double.NaN : ownLineup.averageRating();
-        double ownBaseRating = ownLineup == null ? Double.NaN : ownLineup.players().stream()
-                .mapToInt(player -> player.baseRating()).average().orElse(Double.NaN);
+        var own = liveScore == null ? Rating.of(teamStrength.calculateForClub(ownerEmail)) : null;
+        var realTeamIds = new HashSet<Long>();
+        for (var match : matches) {
+            if (liveScore != null && match.fixtureId() == liveScore.fixtureId()) continue;
+            if (match.homeRealOpponent()) realTeamIds.add(match.homeTeamId());
+            if (match.awayRealOpponent()) realTeamIds.add(match.awayTeamId());
+        }
+        var realLineups = opponents.load(fixture.careerClubId(), realTeamIds);
 
-        boolean upset = false;
+        Comparison comparison = null;
         for (var match : matches) {
 
             boolean isLiveFixture = liveScore != null
@@ -213,28 +241,23 @@ public class CareerMatchSimulationService {
             } else {
 
                 // Déterminer la puissance des deux équipes.
-                double homeStrength = match.homePlayerControlled()
-                        ? ownStrength
-                        : PilotOpponentCatalog.ratingFor(
-                                match.homeTeam());
-
-                double awayStrength = match.awayPlayerControlled()
-                        ? ownStrength
-                        : PilotOpponentCatalog.ratingFor(
-                                match.awayTeam());
+                Rating home = match.homePlayerControlled() ? own
+                        : CareerOpponentMatchService.rating(realLineups, match.homeTeamId(), match.homeTeam());
+                Rating away = match.awayPlayerControlled() ? own
+                        : CareerOpponentMatchService.rating(realLineups, match.awayTeamId(), match.awayTeam());
 
                 // Simuler le résultat selon les puissances.
                 var score = scoreSimulator.simulate(
-                        homeStrength,
-                        awayStrength,
+                        home.effective(),
+                        away.effective(),
                         ThreadLocalRandom.current());
 
                 homeGoals = score.homeGoals();
                 awayGoals = score.awayGoals();
                 if (match.homePlayerControlled()) {
-                    upset = homeGoals > awayGoals && awayStrength - ownBaseRating >= 5;
+                    comparison = new Comparison(home.original(), away.original());
                 } else if (match.awayPlayerControlled()) {
-                    upset = awayGoals > homeGoals && homeStrength - ownBaseRating >= 5;
+                    comparison = new Comparison(away.original(), home.original());
                 }
             }
 
@@ -250,8 +273,8 @@ public class CareerMatchSimulationService {
         }
         var quickFixtures = matches.stream().map(CareerCalendarRepository.RoundMatch::fixtureId)
                 .filter(id -> liveScore == null || id != liveScore.fixtureId()).toList();
-        performances.recordQuickRound(ownerEmail, quickFixtures, liveScore == null);
-        return upset;
+        performances.recordQuickRound(ownerEmail, quickFixtures, liveScore == null, realLineups);
+        return comparison;
     }
 
     private MatchResult toResult(long matchId, CareerCalendarRepository.PlayableFixture fixture) {

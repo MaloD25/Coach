@@ -226,7 +226,10 @@ public class CareerCalendarRepository {
       Integer homeGoals,
       Integer awayGoals,
       Integer homePenalties,
-      Integer awayPenalties) {
+      Integer awayPenalties,
+      long careerClubId,
+      long opponentTeamId,
+      boolean realOpponent) {
   }
 
   Optional<PlayableFixture> findPlayablePlayerFixture(long clubId, long matchId) {
@@ -234,7 +237,8 @@ public class CareerCalendarRepository {
         SELECT f.season_id, f.competition_id, c.code AS competition_code,
                f.round_no, f.home_team_id = player.id AS player_at_home,
                opponent.name AS opponent_name, f.home_goals, f.away_goals,
-               f.home_penalties, f.away_penalties
+               f.home_penalties, f.away_penalties, s.club_id, opponent.id AS opponent_id,
+               opponent.real_club_id IS NOT NULL AS real_opponent
         FROM career_fixtures f
         JOIN career_seasons s ON s.id = f.season_id
         JOIN career_competitions c
@@ -262,7 +266,8 @@ public class CareerCalendarRepository {
         row.getObject("home_goals", Integer.class),
         row.getObject("away_goals", Integer.class),
         row.getObject("home_penalties", Integer.class),
-        row.getObject("away_penalties", Integer.class)),
+        row.getObject("away_penalties", Integer.class),
+        row.getLong("club_id"), row.getLong("opponent_id"), row.getBoolean("real_opponent")),
         clubId, matchId)
         .stream()
         .findFirst();
@@ -282,7 +287,11 @@ public class CareerCalendarRepository {
       String homeTeam,
       String awayTeam,
       boolean homePlayerControlled,
-      boolean awayPlayerControlled) {
+      boolean awayPlayerControlled,
+      long homeTeamId,
+      long awayTeamId,
+      boolean homeRealOpponent,
+      boolean awayRealOpponent) {
   }
 
   List<RoundMatch> findRoundMatches(
@@ -296,7 +305,9 @@ public class CareerCalendarRepository {
             home.name AS home_team,
             away.name AS away_team,
             home.player_controlled AS home_player,
-            away.player_controlled AS away_player
+            away.player_controlled AS away_player,
+            home.id AS home_id, away.id AS away_id,
+            home.real_club_id IS NOT NULL AS home_real, away.real_club_id IS NOT NULL AS away_real
         FROM career_fixtures f
         JOIN career_teams home
           ON home.id = f.home_team_id
@@ -315,7 +326,9 @@ public class CareerCalendarRepository {
             row.getString("home_team"),
             row.getString("away_team"),
             row.getBoolean("home_player"),
-            row.getBoolean("away_player")),
+            row.getBoolean("away_player"),
+            row.getLong("home_id"), row.getLong("away_id"),
+            row.getBoolean("home_real"), row.getBoolean("away_real")),
         seasonId,
         competitionId,
         round);
@@ -358,7 +371,13 @@ public class CareerCalendarRepository {
       LocalDate scheduledOn,
       long homeTeamId,
       long awayTeamId,
-      Integer homeGoals) {
+      Integer homeGoals,
+      String homeTeam,
+      String awayTeam,
+      boolean homePlayerControlled,
+      boolean awayPlayerControlled,
+      boolean homeRealOpponent,
+      boolean awayRealOpponent) {
   }
 
   Optional<Long> findNationalCupSeasonId(long clubId, long competitionId) {
@@ -376,19 +395,26 @@ public class CareerCalendarRepository {
 
   List<CupFixture> findNationalCupRound(long seasonId, long competitionId, int round) {
     return jdbc.query("""
-        SELECT id, scheduled_on, home_team_id, away_team_id, home_goals
-        FROM career_fixtures
-        WHERE season_id = ?
-          AND competition_id = ?
-          AND round_no = ?
-          AND cup_slot IS NOT NULL
-        ORDER BY cup_slot
+        SELECT f.id, f.scheduled_on, f.home_team_id, f.away_team_id, f.home_goals,
+               home.name AS home_team, away.name AS away_team,
+               home.player_controlled AS home_player, away.player_controlled AS away_player,
+               home.real_club_id IS NOT NULL AS home_real, away.real_club_id IS NOT NULL AS away_real
+        FROM career_fixtures f
+        JOIN career_teams home ON home.id = f.home_team_id
+        JOIN career_teams away ON away.id = f.away_team_id
+        WHERE f.season_id = ?
+          AND f.competition_id = ?
+          AND f.round_no = ?
+          AND f.cup_slot IS NOT NULL
+        ORDER BY f.cup_slot
         """, (row, index) -> new CupFixture(
         row.getLong("id"),
         row.getObject("scheduled_on", LocalDate.class),
         row.getLong("home_team_id"),
         row.getLong("away_team_id"),
-        row.getObject("home_goals", Integer.class)),
+        row.getObject("home_goals", Integer.class), row.getString("home_team"), row.getString("away_team"),
+        row.getBoolean("home_player"), row.getBoolean("away_player"),
+        row.getBoolean("home_real"), row.getBoolean("away_real")),
         seasonId, competitionId, round);
   }
 

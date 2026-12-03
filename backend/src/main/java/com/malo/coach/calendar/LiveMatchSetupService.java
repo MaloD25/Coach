@@ -5,12 +5,12 @@ import com.malo.coach.catalog.player.PlayerPosition;
 import com.malo.coach.catalog.player.CardTier;
 import com.malo.coach.club.ClubService;
 import com.malo.coach.club.SquadPlayerResponse;
-import com.malo.coach.club.LineupFormation;
 import com.malo.coach.club.DefaultLineupSelector;
 import com.malo.coach.club.ClubLineupService;
 import com.malo.coach.club.ClubLineupRepository.LineupSlot;
 import com.malo.coach.club.LineupFormation;
 import com.malo.coach.club.ClubTeamStrengthService;
+import com.malo.coach.calendar.LiveMatchSessionService.OpponentIdentity;
 import com.malo.coach.club.TeamStrengthCalculator;
 import com.malo.coach.club.PositionRatingCalculator;
 
@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Random;
 
@@ -44,21 +45,24 @@ public class LiveMatchSetupService {
         private final LiveMatchEngine engine = new LiveMatchEngine();
         private final ClubLineupService lineups;
         private final ClubTeamStrengthService teamStrength;
+        private final CareerOpponentMatchService opponents;
 
         public LiveMatchSetupService(
                         CareerSeasonService seasons,
                         ClubService clubs,
                         ClubLineupService lineups,
-                        ClubTeamStrengthService teamStrength) {
+                        ClubTeamStrengthService teamStrength,
+                        CareerOpponentMatchService opponents) {
 
                 this.seasons = seasons;
                 this.clubs = clubs;
                 this.lineups = lineups;
                 this.teamStrength = teamStrength;
+                this.opponents = opponents;
         }
 
         @Transactional
-        public Setup prepare(String ownerEmail, long matchId) {
+        Setup prepare(String ownerEmail, long matchId, CareerCalendarRepository.PlayableFixture playable) {
                 CareerMatch fixture = seasons.findNextMatch(ownerEmail)
                                 .filter(match -> match.matchId() == matchId)
                                 .orElseThrow(CareerMatchSimulationService.MatchNotPlayableException::new);
@@ -82,8 +86,12 @@ public class LiveMatchSetupService {
 
                 boolean playerAtHome = fixture.playerAtHome();
                 String opponent = playerAtHome ? fixture.awayTeam() : fixture.homeTeam();
-                List<SquadPlayerResponse> opponentSquad = createOpponentSquad(opponent, ownSquad);
-                LiveMatchEngine.Lineup opponentLineup = selectLineup(opponentSquad);
+                var opposition = playable.realOpponent()
+                                ? realOpposition(opponents.load(playable.careerClubId(), List.of(playable.opponentTeamId()))
+                                                .get(playable.opponentTeamId()), ownSquad)
+                                : pilotOpposition(opponent, ownSquad);
+                var opponentSquad = opposition.squad();
+                var opponentLineup = opposition.lineup();
 
                 return new Setup(
                                 fixture,
@@ -92,8 +100,49 @@ public class LiveMatchSetupService {
                                 engine.start(
                                                 playerAtHome ? ownLineup : opponentLineup,
                                                 playerAtHome ? opponentLineup : ownLineup),
-                                playerAssignedPositions);
+                                playerAssignedPositions,
+                                opposition.identities());
 
+        }
+
+        private static Opposition pilotOpposition(String name, List<SquadPlayerResponse> ownSquad) {
+                var squad = createOpponentSquad(name, ownSquad);
+                return new Opposition(squad, selectLineup(squad), Map.of());
+        }
+
+        private static Opposition realOpposition(CareerOpponentLineupService.Lineup lineup,
+                        List<SquadPlayerResponse> ownSquad) {
+                var reservedIds = new HashSet<Long>();
+                ownSquad.forEach(player -> reservedIds.add(player.id()));
+                var identities = new LinkedHashMap<Long, OpponentIdentity>();
+                var squad = new ArrayList<SquadPlayerResponse>();
+                var starters = new ArrayList<LiveMatchEngine.Player>();
+                var bench = new ArrayList<LiveMatchEngine.Player>();
+
+                var selected = new ArrayList<>(lineup.starters().stream()
+                                .map(CareerOpponentLineupService.Starter::player).toList());
+                selected.addAll(lineup.substitutes());
+                long participantId = 1;
+                for (int index = 0; index < selected.size(); index++) {
+                        var player = selected.get(index);
+                        while (!reservedIds.add(participantId)) participantId++;
+                        identities.put(participantId, new OpponentIdentity(player.snapshotPlayerId(), player.catalogPlayerId()));
+                        var displayed = new SquadPlayerResponse(participantId++, player.name(), player.naturalPosition(),
+                                        player.overallRating(), CardTier.fromRating(player.overallRating()));
+                        squad.add(displayed);
+                        if (index < lineup.starters().size()) {
+                                var starter = lineup.starters().get(index);
+                                starters.add(new LiveMatchEngine.Player(displayed.id(), roleOf(starter.assignedPosition()),
+                                                starter.effectiveRating()));
+                        } else {
+                                bench.add(toEnginePlayer(displayed));
+                        }
+                }
+                return new Opposition(squad, new LiveMatchEngine.Lineup(starters, bench), identities);
+        }
+
+        private record Opposition(List<SquadPlayerResponse> squad, LiveMatchEngine.Lineup lineup,
+                        Map<Long, OpponentIdentity> identities) {
         }
 
         private static LiveMatchEngine.Lineup selectSavedLineup(
@@ -276,12 +325,14 @@ public class LiveMatchSetupService {
                         List<SquadPlayerResponse> homeSquad,
                         List<SquadPlayerResponse> awaySquad,
                         LiveMatchEngine.State state,
-                        List<String> playerAssignedPositions) {
+                        List<String> playerAssignedPositions,
+                        Map<Long, OpponentIdentity> opponentIdentities) {
 
                 Setup {
                         homeSquad = List.copyOf(homeSquad);
                         awaySquad = List.copyOf(awaySquad);
                         playerAssignedPositions = List.copyOf(playerAssignedPositions);
+                        opponentIdentities = Map.copyOf(opponentIdentities);
 
                         if (playerAssignedPositions.size() != 11) {
                                 throw new IllegalArgumentException(

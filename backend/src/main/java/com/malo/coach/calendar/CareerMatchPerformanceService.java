@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
 
+import com.malo.coach.calendar.CareerOpponentLineupService.Lineup;
 import com.malo.coach.calendar.CareerMatchPerformanceRepository.Match;
 import com.malo.coach.calendar.CareerMatchPerformanceRepository.Performance;
 import com.malo.coach.calendar.CareerMatchPerformanceRepository.Team;
@@ -38,11 +39,12 @@ class CareerMatchPerformanceService {
         this.journal = journal;
     }
 
-    public void recordQuickRound(String email, List<Long> fixtures, boolean closesLeagueRound) {
+    public void recordQuickRound(String email, List<Long> fixtures, boolean closesLeagueRound,
+            Map<Long, Lineup> realLineups) {
         var matches = store.findMatches(fixtures);
         for (var match : matches) {
-            var home = simulate(email, match, match.home());
-            var away = simulate(email, match, match.away());
+            var home = simulate(email, match, match.home(), realLineups.get(match.home().id()));
+            var away = simulate(email, match, match.away(), realLineups.get(match.away().id()));
             if (!home.isEmpty() || !away.isEmpty()) {
                 record(match, "QUICK", home, away);
             }
@@ -62,7 +64,16 @@ class CareerMatchPerformanceService {
         journal.afterLeagueRound(match);
     }
 
-    private List<Performance> simulate(String email, Match match, Team team) {
+    private List<Performance> simulate(String email, Match match, Team team, Lineup realLineup) {
+        if (realLineup != null) {
+            var starters = realLineup.starters().stream().map(CareerOpponentLineupService.Starter::player).toList();
+            var candidates = starters.stream().map(player -> new SimulatedGoalAllocator.Candidate(
+                    player.snapshotPlayerId(), player.naturalPosition(), player.overallRating())).toList();
+            var allocated = goals.allocate(candidates, team.goals(),
+                    new SplittableRandom(match.id() ^ Long.rotateLeft(team.id(), 32)));
+            return starters.stream().map(player -> new Performance(player.snapshotPlayerId(), player.name(),
+                    player.naturalPosition(), 90, allocated.getOrDefault(player.snapshotPlayerId(), 0), null)).toList();
+        }
         List<SquadPlayerResponse> squad;
         List<Long> starters;
         if (team.managed()) {
@@ -137,7 +148,8 @@ class CareerMatchPerformanceService {
             if (minutes.containsKey(id) || scored.containsKey(id) || saves.containsKey(id)) {
                 // Dans les anciens snapshots, les identifiants adverses évitent les collisions
                 // avec l'effectif du joueur. Leur place dans l'effectif généré reste constante.
-                long number = managed ? id : slot + 1L;
+                long number = managed ? id : team.opponentIdentities().isEmpty() ? slot + 1L
+                        : team.opponentIdentities().get(id).snapshotPlayerId();
                 rows.add(new Performance(number, player.name(), player.position(), minutes.getOrDefault(id, 0),
                         scored.getOrDefault(id, 0), saves.getOrDefault(id, 0)));
             }

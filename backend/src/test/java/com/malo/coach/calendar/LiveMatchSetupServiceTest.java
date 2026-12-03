@@ -34,12 +34,15 @@ class LiveMatchSetupServiceTest {
 
         private final ClubTeamStrengthService teamStrength = mock(ClubTeamStrengthService.class);
 
+        private final CareerCalendarRepository.PlayableFixture pilot = mock(CareerCalendarRepository.PlayableFixture.class);
+
         // Important : créer le service APRÈS tous ses mocks.
         private final LiveMatchSetupService setup = new LiveMatchSetupService(
                         seasons,
                         clubs,
                         lineups,
-                        teamStrength);
+                        teamStrength,
+                        mock(CareerOpponentMatchService.class));
 
         // -------------------------------------------------------
         // DONNÉES COMMUNES AUX TESTS
@@ -184,7 +187,7 @@ class LiveMatchSetupServiceTest {
                                 7L, 8L, 9L, 10L,
                                 11L));
 
-                var ready = setup.prepare(OWNER, MATCH_ID);
+                var ready = setup.prepare(OWNER, MATCH_ID, pilot);
 
                 assertEquals(match, ready.fixture());
                 assertEquals(own, ready.homeSquad());
@@ -232,7 +235,7 @@ class LiveMatchSetupServiceTest {
                                 7L, 8L, 9L, 10L,
                                 11L));
 
-                var ready = setup.prepare(OWNER, MATCH_ID);
+                var ready = setup.prepare(OWNER, MATCH_ID, pilot);
 
                 assertEquals(own, ready.awaySquad());
 
@@ -246,7 +249,7 @@ class LiveMatchSetupServiceTest {
 
                 assertEquals(
                                 ready.homeSquad(),
-                                setup.prepare(OWNER, MATCH_ID).homeSquad());
+                                setup.prepare(OWNER, MATCH_ID, pilot).homeSquad());
         }
 
         // -------------------------------------------------------
@@ -265,7 +268,7 @@ class LiveMatchSetupServiceTest {
 
                 assertThrows(
                                 CareerMatchSimulationService.MatchNotPlayableException.class,
-                                () -> setup.prepare(OWNER, MATCH_ID + 1));
+                                () -> setup.prepare(OWNER, MATCH_ID + 1, pilot));
 
                 verifyNoInteractions(clubs, lineups);
         }
@@ -295,9 +298,7 @@ class LiveMatchSetupServiceTest {
                                 7L, 8L, 9L, 13L,
                                 11L));
 
-                var lineup = setup.prepare(
-                                OWNER,
-                                MATCH_ID).state().home();
+                var lineup = setup.prepare(OWNER, MATCH_ID, pilot).state().home();
 
                 assertEquals(11, lineup.starters().size());
 
@@ -340,7 +341,7 @@ class LiveMatchSetupServiceTest {
                                 7L, 13L, 9L, 10L,
                                 12L));
 
-                var ready = setup.prepare(OWNER, MATCH_ID);
+                var ready = setup.prepare(OWNER, MATCH_ID, pilot);
 
                 var starterIds = ready.state().home().starters().stream()
                                 .map(LiveMatchEngine.Player::id)
@@ -388,7 +389,7 @@ class LiveMatchSetupServiceTest {
                                 7L, 8L, 9L, 10L,
                                 12L));
 
-                var ready = setup.prepare(OWNER, MATCH_ID);
+                var ready = setup.prepare(OWNER, MATCH_ID, pilot);
 
                 var awayStarters = ready.state().away().starters().stream()
                                 .map(LiveMatchEngine.Player::id)
@@ -419,8 +420,8 @@ class LiveMatchSetupServiceTest {
                                                 .mapToObj(index -> (long) index)
                                                 .toList());
 
-                var first = setup.prepare(OWNER, MATCH_ID);
-                var second = setup.prepare(OWNER, MATCH_ID);
+                var first = setup.prepare(OWNER, MATCH_ID, pilot);
+                var second = setup.prepare(OWNER, MATCH_ID, pilot);
 
                 // Le même club conserve les mêmes joueurs.
                 assertEquals(first.awaySquad(), second.awaySquad());
@@ -457,14 +458,14 @@ class LiveMatchSetupServiceTest {
                                 .thenReturn(Optional.of(
                                                 fixtureAgainst("FC Valmont")));
 
-                var strong = setup.prepare(OWNER, MATCH_ID);
+                var strong = setup.prepare(OWNER, MATCH_ID, pilot);
 
                 // Deuxième match contre AS Lormont.
                 when(seasons.findNextMatch(OWNER))
                                 .thenReturn(Optional.of(
                                                 fixtureAgainst("AS Lormont")));
 
-                var weak = setup.prepare(OWNER, MATCH_ID);
+                var weak = setup.prepare(OWNER, MATCH_ID, pilot);
 
                 double strongAverage = strong.state().away()
                                 .starters().stream()
@@ -503,7 +504,7 @@ class LiveMatchSetupServiceTest {
                                 7L, 8L, 9L, 10L,
                                 11L));
 
-                var ready = setup.prepare(OWNER, MATCH_ID);
+                var ready = setup.prepare(OWNER, MATCH_ID, pilot);
 
                 var starters = ready.state().home().starters();
 

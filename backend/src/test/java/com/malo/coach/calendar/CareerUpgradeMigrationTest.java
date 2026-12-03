@@ -60,7 +60,9 @@ class CareerUpgradeMigrationTest {
         long nextMatch = insertLeagueFixture(jdbc, season, league, 2, start.plusWeeks(1), own, rival);
         long followingMatch = insertLeagueFixture(jdbc, season, league, 3, start.plusDays(10), own, rival);
         calendar.insertNationalCupFixture(season, cup, 3, 1, start.plusWeeks(2), own, rival);
-        long cupFinal = calendar.findNationalCupRound(season, cup, 3).getFirst().id();
+        long cupFinal = jdbc.queryForObject("""
+                SELECT id FROM career_fixtures WHERE season_id = ? AND competition_id = ? AND round_no = 3 AND cup_slot = 1
+                """, Long.class, season, cup);
         assertEquals(1, calendar.saveFixtureScore(oldMatch, 3, 1));
         assertEquals(1, calendar.saveNationalCupScore(cupFinal, new NationalCupMatchResolver.Result(
                 1, 1, NationalCupMatchResolver.Side.HOME, new NationalCupMatchResolver.PenaltyScore(4, 3))));
@@ -108,6 +110,10 @@ class CareerUpgradeMigrationTest {
                 SELECT kickoff::text, progress::text FROM career_live_match_sessions WHERE fixture_id = ?
                 """, oldMatch);
         Flyway.configure().dataSource(source).load().migrate();
+        var migratedFinal = calendar.findNationalCupRound(season, cup, 3).getFirst();
+        assertEquals(cupFinal, migratedFinal.id());
+        assertFalse(migratedFinal.homeRealOpponent());
+        assertFalse(migratedFinal.awayRealOpponent());
         assertEquals(savedSession, jdbc.queryForMap("""
                 SELECT kickoff::text, progress::text FROM career_live_match_sessions WHERE fixture_id = ?
                 """, oldMatch));
