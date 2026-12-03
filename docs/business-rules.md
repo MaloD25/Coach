@@ -20,6 +20,7 @@ Références — [Champs de création](../backend/src/main/java/com/malo/coach/c
 ## Catalogue, raretés et effectif initial
 
 - Les joueurs du catalogue ont une identité propre, un poste principal et une note générale. L’import rapproche les joueurs par la source et son identifiant externe. Deux joueurs qui portent le même nom peuvent donc rester distincts. L’effectif d’un club est une liste d’associations à ces joueurs. Plusieurs clubs peuvent posséder le même joueur du catalogue.
+- La fenêtre « Voir la carte » affiche la nationalité, le club réel et le championnat depuis l’effectif et les packs. Une donnée absente est indiquée comme non renseignée, y compris pour les fiches historiques sans club réel.
 - La rareté découle de la note générale.
 
 | Note générale | Rareté |

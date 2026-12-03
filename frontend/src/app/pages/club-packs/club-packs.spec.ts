@@ -61,6 +61,54 @@ describe('ClubPacks', () => {
         httpMock.expectOne({ method: 'GET', url }).flush(status);
     }
 
+    it('consulte une carte révélée et un pack confirmé sans changer les choix de recrutement', () => {
+        const fixture = TestBed.createComponent(ClubPacks);
+        fixture.componentInstance.opening.set(openedPack);
+        fixture.detectChanges();
+        httpMock.expectOne(url).flush(null, { status: 204, statusText: 'No Content' });
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+        const dialog = page.querySelector<HTMLDialogElement>('.player-card-dialog')!;
+        dialog.showModal = () => { dialog.open = true; };
+        dialog.close = () => {
+            dialog.open = false;
+            dialog.dispatchEvent(new Event('close'));
+        };
+        httpMock.expectNone('/api/players/1');
+        page.querySelector<HTMLButtonElement>('.reveal-actions .pack-card-details')!.click();
+        httpMock.expectOne({ method: 'GET', url: '/api/players/1' }).flush({
+            nationality: null,
+            realClubName: 'Racing',
+            leagueName: 'La Liga',
+        });
+        fixture.detectChanges();
+
+        expect(dialog.open).toBe(true);
+        expect(dialog.textContent).toContain('Non renseignée');
+        expect(dialog.textContent).toContain('Racing');
+        expect(dialog.textContent).toContain('Liga');
+        expect(dialog.textContent).not.toContain('La Liga');
+        expect(fixture.componentInstance.cardIndex()).toBe(0);
+
+        dialog.close();
+        fixture.componentInstance.opening.set({ ...openedPack, confirmed: true });
+        fixture.componentInstance.reviewing.set(true);
+        fixture.detectChanges();
+        page.querySelector<HTMLButtonElement>('.review-cards [aria-label="Voir la carte de Carte deux"]')!.click();
+        httpMock.expectOne({ method: 'GET', url: '/api/players/2' }).flush({
+            nationality: null,
+            realClubName: null,
+            leagueName: null,
+        });
+        fixture.detectChanges();
+
+        expect(dialog.querySelector('.card-name')?.textContent?.trim()).toBe('Carte deux');
+        expect(Array.from(dialog.querySelectorAll('dd'), element => element.textContent?.trim()))
+            .toEqual(['Non renseignée', 'Non renseigné', 'Non renseigné']);
+        expect(fixture.componentInstance.selectedIds()).toEqual([]);
+    });
+
     it('classe MG et MD parmi les milieux lors du choix des départs', () => {
         const fixture = TestBed.createComponent(ClubPacks);
         fixture.componentInstance.squadPlayers.set([

@@ -50,6 +50,14 @@ public class PlayerService {
                 ? club.getLeague().getName()
                 : null;
 
+        String nationality = player.getNationality();
+        if (nationality != null) {
+            nationality = nationality.strip();
+            if (nationality.isEmpty() || "Inconnue".equalsIgnoreCase(nationality)) {
+                nationality = null;
+            }
+        }
+
         return new PlayerResponse(
                 player.getId(),
                 player.getName(),
@@ -57,7 +65,7 @@ public class PlayerService {
                 Set.copyOf(player.getSecondaryPositions()),
                 player.getOverallRating(),
                 player.getCardTier(),
-                player.getNationality(),
+                nationality,
                 clubName,
                 leagueName,
                 player.getShooting(),

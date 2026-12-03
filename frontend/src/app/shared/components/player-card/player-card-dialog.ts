@@ -1,0 +1,76 @@
+import { HttpClient } from '@angular/common/http';
+import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { Subscription } from 'rxjs';
+import { clubLabel, leagueLabel, nationalityLabel } from '../../../core/catalog/catalog-labels';
+import { PlayerCard, type PlayerCardData } from './player-card';
+
+type SelectedCard = PlayerCardData & { readonly id: number };
+
+interface PlayerCatalogDetails {
+  readonly nationality: string | null;
+  readonly realClubName: string | null;
+  readonly leagueName: string | null;
+}
+
+@Component({
+  selector: 'app-player-card-dialog',
+  imports: [PlayerCard],
+  templateUrl: './player-card-dialog.html',
+  styleUrl: './player-card-dialog.css',
+})
+export class PlayerCardDialog {
+  private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private request?: Subscription;
+
+  protected readonly card = signal<SelectedCard | null>(null);
+  protected readonly details = signal<PlayerCatalogDetails | 'loading' | 'error'>('loading');
+
+  open(card: SelectedCard): void {
+    this.card.set(card);
+    this.loadDetails();
+    this.dialog().nativeElement.showModal();
+  }
+
+  protected loadDetails(): void {
+    const card = this.card();
+    if (!card) return;
+
+    this.request?.unsubscribe();
+    this.details.set('loading');
+    this.request = this.http.get<PlayerCatalogDetails>(`/api/players/${card.id}`)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: details => this.details.set({
+          nationality: nationalityLabel(details.nationality),
+          realClubName: clubLabel(details.realClubName),
+          leagueName: leagueLabel(details.leagueName),
+        }),
+        error: () => this.details.set('error'),
+      });
+  }
+
+  protected closeOnBackdrop(event: MouseEvent): void {
+    const dialog = this.dialog().nativeElement;
+    if (event.target !== dialog) return;
+
+    const { left, right, top, bottom } = dialog.getBoundingClientRect();
+    if (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom) {
+      dialog.close();
+    }
+  }
+
+  protected closeOnCancel(event: Event): void {
+    event.preventDefault();
+    this.dialog().nativeElement.close();
+  }
+
+  protected reset(): void {
+    if (this.dialog().nativeElement.open) return;
+
+    this.request?.unsubscribe();
+    this.card.set(null);
+  }
+}

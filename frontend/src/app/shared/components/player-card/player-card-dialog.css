@@ -1,0 +1,81 @@
+.player-card-dialog {
+  border: 1px solid #bdcdb9;
+  border-radius: 16px;
+  background: #f9f7eb;
+  color: #073b28;
+  font-family: 'Inter', Arial, sans-serif;
+  box-shadow: 0 18px 48px #062d2955;
+  box-sizing: border-box;
+  width: min(650px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: clamp(12px, 3vw, 20px);
+}
+
+.player-card-dialog::backdrop {
+  background: #062d29a6;
+}
+
+.dialog-content {
+  display: grid;
+  grid-template-columns: min(250px, 42dvh, 40vw) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(12px, 3vw, 24px);
+}
+
+.catalog-panel {
+  padding: 12px;
+  border-radius: 10px;
+  background: #eef1e6;
+  font-size: 0.85rem;
+}
+
+.catalog-details,
+.catalog-message {
+  margin: 0;
+}
+
+.catalog-details > div {
+  display: grid;
+  grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr);
+  gap: 0.4rem;
+  padding-block: 0.2rem;
+}
+
+.catalog-details dt {
+  font-weight: 700;
+}
+
+.catalog-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dialog-button {
+  margin-top: 8px;
+  padding: 6px 14px;
+  border: 1px solid #56816a;
+  border-radius: 6px;
+  color: inherit;
+  background: #fbfbf5;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.dialog-button:hover {
+  background: #e1ebd9;
+}
+
+@media (max-width: 560px) {
+  .player-card-dialog {
+    width: min(334px, calc(100% - 24px));
+  }
+
+  .dialog-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  app-player-card {
+    width: min(100%, 200px, 31dvh);
+    margin-inline: auto;
+  }
+}

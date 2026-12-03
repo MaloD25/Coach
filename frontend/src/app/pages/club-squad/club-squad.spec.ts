@@ -235,8 +235,22 @@ describe('ClubSquad', () => {
         fixture.detectChanges();
 
         expect(showModal).toHaveBeenCalledTimes(1);
+        expect(dialog.textContent).toContain('Chargement');
+        const selectedId = fixture.componentInstance.selectedPlayer()!.id;
+        http.expectOne({ method: 'GET', url: `/api/players/${selectedId}` }).flush({
+            nationality: 'Norway',
+            realClubName: 'Manchester City',
+            leagueName: 'Premier League',
+        });
+        fixture.detectChanges();
+
         expect(dialog.querySelector('app-player-card .card-name')?.textContent?.trim())
             .toBe(selectedName);
+        expect(dialog.textContent).toContain('Norvège');
+        expect(dialog.textContent).toContain('Manchester City');
+        expect(dialog.textContent).toContain('Premier League');
+        expect(substitute.textContent).not.toContain('Manchester City');
+        expect(pitchNames()).toEqual(lineupBefore);
         expect(page.querySelector<HTMLButtonElement>('.remove-player')?.disabled)
             .toBe(false);
     });
