@@ -291,6 +291,20 @@ def comparison_report(rows, benchmark, weights):
     return "\n".join(lines)
 
 
+def write_comparison_csv(path, rows):
+    feature_columns = {key: "club_strength" if key == "club" else key for key in FEATURES}
+    fields = ["id", "coach_key", "name", "age", "nationality", "league", "club", "position", "family",
+              "api_2025", "api_2026", "rated_minutes_2025", "rated_minutes_2026", "B", "published_rating",
+              "automatic", "contextual", "independent", "reference", "adjustment", "proposed", "proposed_source",
+              "manual", "new_final", "new_rarity", *feature_columns.values()]
+    with path.open("x", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore", delimiter=";")
+        writer.writeheader()
+        for row in rows:
+            exported_features = {column: row["features"][key] for key, column in feature_columns.items()}
+            writer.writerow(row | exported_features)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("catalog", "positions", "cache", "output"):
@@ -336,14 +350,7 @@ def main():
                 total_rated = sum(row[f"rated_minutes_{year}"] for year in SEASONS)
                 row["ea_hybrid"] = round_coach(hybrid(row["target"], row["B"], total_rated, threshold)[0])
         output.mkdir()
-        fields = ["id", "coach_key", "name", "age", "nationality", "league", "club", "position", "family",
-                  "api_2025", "api_2026", "rated_minutes_2025", "rated_minutes_2026", "B", "published_rating",
-                  "automatic", "contextual", "independent", "reference", "adjustment", "proposed", "proposed_source",
-                  "manual", "new_final", "new_rarity", *FEATURES]
-        with (output / "comparatif.csv").open("x", encoding="utf-8-sig", newline="") as stream:
-            writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore", delimiter=";")
-            writer.writeheader()
-            writer.writerows(row | row["features"] for row in rows)
+        write_comparison_csv(output / "comparatif.csv", rows)
         (output / "rapport.md").write_text(comparison_report(rows, benchmark, weights), encoding="utf-8")
         (output / "modele.json").write_text(json.dumps(weights, indent=2) + "\n", encoding="utf-8")
         workbook = {

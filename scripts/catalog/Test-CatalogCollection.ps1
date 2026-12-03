@@ -212,7 +212,7 @@ try {
     Set-Content -LiteralPath $fakeEnv -Value @('OTHER_KEY=unused', 'API_FOOTBALL_KEY = "dotenv-test-key"') -Encoding UTF8
     $keyTest = @{ Season = 2026; League = 39; Mode = 'PlayerStatistics'; MaxRequests = 1 }
     $priority = & $fakeCollector @keyTest -CacheRoot (Join-Path $testRoot 'env-priority')
-    Assert ($priority.successes -eq 1) 'La variable d’environnement doit être prioritaire.'
+    Assert ($priority.successes -eq 1) "La variable d’environnement doit être prioritaire."
     $env:API_FOOTBALL_KEY = $null
     $fake.key = 'dotenv-test-key'
     $fake.mode = 'echo'
@@ -227,7 +227,7 @@ try {
         $offline = & $fakeCollector @keyTest -CacheRoot (Join-Path $testRoot 'offline') -Preview
         Assert ($offline.attempts -eq 0) 'Lecture du .env en prévisualisation.'
     } finally { $held.Dispose() }
-    Remove-Item -LiteralPath $fakeEnv
+    Remove-Item -LiteralPath $fakeEnv -Force
     $missingKey = $false
     try { $null = & $fakeCollector @keyTest -CacheRoot (Join-Path $testRoot 'missing-key') }
     catch { $missingKey = $_.Exception.Message -like 'Clé API-Football absente*' }

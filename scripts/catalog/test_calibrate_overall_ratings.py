@@ -1,3 +1,4 @@
+import csv
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -5,13 +6,29 @@ import unittest
 
 from calibrate_overall_ratings import (
     ANCHORS, FEATURES, club_context, coach_reference, contextual_features, evaluate, hybrid, load_reference,
-    metrics, train,
+    metrics, train, write_comparison_csv,
 )
 from preview_overall_ratings import DEFAULTS, compare
 from test_preview_overall_ratings import block, player
 
 
 class CalibratedRatingsTest(unittest.TestCase):
+    def test_comparison_csv_keeps_club_name_and_strength_in_separate_columns(self):
+        features = dict.fromkeys(FEATURES, 0) | {"club": 0.75}
+        row = dict(id="1", club="Équipe de Lyon", proposed=80, manual=82, new_final=82,
+                   new_rarity="Titulaire", features=features)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "comparatif.csv"
+            write_comparison_csv(path, [row])
+            with path.open(encoding="utf-8-sig", newline="") as stream:
+                reader = csv.DictReader(stream, delimiter=";")
+                values = next(reader)
+                self.assertEqual(len(reader.fieldnames), len(set(reader.fieldnames)))
+        self.assertEqual("Équipe de Lyon", values["club"])
+        self.assertEqual("0.75", values["club_strength"])
+        self.assertEqual(["1", "80", "82", "82", "Titulaire"],
+                         [values[key] for key in ("id", "proposed", "manual", "new_final", "new_rarity")])
+
     def test_coach_scale_and_bounded_hybrid(self):
         for rating, expected in ANCHORS:
             self.assertEqual(expected, coach_reference(rating))

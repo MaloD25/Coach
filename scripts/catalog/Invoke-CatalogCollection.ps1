@@ -55,7 +55,7 @@ $enrichmentJobs = @(foreach ($request in ($EnrichmentRequests | Select-Object -U
         @{ endpoint = 'players/profiles'; parameters = @{ player = $Matches[1] } }
     } elseif ($request -cmatch '^players\?id=([1-9][0-9]{0,18})&season=([1-9][0-9]{3})$') {
         @{ endpoint = 'players'; parameters = @{ id = $Matches[1]; season = $Matches[2] } }
-    } else { throw 'Requête d’enrichissement invalide.' }
+    } else { throw "Requête d’enrichissement invalide." }
 })
 $root = [IO.Path]::GetFullPath($CacheRoot).TrimEnd('/', '\')
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..')).TrimEnd('/', '\')

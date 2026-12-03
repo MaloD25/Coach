@@ -106,3 +106,5 @@ python -B .\scripts\catalog\calibrate_overall_ratings.py --catalog $catalog --po
 `$benchmark` désigne le relevé de comparaison hors Git aux colonnes `id,base_overall,source,split,profile`. Les valeurs de `split` sont `calibration` et `validation`. On peut régénérer les notes à partir du fichier `modele.json` avec `--model`, y compris sans transmettre de notes témoins. Sans modèle ni échantillon, le script utilise les coefficients initiaux. L’option `--licensed-reference` accepte les colonnes `id,base_overall,source` pour des données dont l’usage a été vérifié et autorisé. Les identifiants de ce fichier doivent être distincts des témoins utilisés dans la même exécution.
 
 Le dossier contient un CSV comparatif, un rapport Markdown, les coefficients et les données de revue. Les mêmes commandes de rendu Node.js que pour CAT-05D génèrent le nouveau classeur dans ce dossier. Le lecteur de corrections accepte les deux classeurs.
+
+Dans `comparatif.csv`, `club` contient le nom du club et `club_strength` contient la valeur numérique de la variable de niveau du club utilisée par le modèle.
