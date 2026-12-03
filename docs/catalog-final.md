@@ -41,3 +41,59 @@ Pour les 45 postes manquants, la famille de l’effectif 2026 du club retenu est
 3. Préparer un artefact local de validation contenant les trois TSV sous les chemins classpath `catalog/*-pilot.tsv`, ou prévoir une entrée explicite hors classpath lors de CAT-07. Avec les runners actuels, importer d’abord les organisations avec `coach.catalog.organizations-import.enabled=true` et l’import des joueurs désactivé. Dans un second lancement, activer `coach.catalog.import.enabled=true` et désactiver l’import des organisations. Les deux opérations ont des transactions distinctes.
 4. Sur une copie qui ne contient que le pilote pour ces populations, vérifier 2 ligues et 93 clubs créés, puis 2 926 joueurs créés et 51 mises à jour. Comparer les 2 977 notes et leurs raretés ainsi que les rattachements. Comparer également les identifiants internes mesurés avant l’import et vérifier les références de carrière.
 5. Rejouer l’import sur la copie pour vérifier qu’il ne crée aucun doublon. Examiner les compositions, l’ouverture des packs et la création d’un effectif avant toute publication. Utiliser la sauvegarde pour le retour arrière.
+
+## CAT-07A — Contrôles de l’import PostgreSQL
+
+La copie de validation utilise un autre conteneur PostgreSQL 17, un autre nom de base et un port local attribué par Docker. Le conteneur Compose habituel reste la source de la sauvegarde. Le format personnalisé de `pg_dump` s’est prêté à une restauration transactionnelle avec `pg_restore --exit-on-error --single-transaction --no-owner --no-acl`. Les fichiers de sauvegarde et de contrôle restent locaux.
+
+[postgres_snapshot.sql](../scripts/catalog/postgres_snapshot.sql) relève les volumes, les empreintes des lignes et l’historique Flyway dans une transaction de lecture seule. [postgres_catalog_rows.sql](../scripts/catalog/postgres_catalog_rows.sql) exporte les clés et valeurs du catalogue et cherche les références orphelines déclarées par les clés étrangères. Pour chaque export, utiliser `psql -X -qAt -F` avec une tabulation comme séparateur, ainsi que `-v ON_ERROR_STOP=1`. Écrire les fichiers en UTF-8.
+
+Conserver `developpement-avant.tsv`, `restauration.tsv`, `premier-import.tsv`, `second-import.tsv` et `developpement-apres.tsv` pour les empreintes. Collecter aussi `catalogue-restauration.tsv`, `catalogue-premier-import.tsv` et `catalogue-second-import.tsv` avec le second script SQL. La vérification compare les notes par clé source, les identifiants internes, les dossiers utilisateurs et les deux passages. Elle compte séparément les joueurs hors périmètre qui étaient déjà présents.
+
+```powershell
+python -B .\scripts\catalog\verify_postgres_catalog.py --evidence $evidence --exports $exports
+```
+
+### Commandes proposées pour un futur import en développement
+
+À exécuter lors d’une étape autorisée distincte, après sauvegarde et répétition sur la copie. Préparer `$exports` avec les TSV locaux validés et `$jar` avec le chemin du JAR Spring Boot construit à partir de la révision voulue. L’entrée par classpath permet de réutiliser les deux importateurs.
+
+```powershell
+$importHome = Join-Path ([IO.Path]::GetTempPath()) "coach-catalog-import-$([guid]::NewGuid().ToString('N'))"
+New-Item -ItemType Directory -Force "$importHome/overlay/catalog" | Out-Null
+foreach ($file in 'leagues-pilot.tsv', 'clubs-pilot.tsv', 'players-pilot.tsv') {
+    Copy-Item -LiteralPath (Join-Path $exports $file) -Destination "$importHome/overlay/catalog"
+}
+Push-Location $importHome
+try {
+    & jar xf $jar BOOT-INF/classes BOOT-INF/lib
+    if ($LASTEXITCODE) { throw 'Extraction du JAR impossible' }
+    @'
+import com.malo.coach.CoachBackendApplication;
+import org.springframework.boot.SpringApplication;
+
+class RunCatalog {
+    public static void main(String[] args) {
+        try (var context = SpringApplication.run(CoachBackendApplication.class, args)) {
+            System.out.println("CATALOG_RUN_COMPLETE");
+        }
+    }
+}
+'@ | Set-Content -LiteralPath './RunCatalog.java' -Encoding ASCII
+    $cp = "overlay;BOOT-INF/classes;BOOT-INF/lib/*"
+    & javac -encoding UTF-8 -cp $cp RunCatalog.java
+    if ($LASTEXITCODE) { throw 'Compilation du lanceur impossible' }
+    $common = @('--server.address=127.0.0.1', '--server.port=0',
+      '--spring.datasource.url=jdbc:postgresql://127.0.0.1:5433/coach',
+      '--spring.datasource.username=coach', '--spring.flyway.clean-disabled=true',
+      '--spring.flyway.validate-on-migrate=true', '--spring.jpa.hibernate.ddl-auto=validate')
+    # Utiliser la configuration de connexion locale. Pour remplacer un mot de passe,
+    # renseigner SPRING_DATASOURCE_PASSWORD dans la session sans l'afficher.
+    & java -cp ".;$cp" RunCatalog @common '--coach.catalog.organizations-import.enabled=true' '--coach.catalog.import.enabled=false'
+    if ($LASTEXITCODE) { throw 'Import des organisations interrompu' }
+    & java -cp ".;$cp" RunCatalog @common '--coach.catalog.organizations-import.enabled=false' '--coach.catalog.import.enabled=true'
+    if ($LASTEXITCODE) { throw 'Import des joueurs interrompu' }
+} finally {
+    Pop-Location
+}
+```
