@@ -8,19 +8,25 @@ import com.malo.coach.catalog.organization.RealClubRosterRepository;
 import com.malo.coach.catalog.organization.RealClubRosterRepository.Roster;
 import com.malo.coach.club.Club;
 import com.malo.coach.club.ClubRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -35,6 +41,101 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @SpringBootTest(properties = {"coach.catalog.import.enabled=false", "coach.catalog.organizations-import.enabled=false"})
 @Testcontainers
 class CareerOpponentRosterIntegrationTest {
+
+    @Autowired private CareerSeasonService seasons;
+    @Autowired private CareerMatchSimulationService simulation;
+    @Autowired private LiveMatchSessionService live;
+    @Autowired private EntityManager entities;
+
+    @Test
+    void rollsBackCareerWhenOpponentSnapshotCannotBeWritten() {
+        String email = "activation-rollback@example.test";
+        long league = jdbc.queryForObject("""
+                INSERT INTO leagues (name, country, division_level) VALUES ('Rollback OPP', 'France', 1) RETURNING id
+                """, Long.class);
+        for (int i = 0; i < 7; i++) insertPlayableClub(league, "Rollback " + i);
+        var user = users.saveAndFlush(new User("Coach OPP rollback", email, "hash"));
+        long career = clubs.saveAndFlush(new Club(user, "Rollback FC", "Stade", "Ville", "France")).getId();
+        jdbc.execute("ALTER TABLE career_opponent_players ADD CONSTRAINT test_reject_career_snapshot "
+                + "CHECK (career_club_id <> " + career + ")");
+        try {
+            assertThrows(DataIntegrityViolationException.class, () -> seasons.initializePilotSeason(email));
+            assertTrue(calendar.findLatestSeason(career).isEmpty());
+            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM career_opponent_players WHERE career_club_id = ?",
+                    Integer.class, career));
+        } finally {
+            jdbc.execute("ALTER TABLE career_opponent_players DROP CONSTRAINT test_reject_career_snapshot");
+            jdbc.update("DELETE FROM players WHERE real_club_id IN (SELECT id FROM real_clubs WHERE league_id = ?)", league);
+            jdbc.update("DELETE FROM real_clubs WHERE league_id = ?", league);
+            jdbc.update("DELETE FROM leagues WHERE id = ?", league);
+            clubs.deleteById(career);
+            users.delete(user);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"France, France", "Angleterre, Angleterre",
+            "Allemagne, Allemagne", "Espagne, Espagne", "Italie, Italy"})
+    @Transactional
+    void initializesRealSeasonsAndKeepsTheDraw(String country, String catalogCountry) {
+        long league = jdbc.queryForObject("""
+                INSERT INTO leagues (name, country, division_level) VALUES ('Championnat OPP', ?, 1) RETURNING id
+                """, Long.class, catalogCountry);
+        for (int i = 0; i < 8; i++) insertPlayableClub(league, "Adversaire " + i);
+        insertRealClub(league, "Effectif incomplet");
+        var user = users.saveAndFlush(new User("Coach OPP", "activation@example.test", "hash"));
+        var club = new Club(user, "Coach FC", "Stade", "Ville", country);
+        long career = clubs.saveAndFlush(club).getId();
+        var draw = seasons.selectOpponents(country, new Random(42));
+        assertEquals(draw, seasons.selectOpponents(country, new Random(42)));
+        var season = seasons.initializePilotSeason("activation@example.test");
+        assertEquals(season.seasonId(), seasons.initializePilotSeason("activation@example.test").seasonId());
+        long id = season.seasonId();
+        var selected = calendar.findRealOpponentIds(id);
+        assertEquals(7, selected.stream().distinct().count());
+        assertEquals(7, jdbc.queryForObject("""
+                SELECT count(*) FROM career_teams t JOIN real_clubs c ON c.id = t.real_club_id
+                WHERE t.season_id = ? AND c.league_id = ? AND c.name <> 'Effectif incomplet'
+                """, Integer.class, id, league));
+        assertEquals(77, jdbc.queryForObject("SELECT count(*) FROM career_opponent_players WHERE career_club_id = ?",
+                Integer.class, career));
+        assertEquals(56, jdbc.queryForObject("SELECT count(*) FROM career_fixtures WHERE season_id = ? AND cup_slot IS NULL",
+                Integer.class, id));
+        assertEquals(14, jdbc.queryForObject("SELECT count(DISTINCT round_no) FROM career_fixtures WHERE season_id = ? AND cup_slot IS NULL",
+                Integer.class, id));
+        assertEquals(4, jdbc.queryForObject("""
+                SELECT count(*) FROM career_fixtures f JOIN career_teams h ON h.id=f.home_team_id
+                JOIN career_teams a ON a.id=f.away_team_id WHERE f.season_id=? AND f.cup_slot IS NOT NULL
+                AND (h.real_club_id IS NOT NULL OR h.player_controlled)
+                AND (a.real_club_id IS NOT NULL OR a.player_controlled)
+                """, Integer.class, id));
+
+        if (country.equals("Italie")) {
+            jdbc.update("""
+                    INSERT INTO club_players (club_id, player_id)
+                    SELECT ?, id FROM players WHERE real_club_id = ?
+                    """, career, selected.getFirst());
+            entities.clear();
+            long firstMatch = seasons.findNextMatch("activation@example.test").orElseThrow().matchId();
+            simulation.playMatch("activation@example.test", firstMatch);
+            assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM career_fixtures WHERE season_id=? AND round_no=1 AND cup_slot IS NULL AND home_goals IS NOT NULL", Integer.class, id));
+            long secondMatch = seasons.findNextMatch("activation@example.test").orElseThrow().matchId();
+            var kickoff = live.start("activation@example.test", secondMatch);
+            assertEquals(11, kickoff.opponent().opponentIdentities().size());
+            assertEquals(kickoff, live.start("activation@example.test", secondMatch));
+            live.advance("activation@example.test", secondMatch, 99);
+            live.finish("activation@example.test", secondMatch);
+
+            jdbc.update("UPDATE career_fixtures SET home_goals=1, away_goals=0 WHERE season_id=? AND home_goals IS NULL", id);
+            long cup = jdbc.queryForObject("SELECT id FROM career_competitions WHERE season_id=? AND code='NATIONAL_CUP'", Long.class, id);
+            var cupTeams = jdbc.queryForList("SELECT id FROM career_teams WHERE season_id=? ORDER BY id LIMIT 2", Long.class, id);
+            calendar.insertNationalCupFixture(id, cup, 3, 1, LocalDate.of(2027, 1, 1), cupTeams.getFirst(), cupTeams.getLast());
+            jdbc.update("UPDATE career_fixtures SET home_goals=1, away_goals=0 WHERE competition_id=? AND round_no=3", cup);
+            long next = seasons.startNextSeason("activation@example.test").seasonId();
+            assertEquals(new HashSet<>(selected), new HashSet<>(calendar.findRealOpponentIds(next)));
+            assertEquals(77, jdbc.queryForObject("SELECT count(*) FROM career_opponent_players WHERE career_club_id=?", Integer.class, career));
+        }
+    }
 
     @Container
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");

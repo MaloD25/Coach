@@ -18,6 +18,23 @@ public class RealClubRosterRepository {
         this.jdbc = jdbc;
     }
 
+    public List<EligibleClub> findEligibleFirstDivisionClubs(Collection<String> countries) {
+        return jdbc.query("""
+                SELECT l.id AS league_id, l.name AS league_name, c.id AS club_id
+                FROM leagues l JOIN real_clubs c ON c.league_id = l.id
+                JOIN players p ON p.real_club_id = c.id
+                WHERE l.division_level = 1 AND LOWER(l.country) IN (:countries)
+                GROUP BY l.id, l.name, c.id
+                HAVING COUNT(*) FILTER (WHERE p.position = 'G') >= 1
+                   AND COUNT(*) FILTER (WHERE p.position <> 'G') >= 10
+                ORDER BY l.id, c.id
+                """, Map.of("countries", countries), (row, index) -> new EligibleClub(
+                row.getLong("league_id"), row.getString("league_name"), row.getLong("club_id")));
+    }
+
+    public record EligibleClub(long leagueId, String leagueName, long clubId) {
+    }
+
     public List<Roster> findByClubIds(Collection<Long> clubIds) {
         if (clubIds.isEmpty()) {
             return List.of();

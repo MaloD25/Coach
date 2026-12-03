@@ -76,7 +76,7 @@ export class TrophyCabinet {
       {
         id: 'league',
         key: 'league',
-        name: 'Ligue pilote',
+        name: 'Championnat national',
         image: this.leagueTrophyImage(),
         count: counts?.league ?? null,
       },

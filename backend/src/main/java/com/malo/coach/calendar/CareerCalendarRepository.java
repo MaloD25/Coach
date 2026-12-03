@@ -577,6 +577,18 @@ public class CareerCalendarRepository {
         """, Long.class, clubId, startsOn);
   }
 
+  List<Long> findRealOpponentIds(long seasonId) {
+    return jdbc.queryForList("""
+        SELECT real_club_id FROM career_teams WHERE season_id = ? AND real_club_id IS NOT NULL ORDER BY id
+        """, Long.class, seasonId);
+  }
+
+  String findLeagueName(long seasonId) {
+    return jdbc.queryForObject("""
+        SELECT name FROM career_competitions WHERE season_id = ? AND code = 'PILOT_LEAGUE'
+        """, String.class, seasonId);
+  }
+
   long insertCompetition(long seasonId, String code, String name) {
     return jdbc.queryForObject("""
         INSERT INTO career_competitions (season_id, code, name)
