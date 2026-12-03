@@ -2,6 +2,7 @@ package com.malo.coach.calendar;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
@@ -42,15 +43,16 @@ class CareerMatchPerformanceService {
     public void recordQuickRound(String email, List<Long> fixtures, boolean closesLeagueRound,
             Map<Long, Lineup> realLineups) {
         var matches = store.findMatches(fixtures);
+        boolean published = false;
         for (var match : matches) {
             var home = simulate(email, match, match.home(), realLineups.get(match.home().id()));
             var away = simulate(email, match, match.away(), realLineups.get(match.away().id()));
-            if (!home.isEmpty() || !away.isEmpty()) {
-                record(match, "QUICK", home, away);
+            if ((home.isEmpty() && away.isEmpty()) || record(match, "QUICK", home, away)) {
+                journal.afterFixture(match, home, away);
+                published = true;
             }
-            journal.afterFixture(match, home, away);
         }
-        if (closesLeagueRound && !matches.isEmpty()) {
+        if (closesLeagueRound && published) {
             journal.afterLeagueRound(matches.getLast());
         }
     }
@@ -59,20 +61,18 @@ class CareerMatchPerformanceService {
         var match = store.findMatch(fixtureId);
         var home = fromEvents(kickoff.home(), state, Side.HOME, match.home().managed());
         var away = fromEvents(kickoff.away(), state, Side.AWAY, match.away().managed());
-        record(match, "LIVE", home, away);
-        journal.afterFixture(match, home, away);
-        journal.afterLeagueRound(match);
+        if (record(match, "LIVE", home, away)) {
+            journal.afterFixture(match, home, away);
+            journal.afterLeagueRound(match);
+        }
     }
 
     private List<Performance> simulate(String email, Match match, Team team, Lineup realLineup) {
         if (realLineup != null) {
-            var starters = realLineup.starters().stream().map(CareerOpponentLineupService.Starter::player).toList();
-            var candidates = starters.stream().map(player -> new SimulatedGoalAllocator.Candidate(
-                    player.snapshotPlayerId(), player.naturalPosition(), player.overallRating())).toList();
-            var allocated = goals.allocate(candidates, team.goals(),
-                    new SplittableRandom(match.id() ^ Long.rotateLeft(team.id(), 32)));
-            return starters.stream().map(player -> new Performance(player.snapshotPlayerId(), player.name(),
-                    player.naturalPosition(), 90, allocated.getOrDefault(player.snapshotPlayerId(), 0), null)).toList();
+            return allocateQuickGoals(match, team, realLineup.starters().stream()
+                    .map(CareerOpponentLineupService.Starter::player)
+                    .map(player -> new QuickPlayer(new PlayerIdentity(player.snapshotPlayerId(), player.catalogPlayerId()),
+                            player.name(), player.naturalPosition(), player.overallRating())).toList());
         }
         List<SquadPlayerResponse> squad;
         List<Long> starters;
@@ -102,21 +102,31 @@ class CareerMatchPerformanceService {
         if (selected.size() != 11) {
             throw new IllegalStateException("Onze incomplet pour le relevé du match.");
         }
-        var candidates = selected.stream().map(player -> new SimulatedGoalAllocator.Candidate(
-                player.id(), player.position(), player.overallRating())).toList();
+        return allocateQuickGoals(match, team, selected.stream()
+                .map(player -> new QuickPlayer(new PlayerIdentity(player.id(), team.managed() ? player.id() : null),
+                        player.name(), player.position(), player.overallRating())).toList());
+    }
+
+    private List<Performance> allocateQuickGoals(Match match, Team team, List<QuickPlayer> starters) {
+        var candidates = starters.stream().map(player -> new SimulatedGoalAllocator.Candidate(
+                player.identity().memberNumber(), player.position(), player.originalRating())).toList();
         var allocated = goals.allocate(candidates, team.goals(),
                 new SplittableRandom(match.id() ^ Long.rotateLeft(team.id(), 32)));
-        return selected.stream().map(player -> new Performance(player.id(), player.name(), player.position(),
-                90, allocated.getOrDefault(player.id(), 0), null)).toList();
+        return starters.stream().map(player -> new Performance(player.identity().memberNumber(), player.name(), player.position(),
+                90, allocated.getOrDefault(player.identity().memberNumber(), 0), null)).toList();
     }
 
     static List<Performance> fromEvents(LiveMatchSessionService.Team team, LiveMatchEngine.State state,
             Side side, boolean managed) {
+        // Les événements désignent un participant du côté concerné. Le relevé retient
+        // ensuite le numéro stable de ce joueur dans l'équipe de carrière.
+        var participants = kickoffIdentities(team, managed);
         Map<Long, Integer> entered = new HashMap<>();
         Map<Long, Integer> minutes = new HashMap<>();
         Map<Long, Integer> scored = new HashMap<>();
         Map<Long, Integer> saves = new HashMap<>();
         for (long player : team.starterIds()) {
+            requireParticipant(participants, player);
             entered.put(player, 0);
         }
         for (var event : state.events()) {
@@ -124,6 +134,7 @@ class CareerMatchPerformanceService {
                 continue;
             }
             long id = event.playerId();
+            requireParticipant(participants, id);
             switch (event.type()) {
                 case GOAL -> scored.merge(id, 1, Integer::sum);
                 case SAVE -> saves.merge(id, 1, Integer::sum);
@@ -133,6 +144,7 @@ class CareerMatchPerformanceService {
                         minutes.merge(id, event.minute() - from, Integer::sum);
                     }
                     if (event.incomingPlayerId() != null) {
+                        requireParticipant(participants, event.incomingPlayerId());
                         entered.put(event.incomingPlayerId(), event.minute());
                     }
                 }
@@ -142,14 +154,10 @@ class CareerMatchPerformanceService {
         entered.forEach((id, from) -> minutes.merge(id, state.endMinute() - from, Integer::sum));
 
         List<Performance> rows = new ArrayList<>();
-        for (int slot = 0; slot < team.squad().size(); slot++) {
-            var player = team.squad().get(slot);
+        for (var player : team.squad()) {
             long id = player.id();
             if (minutes.containsKey(id) || scored.containsKey(id) || saves.containsKey(id)) {
-                // Dans les anciens snapshots, les identifiants adverses évitent les collisions
-                // avec l'effectif du joueur. Leur place dans l'effectif généré reste constante.
-                long number = managed ? id : team.opponentIdentities().isEmpty() ? slot + 1L
-                        : team.opponentIdentities().get(id).snapshotPlayerId();
+                long number = participants.get(id).memberNumber();
                 rows.add(new Performance(number, player.name(), player.position(), minutes.getOrDefault(id, 0),
                         scored.getOrDefault(id, 0), saves.getOrDefault(id, 0)));
             }
@@ -157,15 +165,48 @@ class CareerMatchPerformanceService {
         return List.copyOf(rows);
     }
 
-    private void record(Match match, String source, List<Performance> home, List<Performance> away) {
+    private static Map<Long, PlayerIdentity> kickoffIdentities(LiveMatchSessionService.Team team, boolean managed) {
+        var participants = new HashMap<Long, PlayerIdentity>();
+        var numbers = new HashSet<Long>();
+        for (int slot = 0; slot < team.squad().size(); slot++) {
+            long id = team.squad().get(slot).id();
+            PlayerIdentity identity;
+            if (managed) {
+                identity = new PlayerIdentity(id, id);
+            } else if (team.opponentIdentities().isEmpty()) {
+                // L'ordre de l'effectif généré est le seul identifiant stable du pilote en direct.
+                identity = new PlayerIdentity(slot + 1L, null);
+            } else {
+                var realPlayer = team.opponentIdentities().get(id);
+                if (realPlayer == null) {
+                    throw new IllegalStateException("Identité du participant adverse absente du coup d'envoi : " + id);
+                }
+                identity = new PlayerIdentity(realPlayer.snapshotPlayerId(), realPlayer.catalogPlayerId());
+            }
+            if (participants.putIfAbsent(id, identity) != null || !numbers.add(identity.memberNumber())) {
+                throw new IllegalStateException("Un joueur apparaît plusieurs fois dans le relevé de la même équipe.");
+            }
+        }
+        return participants;
+    }
+
+    private static void requireParticipant(Map<Long, PlayerIdentity> participants, long id) {
+        if (!participants.containsKey(id)) {
+            throw new IllegalStateException("Participant inconnu dans les événements de l'équipe : " + id);
+        }
+    }
+
+    private boolean record(Match match, String source, List<Performance> home, List<Performance> away) {
         if (("LIVE".equals(source) && (home.isEmpty() || away.isEmpty()))
                 || (!home.isEmpty() && home.stream().mapToInt(Performance::goals).sum() != match.home().goals())
                 || (!away.isEmpty() && away.stream().mapToInt(Performance::goals).sum() != match.away().goals())) {
             throw new IllegalStateException("Le relevé des buteurs ne correspond pas au score officiel.");
         }
-        if (store.insert(match, source, home, away)) {
-            saveClubGoals(match, home, away);
+        if (!store.insert(match, source, home, away)) {
+            return false;
         }
+        saveClubGoals(match, home, away);
+        return true;
     }
 
     private void saveClubGoals(Match match, List<Performance> home, List<Performance> away) {
@@ -175,5 +216,16 @@ class CareerMatchPerformanceService {
                 legacy.saveGoals(match.id(), player.number(), player.goals());
             }
         }
+    }
+
+    private record PlayerIdentity(long memberNumber, Long catalogPlayerId) {
+        PlayerIdentity {
+            if (memberNumber <= 0 || (catalogPlayerId != null && catalogPlayerId <= 0)) {
+                throw new IllegalStateException("Identité de joueur invalide dans le relevé.");
+            }
+        }
+    }
+
+    private record QuickPlayer(PlayerIdentity identity, String name, String position, int originalRating) {
     }
 }

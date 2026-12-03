@@ -69,7 +69,7 @@ public class ClubNewsRepository {
                 SELECT p.player_name
                 FROM career_match_performances p
                 JOIN career_teams t ON t.id = p.team_id
-                WHERE p.fixture_id = ? AND NOT t.player_controlled AND p.minutes > 0
+                WHERE p.fixture_id = ? AND NOT t.player_controlled AND t.real_club_id IS NULL AND p.minutes > 0
                 ORDER BY p.player_number
                 LIMIT 1 OFFSET ?
                 """, String.class, fixture, Math.floorMod(fixture, 11)).stream().findFirst();

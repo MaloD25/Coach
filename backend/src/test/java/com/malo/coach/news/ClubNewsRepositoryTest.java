@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -70,6 +71,55 @@ class ClubNewsRepositoryTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Test
+    void fictionalChronicleCanNamePilotPlayersButKeepsRealPlayersAnonymous() {
+        long club = createClub("news-fictional-opponent");
+        long season = jdbc.queryForObject("INSERT INTO career_seasons (club_id, starts_on) VALUES (?, ?) RETURNING id",
+                Long.class, club, DATE);
+        long own = jdbc.queryForObject("""
+                INSERT INTO career_teams (season_id, name, player_controlled) VALUES (?, 'Coach', true) RETURNING id
+                """, Long.class, season);
+        long pilot = jdbc.queryForObject("""
+                INSERT INTO career_teams (season_id, name) VALUES (?, 'Pilote') RETURNING id
+                """, Long.class, season);
+        long league = jdbc.queryForObject("""
+                INSERT INTO leagues (name, country, division_level) VALUES ('Championnat réel', 'France', 1) RETURNING id
+                """, Long.class);
+        long realClub = jdbc.queryForObject("""
+                INSERT INTO real_clubs (name, league_id) VALUES ('Club réel', ?) RETURNING id
+                """, Long.class, league);
+        jdbc.update("INSERT INTO career_opponent_rosters VALUES (?, ?, 'Club réel')", club, realClub);
+        long realTeam = jdbc.queryForObject("""
+                INSERT INTO career_teams (season_id, name, opponent_career_club_id, real_club_id)
+                VALUES (?, 'Club réel', ?, ?) RETURNING id
+                """, Long.class, season, club, realClub);
+        long competition = jdbc.queryForObject("""
+                INSERT INTO career_competitions (season_id, code, name) VALUES (?, 'PILOT_LEAGUE', 'Ligue') RETURNING id
+                """, Long.class, season);
+
+        long pilotMatch = insertChronicleFixture(season, competition, own, pilot, "Joueur pilote");
+        long realMatch = insertChronicleFixture(season, competition, own, realTeam, "Joueur réel");
+        assertEquals("Joueur pilote", news.fictionalOpponentForChronicle(pilotMatch).orElseThrow());
+        assertTrue(news.fictionalOpponentForChronicle(realMatch).isEmpty());
+    }
+
+    private long insertChronicleFixture(long season, long competition, long own, long opponent, String name) {
+        long fixture = jdbc.queryForObject("""
+                INSERT INTO career_fixtures (season_id, competition_id, round_no, scheduled_on,
+                    home_team_id, away_team_id, home_goals, away_goals)
+                VALUES (?, ?, 1, ?, ?, ?, 0, 0) RETURNING id
+                """, Long.class, season, competition, DATE, own, opponent);
+        jdbc.update("INSERT INTO career_match_coverage (fixture_id, source) VALUES (?, 'QUICK')", fixture);
+        jdbc.update("""
+                INSERT INTO career_match_performances (fixture_id, team_id, player_number, player_name, position, minutes, goals)
+                SELECT ?, ?, number, ?, 'BU', 90, 0 FROM generate_series(1, 11) number
+                """, fixture, opponent, name);
+        return fixture;
+    }
 
     @Test
     void readsOnlyAuthenticatedClubNewsWithStablePages() throws Exception {

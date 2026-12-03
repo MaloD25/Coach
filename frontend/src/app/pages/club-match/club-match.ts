@@ -478,20 +478,21 @@ export class ClubMatch implements OnInit {
   readonly manOfTheMatch = computed(() => {
     if (!this.finished()) return null;
 
-    const stats = new Map<number, {
+    const stats = new Map<string, {
       player: SquadPlayerResponse; side: Side; goals: number; saves: number;
     }>();
 
     for (const event of this.commentary()) {
       if (event.kind !== 'goal' && event.kind !== 'save') continue;
 
-      const row = stats.get(event.player.id) ?? {
+      const participant = `${event.side}:${event.player.id}`;
+      const row = stats.get(participant) ?? {
         player: event.player, side: event.side, goals: 0, saves: 0,
       };
 
       if (event.kind === 'goal') row.goals++;
       else row.saves++;
-      stats.set(event.player.id, row);
+      stats.set(participant, row);
     }
 
     const points = (row: { goals: number; saves: number }) =>

@@ -327,6 +327,26 @@ describe('ClubMatch', () => {
       .toBe('Milo Laurent');
   });
 
+  it('sépare les buts et les arrêts lorsque deux participants ont le même numéro', () => {
+    const keeper = { ...kickoff.away.squad[0], id: 3 };
+    live.start.mockReturnValueOnce(of({ ...kickoff, away: { squad: [keeper], starterIds: [3] } }));
+    const component = open();
+    live.advance.mockReturnValueOnce(of({
+      ...at(90),
+      awayLineup: { starterIds: [3], benchIds: [], substitutionsRemaining: 5 },
+      events: [
+        { minute: 17, type: 'GOAL', side: 'HOME', playerId: 3, incomingPlayerId: null },
+        ...[20, 25, 30, 35, 40, 45, 50, 55, 60].map(minute => ({
+          minute, type: 'SAVE' as const, side: 'AWAY' as const, playerId: 3, incomingPlayerId: null,
+        })),
+      ],
+    }));
+
+    component.skipToResult();
+
+    expect(component.manOfTheMatch()).toEqual({ player: keeper, side: 'away', goals: 0, saves: 9, reason: '9 arrêts' });
+  });
+
 
   it('affiche les séquences radio sans créer de faux temps forts', () => {
 
