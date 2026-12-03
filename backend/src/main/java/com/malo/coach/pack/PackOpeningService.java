@@ -61,7 +61,7 @@ public class PackOpeningService {
                 }
 
                 var cards = draw.draw(
-                                players.findAll(),
+                                players.findAllByRealClub_League_DivisionLevel((short) 1),
                                 clubs.findSquadPlayerIds(clubId),
                                 ThreadLocalRandom.current()).orElseThrow(
                                                 () -> new ResponseStatusException(
