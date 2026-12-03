@@ -99,7 +99,22 @@ class CareerUpgradeMigrationTest {
                 """, Long.class);
         jdbc.update("INSERT INTO club_players (club_id, player_id) VALUES (?, ?)", club, legacyFullback);
         jdbc.update("INSERT INTO player_secondary_positions VALUES (?, 'DDL'), (?, 'DD')", legacyFullback, legacyFullback);
+        Flyway.configure().dataSource(source).target("31").load().migrate();
+        jdbc.update("""
+                INSERT INTO career_live_match_sessions (fixture_id, kickoff, progress)
+                VALUES (?, '{"minute":0}'::jsonb, '{"minute":18}'::jsonb)
+                """, oldMatch);
+        var savedSession = jdbc.queryForMap("""
+                SELECT kickoff::text, progress::text FROM career_live_match_sessions WHERE fixture_id = ?
+                """, oldMatch);
         Flyway.configure().dataSource(source).load().migrate();
+        assertEquals(savedSession, jdbc.queryForMap("""
+                SELECT kickoff::text, progress::text FROM career_live_match_sessions WHERE fixture_id = ?
+                """, oldMatch));
+        assertEquals(List.of(own, rival, outsider), jdbc.queryForList("""
+                SELECT id FROM career_teams WHERE real_club_id IS NULL AND opponent_career_club_id IS NULL ORDER BY id
+                """, Long.class));
+        assertTrue(jdbc.queryForList("SELECT * FROM career_opponent_rosters").isEmpty());
         assertEquals("DG", jdbc.queryForObject("SELECT position FROM players WHERE id = ?", String.class, legacyFullback));
         assertEquals(List.of("DD"), jdbc.queryForList(
                 "SELECT position FROM player_secondary_positions WHERE player_id = ?", String.class, legacyFullback));
