@@ -238,6 +238,27 @@ describe('ClubMatch', () => {
     expect(opponent?.averageRating).toBe(80);
   });
 
+  it('conserve la carte et la note générale après un remplacement hors poste', () => {
+    const incoming = { id: 102, name: 'Ailier entrant', position: 'AG', overallRating: 88, cardTier: 'STAR' } as const;
+    live.start.mockReturnValueOnce(of({
+      ...kickoff, away: { ...kickoff.away, squad: [...kickoff.away.squad, incoming] },
+    }));
+    const progress = at(0);
+    const resumedProgress = {
+      ...progress,
+      events: [{ minute: 0, side: 'AWAY', type: 'SUBSTITUTION', playerId: 101, incomingPlayerId: 102 }] as const,
+      awayLineup: { ...progress.awayLineup, starterIds: [102], effectiveRatings: { 102: 85 } },
+    };
+    live.getProgress.mockReturnValueOnce(of(resumedProgress));
+    const component = open();
+    expect(component.opponentTeam()?.averageRating).toBe(88);
+    expect(component.opponentTeam()?.starters).toEqual([incoming]);
+    const card = fixture.nativeElement.querySelector('.opponent-player-card') as HTMLElement;
+    expect(card.querySelector('.opponent-player-position')?.textContent?.trim()).toBe('AG');
+    expect(card.querySelector('.opponent-player-rating')?.textContent?.trim()).toBe('88');
+    expect(card.querySelector('.opponent-player-rating')?.getAttribute('aria-label')).toBe('Note générale 88');
+  });
+
   it('ouvre la composition adverse et restaure la pause', () => {
     const component = open();
 

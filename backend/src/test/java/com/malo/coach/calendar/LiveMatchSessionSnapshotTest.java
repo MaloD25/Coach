@@ -144,8 +144,8 @@ class LiveMatchSessionSnapshotTest {
 
                 assertNotNull(effectiveIncoming);
 
-                // AD 90 aligné MC : note effective 78.
-                assertEquals(78, effectiveIncoming.rating());
+                // AD 90 aligné MC : note effective 83.
+                assertEquals(83, effectiveIncoming.rating());
 
                 assertEquals(
                                 LiveMatchEngine.Role.MIDFIELDER,
@@ -162,7 +162,7 @@ class LiveMatchSessionSnapshotTest {
                                 effectiveIncoming);
 
                 assertEquals(
-                                78,
+                                83,
                                 updated.home().starters().get(3).rating());
         }
 
@@ -228,7 +228,7 @@ class LiveMatchSessionSnapshotTest {
                                 firstIncoming);
 
                 assertEquals(
-                                78,
+                                83,
                                 firstState.home().starters().get(3).rating());
 
                 // Simuler la sauvegarde et la reprise en JSON.
@@ -246,7 +246,7 @@ class LiveMatchSessionSnapshotTest {
                                 LiveMatchSessionService.Team.class);
 
                 assertEquals(
-                                78,
+                                83,
                                 restoredState.home().starters().get(3).rating());
 
                 var secondIncoming = LiveMatchSessionService.effectiveIncomingFor(
@@ -521,7 +521,7 @@ class LiveMatchSessionSnapshotTest {
                                 4L,
                                 12L);
 
-                assertEquals(78, effectiveIncoming.rating());
+                assertEquals(83, effectiveIncoming.rating());
 
                 assertEquals(
                                 LiveMatchEngine.Role.MIDFIELDER,

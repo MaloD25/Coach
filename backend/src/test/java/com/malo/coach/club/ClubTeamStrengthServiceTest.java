@@ -105,8 +105,8 @@ class ClubTeamStrengthServiceTest {
         assertEquals("AG", firstPlayer.naturalPosition());
         assertEquals("BU", firstPlayer.assignedPosition());
 
-        // Un AG naturellement noté 90 perd 4 points en BU.
-        assertEquals(86, firstPlayer.effectiveRating());
+        // Un AG naturellement noté 90 perd 3 points en BU.
+        assertEquals(87, firstPlayer.effectiveRating());
 
         // La formation différente réduit la puissance.
         assertTrue(result.averageRating() < 90);

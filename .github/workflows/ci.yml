@@ -103,4 +103,34 @@ jobs:
 
       - name: Tester la generation du TSV de controle
         shell: pwsh
-        run: ./scripts/catalog/Test-PlayerCatalogPreview.ps1  
+        run: ./scripts/catalog/Test-PlayerCatalogPreview.ps1
+
+      - name: Tester la collecte avec une API simulee
+        shell: pwsh
+        run: ./scripts/catalog/Test-CatalogCollection.ps1
+
+      - name: Tester le rapprochement hors ligne du catalogue
+        shell: pwsh
+        run: ./scripts/catalog/Test-CatalogReconciliation.ps1
+
+      - name: Tester la consolidation et l'enrichissement du catalogue
+        shell: pwsh
+        run: ./scripts/catalog/Test-CatalogEnrichment.ps1
+
+      - name: Tester la collecte des compositions
+        shell: pwsh
+        run: ./scripts/catalog/Test-CatalogLineupCollection.ps1
+
+      - name: Tester l'analyse des postes naturels
+        shell: pwsh
+        run: ./scripts/catalog/Test-CatalogPositionAnalysis.ps1
+
+      - name: Tester la consolidation des postes naturels
+        shell: pwsh
+        run: ./scripts/catalog/Test-CatalogPositionConsolidation.ps1
+
+      - name: Tester les scripts Python du catalogue
+        run: python3 -B -m unittest discover -s scripts/catalog -p 'test_*.py'
+
+      - name: Tester les chemins du générateur de classeur
+        run: node --test scripts/catalog/test_build_rating_review.mjs

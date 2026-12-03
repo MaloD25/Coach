@@ -103,6 +103,8 @@ export function commentaryRole(
     case 'DD':
       return 'defender';
 
+    case 'MG':
+    case 'MD':
     case 'MDC':
     case 'MC':
     case 'MOC':

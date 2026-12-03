@@ -141,6 +141,7 @@ class ClubLineupRepairServiceTest {
     private void givenSquad(int... ids) {
 
         Club club = mock(Club.class);
+        when(club.getFormationCode()).thenReturn(FormationCode.F433);
 
         when(clubs.findById(CLUB_ID))
                 .thenReturn(Optional.of(club));

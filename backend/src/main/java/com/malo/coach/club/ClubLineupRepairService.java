@@ -1,6 +1,8 @@
 
 package com.malo.coach.club;
 
+import com.malo.coach.catalog.player.PlayerPosition;
+
 import com.malo.coach.catalog.player.Player;
 import com.malo.coach.club.ClubLineupRepository.LineupSlot;
 
@@ -45,13 +47,14 @@ public class ClubLineupRepairService {
                 .orElseThrow(() -> new IllegalStateException(
                         "Club introuvable."));
 
+        List<String> positions = LineupFormation.positionsFor(club.getFormationCode());
         Map<Long, Player> squad = club.getSquadPlayers()
                 .stream()
                 .collect(Collectors.toMap(
                         Player::getId,
                         Function.identity()));
 
-        if (squad.size() < LineupFormation.POSITIONS.size()) {
+        if (squad.size() < positions.size()) {
             throw new IllegalStateException(
                     "L'effectif ne contient plus assez de joueurs.");
         }
@@ -64,7 +67,7 @@ public class ClubLineupRepairService {
 
             int index = slot.slotIndex();
 
-            if (index < 0 || index >= LineupFormation.POSITIONS.size()) {
+            if (index < 0 || index >= positions.size()) {
                 throw new IllegalStateException(
                         "Emplacement de composition invalide.");
             }
@@ -92,7 +95,7 @@ public class ClubLineupRepairService {
         }
 
         // Rien à réparer : aucune écriture inutile en base.
-        if (starters.size() == LineupFormation.POSITIONS.size()) {
+        if (starters.size() == positions.size()) {
             return;
         }
 
@@ -100,7 +103,7 @@ public class ClubLineupRepairService {
         available.removeIf(player -> usedIds.contains(player.getId()));
 
         for (int index = 0;
-                index < LineupFormation.POSITIONS.size();
+                index < positions.size();
                 index++) {
 
             if (starters.containsKey(index)) {
@@ -108,7 +111,7 @@ public class ClubLineupRepairService {
             }
 
             String wantedPosition =
-                    LineupFormation.POSITIONS.get(index);
+                    positions.get(index);
 
             Player replacement = chooseReplacement(
                     available,
@@ -121,7 +124,7 @@ public class ClubLineupRepairService {
         List<LineupSlot> repaired = new ArrayList<>();
 
         for (int index = 0;
-                index < LineupFormation.POSITIONS.size();
+                index < positions.size();
                 index++) {
 
             repaired.add(new LineupSlot(
@@ -171,7 +174,7 @@ public class ClubLineupRepairService {
             String playerPosition,
             String wantedPosition) {
 
-        if (playerPosition.equals(wantedPosition)) {
+        if (PlayerPosition.valueOf(playerPosition).ratingPosition() == PlayerPosition.valueOf(wantedPosition).ratingPosition()) {
             return 0;
         }
 
@@ -183,17 +186,6 @@ public class ClubLineupRepairService {
     }
 
     private static boolean sameGroup(String first, String second) {
-        return positionGroup(first) == positionGroup(second);
-    }
-
-    private static int positionGroup(String position) {
-        return switch (position) {
-            case "G" -> 0;
-            case "DG", "DC", "DD" -> 1;
-            case "MDC", "MC", "MOC" -> 2;
-            case "AG", "BU", "AD" -> 3;
-            default -> throw new IllegalArgumentException(
-                    "Poste inconnu : " + position);
-        };
+        return PlayerPosition.valueOf(first).family() == PlayerPosition.valueOf(second).family();
     }
 }

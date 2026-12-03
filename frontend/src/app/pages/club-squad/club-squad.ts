@@ -23,6 +23,7 @@ import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
 import type { ClubKitCollection } from '../../core/club/club-kits';
 import { CurrentClub } from '../../core/club/current-club';
 import { PlayerCard } from '../../shared/components/player-card/player-card';
+import { PlayerCardDialog } from '../../shared/components/player-card/player-card-dialog';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
 import { isKitStyle, loadKitImage, renderClassicKit } from '../../shared/kit/kit-renderer';
 import { FORMATION_LAYOUTS } from './formation-layouts';
@@ -49,7 +50,7 @@ export const CLUB_SQUAD_KIT_IMAGE_LOADER = new InjectionToken<typeof loadKitImag
 
 @Component({
     selector: 'app-club-squad',
-    imports: [PrivateNavbar, NgTemplateOutlet, PlayerCard, KitPreview],
+    imports: [PrivateNavbar, NgTemplateOutlet, PlayerCard, PlayerCardDialog, KitPreview],
     templateUrl: './club-squad.html',
     styleUrl: './club-squad.css',
 })

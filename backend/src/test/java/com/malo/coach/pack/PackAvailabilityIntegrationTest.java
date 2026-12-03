@@ -2,6 +2,10 @@ package com.malo.coach.pack;
 
 import com.malo.coach.auth.User;
 import com.malo.coach.auth.UserRepository;
+import com.malo.coach.catalog.organization.League;
+import com.malo.coach.catalog.organization.LeagueRepository;
+import com.malo.coach.catalog.organization.RealClub;
+import com.malo.coach.catalog.organization.RealClubRepository;
 import com.malo.coach.catalog.player.Player;
 import com.malo.coach.catalog.player.PlayerRepository;
 import com.malo.coach.club.Club;
@@ -30,6 +34,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -77,6 +83,12 @@ class PackAvailabilityIntegrationTest {
 
         @Autowired
         private PlayerRepository playerRepository;
+
+        @Autowired
+        private LeagueRepository leagues;
+
+        @Autowired
+        private RealClubRepository realClubs;
 
         @Autowired
         private EntityManager entityManager;
@@ -177,7 +189,7 @@ class PackAvailabilityIntegrationTest {
         void opensOnceAndReloadsTheSameCardsWithoutRecruiting() throws Exception {
                 createClub("pack-open@test.fr");
 
-                playerRepository.saveAllAndFlush(List.of(
+                savePlayersInDivision((short) 1, List.of(
                                 new Player("Goat ouverture", "BU", (short) 94),
                                 new Player("Star ouverture", "AD", (short) 89),
                                 new Player("Titulaire ouverture", "MDC", (short) 83),
@@ -212,6 +224,40 @@ class PackAvailabilityIntegrationTest {
         }
 
         @Test
+        @WithMockUser(username = "pack-eligibility@test.fr")
+        void onlyDrawsFirstDivisionPlayersAndKeepsTheStockWhenFewerThanFiveAreEligible() throws Exception {
+                Club club = createClub("pack-eligibility@test.fr");
+                for (Player existing : playerRepository.findAllByRealClub_League_DivisionLevel((short) 1)) {
+                        jdbc.update("INSERT INTO club_players (club_id, player_id) VALUES (?, ?)",
+                                        club.getId(), existing.getId());
+                }
+
+                playerRepository.saveAndFlush(new Player("Joueur sans club", "BU", (short) 95));
+                savePlayersInDivision((short) 2, List.of(new Player("Joueur de division 2", "MC", (short) 90)));
+                savePlayersInDivision((short) 1, List.of(
+                                new Player("Premier admissible", "DC", (short) 68),
+                                new Player("Deuxième admissible", "MC", (short) 75),
+                                new Player("Troisième admissible", "MDC", (short) 83),
+                                new Player("Quatrième admissible", "AD", (short) 89)));
+                entityManager.clear();
+
+                mockMvc.perform(post(PACKS_URL + "/1/open").with(csrf()))
+                                .andExpect(status().isConflict());
+                assertTrue(openings.findByClub_IdAndPackNumber(club.getId(), 1L).isEmpty());
+                mockMvc.perform(get(AVAILABILITY_URL))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.available").value(true))
+                                .andExpect(jsonPath("$.packNumber").value(1));
+
+                savePlayersInDivision((short) 1, List.of(new Player("Cinquième admissible", "BU", (short) 94)));
+                mockMvc.perform(post(PACKS_URL + "/1/open").with(csrf()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.cards[*].name", containsInAnyOrder(
+                                                "Premier admissible", "Deuxième admissible", "Troisième admissible",
+                                                "Quatrième admissible", "Cinquième admissible")));
+        }
+
+        @Test
         @Transactional(propagation = Propagation.NOT_SUPPORTED)
         void concurrentRequestsConsumeOnlyOnePackFromFullStock() throws Exception {
                 String email = "pack-concurrent@test.fr";
@@ -220,7 +266,7 @@ class PackAvailabilityIntegrationTest {
                 openings.saveAndFlush(new PackOpening(
                                 club, Instant.now().minusSeconds(7200), 1L));
 
-                playerRepository.saveAllAndFlush(List.of(
+                savePlayersInDivision((short) 1, List.of(
                                 new Player("Gardien concurrence", "G", (short) 72),
                                 new Player("Défenseur concurrence", "DC", (short) 76),
                                 new Player("Milieu concurrence", "MC", (short) 80),
@@ -282,6 +328,16 @@ class PackAvailabilityIntegrationTest {
                                                 .toList());
 
                 openings.saveAndFlush(new PackOpening(club, Instant.now(), 1L, cards));
+
+                mockMvc.perform(get("/api/clubs/me/squad"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$[*].name", hasItem(squad.getFirst().getName())));
+                mockMvc.perform(get(PACKS_URL + "/1"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.cards[0].name").value(cards.getFirst().getName()));
+                mockMvc.perform(post(PACKS_URL + "/1/open").with(csrf()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.cards[0].name").value(cards.getFirst().getName()));
 
                 mockMvc.perform(get("/api/clubs/me/news"))
                                 .andExpect(status().isOk())
@@ -551,6 +607,13 @@ class PackAvailabilityIntegrationTest {
                                 """, Long.class, season, league, own, rival);
                 jdbc.update("INSERT INTO career_player_match_stats (fixture_id, player_id, goals) VALUES (?, ?, 1), (?, ?, 10)",
                                 match, returning, match, departing);
+        }
+
+        private void savePlayersInDivision(short division, List<Player> players) {
+                League league = leagues.saveAndFlush(new League("Ligue de test", "France", division, null, null));
+                RealClub realClub = realClubs.saveAndFlush(new RealClub("Club réel de test", league, null, null));
+                players.forEach(player -> player.assignRealClub(realClub));
+                playerRepository.saveAllAndFlush(players);
         }
 
         private Club createClub(String email) {

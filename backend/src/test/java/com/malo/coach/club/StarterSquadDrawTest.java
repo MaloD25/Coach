@@ -32,6 +32,24 @@ class StarterSquadDrawTest {
     }
 
     @Test
+    void canFillBothWingQuotasWithWideMidfielders() {
+        var pool = catalog(false).stream().map(player -> {
+            String position = switch (player.getPosition()) {
+                case "AG" -> "MG";
+                case "AD" -> "MD";
+                default -> player.getPosition();
+            };
+            var updated = new Player(player.getName(), position, player.getOverallRating());
+            ReflectionTestUtils.setField(updated, "id", player.getId());
+            return updated;
+        }).toList();
+        var result = draw.draw(pool, new Random(42));
+        assertEquals(22, result.size());
+        assertEquals(2, result.stream().filter(player -> player.getPosition().equals("MG")).count());
+        assertEquals(2, result.stream().filter(player -> player.getPosition().equals("MD")).count());
+    }
+
+    @Test
     void ignoresRatingsWhenSelectingPlayers() {
         List<Long> first = draw.draw(catalog(false), new Random(42))
                 .stream().map(Player::getId).toList();

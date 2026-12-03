@@ -3412,9 +3412,18 @@ class CareerCalendarSchemaTest {
                 long midfielderId = squad.get(12).getId();
 
                 // 1. Démarrer le match.
-                mockMvc.perform(post(liveUrl).with(csrf()))
+                var response = mockMvc.perform(post(liveUrl).with(csrf()))
                                 .andExpect(status().isOk())
-                                .andExpect(jsonPath("$.minute").value(0));
+                                .andExpect(jsonPath("$.minute").value(0))
+                                .andExpect(jsonPath("$." + side + ".effectiveStarters").doesNotHaveJsonPath())
+                                .andReturn().getResponse();
+                var publicSquad = json.readTree(response.getContentAsString()).path(side).path("squad");
+                var winger = java.util.stream.StreamSupport.stream(publicSquad.spliterator(), false)
+                                .filter(player -> player.path("id").asLong() == wingerId)
+                                .findFirst().orElseThrow();
+                assertEquals(90, winger.path("overallRating").asInt());
+                assertEquals("AD", winger.path("position").asText());
+                assertEquals(squad.get(11).getCardTier().name(), winger.path("cardTier").asText());
 
                 // Vérifier que le poste MC est sauvegardé.
                 String kickoffJson = jdbc.queryForObject("""
@@ -3457,7 +3466,8 @@ class CareerCalendarSchemaTest {
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath(
                                                 ownLineupPath + ".starterIds[3]")
-                                                .value(wingerId));
+                                                .value(wingerId))
+                                .andExpect(jsonPath(ownLineupPath + ".effectiveRatings").doesNotHaveJsonPath());
 
                 // Vérifier la note réellement enregistrée en base.
                 String firstProgressJson = jdbc.queryForObject("""
@@ -3469,7 +3479,7 @@ class CareerCalendarSchemaTest {
                 var firstProgress = json.readTree(firstProgressJson);
 
                 assertEquals(
-                                78,
+                                83,
                                 firstProgress.path("state")
                                                 .path(side)
                                                 .path("starters")

@@ -16,6 +16,8 @@ public final class SportsFrench {
             case "DD" -> "latéral droit";
             case "MDC" -> "milieu défensif";
             case "MC" -> "milieu de terrain";
+            case "MG" -> "milieu gauche";
+            case "MD" -> "milieu droit";
             case "MOC" -> "milieu offensif";
             case "AG" -> "ailier gauche";
             case "AD" -> "ailier droit";

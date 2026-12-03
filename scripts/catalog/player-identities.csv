@@ -1,5 +1,6 @@
-api_football_id,source,source_player_id
-730,wikidata,Q73360
-129718,wikidata,Q66241169
-278,wikidata,Q21621995
-1149,wikidata,Q20723878
+api_football_id,source,source_player_id,provenance,reason
+730,wikidata,Q73360,,
+129718,wikidata,Q66241169,,
+278,wikidata,Q21621995,,
+1149,wikidata,Q20723878,,
+1100,wikidata,Q28967995,https://www.mancity.com/players/erling-haaland?lang=en,Identite confirmee par le responsable du projet lors de la validation CAT-03

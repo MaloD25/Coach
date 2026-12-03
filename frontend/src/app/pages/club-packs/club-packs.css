@@ -126,6 +126,39 @@ progress {
   gap: 0.75rem;
 }
 
+.review-card-item {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.reveal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.pack-card-details {
+  justify-self: center;
+  border: 0;
+  background: transparent;
+  color: #174e37;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: underline;
+  padding: 0.3rem 0.5rem;
+  cursor: pointer;
+}
+
+.pack-card-details:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .review-card-button {
   display: grid;
   justify-items: center;

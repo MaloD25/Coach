@@ -1,0 +1,36 @@
+@let player = card();
+
+<dialog #dialog class="player-card-dialog" [attr.aria-label]="player ? 'Carte de ' + player.name : 'Carte du joueur'"
+    aria-description="Appuyez sur Échap ou cliquez en dehors de la fenêtre pour la fermer."
+    (click)="closeOnBackdrop($event)" (cancel)="closeOnCancel($event)" (close)="reset()">
+    @if (player) {
+        <div class="dialog-content">
+            <app-player-card [player]="player" />
+
+            <div class="catalog-panel">
+                @let catalog = details();
+                @if (catalog === 'loading') {
+                    <p class="catalog-message" role="status">Chargement des informations du joueur…</p>
+                } @else if (catalog === 'error') {
+                    <p class="catalog-message" role="alert">Impossible de charger les informations du joueur.</p>
+                    <button type="button" class="dialog-button" (click)="loadDetails()">Réessayer</button>
+                } @else {
+                    <dl class="catalog-details">
+                        <div>
+                            <dt>Nationalité</dt>
+                            <dd>{{ catalog.nationality ?? 'Non renseignée' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Club</dt>
+                            <dd>{{ catalog.realClubName ?? 'Non renseigné' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Championnat</dt>
+                            <dd>{{ catalog.leagueName ?? 'Non renseigné' }}</dd>
+                        </div>
+                    </dl>
+                }
+            </div>
+        </div>
+    }
+</dialog>

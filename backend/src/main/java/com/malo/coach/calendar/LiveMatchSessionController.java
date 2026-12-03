@@ -1,6 +1,10 @@
 package com.malo.coach.calendar;
 
 import java.security.Principal;
+import java.util.List;
+
+import com.malo.coach.club.SquadPlayerResponse;
+import com.malo.coach.club.TacticCode;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,14 +26,26 @@ public class LiveMatchSessionController {
     }
 
     @PostMapping("/{matchId}/live")
-    public LiveMatchSessionService.Kickoff start(
+    public KickoffResponse start(
             @PathVariable("matchId") long matchId, Principal principal) {
         try {
-            return sessions.start(principal.getName(), matchId);
+            var kickoff = sessions.start(principal.getName(), matchId);
+            return new KickoffResponse(kickoff.fixture(), TeamResponse.from(kickoff.home()),
+                    TeamResponse.from(kickoff.away()), kickoff.minute(), kickoff.homeGoals(), kickoff.awayGoals(),
+                    kickoff.tacticCode(), kickoff.endMinute());
         } catch (CareerMatchSimulationService.MatchNotFoundException exception) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, exception.getMessage());
         } catch (CareerMatchSimulationService.MatchNotPlayableException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, exception.getMessage());
+        }
+    }
+
+    public record KickoffResponse(CareerMatch fixture, TeamResponse home, TeamResponse away,
+            int minute, int homeGoals, int awayGoals, TacticCode tacticCode, Integer endMinute) {}
+
+    public record TeamResponse(List<SquadPlayerResponse> squad, List<Long> starterIds) {
+        private static TeamResponse from(LiveMatchSessionService.Team team) {
+            return new TeamResponse(team.squad(), team.starterIds());
         }
     }
 

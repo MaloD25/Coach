@@ -9,7 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $basePath = Join-Path $PSScriptRoot 'players-base.tsv'
 $identityPath = Join-Path $PSScriptRoot 'player-identities.csv'
-$validPositions = 'G','DC','DG','DD','DGL','DDL','MDC','MC','MOC','MG','MD','AG','AD','BU'
+$validPositions = 'G','DC','DG','DD','MDC','MC','MOC','MG','MD','AG','AD','BU'
 
 $aliases = @{}
 $legacyIds = @{}

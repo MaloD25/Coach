@@ -68,7 +68,7 @@ final class SimulatedGoalAllocator {
             case "BU" -> 6;
             case "AG", "AD" -> 5;
             case "MOC" -> 4;
-            case "MC" -> 3;
+            case "MG", "MC", "MD" -> 3;
             case "MDC" -> 2;
             case "DC", "DG", "DD" -> 1;
             case "G" -> 0;

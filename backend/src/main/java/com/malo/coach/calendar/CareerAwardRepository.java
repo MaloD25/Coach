@@ -59,10 +59,10 @@ class CareerAwardRepository {
                         SUM(weight * (
                             LEAST(goals, 3) * CASE
                                 WHEN position = 'G' THEN 8 WHEN position IN ('DC', 'DG', 'DD') THEN 6
-                                WHEN position IN ('MDC', 'MC', 'MOC') THEN 5 ELSE 4 END
+                                WHEN position IN ('MG', 'MDC', 'MC', 'MOC', 'MD') THEN 5 ELSE 4 END
                             + CASE WHEN minutes >= 60 AND conceded = 0 THEN CASE
                                 WHEN position = 'G' THEN 5 WHEN position IN ('DC', 'DG', 'DD') THEN 4
-                                WHEN position IN ('MDC', 'MC', 'MOC') THEN 2 ELSE 0 END ELSE 0 END
+                                WHEN position IN ('MG', 'MDC', 'MC', 'MOC', 'MD') THEN 2 ELSE 0 END ELSE 0 END
                             + CASE WHEN minutes >= 60 THEN
                                 CASE WHEN scored > conceded THEN 2 WHEN scored = conceded THEN 1 ELSE 0 END
                             ELSE 0 END

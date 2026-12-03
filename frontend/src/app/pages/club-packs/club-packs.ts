@@ -5,11 +5,12 @@ import { finalize, forkJoin, interval, map, Observable, timer } from 'rxjs';
 import { ClubApi, type ClubResponse, type SquadPlayerResponse } from '../../core/club/club-api';
 import { PackApi, PackAvailability, PackConfirmation, PackOpening } from '../../core/pack/pack-api';
 import { PlayerCard } from '../../shared/components/player-card/player-card';
+import { PlayerCardDialog } from '../../shared/components/player-card/player-card-dialog';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
 
 @Component({
     selector: 'app-club-packs',
-    imports: [PrivateNavbar, PlayerCard],
+    imports: [PrivateNavbar, PlayerCard, PlayerCardDialog],
     templateUrl: './club-packs.html',
     styleUrl: './club-packs.css',
 })
@@ -134,7 +135,7 @@ export class ClubPacks implements OnInit {
         const players = this.squadPlayers();
         const definitions = [
             { label: 'Gardiens & défense', positions: ['G', 'GB', 'DG', 'DC', 'DD'] },
-            { label: 'Milieux', positions: ['MDC', 'MC', 'MOC'] },
+            { label: 'Milieux', positions: ['MG', 'MDC', 'MC', 'MOC', 'MD'] },
             { label: 'Attaquants', positions: ['AG', 'BU', 'AD'] },
         ];
 

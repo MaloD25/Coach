@@ -146,19 +146,26 @@
 
                 <div class="review-cards">
                     @for (card of pack.cards; track card.id) {
-                        <button
-                            type="button"
-                            class="review-card-button"
-                            [attr.aria-pressed]="selectedIds().includes(card.id)"
-                            [disabled]="pack.confirmed || confirming()"
-                            (click)="toggleCard(card.id)"
-                        >
-                            <app-player-card [player]="card" />
+                        <div class="review-card-item">
+                            <button
+                                type="button"
+                                class="review-card-button"
+                                [attr.aria-pressed]="selectedIds().includes(card.id)"
+                                [disabled]="pack.confirmed || confirming()"
+                                (click)="toggleCard(card.id)"
+                            >
+                                <app-player-card [player]="card" />
 
-                            @if (!pack.confirmed) {
-                                <span>{{ selectedIds().includes(card.id) ? 'Sélectionnée' : 'Choisir' }}</span>
-                            }
-                        </button>
+                                @if (!pack.confirmed) {
+                                    <span>{{ selectedIds().includes(card.id) ? 'Sélectionnée' : 'Choisir' }}</span>
+                                }
+                            </button>
+                            <button type="button" class="pack-card-details"
+                                [attr.aria-label]="'Voir la carte de ' + card.name"
+                                aria-haspopup="dialog" (click)="playerCardDialog.open(card)">
+                                Voir la carte
+                            </button>
+                        </div>
                     }
                 </div>
 
@@ -249,14 +256,20 @@
                 }
             </div>
 
-            <button
-                type="button"
-                class="open-pack-button"
-                [disabled]="revealLocked()"
-                (click)="advanceReveal()"
-            >
-                {{ cardIndex() + 1 < pack.cards.length ? 'Prochaine carte' : 'Voir le bilan' }}
-            </button>
+            <div class="reveal-actions">
+                <button type="button" class="pack-card-details" aria-haspopup="dialog"
+                    [disabled]="revealLocked()" (click)="playerCardDialog.open(player)">
+                    Voir la carte
+                </button>
+                <button
+                    type="button"
+                    class="open-pack-button"
+                    [disabled]="revealLocked()"
+                    (click)="advanceReveal()"
+                >
+                    {{ cardIndex() + 1 < pack.cards.length ? 'Prochaine carte' : 'Voir le bilan' }}
+                </button>
+            </div>
         }
     } @else {
         @let canOpenPack = !!availability()?.available && !loading() && !errorMessage() && !packActionPending();
@@ -341,3 +354,5 @@
         </div>
     }
 </main>
+
+<app-player-card-dialog #playerCardDialog />

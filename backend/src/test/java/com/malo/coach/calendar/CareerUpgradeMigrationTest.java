@@ -93,7 +93,20 @@ class CareerUpgradeMigrationTest {
                     secondary_color = '#112233', detail_color = '#DDEEFF'
                 WHERE id = ?
                 """, club);
+        long legacyFullback = jdbc.queryForObject("""
+                INSERT INTO players (name, position, overall_rating)
+                VALUES ('Piston historique', 'DGL', 78) RETURNING id
+                """, Long.class);
+        jdbc.update("INSERT INTO club_players (club_id, player_id) VALUES (?, ?)", club, legacyFullback);
+        jdbc.update("INSERT INTO player_secondary_positions VALUES (?, 'DDL'), (?, 'DD')", legacyFullback, legacyFullback);
         Flyway.configure().dataSource(source).load().migrate();
+        assertEquals("DG", jdbc.queryForObject("SELECT position FROM players WHERE id = ?", String.class, legacyFullback));
+        assertEquals(List.of("DD"), jdbc.queryForList(
+                "SELECT position FROM player_secondary_positions WHERE player_id = ?", String.class, legacyFullback));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT count(*) FROM club_players WHERE club_id = ? AND player_id = ?", Integer.class, club, legacyFullback));
+        assertThrows(DataIntegrityViolationException.class,
+                () -> jdbc.update("UPDATE players SET position = 'DDL' WHERE id = ?", legacyFullback));
         assertEquals(375L, jdbc.queryForObject("SELECT balance FROM clubs WHERE id = ?", Long.class, club));
         assertEquals(1, jdbc.queryForObject("SELECT stadium_level FROM clubs WHERE id = ?", Integer.class, club));
         assertThrows(DataIntegrityViolationException.class,
@@ -113,8 +126,9 @@ class CareerUpgradeMigrationTest {
         assertEquals(2L, jdbc.queryForObject("SELECT COUNT(*) FROM career_seasons WHERE club_id = ?", Long.class, club));
         assertEquals("Malo FC", jdbc.queryForObject("SELECT name FROM clubs WHERE user_id = ?", String.class, owner));
         assertEquals("Buteur historique", jdbc.queryForObject("""
-                SELECT p.name FROM players p JOIN club_players cp ON cp.player_id = p.id WHERE cp.club_id = ?
-                """, String.class, club));
+                SELECT p.name FROM players p JOIN club_players cp ON cp.player_id = p.id
+                WHERE cp.club_id = ? AND p.id = ?
+                """, String.class, club, player));
         assertEquals(originalScores.getFirst(), officialScores(jdbc, season).getFirst());
         assertEquals(originalScores.getLast(), officialScores(jdbc, season).getLast());
         assertEquals(originalScorers, new ClubHistoryRepository(jdbc).findHistoricalScorers(club));

@@ -61,6 +61,20 @@ class PlayerCatalogImportServiceTest {
     }
 
     @Test
+    void acceptsWideMidfieldersAndRejectsLegacyCodes() {
+        mockExistingClub();
+        when(repository.findBySourceAndSourcePlayerId(anyString(), anyString())).thenReturn(Optional.empty());
+        String prefix = "wikidata\tQ101\tJoueur\t";
+        String suffix = "\t80\tFrance\t\twikidata\tQ8682\n";
+        for (String position : new String[] {"MG", "MD"}) {
+            assertEquals(1, importText(HEADER + prefix + position + suffix).imported());
+        }
+        for (String position : new String[] {"DGL", "DDL"}) {
+            assertThrows(IllegalArgumentException.class, () -> importText(HEADER + prefix + position + suffix));
+        }
+    }
+
+    @Test
     void shouldImportTwoPlayers() {
 
         String data = HEADER
