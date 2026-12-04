@@ -1,5 +1,6 @@
+import { ClubLogo } from '../club-logo/club-logo';
 import { HttpClient } from '@angular/common/http';
-import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { Subscription } from 'rxjs';
 import { clubLabel, leagueLabel, nationalityLabel } from '../../../core/catalog/catalog-labels';
@@ -9,13 +10,14 @@ type SelectedCard = PlayerCardData & { readonly id: number };
 
 interface PlayerCatalogDetails {
   readonly nationality: string | null;
+  readonly clubLogoId?: number | null;
   readonly realClubName: string | null;
   readonly leagueName: string | null;
 }
 
 @Component({
   selector: 'app-player-card-dialog',
-  imports: [PlayerCard],
+  imports: [PlayerCard, ClubLogo],
   templateUrl: './player-card-dialog.html',
   styleUrl: './player-card-dialog.css',
 })
@@ -27,6 +29,13 @@ export class PlayerCardDialog {
 
   protected readonly card = signal<SelectedCard | null>(null);
   protected readonly details = signal<PlayerCatalogDetails | 'loading' | 'error'>('loading');
+  protected readonly displayedCard = computed(() => {
+    const card = this.card();
+    const details = this.details();
+    return card && typeof details !== 'string'
+      ? { ...card, clubLogoId: details.clubLogoId ?? card.clubLogoId }
+      : card;
+  });
 
   open(card: SelectedCard): void {
     this.card.set(card);
@@ -45,6 +54,7 @@ export class PlayerCardDialog {
       .subscribe({
         next: details => this.details.set({
           nationality: nationalityLabel(details.nationality),
+          clubLogoId: details.clubLogoId,
           realClubName: clubLabel(details.realClubName),
           leagueName: leagueLabel(details.leagueName),
         }),

@@ -181,37 +181,6 @@
   overflow-wrap: anywhere;
 }
 
-.club-crest {
-  --crest-top: #32694a;
-  --crest-bottom: #143e2c;
-  display: grid;
-  position: relative;
-  width: clamp(33px, 4vw, 58px);
-  aspect-ratio: .84;
-  flex: none;
-  place-items: center;
-  isolation: isolate;
-  clip-path: polygon(50% 0, 99% 14%, 94% 59%, 82% 78%, 50% 100%, 18% 78%, 6% 59%, 1% 14%);
-  color: #fff3d6;
-  background: #c5aa76;
-  font: 900 clamp(.77rem, 1.52vw, 1.35rem) / 1 'Inter', 'Segoe UI', sans-serif;
-  letter-spacing: -.04em;
-}
-
-.club-crest::before {
-  position: absolute;
-  z-index: -1;
-  inset: 2px;
-  clip-path: inherit;
-  background: linear-gradient(155deg, var(--crest-top), var(--crest-bottom));
-  content: '';
-}
-
-.club-crest--away {
-  --crest-top: #7b4b3b;
-  --crest-bottom: #472a28;
-}
-
 .club-logo {
   display: block;
   width: clamp(33px, 4vw, 58px);
@@ -862,7 +831,7 @@
     text-align: center;
   }
 
-  .score-team--away :is(.club-crest, .club-logo) {
+  .score-team--away .club-logo {
     order: -1;
   }
 

@@ -58,6 +58,7 @@
             <!-- JOURNAL DU CLUB -->
 
             <app-club-journal class="club-life-journal" [articles]="journalArticles()"
+                [customLogoId]="currentClub.logoId"
                 [loading]="journalLoading() && journalArticles().length === 0"
                 [error]="journalArticles().length === 0 ? journalError() : ''"
                 (retryRequested)="loadNewsPage()" (archivesRequested)="openArchives($event)" />
@@ -116,6 +117,7 @@
 
                 @if (activeDialog() === 'archives') {
                 <app-club-journal-archives [articles]="journalArticles()" [hasMore]="journalHasMore()"
+                    [customLogoId]="club()?.logoId"
                     [loading]="journalLoading()" [error]="journalError()" (loadMore)="loadNewsPage()" />
                 }
 
@@ -226,7 +228,7 @@
                             <td>
 
                                 <strong class="scorer-name">
-                                    {{ scorer.player.name }}
+                                    <app-club-logo [clubLogoId]="scorer.player.clubLogoId" /> {{ scorer.player.name }}
                                 </strong>
 
                                 <span class="scorer-position">

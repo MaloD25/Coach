@@ -94,6 +94,15 @@
   font-size: clamp(13px, 8cqi, 25px);
 }
 
+.card-club-logo {
+  position: absolute;
+  grid-area: 3 / 1 / 4 / 2;
+  inset-inline-end: 0;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  --club-logo-size: clamp(10px, 14cqi, 38px);
+}
+
 .card-name {
   padding-top: 4cqi;
   border-top: 2px solid currentColor;
@@ -219,6 +228,7 @@
 
 /* Carte du meilleur joueur sur l'accueil */
 :host(.featured-player-card) .card {
+  --card-position-bottom: 22%;
   position: relative;
   display: block;
   width: 100%;
@@ -255,11 +265,18 @@
 :host(.featured-player-card) .card-position {
   position: absolute;
   left: 7%;
-  bottom: 22%;
+  bottom: var(--card-position-bottom);
   margin: 0;
   padding: 2px 5px;
   font-size: 10px;
   line-height: 1;
+}
+
+:host(.featured-player-card) .card-club-logo {
+  inset-inline-end: 7%;
+  inset-block-start: auto;
+  inset-block-end: calc(var(--card-position-bottom) + 8px);
+  transform: translateY(50%);
 }
 
 /* Zone réservée au nom en bas de la carte */
@@ -291,8 +308,8 @@
   top: 38%;
 }
 
-:host(.history-player-card) .card-position {
-  bottom: 29%;
+:host(.history-player-card) .card {
+  --card-position-bottom: 29%;
 }
 
 :host(.history-player-card) .card-name {

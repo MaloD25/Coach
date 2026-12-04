@@ -121,13 +121,15 @@ public class CareerSeasonReportService {
                 champion.teamName(),
                 new CupReport(
                         cupWinner.teamName(),
-                        cupResult),
-                List.copyOf(trophies));
+                        cupResult, cupWinner.clubLogoId()),
+                List.copyOf(trophies),
+                champion.clubLogoId());
     }
 
     public record CupReport(
             String winner,
-            String result) {
+            String result,
+            Long winnerClubLogoId) {
     }
 
     public record Report(
@@ -137,6 +139,7 @@ public class CareerSeasonReportService {
             CareerLeagueStanding clubLeague,
             String leagueWinner,
             CupReport cup,
-            List<String> trophies) {
+            List<String> trophies,
+            Long leagueWinnerClubLogoId) {
     }
 }

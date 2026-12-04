@@ -249,7 +249,7 @@ describe('ClubDashboard', () => {
 
     const matchLogo =
       html.querySelector<HTMLImageElement>(
-        '.dashboard-club-logo'
+        '.dashboard-club-logo img'
       );
 
     const navbarLogo =
@@ -318,7 +318,7 @@ describe('ClubDashboard', () => {
   it('affiche le prochain match dans le bon ordre', () => {
 
     calendarApiMock.getNextMatch.mockReturnValue(
-      of(nextMatch)
+      of({ ...nextMatch, homeClubLogoId: 541 })
     );
 
     fixture.detectChanges();
@@ -339,6 +339,8 @@ describe('ClubDashboard', () => {
     ]);
 
     const teams = card.querySelectorAll('.team');
+    expect(teams[0]?.querySelector('app-club-logo img')?.getAttribute('src'))
+      .toBe('/api/club-logos/541.png');
 
     expect(
       teams[1]?.querySelector('.dashboard-club-logo')

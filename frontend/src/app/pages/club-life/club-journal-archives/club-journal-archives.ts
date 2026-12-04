@@ -1,3 +1,4 @@
+import { ClubLogo } from '../../../shared/components/club-logo/club-logo';
 import { DatePipe } from '@angular/common';
 import {
   Component,
@@ -16,12 +17,13 @@ import type { ClubNewsArticle, ClubNewsCategory } from '../../../core/club/club-
 
 @Component({
   selector: 'app-club-journal-archives',
-  imports: [DatePipe],
+  imports: [ClubLogo, DatePipe],
   templateUrl: './club-journal-archives.html',
   styleUrl: './club-journal-archives.css',
 })
 export class ClubJournalArchives {
   readonly articles = input.required<readonly ClubNewsArticle[]>();
+  readonly customLogoId = input<string | null>();
   readonly hasMore = input.required<boolean>();
   readonly loading = input.required<boolean>();
   readonly error = input.required<string>();

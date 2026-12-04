@@ -1,3 +1,4 @@
+import { ClubLogo, customClubLogoUrl } from '../../shared/components/club-logo/club-logo';
 
 import {
   Component,
@@ -45,7 +46,7 @@ interface PitchMarker {
 
 @Component({
   selector: 'app-club-dashboard',
-  imports: [
+  imports: [ClubLogo,
     PrivateNavbar,
     DatePipe,
     RouterLink,
@@ -75,21 +76,7 @@ export class ClubDashboard implements OnInit {
   readonly loading = signal(true);
   readonly errorMessage = signal('');
 
-  readonly logoImages: Record<string, string> = {
-    lion: '/images/club-creation/logos/logo-01-lion.png',
-    montagne: '/images/club-creation/logos/logo-02-montagne.png',
-    tour: '/images/club-creation/logos/logo-03-tour.png',
-  };
-
-  readonly clubLogoUrl = computed(() => {
-    const currentClub = this.club();
-
-    if (!currentClub) {
-      return null;
-    }
-
-    return this.logoImages[currentClub.logoId] ?? null;
-  });
+  readonly clubLogoUrl = computed(() => customClubLogoUrl(this.club()?.logoId));
 
   // =====================================
   // PROCHAIN MATCH

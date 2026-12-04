@@ -33,6 +33,7 @@ export interface SquadPlayerResponse {
   position: string;
   overallRating: number;
   cardTier: 'TKT' | 'ROOKIE' | 'TITULAIRE' | 'STAR' | 'GOAT';
+  clubLogoId?: number | null;
 }
 
 export interface TrophySeason {
@@ -48,7 +49,7 @@ export interface TrophySeasons {
 }
 
 export interface HistoricalScorer {
-  readonly player: SquadPlayerResponse;
+  readonly player: SquadPlayerResponse & { readonly clubLogoId?: number | null };
   readonly goals: number;
 }
 
@@ -95,6 +96,9 @@ export interface ClubNewsArticle {
   readonly title: string;
   readonly description: string;
   readonly score?: ClubNewsScore;
+  readonly homeClubLogoId?: number | null;
+  readonly awayClubLogoId?: number | null;
+  readonly playerAtHome?: boolean | null;
 }
 
 export interface LineupSlot {

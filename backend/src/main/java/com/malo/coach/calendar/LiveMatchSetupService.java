@@ -128,7 +128,8 @@ public class LiveMatchSetupService {
                         while (!reservedIds.add(participantId)) participantId++;
                         identities.put(participantId, new OpponentIdentity(player.snapshotPlayerId(), player.catalogPlayerId()));
                         var displayed = new SquadPlayerResponse(participantId++, player.name(), player.naturalPosition(),
-                                        player.overallRating(), CardTier.fromRating(player.overallRating()));
+                                        player.overallRating(), CardTier.fromRating(player.overallRating()),
+                                        player.catalogClubLogoId());
                         squad.add(displayed);
                         if (index < lineup.starters().size()) {
                                 var starter = lineup.starters().get(index);

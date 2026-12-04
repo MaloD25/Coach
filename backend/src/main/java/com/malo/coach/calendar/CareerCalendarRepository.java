@@ -1,5 +1,7 @@
 package com.malo.coach.calendar;
 
+import com.malo.coach.catalog.organization.ClubLogoReference;
+
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
@@ -12,7 +14,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class CareerCalendarRepository {
 
-  private static final String PLAYER_MATCHES_SQL = """
+  private static final String SEASON_MATCHES_SQL = """
       SELECT f.id AS match_id,
              c.code AS competition_code,
              c.name AS competition_name,
@@ -21,10 +23,13 @@ public class CareerCalendarRepository {
              home.name AS home_team,
              away.name AS away_team,
              home.player_controlled AS player_at_home,
+             away.player_controlled AS player_at_away,
              f.home_goals,
              f.away_goals,
              f.home_penalties,
-             f.away_penalties
+             f.away_penalties,
+             home_club.source AS home_source, home_club.source_club_id AS home_source_id,
+             away_club.source AS away_source, away_club.source_club_id AS away_source_id
       FROM career_fixtures f
       JOIN career_competitions c
         ON c.season_id = f.season_id AND c.id = f.competition_id
@@ -32,9 +37,12 @@ public class CareerCalendarRepository {
         ON home.season_id = f.season_id AND home.id = f.home_team_id
       JOIN career_teams away
         ON away.season_id = f.season_id AND away.id = f.away_team_id
+      LEFT JOIN real_clubs home_club ON home_club.id = home.real_club_id
+      LEFT JOIN real_clubs away_club ON away_club.id = away.real_club_id
       WHERE f.season_id = ?
-        AND (home.player_controlled OR away.player_controlled)
       """;
+  private static final String PLAYER_MATCHES_SQL = SEASON_MATCHES_SQL
+      + " AND (home.player_controlled OR away.player_controlled) ";
 
   private static final RowMapper<CareerMatch> MATCH_MAPPER = (row, index) -> new CareerMatch(
       row.getLong("match_id"),
@@ -48,7 +56,10 @@ public class CareerCalendarRepository {
       row.getObject("home_goals", Integer.class),
       row.getObject("away_goals", Integer.class),
       row.getObject("home_penalties", Integer.class),
-      row.getObject("away_penalties", Integer.class));
+      row.getObject("away_penalties", Integer.class),
+      ClubLogoReference.from(row.getString("home_source"), row.getString("home_source_id")),
+      ClubLogoReference.from(row.getString("away_source"), row.getString("away_source_id")),
+      row.getBoolean("player_at_away"));
 
   private final JdbcTemplate jdbc;
 
@@ -216,6 +227,13 @@ public class CareerCalendarRepository {
         month.plusMonths(1).atDay(1));
   }
 
+  List<CareerMatch> findNationalCupMatches(long seasonId) {
+    return jdbc.query(SEASON_MATCHES_SQL + """
+        AND c.code = 'NATIONAL_CUP' AND f.cup_slot IS NOT NULL
+        ORDER BY f.round_no, f.cup_slot
+        """, MATCH_MAPPER, seasonId);
+  }
+
   record PlayableFixture(
       long seasonId,
       long competitionId,
@@ -229,7 +247,8 @@ public class CareerCalendarRepository {
       Integer awayPenalties,
       long careerClubId,
       long opponentTeamId,
-      boolean realOpponent) {
+      boolean realOpponent,
+      Long opponentClubLogoId) {
   }
 
   Optional<PlayableFixture> findPlayablePlayerFixture(long clubId, long matchId) {
@@ -238,7 +257,8 @@ public class CareerCalendarRepository {
                f.round_no, f.home_team_id = player.id AS player_at_home,
                opponent.name AS opponent_name, f.home_goals, f.away_goals,
                f.home_penalties, f.away_penalties, s.club_id, opponent.id AS opponent_id,
-               opponent.real_club_id IS NOT NULL AS real_opponent
+               opponent.real_club_id IS NOT NULL AS real_opponent,
+               real.source AS opponent_source, real.source_club_id AS opponent_source_id
         FROM career_fixtures f
         JOIN career_seasons s ON s.id = f.season_id
         JOIN career_competitions c
@@ -250,6 +270,7 @@ public class CareerCalendarRepository {
         JOIN career_teams opponent
           ON opponent.season_id = f.season_id
          AND opponent.id = CASE WHEN f.home_team_id = player.id THEN f.away_team_id ELSE f.home_team_id END
+        LEFT JOIN real_clubs real ON real.id = opponent.real_club_id
         WHERE s.club_id = ?
           AND f.id = ?
           AND (
@@ -267,7 +288,8 @@ public class CareerCalendarRepository {
         row.getObject("away_goals", Integer.class),
         row.getObject("home_penalties", Integer.class),
         row.getObject("away_penalties", Integer.class),
-        row.getLong("club_id"), row.getLong("opponent_id"), row.getBoolean("real_opponent")),
+        row.getLong("club_id"), row.getLong("opponent_id"), row.getBoolean("real_opponent"),
+        ClubLogoReference.from(row.getString("opponent_source"), row.getString("opponent_source_id"))),
         clubId, matchId)
         .stream()
         .findFirst();
@@ -508,6 +530,7 @@ public class CareerCalendarRepository {
             SELECT t.season_id, t.id AS team_id,
                    t.name AS team_name,
                    t.player_controlled,
+                   t.real_club_id,
                    COUNT(p.team_id) AS games_played,
                    COUNT(*) FILTER (WHERE p.goals_for > p.goals_against) AS wins,
                    COUNT(*) FILTER (WHERE p.goals_for = p.goals_against) AS draws,
@@ -553,7 +576,9 @@ public class CareerCalendarRepository {
 
   List<CareerLeagueStanding> findPilotLeagueStandings(long seasonId) {
     return jdbc.query(leagueStandingsSql("season.id = ?") + """
-        SELECT * FROM standings ORDER BY rank_no
+        SELECT standings.*, real.source, real.source_club_id
+        FROM standings LEFT JOIN real_clubs real ON real.id = standings.real_club_id
+        ORDER BY rank_no
         """, (row, index) -> new CareerLeagueStanding(
         row.getInt("rank_no"),
         row.getLong("team_id"),
@@ -566,7 +591,8 @@ public class CareerCalendarRepository {
         row.getInt("goals_for"),
         row.getInt("goals_against"),
         row.getInt("goal_difference"),
-        row.getInt("points")), seasonId);
+        row.getInt("points"),
+        ClubLogoReference.from(row.getString("source"), row.getString("source_club_id"))), seasonId);
   }
 
   long insertSeason(long clubId, LocalDate startsOn) {

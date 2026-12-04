@@ -45,31 +45,10 @@
             @if (match || isHome) {
             <div class="team">
 
-              @if (isClubTeam) {
-
               <div class="team-emblem club-team-emblem">
-
-                @if (clubLogoUrl(); as logoUrl) {
-
-                <img class="dashboard-club-logo" [src]="logoUrl" [alt]="'Blason de ' + (club()?.name ?? 'Mon club')" />
-
-                } @else {
-
-                <span class="team-logo-placeholder">
-                  {{ club() ? 'C' : '—' }}
-                </span>
-
-                }
-
+                <app-club-logo class="dashboard-club-logo" [customLogoId]="isClubTeam ? club()?.logoId : null"
+                  [clubLogoId]="isHome ? match?.homeClubLogoId : match?.awayClubLogoId" />
               </div>
-
-              } @else {
-
-              <div class="team-emblem opponent-emblem" aria-hidden="true">
-                FC
-              </div>
-
-              }
 
               <h3>
                 @if (match) {
@@ -332,6 +311,7 @@
             </span>
 
             <span class="calendar-team">
+              <app-club-logo [clubLogoId]="calendarMatch.playerAtHome ? calendarMatch.awayClubLogoId : calendarMatch.homeClubLogoId" />
               {{ calendarMatch.playerAtHome
               ? calendarMatch.awayTeam
               : calendarMatch.homeTeam }}

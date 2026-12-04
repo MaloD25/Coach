@@ -43,6 +43,7 @@ describe('ClubCalendar', () => {
         initializeSeason: vi.fn<CareerCalendarApi['initializeSeason']>(),
         playMatch: vi.fn<CareerCalendarApi['playMatch']>(),
         getStandings: vi.fn<CareerCalendarApi['getStandings']>(),
+        getNationalCup: vi.fn<CareerCalendarApi['getNationalCup']>(),
     };
 
     afterEach(() => vi.restoreAllMocks());
@@ -55,6 +56,8 @@ describe('ClubCalendar', () => {
         api.playMatch.mockReset();
         api.getStandings.mockReset();
         api.getStandings.mockReturnValue(of([]));
+        api.getNationalCup.mockReset();
+        api.getNationalCup.mockReturnValue(of([]));
 
         await TestBed.configureTestingModule({
             imports: [ClubCalendar],
@@ -64,6 +67,38 @@ describe('ClubCalendar', () => {
                 { provide: ClubApi, useValue: { getMyClub: () => of(null) } },
             ],
         }).compileComponents();
+    });
+
+    it('charge le tableau de coupe à son ouverture et affiche les références renvoyées', () => {
+        api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
+        const cup = { ...match, competitionCode: 'NATIONAL_CUP', homeGoals: null, awayGoals: null };
+        api.getNationalCup.mockReturnValue(of([
+            { ...cup, matchId: 6, awayClubLogoId: 541 },
+            { ...cup, matchId: 7, playerAtHome: false, playerAtAway: true, homeClubLogoId: 541 },
+            { ...cup, matchId: 8, playerAtHome: false, playerAtAway: false },
+        ]));
+        vi.spyOn(TestBed.inject(ClubApi), 'getMyClub').mockReturnValue(of({
+            id: 1, name: 'Malo FC', logoId: 'lion', stadiumName: 'Stade', city: 'Paris',
+            country: 'France', supportersName: null, homeKitId: 'classique',
+            primaryColor: '#006341', secondaryColor: '#ffffff', detailColor: '#000000',
+            balance: 0, supportersCount: 0, stadiumLevel: 1,
+        }));
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const bracket: HTMLDetailsElement = fixture.nativeElement.querySelector('.cup-bracket');
+        expect(api.getNationalCup).not.toHaveBeenCalled();
+        bracket.open = true;
+        bracket.dispatchEvent(new Event('toggle'));
+        fixture.detectChanges();
+        expect(bracket.querySelector('img[src="/api/club-logos/541.png"]')).not.toBeNull();
+        const rows = bracket.querySelectorAll('p');
+        expect(rows[0].querySelector('img')?.getAttribute('src')).toContain('logo-01-lion.png');
+        expect(rows[1].querySelectorAll('img')[1].getAttribute('src')).toContain('logo-01-lion.png');
+        expect([...rows[2].querySelectorAll('img')].map(img => img.getAttribute('src')))
+            .toEqual(['/images/club-generic.svg', '/images/club-generic.svg']);
+        bracket.dispatchEvent(new Event('toggle'));
+        expect(api.getNationalCup).toHaveBeenCalledTimes(1);
     });
 
     it('attend le clic pour créer la saison et ignore un double clic', () => {

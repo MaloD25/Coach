@@ -1,3 +1,4 @@
+import { ClubLogo } from '../../../shared/components/club-logo/club-logo';
 import {
   Component,
   Injector,
@@ -14,12 +15,13 @@ import type { ClubNewsArticle } from '../../../core/club/club-api';
 
 @Component({
   selector: 'app-club-journal',
-  imports: [DatePipe],
+  imports: [ClubLogo, DatePipe],
   templateUrl: './club-journal.html',
   styleUrl: './club-journal.css',
 })
 export class ClubJournal {
   readonly articles = input<readonly ClubNewsArticle[]>([]);
+  readonly customLogoId = input<string | null>();
   readonly loading = input(false);
   readonly error = input('');
   readonly retryRequested = output<void>();

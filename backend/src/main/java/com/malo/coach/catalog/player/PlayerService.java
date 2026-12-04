@@ -1,5 +1,7 @@
 package com.malo.coach.catalog.player;
 
+import com.malo.coach.catalog.organization.ClubLogoReference;
+
 import java.util.List;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -73,7 +75,8 @@ public class PlayerService {
                 player.getDefending(),
                 player.getPace(),
                 player.getPassing(),
-                player.getPhysical()
+                player.getPhysical(),
+                ClubLogoReference.from(club)
         );
     }
 }

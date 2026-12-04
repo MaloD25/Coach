@@ -1,5 +1,6 @@
 package com.malo.coach.calendar;
 
+import com.malo.coach.catalog.organization.ClubLogoReference;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import java.util.ArrayList;
@@ -71,6 +72,7 @@ public class ClubHistoryRepository {
                     p.name,
                     p.position,
                     p.overall_rating,
+                    real.source, real.source_club_id,
                     SUM(stats.goals) AS total_goals
 
                 FROM career_player_match_stats stats
@@ -91,6 +93,7 @@ public class ClubHistoryRepository {
 
                 JOIN players p
                   ON p.id = stats.player_id
+                LEFT JOIN real_clubs real ON real.id = p.real_club_id
 
                 WHERE s.club_id = ?
                   AND f.home_goals IS NOT NULL
@@ -100,7 +103,7 @@ public class ClubHistoryRepository {
                     p.id,
                     p.name,
                     p.position,
-                    p.overall_rating
+                    p.overall_rating, real.id
 
                 HAVING SUM(stats.goals) > 0
 
@@ -123,7 +126,8 @@ public class ClubHistoryRepository {
                                 row.getString("position"),
                                 row.getInt("overall_rating"),
                                 CardTier.fromRating(
-                                        row.getInt("overall_rating"))),
+                                        row.getInt("overall_rating")),
+                                ClubLogoReference.from(row.getString("source"), row.getString("source_club_id"))),
                         row.getLong("total_goals")),
                 parameters.toArray());
     }
@@ -238,7 +242,8 @@ public class ClubHistoryRepository {
             String name,
             String position,
             int overallRating,
-            CardTier cardTier) {
+            CardTier cardTier,
+            Long clubLogoId) {
     }
 
     public record TopScorer(

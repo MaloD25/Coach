@@ -60,7 +60,10 @@ public class LiveMatchSessionService {
 
                 var existing = findKickoff(matchId);
                 if (existing.isPresent()) {
-                        return existing.orElseThrow();
+                        var saved = existing.orElseThrow();
+                        return new Kickoff(saved.fixture().withOpponentLogo(fixture.opponentClubLogoId()),
+                                        saved.home(), saved.away(), saved.minute(), saved.homeGoals(),
+                                        saved.awayGoals(), saved.tacticCode(), saved.endMinute());
                 }
 
                 if (fixture.homeGoals() != null) {
@@ -607,7 +610,8 @@ public class LiveMatchSessionService {
                         squad = squad.stream().map(player -> {
                                 String position = normalizeLegacyPosition(player.position());
                                 return position.equals(player.position()) ? player : new SquadPlayerResponse(
-                                                player.id(), player.name(), position, player.overallRating(), player.cardTier());
+                                                player.id(), player.name(), position, player.overallRating(),
+                                                player.cardTier(), player.clubLogoId());
                         }).toList();
                         starterIds = List.copyOf(starterIds);
                         opponentIdentities = opponentIdentities == null ? Map.of() : Map.copyOf(opponentIdentities);

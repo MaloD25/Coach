@@ -1,4 +1,4 @@
-@let player = card();
+@let player = displayedCard();
 
 <dialog #dialog class="player-card-dialog" [attr.aria-label]="player ? 'Carte de ' + player.name : 'Carte du joueur'"
     aria-description="Appuyez sur Échap ou cliquez en dehors de la fenêtre pour la fermer."
@@ -22,7 +22,9 @@
                         </div>
                         <div>
                             <dt>Club</dt>
-                            <dd>{{ catalog.realClubName ?? 'Non renseigné' }}</dd>
+                            <dd>@if (catalog.realClubName) {
+                              <app-club-logo [clubLogoId]="catalog.clubLogoId" />
+                            } {{ catalog.realClubName ?? 'Non renseigné' }}</dd>
                         </div>
                         <div>
                             <dt>Championnat</dt>

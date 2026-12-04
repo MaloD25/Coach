@@ -8,15 +8,18 @@ import com.malo.coach.calendar.LiveMatchEngine.Side;
 import com.malo.coach.club.Club;
 import com.malo.coach.club.ClubRepository;
 import com.malo.coach.club.LineupFormation;
+import com.malo.coach.news.ClubNewsRepository;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -31,8 +34,13 @@ import java.util.random.RandomGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 @Testcontainers
 @Transactional
 class RealOpponentSimulationIntegrationTest {
@@ -63,16 +71,101 @@ class RealOpponentSimulationIntegrationTest {
     @Autowired private LiveMatchSessionService sessions;
     @Autowired private ObjectMapper json;
     @Autowired private EntityManager entities;
+    @Autowired private MockMvc mvc;
+    @Autowired private ClubNewsRepository news;
     @MockitoSpyBean private MatchScoreSimulator simulator;
+
+    @Test
+    void exposesLogoIdentityForCardsCalendarCupDirectResultsAndNews() throws Exception {
+        var fixture = prepareRound(true);
+        jdbc.update("UPDATE real_clubs SET source = 'wikidata', source_club_id = 'Q8682' WHERE id = ?",
+                fixture.opponentRealClub());
+        var login = user(EMAIL);
+        String calendarApi = "/api/clubs/me/calendar";
+        mvc.perform(get("/api/players/" + fixture.sharedCatalogId()).with(login))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.clubLogoId").value(541));
+        mvc.perform(get("/api/clubs/me/squad").with(login))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + fixture.sharedCatalogId() + ")].clubLogoId",
+                        org.hamcrest.Matchers.contains(541)));
+        mvc.perform(get("/api/clubs/me").with(login))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.logoId").value("lion"));
+        mvc.perform(get(calendarApi + "/next-match").with(login))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.awayClubLogoId").value(541))
+                .andExpect(jsonPath("$.homeClubLogoId").doesNotExist());
+        mvc.perform(get(calendarApi + "/matches?month=2026-08").with(login))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].awayClubLogoId").value(541));
+        mvc.perform(get(calendarApi + "/standings").with(login))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.clubLogoId == 541)]").isNotEmpty());
+        mvc.perform(get(calendarApi + "/national-cup").with(login))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$[0].awayClubLogoId").value(541))
+                .andExpect(jsonPath("$[0].playerAtHome").value(true))
+                .andExpect(jsonPath("$[3].playerAtHome").value(false))
+                .andExpect(jsonPath("$[3].playerAtAway").value(false))
+                .andExpect(jsonPath("$[3].awayClubLogoId").doesNotExist());
+        calendar.insertNationalCupFixture(fixture.season(), fixture.competition(), 2, 1, DATE.plusWeeks(2),
+                fixture.opponentTeam(), fixture.ownTeam());
+        mvc.perform(get(calendarApi + "/national-cup").with(login))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[4].playerAtAway").value(true))
+                .andExpect(jsonPath("$[4].homeClubLogoId").value(541));
+        mvc.perform(get("/api/club-logos/541.png")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/club-logos/541.png").with(login)).andExpect(status().isNotFound());
+
+        var kickoff = sessions.start(EMAIL, fixture.match());
+        assertEquals(541L, kickoff.fixture().awayClubLogoId());
+        assertEquals(541L, kickoff.home().squad().stream().filter(p -> p.id() == fixture.sharedCatalogId())
+                .findFirst().orElseThrow().clubLogoId());
+        assertTrue(kickoff.away().squad().stream().allMatch(p -> Long.valueOf(541).equals(p.clubLogoId())));
+        // Simulate a kickoff saved before the logo fields existed.
+        jdbc.update("""
+                UPDATE career_live_match_sessions
+                SET kickoff = kickoff #- '{fixture,awayClubLogoId}' WHERE fixture_id = ?
+                """, fixture.match());
+        assertEquals(541L, sessions.start(EMAIL, fixture.match()).fixture().awayClubLogoId());
+
+        news.insert(fixture.club(), new ClubNewsRepository.NewArticle("match:" + fixture.match() + ":test",
+                DATE, ClubNewsRepository.Category.MATCH, "Match", "Test", null));
+        long awayFixture = calendar.findNationalCupMatches(fixture.season()).getLast().matchId();
+        news.insert(fixture.club(), new ClubNewsRepository.NewArticle("match:" + awayFixture + ":test",
+                DATE, ClubNewsRepository.Category.MATCH, "Déplacement", "Test", null));
+        news.insert(fixture.club(), new ClubNewsRepository.NewArticle("legacy:test",
+                DATE, ClubNewsRepository.Category.MATCH, "Archive", "Test", null));
+        var articles = news.findPage(fixture.club(), 10, 0);
+        var homeArticle = articles.stream().filter(article -> article.title().equals("Match")).findFirst().orElseThrow();
+        var awayArticle = articles.stream().filter(article -> article.title().equals("Déplacement")).findFirst().orElseThrow();
+        var archive = articles.stream().filter(article -> article.title().equals("Archive")).findFirst().orElseThrow();
+        assertEquals(541L, homeArticle.awayClubLogoId());
+        assertEquals(Boolean.TRUE, homeArticle.playerAtHome());
+        assertEquals(541L, awayArticle.homeClubLogoId());
+        assertEquals(Boolean.FALSE, awayArticle.playerAtHome());
+        assertNull(archive.awayClubLogoId());
+        assertNull(archive.playerAtHome());
+
+        calendar.insertNationalCupFixture(fixture.season(), fixture.competition(), 3, 1, DATE.plusWeeks(3),
+                fixture.ownTeam(), fixture.opponentTeam());
+        jdbc.update("""
+                UPDATE career_fixtures SET home_goals = 0,
+                    away_goals = CASE WHEN away_team_id = ? THEN 9 ELSE 1 END
+                WHERE season_id = ?
+                """, fixture.opponentTeam(), fixture.season());
+        mvc.perform(get(calendarApi + "/seasons/" + fixture.season() + "/report").with(login))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.leagueWinnerClubLogoId").value(541))
+                .andExpect(jsonPath("$.cup.winnerClubLogoId").value(541));
+    }
 
     @Test
     void quickLeagueUsesRealAndNeutralEffectiveStrengthsAndCreditsAWinOnlyOnce() {
         var fixture = prepareRound(false);
+        jdbc.update("UPDATE real_clubs SET source = 'api-football', source_club_id = '489' WHERE id = ?",
+                fixture.opponentRealClub());
         doReturn(new MatchScoreSimulator.Score(2, 0)).when(simulator).simulate(anyDouble(), anyDouble(), any(RandomGenerator.class));
 
         var result = simulation.playMatch(EMAIL, fixture.match());
 
         assertEquals(2, result.homeGoals());
+        assertEquals(489L, result.awayClubLogoId());
+        assertNull(result.homeClubLogoId());
         verify(simulator).simulate(eq(fixture.ownRating()), eq(REAL_EFFECTIVE), any(RandomGenerator.class));
         verify(simulator).simulate(eq(70.0), eq(74.0), any(RandomGenerator.class));
         assertEquals(450, supporterDelta(fixture.match()));
@@ -306,7 +399,9 @@ class RealOpponentSimulationIntegrationTest {
 
     private Round prepareRound(boolean cup) {
         var user = users.saveAndFlush(new User("Coach OPP", EMAIL, "hash"));
-        var club = clubs.saveAndFlush(new Club(user, "Coach FC", "Stade", "Ville", "France"));
+        var club = new Club(user, "Coach FC", "Stade", "Ville", "France");
+        club.customize("Supporters", "lion", "classique", "#008844", "#FFFFFF", "#002211");
+        clubs.saveAndFlush(club);
         long season = calendar.insertSeason(club.getId(), DATE);
         long own = calendar.insertTeam(season, "Coach FC", true);
         long league = jdbc.queryForObject("INSERT INTO leagues (name,country,division_level) VALUES ('Test','France',1) RETURNING id", Long.class);

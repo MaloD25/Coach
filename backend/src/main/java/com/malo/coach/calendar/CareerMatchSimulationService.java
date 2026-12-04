@@ -280,7 +280,9 @@ public class CareerMatchSimulationService {
     private MatchResult toResult(long matchId, CareerCalendarRepository.PlayableFixture fixture) {
         return new MatchResult(
                 matchId, fixture.round(), fixture.homeGoals(), fixture.awayGoals(),
-                fixture.homePenalties(), fixture.awayPenalties());
+                fixture.homePenalties(), fixture.awayPenalties(),
+                fixture.playerAtHome() ? null : fixture.opponentClubLogoId(),
+                fixture.playerAtHome() ? fixture.opponentClubLogoId() : null);
     }
 
     private void advanceNeutralCupRounds(String ownerEmail, long seasonId, LocalDate playedOn) {
@@ -314,7 +316,13 @@ public class CareerMatchSimulationService {
             int homeGoals,
             int awayGoals,
             Integer homePenalties,
-            Integer awayPenalties) {
+            Integer awayPenalties,
+            Long homeClubLogoId,
+            Long awayClubLogoId) {
+        public MatchResult(long matchId, int round, int homeGoals, int awayGoals,
+                Integer homePenalties, Integer awayPenalties) {
+            this(matchId, round, homeGoals, awayGoals, homePenalties, awayPenalties, null, null);
+        }
     }
 
     public static class MatchNotFoundException extends RuntimeException {

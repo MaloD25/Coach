@@ -89,7 +89,8 @@
                 </div>
 
                 <p class="report-winner">
-                    Champion : <strong>{{ summary.leagueWinner }}</strong>
+                    Champion : <strong><app-club-logo [clubLogoId]="summary.leagueWinnerClubLogoId"
+                        [customLogoId]="summary.clubLeague.position === 1 ? club()?.logoId : null" /> {{ summary.leagueWinner }}</strong>
                 </p>
             </section>
 
@@ -103,7 +104,8 @@
                 </div>
 
                 <p class="report-winner">
-                    Vainqueur : <strong>{{ summary.cup.winner }}</strong>
+                    Vainqueur : <strong><app-club-logo [clubLogoId]="summary.cup.winnerClubLogoId"
+                        [customLogoId]="summary.cup.result === 'VAINQUEUR' ? club()?.logoId : null" /> {{ summary.cup.winner }}</strong>
                 </p>
             </section>
 

@@ -21,6 +21,9 @@ public interface ClubRepository extends JpaRepository<Club, Long> {
     @EntityGraph(attributePaths = "kits")
     Optional<Club> findWithKitsByOwner_Email(String email);
 
+    @EntityGraph(attributePaths = "squadPlayers.realClub")
+    Optional<Club> findWithSquadPlayersByOwner_Email(String email);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Club c where c.owner.email = :email")
     Optional<Club> findByOwnerEmailForUpdate(@Param("email") String email);

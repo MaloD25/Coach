@@ -250,11 +250,24 @@ class PackAvailabilityIntegrationTest {
                                 .andExpect(jsonPath("$.packNumber").value(1));
 
                 savePlayersInDivision((short) 1, List.of(new Player("Cinquième admissible", "BU", (short) 94)));
+                jdbc.update("""
+                        UPDATE real_clubs SET source = 'api-football', source_club_id = '999999'
+                        WHERE id = (SELECT real_club_id FROM players WHERE name = 'Cinquième admissible')
+                        """);
+                entityManager.clear();
                 mockMvc.perform(post(PACKS_URL + "/1/open").with(csrf()))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.cards[*].name", containsInAnyOrder(
                                                 "Premier admissible", "Deuxième admissible", "Troisième admissible",
-                                                "Quatrième admissible", "Cinquième admissible")));
+                                                "Quatrième admissible", "Cinquième admissible")))
+                                .andExpect(jsonPath("$.cards[?(@.name == 'Cinquième admissible')].clubLogoId",
+                                                containsInAnyOrder(999999)));
+                entityManager.flush();
+                entityManager.clear();
+                mockMvc.perform(get(PACKS_URL + "/1"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.cards[?(@.name == 'Cinquième admissible')].clubLogoId",
+                                                containsInAnyOrder(999999)));
         }
 
         @Test

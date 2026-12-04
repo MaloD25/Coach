@@ -1,3 +1,4 @@
+import { ClubLogo, customClubLogoUrl } from '../../shared/components/club-logo/club-logo';
 
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -20,7 +21,7 @@ type ScorersState = 'idle' | 'loading' | 'ready' | 'error';
 
 @Component({
     selector: 'app-club-season-report',
-    imports: [PrivateNavbar, RouterLink],
+    imports: [ClubLogo, PrivateNavbar, RouterLink],
     templateUrl: './club-season-report.html',
     styleUrl: './club-season-report.css',
 })
@@ -30,7 +31,7 @@ export class ClubSeasonReport implements OnInit {
     private readonly clubs = inject(ClubApi);
     private readonly destroyRef = inject(DestroyRef);
 
-    private readonly club = signal<ClubResponse | null>(null);
+    protected readonly club = signal<ClubResponse | null>(null);
     private readonly router = inject(Router);
 
     readonly startingNextSeason = signal(false);
@@ -39,20 +40,11 @@ export class ClubSeasonReport implements OnInit {
     readonly report = signal<CareerSeasonReport | null>(null);
     readonly scorers = signal<CareerPlayerGoals[]>([]);
     readonly scorersState = signal<ScorersState>('idle');
-    private readonly clubLogos: Readonly<Record<string, string>> = {
-        lion: '/images/club-creation/logos/logo-01-lion.png',
-        montagne: '/images/club-creation/logos/logo-02-montagne.png',
-        tour: '/images/club-creation/logos/logo-03-tour.png',
-    };
-
     readonly clubName = computed(() =>
         this.club()?.name ?? this.report()?.clubName ?? 'Mon club'
     );
 
-    readonly clubLogoUrl = computed(() => {
-        const logoId = this.club()?.logoId;
-        return logoId ? this.clubLogos[logoId] ?? null : null;
-    });
+    readonly clubLogoUrl = computed(() => customClubLogoUrl(this.club()?.logoId));
 
     readonly seasonLabel = computed(() => {
         const startsOn = this.report()?.startsOn;

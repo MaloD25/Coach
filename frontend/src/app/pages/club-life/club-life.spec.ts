@@ -663,7 +663,9 @@ describe('ClubLife', () => {
             id: '39', date: '2030-08-17', category: 'AWARD', title: 'Ballon d’Or de Coach',
             description: 'Le jury récompense un joueur adverse.',
         };
-        clubApiMock.getMyNews.mockReturnValue(of([...fixtureNews, fiction, award]));
+        const [trophy, record, match] = fixtureNews;
+        const awayMatch = { ...match, playerAtHome: false, homeClubLogoId: 91 };
+        clubApiMock.getMyNews.mockReturnValue(of([trophy, record, awayMatch, fiction, award]));
         const dialog = prepareDialog();
         const trigger = (fixture.nativeElement as HTMLElement)
             .querySelector<HTMLButtonElement>('app-club-journal .journal-action')!;
@@ -698,6 +700,8 @@ describe('ClubLife', () => {
         expect(document.activeElement).toBe(archive.querySelector('#archives-article-title'));
         expect(archive.querySelector('.archives-description')?.textContent).toContain('Le score officiel');
         expect(archive.querySelector('.archives-score')?.textContent).toContain('2 – 0');
+        expect([...archive.querySelectorAll('.archives-score img')].map(img => img.getAttribute('src')))
+            .toEqual(['/api/club-logos/91.png', '/images/club-creation/logos/logo-01-lion.png']);
 
         dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
         fixture.detectChanges();
