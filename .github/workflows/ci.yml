@@ -129,6 +129,14 @@ jobs:
         shell: pwsh
         run: ./scripts/catalog/Test-CatalogPositionConsolidation.ps1
 
+      - name: Configurer Python pour les tests du catalogue
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Installer la dépendance de validation des PNG
+        run: python3 -m pip install -r scripts/catalog/requirements-logos.txt
+
       - name: Tester les scripts Python du catalogue
         run: python3 -B -m unittest discover -s scripts/catalog -p 'test_*.py'
 
