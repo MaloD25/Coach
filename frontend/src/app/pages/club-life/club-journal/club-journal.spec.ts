@@ -64,6 +64,21 @@ describe('ClubJournal', () => {
     expect(component).toBeTruthy();
   });
 
+  it.each([true, false])('affiche le blason personnalisé du côté indiqué par le match (%s)', playerAtHome => {
+    fixture.componentRef.setInput('customLogoId', 'tour');
+    fixture.componentRef.setInput('articles', [{
+      ...articles[0], playerAtHome,
+      homeClubLogoId: playerAtHome ? null : 91,
+      awayClubLogoId: playerAtHome ? 91 : null,
+    }]);
+    fixture.detectChanges();
+
+    const logos = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.journal-score img')]
+      .map(img => img.getAttribute('src'));
+    expect(logos[playerAtHome ? 0 : 1]).toContain('logo-03-tour.png');
+    expect(logos[playerAtHome ? 1 : 0]).toBe('/api/club-logos/91.png');
+  });
+
   it('affiche la première actualité de l’API à la une', () => {
 
     fixture.detectChanges();

@@ -23,6 +23,7 @@ import type { ClubNewsArticle, ClubNewsCategory } from '../../../core/club/club-
 })
 export class ClubJournalArchives {
   readonly articles = input.required<readonly ClubNewsArticle[]>();
+  readonly customLogoId = input<string | null>();
   readonly hasMore = input.required<boolean>();
   readonly loading = input.required<boolean>();
   readonly error = input.required<string>();

@@ -53,13 +53,21 @@
 
     @if (article.score; as score) {
       <p class="archives-score">
-        <span>@if (article.homeClubLogoId != null) {
-          <app-club-logo [clubLogoId]="article.homeClubLogoId" />
-        } {{ score.homeTeam }}</span>
+        <span>
+          @if (article.playerAtHome != null || article.homeClubLogoId != null) {
+            <app-club-logo [clubLogoId]="article.homeClubLogoId"
+              [customLogoId]="article.playerAtHome === true ? customLogoId() : null" />
+          }
+          {{ score.homeTeam }}
+        </span>
         <strong>{{ score.homeGoals }} – {{ score.awayGoals }}</strong>
-        <span>@if (article.awayClubLogoId != null) {
-          <app-club-logo [clubLogoId]="article.awayClubLogoId" />
-        } {{ score.awayTeam }}</span>
+        <span>
+          @if (article.playerAtHome != null || article.awayClubLogoId != null) {
+            <app-club-logo [clubLogoId]="article.awayClubLogoId"
+              [customLogoId]="article.playerAtHome === false ? customLogoId() : null" />
+          }
+          {{ score.awayTeam }}
+        </span>
       </p>
     }
   </article>

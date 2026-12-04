@@ -40,9 +40,11 @@
         <div class="journal-score">
 
           <span class="journal-team">
-            @if (article.homeClubLogoId != null) {
-          <app-club-logo [clubLogoId]="article.homeClubLogoId" />
-        } {{ score.homeTeam }}
+            @if (article.playerAtHome != null || article.homeClubLogoId != null) {
+              <app-club-logo [clubLogoId]="article.homeClubLogoId"
+                [customLogoId]="article.playerAtHome === true ? customLogoId() : null" />
+            }
+            {{ score.homeTeam }}
           </span>
 
           <strong class="journal-score-value">
@@ -50,9 +52,11 @@
           </strong>
 
           <span class="journal-team">
-            @if (article.awayClubLogoId != null) {
-          <app-club-logo [clubLogoId]="article.awayClubLogoId" />
-        } {{ score.awayTeam }}
+            @if (article.playerAtHome != null || article.awayClubLogoId != null) {
+              <app-club-logo [clubLogoId]="article.awayClubLogoId"
+                [customLogoId]="article.playerAtHome === false ? customLogoId() : null" />
+            }
+            {{ score.awayTeam }}
           </span>
 
         </div>

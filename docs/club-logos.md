@@ -25,6 +25,18 @@ Après vérification des droits, passer un argument `--authorized-id` par club a
 python -B scripts/catalog/collect_club_logos.py --clubs $clubs --authorized-id 50 --authorized-id 157 --interval 2
 ```
 
+Pour une série plus longue, renseigner un fichier local `coach-logo-authorized-ids.txt` sous `$env:LOCALAPPDATA/Coach` avec un identifiant par ligne. Reprendre uniquement les identifiants du manifeste dont l’usage prévu est autorisé. Le collecteur refuse un identifiant absent du catalogue.
+
+```powershell
+$authorized = @(Get-Content (Join-Path $env:LOCALAPPDATA 'Coach/coach-logo-authorized-ids.txt') |
+    ForEach-Object { $_.Trim() } | Where-Object { $_ } | Sort-Object -Unique)
+if (!$authorized.Count -or ($authorized | Where-Object { $_ -notmatch '^[1-9][0-9]{0,9}$' })) {
+    throw 'La liste locale des identifiants autorisés est vide ou invalide.'
+}
+$logoArguments = foreach ($id in $authorized) { '--authorized-id'; $id }
+python -B scripts/catalog/collect_club_logos.py --clubs $clubs --interval 2 @logoArguments
+```
+
 Le script réutilise les PNG valides, préserve les fichiers existants, refuse les redirections et attend deux secondes par défaut entre les requêtes. Après une réponse HTTP 429, les requêtes restantes sont reportées. Relancer la commande après le délai applicable. Un fichier local invalide doit être déplacé par l’opérateur avant de retenter son installation. Un échec pour un club autorisé produit un code de sortie non nul. L’installation atomique requiert un système de fichiers compatible avec les liens physiques, comme NTFS ou ext4. Utiliser un répertoire de travail dont les accès en écriture sont maîtrisés.
 
 Le CDN média ne nécessite pas de clé et ses requêtes sont soumises à des limites de fréquence distinctes du quota quotidien. L’accès aux fichiers ne confère pas les droits de réutilisation ou de redistribution. Vérifier les autorisations applicables à chaque usage, y compris au moment d’une publication. [Documentation API-Football](https://www.api-football.com/documentation-v3) · [Conditions API-Football](https://www.api-football.com/terms)
@@ -42,16 +54,18 @@ Les références sont des entiers API-Football, ou `null` lorsqu’aucun club r�
 | Tableau de coupe nationale | `GET /api/clubs/me/calendar/national-cup` retourne les matchs créés, classés par tour et emplacement, avec les deux références |
 | Bilan de saison et bilans archivés | `leagueWinnerClubLogoId`, `cup.winnerClubLogoId` |
 | Historique des buteurs | `player.clubLogoId` |
-| Journal | `homeClubLogoId`, `awayClubLogoId` lorsque la clé d’événement désigne un match de la carrière du lecteur |
+| Journal et archives | `homeClubLogoId`, `awayClubLogoId` et `playerAtHome` lorsque la clé d’événement désigne un match de la carrière du lecteur. Le côté du joueur utilise son `logoId` personnalisé. |
 
 La reprise du direct résout la référence à la lecture, y compris pour un coup d’envoi sauvegardé avant LOGO-02. Les entrées historiques dépourvues d’une référence de match structurée gardent une référence de logo absente. La lecture ne modifie aucun résultat. La même résolution pourra être utilisée par les futures compétitions.
 
 ## Mise à disposition locale
 
-Configurer explicitement le répertoire auprès du backend. Depuis la racine du dépôt sous PowerShell, avant de démarrer le backend dans la même session.
+Sous Windows, enregistrer le répertoire dans l’environnement de l’utilisateur. Exécuter ces commandes une fois depuis la racine du dépôt.
 
 ```powershell
-$env:COACH_CLUB_LOGOS_DIRECTORY = Join-Path (Get-Location) '.coach-club-logos'
+$logoDirectory = Join-Path (Get-Location) '.coach-club-logos'
+[Environment]::SetEnvironmentVariable('COACH_CLUB_LOGOS_DIRECTORY', $logoDirectory, 'User')
+$env:COACH_CLUB_LOGOS_DIRECTORY = $logoDirectory
 ```
 
 `GET /api/club-logos/{id}.png` requiert une session Coach authentifiée. La route renvoie un PNG installé ou un statut 404 pour une image absente, invalide ou un stockage désactivé. L’identifiant se limite à 1–10 chiffres, sans zéro initial. Le fichier doit être ordinaire, dans le répertoire configuré, sans lien ni redirection de chemin. Sa taille et sa signature PNG sont contrôlées avant l’envoi. Le collecteur valide également le décodage complet avant installation. Réserver l’écriture du répertoire au compte qui installe les images. Les fichiers restent hors des ressources empaquetées et de PostgreSQL.
@@ -66,12 +80,13 @@ Pour la recette locale, comparer un club avec PNG installé et un club dont le P
 
 ### Démarrage local pour la recette
 
-Depuis la racine du dépôt, démarrer Spring Boot dans un premier terminal PowerShell.
+Ouvrir un nouveau terminal PowerShell depuis la racine du dépôt après la configuration Windows. Les deux importateurs sont désactivés par défaut et ne s’activent que sur demande explicite.
+
+Si un terminal intégré hérite encore de l’ancien environnement, relancer son application hôte ou recharger la variable depuis le profil Windows avec `$env:COACH_CLUB_LOGOS_DIRECTORY = [Environment]::GetEnvironmentVariable('COACH_CLUB_LOGOS_DIRECTORY', 'User')`.
 
 ```powershell
-$env:COACH_CLUB_LOGOS_DIRECTORY = Join-Path (Get-Location) '.coach-club-logos'
 Set-Location backend
-.\mvnw.cmd spring-boot:run '-Dspring-boot.run.arguments=--coach.catalog.import.enabled=false --coach.catalog.organizations-import.enabled=false'
+.\mvnw.cmd clean spring-boot:run
 ```
 
 Dans un second terminal ouvert à la racine, lancer Angular avec le proxy habituel.

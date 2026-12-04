@@ -97,6 +97,7 @@ export interface ClubNewsArticle {
   readonly score?: ClubNewsScore;
   readonly homeClubLogoId?: number | null;
   readonly awayClubLogoId?: number | null;
+  readonly playerAtHome?: boolean | null;
 }
 
 export interface LineupSlot {

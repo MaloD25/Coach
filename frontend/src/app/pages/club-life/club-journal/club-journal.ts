@@ -21,6 +21,7 @@ import type { ClubNewsArticle } from '../../../core/club/club-api';
 })
 export class ClubJournal {
   readonly articles = input<readonly ClubNewsArticle[]>([]);
+  readonly customLogoId = input<string | null>();
   readonly loading = input(false);
   readonly error = input('');
   readonly retryRequested = output<void>();

@@ -118,13 +118,21 @@ class RealOpponentSimulationIntegrationTest {
 
         news.insert(fixture.club(), new ClubNewsRepository.NewArticle("match:" + fixture.match() + ":test",
                 DATE, ClubNewsRepository.Category.MATCH, "Match", "Test", null));
+        long awayFixture = calendar.findNationalCupMatches(fixture.season()).getLast().matchId();
+        news.insert(fixture.club(), new ClubNewsRepository.NewArticle("match:" + awayFixture + ":test",
+                DATE, ClubNewsRepository.Category.MATCH, "Déplacement", "Test", null));
         news.insert(fixture.club(), new ClubNewsRepository.NewArticle("legacy:test",
                 DATE, ClubNewsRepository.Category.MATCH, "Archive", "Test", null));
         var articles = news.findPage(fixture.club(), 10, 0);
-        assertEquals(541L, articles.stream().filter(article -> article.title().equals("Match"))
-                .findFirst().orElseThrow().awayClubLogoId());
-        assertNull(articles.stream().filter(article -> article.title().equals("Archive"))
-                .findFirst().orElseThrow().awayClubLogoId());
+        var homeArticle = articles.stream().filter(article -> article.title().equals("Match")).findFirst().orElseThrow();
+        var awayArticle = articles.stream().filter(article -> article.title().equals("Déplacement")).findFirst().orElseThrow();
+        var archive = articles.stream().filter(article -> article.title().equals("Archive")).findFirst().orElseThrow();
+        assertEquals(541L, homeArticle.awayClubLogoId());
+        assertEquals(Boolean.TRUE, homeArticle.playerAtHome());
+        assertEquals(541L, awayArticle.homeClubLogoId());
+        assertEquals(Boolean.FALSE, awayArticle.playerAtHome());
+        assertNull(archive.awayClubLogoId());
+        assertNull(archive.playerAtHome());
 
         calendar.insertNationalCupFixture(fixture.season(), fixture.competition(), 3, 1, DATE.plusWeeks(3),
                 fixture.ownTeam(), fixture.opponentTeam());

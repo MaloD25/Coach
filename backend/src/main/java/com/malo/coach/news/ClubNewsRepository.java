@@ -100,6 +100,8 @@ public class ClubNewsRepository {
                     news.away_team,
                     news.home_goals,
                     news.away_goals,
+                    CASE WHEN home.player_controlled THEN true
+                         WHEN away.player_controlled THEN false END AS player_at_home,
                     home_club.source AS home_source, home_club.source_club_id AS home_source_id,
                     away_club.source AS away_source, away_club.source_club_id AS away_source_id
 
@@ -151,7 +153,8 @@ public class ClubNewsRepository {
                             row.getString("description"),
                             score,
                             ClubLogoReference.from(row.getString("home_source"), row.getString("home_source_id")),
-                            ClubLogoReference.from(row.getString("away_source"), row.getString("away_source_id")));
+                            ClubLogoReference.from(row.getString("away_source"), row.getString("away_source_id")),
+                            row.getObject("player_at_home", Boolean.class));
                 },
                 clubId,
                 limit,
@@ -194,6 +197,7 @@ public class ClubNewsRepository {
             @JsonInclude(JsonInclude.Include.NON_NULL)
             Score score,
             Long homeClubLogoId,
-            Long awayClubLogoId) {
+            Long awayClubLogoId,
+            Boolean playerAtHome) {
     }
 }
