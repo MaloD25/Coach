@@ -35,7 +35,7 @@ describe('PlayerCardDialog', () => {
 
   it('ferme au clic extérieur et laisse les clics intérieurs intacts', () => {
     const { fixture, dialog, request } = showCard();
-    request.flush({ nationality: 'Brazil', realClubName: 'Barcelona', leagueName: 'La Liga' });
+    request.flush({ nationality: 'Brazil', realClubName: 'Barcelona', leagueName: 'La Liga', clubLogoId: 529 });
     fixture.detectChanges();
 
     expect(Array.from(dialog.querySelectorAll('dt'), term => term.textContent?.trim()))
@@ -43,6 +43,7 @@ describe('PlayerCardDialog', () => {
     expect(Array.from(dialog.querySelectorAll('dd'), value => value.textContent?.trim()))
       .toEqual(['Brésil', 'FC Barcelone', 'Liga']);
     expect(dialog.querySelector('button')).toBeNull();
+    expect(dialog.querySelector('dd app-club-logo img')?.getAttribute('src')).toBe('/api/club-logos/529.png');
 
     dialog.querySelector('.catalog-panel')!.dispatchEvent(new MouseEvent('click', {
       bubbles: true, clientX: 220, clientY: 210,

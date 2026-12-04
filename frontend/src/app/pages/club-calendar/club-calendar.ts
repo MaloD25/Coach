@@ -1,3 +1,4 @@
+import { ClubLogo, customClubLogoUrl } from '../../shared/components/club-logo/club-logo';
 import { DatePipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -32,6 +33,10 @@ type MonthState =
     | { kind: 'ready'; matches: CareerCalendarMatch[] }
     | { kind: 'error' };
 
+type CupState =
+    | { kind: 'idle' | 'loading' | 'error' }
+    | { kind: 'ready'; matches: CareerCalendarMatch[] };
+
 type StandingsState =
     | { kind: 'loading' }
     | { kind: 'ready'; rows: CareerLeagueStanding[] }
@@ -44,7 +49,7 @@ interface CupPreview {
 
 @Component({
     selector: 'app-club-calendar',
-    imports: [DatePipe, PrivateNavbar, RouterLink], templateUrl: './club-calendar.html',
+    imports: [ClubLogo, DatePipe, PrivateNavbar, RouterLink], templateUrl: './club-calendar.html',
     styleUrl: './club-calendar.css',
 })
 export class ClubCalendar implements OnInit {
@@ -56,16 +61,10 @@ export class ClubCalendar implements OnInit {
     private readonly router = inject(Router);
     private readonly destroyRef = inject(DestroyRef);
 
-    private readonly club = signal<ClubResponse | null>(null);
+    protected readonly club = signal<ClubResponse | null>(null);
     private readonly seasonStartsOn = signal('');
     private readonly monthRequests = new Subject<string>();
     private readonly standingsRequests = new Subject<void>();
-
-    private readonly clubLogos: Readonly<Record<string, string>> = {
-        lion: '/images/club-creation/logos/logo-01-lion.png',
-        montagne: '/images/club-creation/logos/logo-02-montagne.png',
-        tour: '/images/club-creation/logos/logo-03-tour.png',
-    };
 
     private readonly monthFormatter = new Intl.DateTimeFormat('fr-FR', {
         month: 'long',
@@ -76,6 +75,7 @@ export class ClubCalendar implements OnInit {
     readonly state = signal<CalendarState>({ kind: 'loading' });
     readonly monthState = signal<MonthState>({ kind: 'loading' });
     readonly standingsState = signal<StandingsState>({ kind: 'loading' });
+    protected readonly cupState = signal<CupState>({ kind: 'idle' });
     readonly month = signal('');
     readonly selectedMatch = signal<CareerCalendarMatch | null>(null);
     readonly playingMatch = signal(false);
@@ -84,10 +84,7 @@ export class ClubCalendar implements OnInit {
 
     readonly clubName = computed(() => this.club()?.name ?? 'Mon club');
 
-    readonly clubLogoUrl = computed(() => {
-        const logoId = this.club()?.logoId;
-        return logoId ? this.clubLogos[logoId] ?? null : null;
-    });
+    readonly clubLogoUrl = computed(() => customClubLogoUrl(this.club()?.logoId));
 
     readonly seasonLabel = computed(() => {
         const year = this.seasonStartsOn().slice(0, 4);
@@ -210,6 +207,24 @@ export class ClubCalendar implements OnInit {
     loadStandings(): void {
         this.standingsState.set({ kind: 'loading' });
         this.standingsRequests.next();
+    }
+
+    protected loadCup(): void {
+        const { kind } = this.cupState();
+        if (kind === 'ready' || kind === 'loading') return;
+        this.cupState.set({ kind: 'loading' });
+        this.calendar.getNationalCup().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: matches => this.cupState.set({ kind: 'ready', matches }),
+            error: () => this.cupState.set({ kind: 'error' }),
+        });
+    }
+
+    protected isKnownAwayClub(match: CareerCalendarMatch): boolean {
+        if (match.playerAtHome) return false;
+        const overview = this.state();
+        const month = this.monthState();
+        return (overview.kind === 'ready' && overview.match?.matchId === match.matchId)
+            || (month.kind === 'ready' && month.matches.some(own => own.matchId === match.matchId));
     }
 
     startSeason(): void {

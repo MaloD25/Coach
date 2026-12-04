@@ -1,3 +1,4 @@
+import { ClubLogo } from '../../../shared/components/club-logo/club-logo';
 import {
   Component,
   computed,
@@ -18,13 +19,14 @@ export interface ClubHistoryStats {
 }
 
 export interface ClubTopScorer {
-  readonly player: PlayerCardData;
+  readonly player: PlayerCardData & { readonly clubLogoId?: number | null };
   readonly goals: number;
 }
 
 @Component({
   selector: 'app-club-history',
   imports: [
+    ClubLogo,
     PlayerCard,
   ],
   templateUrl: './club-history.html',

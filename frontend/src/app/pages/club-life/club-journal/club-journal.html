@@ -40,7 +40,9 @@
         <div class="journal-score">
 
           <span class="journal-team">
-            {{ score.homeTeam }}
+            @if (article.homeClubLogoId != null) {
+          <app-club-logo [clubLogoId]="article.homeClubLogoId" />
+        } {{ score.homeTeam }}
           </span>
 
           <strong class="journal-score-value">
@@ -48,7 +50,9 @@
           </strong>
 
           <span class="journal-team">
-            {{ score.awayTeam }}
+            @if (article.awayClubLogoId != null) {
+          <app-club-logo [clubLogoId]="article.awayClubLogoId" />
+        } {{ score.awayTeam }}
           </span>
 
         </div>

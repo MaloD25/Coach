@@ -14,6 +14,8 @@ export interface CareerNextMatch {
     readonly homeTeam: string;
     readonly awayTeam: string;
     readonly playerAtHome: boolean;
+    readonly homeClubLogoId?: number | null;
+    readonly awayClubLogoId?: number | null;
 }
 
 export interface CareerCalendarMatch extends CareerNextMatch {
@@ -35,6 +37,8 @@ export interface CareerMatchResult {
     readonly awayGoals: number;
     readonly homePenalties?: number | null;
     readonly awayPenalties?: number | null;
+    readonly homeClubLogoId?: number | null;
+    readonly awayClubLogoId?: number | null;
 }
 
 export interface CareerLeagueStanding {
@@ -50,6 +54,7 @@ export interface CareerLeagueStanding {
     readonly goalsAgainst: number;
     readonly goalDifference: number;
     readonly points: number;
+    readonly clubLogoId?: number | null;
 }
 
 export interface CareerSeasonOverview {
@@ -61,6 +66,7 @@ export interface CareerSeasonOverview {
 
 export interface CareerSeasonCupReport {
     readonly winner: string;
+    readonly winnerClubLogoId?: number | null;
     readonly result:
     | 'VAINQUEUR'
     | 'FINALISTE'
@@ -75,6 +81,7 @@ export interface CareerSeasonReport {
     readonly clubName: string;
     readonly clubLeague: CareerLeagueStanding;
     readonly leagueWinner: string;
+    readonly leagueWinnerClubLogoId?: number | null;
     readonly cup: CareerSeasonCupReport;
     readonly trophies: string[];
 }
@@ -150,6 +157,10 @@ export class CareerCalendarApi {
 
     getStandings() {
         return this.http.get<CareerLeagueStanding[]>(`${this.baseUrl}/standings`);
+    }
+
+    getNationalCup() {
+        return this.http.get<CareerCalendarMatch[]>(`${this.baseUrl}/national-cup`);
     }
 
     initializeSeason() {

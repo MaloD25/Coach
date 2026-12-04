@@ -56,6 +56,10 @@ $env:COACH_CLUB_LOGOS_DIRECTORY = Join-Path (Get-Location) '.coach-club-logos'
 
 `GET /api/club-logos/{id}.png` requiert une session Coach authentifiée. La route renvoie un PNG installé ou un statut 404 pour une image absente, invalide ou un stockage désactivé. L’identifiant se limite à 1–10 chiffres, sans zéro initial. Le fichier doit être ordinaire, dans le répertoire configuré, sans lien ni redirection de chemin. Sa taille et sa signature PNG sont contrôlées avant l’envoi. Le collecteur valide également le décodage complet avant installation. Réserver l’écriture du répertoire au compte qui installe les images. Les fichiers restent hors des ressources empaquetées et de PostgreSQL.
 
-## Intégration prévue pour LOGO-03
+## Affichage dans Coach
 
-Créer un composant Angular partagé. Pour un club réel, charger `/api/club-logos/{id}.png` via la même origine que l’API. En l’absence de référence ou en cas d’erreur de chargement, afficher `/images/club-generic.svg`. Ce même blason convient aux équipes fictives. Pour les équipes contrôlées par le joueur, utiliser le mécanisme de personnalisation existant, avec `logoId` renvoyé par `/api/clubs/me`.
+Le composant Angular partagé utilise `/api/club-logos/{id}.png` via la même origine que l’API. En l’absence de référence ou en cas d’erreur de chargement, il affiche `/images/club-generic.svg`. Pour le club utilisateur, il conserve le blason personnalisé fourni par `/api/clubs/me` lorsque le contexte identifie le côté du joueur.
+
+Les logos s’affichent dans les confrontations, les classements, le tableau de coupe, le direct, les cartes détaillées, les listes de buteurs et les bilans. Le journal conserve la présentation textuelle des anciennes entrées sans référence. Le tableau de coupe est chargé lorsqu’on l’ouvre. L’API actuelle identifie le club utilisateur à domicile. À l’extérieur, le tableau utilise les identifiants des matchs déjà reçus dans la saison ou le calendrier. Quand le côté du club utilisateur reste inconnu, ce tableau affiche le blason générique si la référence est absente.
+
+Pour la recette locale, comparer un club avec PNG installé et un club dont le PNG est absent dans le tableau de coupe, le direct et les cartes détaillées. Refaire le parcours avec le stockage désactivé pour vérifier les blasons génériques. Les références sont déjà dans les réponses métier. Le backend envoie les PNG avec `Cache-Control: no-store`, ce qui désactive leur mise en cache HTTP persistante par le navigateur.

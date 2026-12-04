@@ -1,3 +1,4 @@
+import { ClubLogo, customClubLogoUrl } from '../../shared/components/club-logo/club-logo';
 import {
     Component,
     DestroyRef,
@@ -56,7 +57,7 @@ const NEWS_PAGE_SIZE = 20;
 
 @Component({
     selector: 'app-club-life',
-    imports: [
+    imports: [ClubLogo,
         PrivateNavbar,
         TrophyCabinet,
         ClubHistory,
@@ -146,20 +147,7 @@ export class ClubLife implements OnInit {
     private journalOffset = 0;
     private archivesTrigger?: HTMLButtonElement;
 
-    private readonly logoImages: Record<string, string> = {
-        lion: '/images/club-creation/logos/logo-01-lion.png',
-        montagne: '/images/club-creation/logos/logo-02-montagne.png',
-        tour: '/images/club-creation/logos/logo-03-tour.png',
-    };
-
-    readonly clubLogoUrl = computed(() => {
-
-        const club = this.club();
-
-        return club
-            ? this.logoImages[club.logoId] ?? null
-            : null;
-    });
+    readonly clubLogoUrl = computed(() => customClubLogoUrl(this.club()?.logoId));
 
     ngOnInit(): void {
         this.loadClub();

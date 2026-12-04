@@ -1,3 +1,4 @@
+import { ClubLogo } from '../club-logo/club-logo';
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -9,13 +10,14 @@ type SelectedCard = PlayerCardData & { readonly id: number };
 
 interface PlayerCatalogDetails {
   readonly nationality: string | null;
+  readonly clubLogoId?: number | null;
   readonly realClubName: string | null;
   readonly leagueName: string | null;
 }
 
 @Component({
   selector: 'app-player-card-dialog',
-  imports: [PlayerCard],
+  imports: [PlayerCard, ClubLogo],
   templateUrl: './player-card-dialog.html',
   styleUrl: './player-card-dialog.css',
 })
@@ -45,6 +47,7 @@ export class PlayerCardDialog {
       .subscribe({
         next: details => this.details.set({
           nationality: nationalityLabel(details.nationality),
+          clubLogoId: details.clubLogoId,
           realClubName: clubLabel(details.realClubName),
           leagueName: leagueLabel(details.leagueName),
         }),

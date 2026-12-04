@@ -338,23 +338,12 @@
     gap: clamp(3px, .4vw, 7px);
 }
 
-.calendar-match-crest {
-    flex: none;
-    inline-size: clamp(14px, min(2vw, 3dvh), 22px);
-    block-size: clamp(16px, min(2.25vw, 3.35dvh), 25px);
-    object-fit: contain;
+.calendar-match-logo {
+    --club-logo-size: clamp(14px, min(2vw, 3dvh), 22px);
 }
 
-/* Style de secours tant que le blason image n'est pas fourni. */
-span.calendar-match-crest {
-    display: grid;
-    place-items: center;
-    padding-block-end: 2px;
-    background: #285440;
-    color: #fffdf3;
-    clip-path: polygon(50% 0, 94% 15%, 94% 62%, 83% 79%, 50% 100%, 17% 79%, 6% 62%, 6% 15%);
-    font-size: clamp(.45rem, min(.68vw, 1.5dvh), .62rem);
-    font-weight: 850;
+.cup-bracket summary {
+    cursor: pointer;
 }
 
 .calendar-match-score {
@@ -808,47 +797,6 @@ span.calendar-match-crest {
     inline-size: clamp(32px, 9vw, 44px);
     block-size: clamp(37px, 10vw, 50px);
     object-fit: contain;
-}
-
-.crest-monogram {
-    display: grid;
-    isolation: isolate;
-    place-items: start center;
-    position: relative;
-    padding-block-start: 8px;
-    background: #546137;
-    color: #40502d;
-    clip-path: polygon(50% 0, 96% 12%, 93% 58%, 82% 77%, 50% 100%, 18% 77%, 7% 58%, 4% 12%);
-    font: 850 .75rem / 1 'Segoe UI', sans-serif;
-    text-transform: uppercase;
-}
-
-.crest-monogram::before {
-    position: absolute;
-    z-index: -1;
-    inset: 2px 3px 4px;
-    background: linear-gradient(#f4eccf 57%, transparent 57%),
-        repeating-linear-gradient(90deg, #f4eccf 0 6px, #546137 6px 11px);
-    clip-path: inherit;
-    content: '';
-}
-
-.crest-monogram.is-player-crest {
-    background: #c79a46;
-    color: #fff8dc;
-}
-
-.crest-monogram.is-player-crest::before {
-    background: #0c5339;
-}
-
-.crest-monogram.is-player-crest::after {
-    position: absolute;
-    inset-block-end: 8px;
-    inline-size: 100%;
-    color: #eac262;
-    text-align: center;
-    content: '★';
 }
 
 .match-popover-score {

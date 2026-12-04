@@ -43,6 +43,7 @@ describe('ClubCalendar', () => {
         initializeSeason: vi.fn<CareerCalendarApi['initializeSeason']>(),
         playMatch: vi.fn<CareerCalendarApi['playMatch']>(),
         getStandings: vi.fn<CareerCalendarApi['getStandings']>(),
+        getNationalCup: vi.fn<CareerCalendarApi['getNationalCup']>(),
     };
 
     afterEach(() => vi.restoreAllMocks());
@@ -55,6 +56,8 @@ describe('ClubCalendar', () => {
         api.playMatch.mockReset();
         api.getStandings.mockReset();
         api.getStandings.mockReturnValue(of([]));
+        api.getNationalCup.mockReset();
+        api.getNationalCup.mockReturnValue(of([]));
 
         await TestBed.configureTestingModule({
             imports: [ClubCalendar],
@@ -64,6 +67,25 @@ describe('ClubCalendar', () => {
                 { provide: ClubApi, useValue: { getMyClub: () => of(null) } },
             ],
         }).compileComponents();
+    });
+
+    it('charge le tableau de coupe à son ouverture et affiche les références renvoyées', () => {
+        api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
+        api.getNationalCup.mockReturnValue(of([{
+            ...match, competitionCode: 'NATIONAL_CUP', awayClubLogoId: 541,
+            homeGoals: null, awayGoals: null,
+        }]));
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const bracket: HTMLDetailsElement = fixture.nativeElement.querySelector('.cup-bracket');
+        expect(api.getNationalCup).not.toHaveBeenCalled();
+        bracket.open = true;
+        bracket.dispatchEvent(new Event('toggle'));
+        fixture.detectChanges();
+        expect(bracket.querySelector('img[src="/api/club-logos/541.png"]')).not.toBeNull();
+        bracket.dispatchEvent(new Event('toggle'));
+        expect(api.getNationalCup).toHaveBeenCalledTimes(1);
     });
 
     it('attend le clic pour créer la saison et ignore un double clic', () => {

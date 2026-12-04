@@ -1,3 +1,4 @@
+import { ClubLogo } from '../../../shared/components/club-logo/club-logo';
 import { DatePipe } from '@angular/common';
 import {
   Component,
@@ -16,7 +17,7 @@ import type { ClubNewsArticle, ClubNewsCategory } from '../../../core/club/club-
 
 @Component({
   selector: 'app-club-journal-archives',
-  imports: [DatePipe],
+  imports: [ClubLogo, DatePipe],
   templateUrl: './club-journal-archives.html',
   styleUrl: './club-journal-archives.css',
 })

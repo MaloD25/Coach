@@ -22,7 +22,9 @@
                         </div>
                         <div>
                             <dt>Club</dt>
-                            <dd>{{ catalog.realClubName ?? 'Non renseigné' }}</dd>
+                            <dd>@if (catalog.realClubName) {
+                              <app-club-logo [clubLogoId]="catalog.clubLogoId" />
+                            } {{ catalog.realClubName ?? 'Non renseigné' }}</dd>
                         </div>
                         <div>
                             <dt>Championnat</dt>

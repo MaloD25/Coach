@@ -48,7 +48,7 @@ export interface TrophySeasons {
 }
 
 export interface HistoricalScorer {
-  readonly player: SquadPlayerResponse;
+  readonly player: SquadPlayerResponse & { readonly clubLogoId?: number | null };
   readonly goals: number;
 }
 
@@ -95,6 +95,8 @@ export interface ClubNewsArticle {
   readonly title: string;
   readonly description: string;
   readonly score?: ClubNewsScore;
+  readonly homeClubLogoId?: number | null;
+  readonly awayClubLogoId?: number | null;
 }
 
 export interface LineupSlot {

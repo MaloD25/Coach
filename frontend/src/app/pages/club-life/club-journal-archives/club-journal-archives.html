@@ -53,9 +53,13 @@
 
     @if (article.score; as score) {
       <p class="archives-score">
-        <span>{{ score.homeTeam }}</span>
+        <span>@if (article.homeClubLogoId != null) {
+          <app-club-logo [clubLogoId]="article.homeClubLogoId" />
+        } {{ score.homeTeam }}</span>
         <strong>{{ score.homeGoals }} – {{ score.awayGoals }}</strong>
-        <span>{{ score.awayTeam }}</span>
+        <span>@if (article.awayClubLogoId != null) {
+          <app-club-logo [clubLogoId]="article.awayClubLogoId" />
+        } {{ score.awayTeam }}</span>
       </p>
     }
   </article>

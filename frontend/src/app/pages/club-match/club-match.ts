@@ -1,3 +1,4 @@
+import { ClubLogo, customClubLogoUrl } from '../../shared/components/club-logo/club-logo';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -73,12 +74,6 @@ type MatchEvent =
   | Highlight
   | RadioComment
   | GoalReaction;
-const CLUB_LOGO_IMAGES: Readonly<Partial<Record<string, string>>> = {
-  lion: '/images/club-creation/logos/logo-01-lion.png',
-  montagne: '/images/club-creation/logos/logo-02-montagne.png',
-  tour: '/images/club-creation/logos/logo-03-tour.png',
-};
-
 const BENCH_POSITION_ORDER: Readonly<Partial<Record<string, number>>> = {
   AG: 0, BU: 1, AD: 2,
   MG: 3, MC: 3, MDC: 4, MOC: 5, MD: 5,
@@ -88,7 +83,7 @@ const BENCH_POSITION_ORDER: Readonly<Partial<Record<string, number>>> = {
 
 @Component({
   selector: 'app-club-match',
-  imports: [PlayerCard, PrivateNavbar, RouterLink],
+  imports: [ClubLogo, PlayerCard, PrivateNavbar, RouterLink],
   templateUrl: './club-match.html',
   styleUrl: './club-match.css',
   host: {
@@ -107,7 +102,7 @@ export class ClubMatch implements OnInit {
 
   readonly state = signal<MatchPageState>({ kind: 'loading' });
   readonly club = signal<ClubResponse | null>(null);
-  readonly clubLogoUrl = computed(() => CLUB_LOGO_IMAGES[this.club()?.logoId ?? ''] ?? null);
+  readonly clubLogoUrl = computed(() => customClubLogoUrl(this.club()?.logoId));
 
   readonly replacementsOpen = signal(false);
   readonly paused = signal(false);
@@ -592,17 +587,6 @@ export class ClubMatch implements OnInit {
     }
 
     return `90+${minute - 90}′`;
-  }
-
-  crestLetters(teamName: string): string {
-    const words = teamName.trim().split(/\s+/).filter(Boolean);
-    const meaningful = words.filter(word => !/^(FC|AS|AC|US|SC|RC)$/i.test(word));
-    const parts = meaningful.length ? meaningful : words;
-
-    if (!parts.length) return '?';
-
-    return (parts.length === 1 ? parts[0].slice(0, 2) : parts.slice(0, 2).map(word => word[0]).join(''))
-      .toUpperCase();
   }
 
   cardFor(
