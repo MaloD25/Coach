@@ -207,7 +207,7 @@
                                 <strong>{{ fixture.homeGoals ?? '–' }} – {{ fixture.awayGoals ?? '–' }}</strong>
                                 {{ fixture.awayTeam }}
                                 <app-club-logo [clubLogoId]="fixture.awayClubLogoId"
-                                    [customLogoId]="isKnownAwayClub(fixture) ? club()?.logoId : null" />
+                                    [customLogoId]="fixture.playerAtAway ? club()?.logoId : null" />
                             </p>
                             } @empty {
                             <p>Aucune rencontre programmée.</p>

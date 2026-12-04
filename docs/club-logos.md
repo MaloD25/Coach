@@ -60,6 +60,25 @@ $env:COACH_CLUB_LOGOS_DIRECTORY = Join-Path (Get-Location) '.coach-club-logos'
 
 Le composant Angular partagé utilise `/api/club-logos/{id}.png` via la même origine que l’API. En l’absence de référence ou en cas d’erreur de chargement, il affiche `/images/club-generic.svg`. Pour le club utilisateur, il conserve le blason personnalisé fourni par `/api/clubs/me` lorsque le contexte identifie le côté du joueur.
 
-Les logos s’affichent dans les confrontations, les classements, le tableau de coupe, le direct, les cartes détaillées, les listes de buteurs et les bilans. Le journal conserve la présentation textuelle des anciennes entrées sans référence. Le tableau de coupe est chargé lorsqu’on l’ouvre. L’API actuelle identifie le club utilisateur à domicile. À l’extérieur, le tableau utilise les identifiants des matchs déjà reçus dans la saison ou le calendrier. Quand le côté du club utilisateur reste inconnu, ce tableau affiche le blason générique si la référence est absente.
+Les logos s’affichent dans les confrontations, les classements, le tableau de coupe, le direct, les cartes détaillées, les listes de buteurs et les bilans. Le journal conserve la présentation textuelle des anciennes entrées sans référence. Le tableau de coupe est chargé lorsqu’on l’ouvre. Les champs `playerAtHome` et `playerAtAway` identifient le club utilisateur sans dépendre du mois affiché. Si les deux valent `false`, la rencontre oppose deux autres clubs.
 
 Pour la recette locale, comparer un club avec PNG installé et un club dont le PNG est absent dans le tableau de coupe, le direct et les cartes détaillées. Refaire le parcours avec le stockage désactivé pour vérifier les blasons génériques. Les références sont déjà dans les réponses métier. Le backend envoie les PNG avec `Cache-Control: no-store`, ce qui désactive leur mise en cache HTTP persistante par le navigateur.
+
+### Démarrage local pour la recette
+
+Depuis la racine du dépôt, démarrer Spring Boot dans un premier terminal PowerShell.
+
+```powershell
+$env:COACH_CLUB_LOGOS_DIRECTORY = Join-Path (Get-Location) '.coach-club-logos'
+Set-Location backend
+.\mvnw.cmd spring-boot:run '-Dspring-boot.run.arguments=--coach.catalog.import.enabled=false --coach.catalog.organizations-import.enabled=false'
+```
+
+Dans un second terminal ouvert à la racine, lancer Angular avec le proxy habituel.
+
+```powershell
+Set-Location frontend
+npm start
+```
+
+Ouvrir `http://localhost:4200`, puis consulter une carrière existante. Pour tester le stockage désactivé, arrêter le backend, exécuter `Remove-Item Env:COACH_CLUB_LOGOS_DIRECTORY -ErrorAction SilentlyContinue` dans son terminal et relancer la même commande Maven.

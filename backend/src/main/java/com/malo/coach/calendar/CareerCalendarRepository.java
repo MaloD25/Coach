@@ -23,6 +23,7 @@ public class CareerCalendarRepository {
              home.name AS home_team,
              away.name AS away_team,
              home.player_controlled AS player_at_home,
+             away.player_controlled AS player_at_away,
              f.home_goals,
              f.away_goals,
              f.home_penalties,
@@ -57,7 +58,8 @@ public class CareerCalendarRepository {
       row.getObject("home_penalties", Integer.class),
       row.getObject("away_penalties", Integer.class),
       ClubLogoReference.from(row.getString("home_source"), row.getString("home_source_id")),
-      ClubLogoReference.from(row.getString("away_source"), row.getString("away_source_id")));
+      ClubLogoReference.from(row.getString("away_source"), row.getString("away_source_id")),
+      row.getBoolean("player_at_away"));
 
   private final JdbcTemplate jdbc;
 

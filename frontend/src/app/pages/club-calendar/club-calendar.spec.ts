@@ -71,10 +71,18 @@ describe('ClubCalendar', () => {
 
     it('charge le tableau de coupe à son ouverture et affiche les références renvoyées', () => {
         api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
-        api.getNationalCup.mockReturnValue(of([{
-            ...match, competitionCode: 'NATIONAL_CUP', awayClubLogoId: 541,
-            homeGoals: null, awayGoals: null,
-        }]));
+        const cup = { ...match, competitionCode: 'NATIONAL_CUP', homeGoals: null, awayGoals: null };
+        api.getNationalCup.mockReturnValue(of([
+            { ...cup, matchId: 6, awayClubLogoId: 541 },
+            { ...cup, matchId: 7, playerAtHome: false, playerAtAway: true, homeClubLogoId: 541 },
+            { ...cup, matchId: 8, playerAtHome: false, playerAtAway: false },
+        ]));
+        vi.spyOn(TestBed.inject(ClubApi), 'getMyClub').mockReturnValue(of({
+            id: 1, name: 'Malo FC', logoId: 'lion', stadiumName: 'Stade', city: 'Paris',
+            country: 'France', supportersName: null, homeKitId: 'classique',
+            primaryColor: '#006341', secondaryColor: '#ffffff', detailColor: '#000000',
+            balance: 0, supportersCount: 0, stadiumLevel: 1,
+        }));
         const fixture = TestBed.createComponent(ClubCalendar);
         fixture.detectChanges();
 
@@ -84,6 +92,11 @@ describe('ClubCalendar', () => {
         bracket.dispatchEvent(new Event('toggle'));
         fixture.detectChanges();
         expect(bracket.querySelector('img[src="/api/club-logos/541.png"]')).not.toBeNull();
+        const rows = bracket.querySelectorAll('p');
+        expect(rows[0].querySelector('img')?.getAttribute('src')).toContain('logo-01-lion.png');
+        expect(rows[1].querySelectorAll('img')[1].getAttribute('src')).toContain('logo-01-lion.png');
+        expect([...rows[2].querySelectorAll('img')].map(img => img.getAttribute('src')))
+            .toEqual(['/images/club-generic.svg', '/images/club-generic.svg']);
         bracket.dispatchEvent(new Event('toggle'));
         expect(api.getNationalCup).toHaveBeenCalledTimes(1);
     });

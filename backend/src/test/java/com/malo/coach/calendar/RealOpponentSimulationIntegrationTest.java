@@ -96,7 +96,16 @@ class RealOpponentSimulationIntegrationTest {
         mvc.perform(get(calendarApi + "/national-cup").with(login))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(4))
                 .andExpect(jsonPath("$[0].awayClubLogoId").value(541))
+                .andExpect(jsonPath("$[0].playerAtHome").value(true))
+                .andExpect(jsonPath("$[3].playerAtHome").value(false))
+                .andExpect(jsonPath("$[3].playerAtAway").value(false))
                 .andExpect(jsonPath("$[3].awayClubLogoId").doesNotExist());
+        calendar.insertNationalCupFixture(fixture.season(), fixture.competition(), 2, 1, DATE.plusWeeks(2),
+                fixture.opponentTeam(), fixture.ownTeam());
+        mvc.perform(get(calendarApi + "/national-cup").with(login))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[4].playerAtAway").value(true))
+                .andExpect(jsonPath("$[4].homeClubLogoId").value(541));
+        mvc.perform(get("/api/club-logos/541.png")).andExpect(status().isForbidden());
         mvc.perform(get("/api/club-logos/541.png").with(login)).andExpect(status().isNotFound());
 
         assertEquals(541L, sessions.start(EMAIL, fixture.match()).fixture().awayClubLogoId());

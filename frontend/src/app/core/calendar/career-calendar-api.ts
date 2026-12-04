@@ -14,6 +14,7 @@ export interface CareerNextMatch {
     readonly homeTeam: string;
     readonly awayTeam: string;
     readonly playerAtHome: boolean;
+    readonly playerAtAway?: boolean;
     readonly homeClubLogoId?: number | null;
     readonly awayClubLogoId?: number | null;
 }

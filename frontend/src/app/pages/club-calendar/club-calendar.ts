@@ -219,14 +219,6 @@ export class ClubCalendar implements OnInit {
         });
     }
 
-    protected isKnownAwayClub(match: CareerCalendarMatch): boolean {
-        if (match.playerAtHome) return false;
-        const overview = this.state();
-        const month = this.monthState();
-        return (overview.kind === 'ready' && overview.match?.matchId === match.matchId)
-            || (month.kind === 'ready' && month.matches.some(own => own.matchId === match.matchId));
-    }
-
     startSeason(): void {
         if (this.state().kind !== 'no-season') return;
 
