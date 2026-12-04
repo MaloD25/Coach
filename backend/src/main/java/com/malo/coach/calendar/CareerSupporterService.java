@@ -1,7 +1,5 @@
 package com.malo.coach.calendar;
 
-import java.util.OptionalDouble;
-
 import com.malo.coach.club.Club;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -17,9 +15,7 @@ class CareerSupporterService {
     // Called for a newly official fixture with the managed club already locked.
     void afterMatch(Club club, OfficialCareerResult result) {
         var competition = SupporterCompetition.valueOf(result.competitionCode());
-        var pilotRating = PilotOpponentCatalog.findRating(result.opponentName());
-        var rating = pilotRating.isPresent() ? OptionalDouble.of(pilotRating.getAsInt()) : OptionalDouble.empty();
-        record(club, result.fixtureId(), null, competition.matchDelta(result.outcome(), rating));
+        record(club, result.fixtureId(), null, competition.matchDelta(result.outcome(), result.opponentRating()));
 
         if (result.wonTitle()) {
             record(club, null, result.competitionId(), competition.trophyBonus());

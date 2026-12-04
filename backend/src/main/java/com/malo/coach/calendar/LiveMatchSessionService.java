@@ -67,7 +67,7 @@ public class LiveMatchSessionService {
                         throw new CareerMatchSimulationService.MatchNotPlayableException();
                 }
 
-                var ready = setup.prepare(ownerEmail, matchId);
+                var ready = setup.prepare(ownerEmail, matchId, fixture);
 
                 // Récupérer la tactique enregistrée pour le club.
                 TacticCode tacticCode = configuration
@@ -169,21 +169,7 @@ public class LiveMatchSessionService {
                                         ? kickoff.home()
                                         : kickoff.away();
 
-                        // Calculer la note selon le poste réellement occupé.
-                        var effectiveIncoming = effectiveIncomingFor(
-                                        team,
-                                        state,
-                                        side,
-                                        outgoingId,
-                                        incomingId);
-
-                        // Le moteur effectue le remplacement.
-                        updated = engine.substitute(
-                                        state,
-                                        side,
-                                        outgoingId,
-                                        incomingId,
-                                        effectiveIncoming);
+                        updated = replacePlayer(engine, team, state, side, outgoingId, incomingId);
 
                 } catch (IllegalArgumentException exception) {
                         throw new InvalidSubstitutionException(
@@ -260,6 +246,12 @@ public class LiveMatchSessionService {
 
                         return new Progress(ThreadLocalRandom.current().nextLong(), state);
                 }, matchId).stream().findFirst();
+        }
+
+        static LiveMatchEngine.State replacePlayer(LiveMatchEngine engine, Team team, LiveMatchEngine.State state,
+                        LiveMatchEngine.Side side, long outgoingId, long incomingId) {
+                var effectiveIncoming = effectiveIncomingFor(team, state, side, outgoingId, incomingId);
+                return engine.substitute(state, side, outgoingId, incomingId, effectiveIncoming);
         }
 
         static LiveMatchEngine.Player effectiveIncomingFor(
@@ -546,7 +538,10 @@ public class LiveMatchSessionService {
                                         endMinute);
                 }
 
-                // Création d'un nouveau match.
+                Team opponent() {
+                        return fixture.playerAtHome() ? away : home;
+                }
+
                 private static Kickoff from(
                                 LiveMatchSetupService.Setup ready,
                                 TacticCode tacticCode) {
@@ -572,11 +567,13 @@ public class LiveMatchSessionService {
                                         Team.from(
                                                         ready.homeSquad(),
                                                         state.home(),
-                                                        homePositions),
+                                                        homePositions,
+                                                        ready.fixture().playerAtHome() ? Map.of() : ready.opponentIdentities()),
                                         Team.from(
                                                         ready.awaySquad(),
                                                         state.away(),
-                                                        awayPositions),
+                                                        awayPositions,
+                                                        ready.fixture().playerAtHome() ? ready.opponentIdentities() : Map.of()),
                                         state.minute(),
                                         state.homeGoals(),
                                         state.awayGoals(),
@@ -589,20 +586,21 @@ public class LiveMatchSessionService {
                         List<SquadPlayerResponse> squad,
                         List<Long> starterIds,
                         List<LiveMatchEngine.Player> effectiveStarters,
-                        List<String> assignedPositions) {
+                        List<String> assignedPositions,
+                        Map<Long, OpponentIdentity> opponentIdentities) {
 
                 // Compatibilité avec les anciennes sessions.
                 public Team(
                                 List<SquadPlayerResponse> squad,
                                 List<Long> starterIds) {
-                        this(squad, starterIds, null, null);
+                        this(squad, starterIds, null, null, Map.of());
                 }
 
                 public Team(
                                 List<SquadPlayerResponse> squad,
                                 List<Long> starterIds,
                                 List<LiveMatchEngine.Player> effectiveStarters) {
-                        this(squad, starterIds, effectiveStarters, null);
+                        this(squad, starterIds, effectiveStarters, null, Map.of());
                 }
 
                 public Team {
@@ -612,6 +610,7 @@ public class LiveMatchSessionService {
                                                 player.id(), player.name(), position, player.overallRating(), player.cardTier());
                         }).toList();
                         starterIds = List.copyOf(starterIds);
+                        opponentIdentities = opponentIdentities == null ? Map.of() : Map.copyOf(opponentIdentities);
 
                         if (effectiveStarters != null) {
                                 effectiveStarters = List.copyOf(effectiveStarters);
@@ -620,6 +619,11 @@ public class LiveMatchSessionService {
                         if (assignedPositions != null) {
                                 assignedPositions = assignedPositions.stream().map(Team::normalizeLegacyPosition).toList();
                         }
+                }
+
+                double averageOriginalRating() {
+                        return squad.stream().filter(player -> starterIds.contains(player.id()))
+                                        .mapToInt(SquadPlayerResponse::overallRating).average().orElse(Double.NaN);
                 }
 
                 private static String normalizeLegacyPosition(String position) {
@@ -633,13 +637,18 @@ public class LiveMatchSessionService {
                 static Team from(
                                 List<SquadPlayerResponse> squad,
                                 LiveMatchEngine.Lineup lineup) {
-                        return from(squad, lineup, null);
+                        return from(squad, lineup, null, Map.of());
                 }
 
                 static Team from(
                                 List<SquadPlayerResponse> squad,
                                 LiveMatchEngine.Lineup lineup,
                                 List<String> assignedPositions) {
+                        return from(squad, lineup, assignedPositions, Map.of());
+                }
+
+                static Team from(List<SquadPlayerResponse> squad, LiveMatchEngine.Lineup lineup,
+                                List<String> assignedPositions, Map<Long, OpponentIdentity> opponentIdentities) {
 
                         if (assignedPositions != null
                                         && assignedPositions.size() != 11) {
@@ -653,8 +662,12 @@ public class LiveMatchSessionService {
                                                         .map(LiveMatchEngine.Player::id)
                                                         .toList(),
                                         lineup.starters(),
-                                        assignedPositions);
+                                        assignedPositions,
+                                        opponentIdentities);
                 }
+        }
+
+        public record OpponentIdentity(long snapshotPlayerId, long catalogPlayerId) {
         }
 
         public record LiveProgress(

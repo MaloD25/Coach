@@ -1,7 +1,9 @@
 package com.malo.coach.calendar;
 
+import java.util.OptionalDouble;
+
 record OfficialCareerResult(long fixtureId, long competitionId, String competitionCode,
-        String opponentName, Outcome outcome, boolean wonTitle) {
+        OptionalDouble opponentRating, Outcome outcome, boolean wonTitle) {
 
     enum Outcome {
         WIN, DRAW, LOSS;

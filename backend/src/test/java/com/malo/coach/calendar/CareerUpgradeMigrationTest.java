@@ -60,7 +60,9 @@ class CareerUpgradeMigrationTest {
         long nextMatch = insertLeagueFixture(jdbc, season, league, 2, start.plusWeeks(1), own, rival);
         long followingMatch = insertLeagueFixture(jdbc, season, league, 3, start.plusDays(10), own, rival);
         calendar.insertNationalCupFixture(season, cup, 3, 1, start.plusWeeks(2), own, rival);
-        long cupFinal = calendar.findNationalCupRound(season, cup, 3).getFirst().id();
+        long cupFinal = jdbc.queryForObject("""
+                SELECT id FROM career_fixtures WHERE season_id = ? AND competition_id = ? AND round_no = 3 AND cup_slot = 1
+                """, Long.class, season, cup);
         assertEquals(1, calendar.saveFixtureScore(oldMatch, 3, 1));
         assertEquals(1, calendar.saveNationalCupScore(cupFinal, new NationalCupMatchResolver.Result(
                 1, 1, NationalCupMatchResolver.Side.HOME, new NationalCupMatchResolver.PenaltyScore(4, 3))));
@@ -99,7 +101,26 @@ class CareerUpgradeMigrationTest {
                 """, Long.class);
         jdbc.update("INSERT INTO club_players (club_id, player_id) VALUES (?, ?)", club, legacyFullback);
         jdbc.update("INSERT INTO player_secondary_positions VALUES (?, 'DDL'), (?, 'DD')", legacyFullback, legacyFullback);
+        Flyway.configure().dataSource(source).target("31").load().migrate();
+        jdbc.update("""
+                INSERT INTO career_live_match_sessions (fixture_id, kickoff, progress)
+                VALUES (?, '{"minute":0}'::jsonb, '{"minute":18}'::jsonb)
+                """, oldMatch);
+        var savedSession = jdbc.queryForMap("""
+                SELECT kickoff::text, progress::text FROM career_live_match_sessions WHERE fixture_id = ?
+                """, oldMatch);
         Flyway.configure().dataSource(source).load().migrate();
+        var migratedFinal = calendar.findNationalCupRound(season, cup, 3).getFirst();
+        assertEquals(cupFinal, migratedFinal.id());
+        assertFalse(migratedFinal.homeRealOpponent());
+        assertFalse(migratedFinal.awayRealOpponent());
+        assertEquals(savedSession, jdbc.queryForMap("""
+                SELECT kickoff::text, progress::text FROM career_live_match_sessions WHERE fixture_id = ?
+                """, oldMatch));
+        assertEquals(List.of(own, rival, outsider), jdbc.queryForList("""
+                SELECT id FROM career_teams WHERE real_club_id IS NULL AND opponent_career_club_id IS NULL ORDER BY id
+                """, Long.class));
+        assertTrue(jdbc.queryForList("SELECT * FROM career_opponent_rosters").isEmpty());
         assertEquals("DG", jdbc.queryForObject("SELECT position FROM players WHERE id = ?", String.class, legacyFullback));
         assertEquals(List.of("DD"), jdbc.queryForList(
                 "SELECT position FROM player_secondary_positions WHERE player_id = ?", String.class, legacyFullback));

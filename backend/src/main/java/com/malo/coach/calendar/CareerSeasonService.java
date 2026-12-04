@@ -3,14 +3,20 @@ package com.malo.coach.calendar;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 import java.time.DayOfWeek;
 import java.time.temporal.TemporalAdjusters;
 
 import com.malo.coach.club.ClubRepository;
+import com.malo.coach.catalog.organization.RealClubRosterRepository;
+import com.malo.coach.catalog.organization.RealClubRosterRepository.EligibleClub;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -25,15 +31,20 @@ public class CareerSeasonService {
         private final ClubRepository clubs;
         private final CareerCalendarRepository calendar;
         private final CareerCompetitionJournal competitionJournal;
+        private final RealClubRosterRepository realClubs;
+        private final CareerOpponentRosterService opponents;
         private final LeagueScheduleGenerator generator = new LeagueScheduleGenerator();
 
         public CareerSeasonService(
                         ClubRepository clubs,
                         CareerCalendarRepository calendar,
-                        CareerCompetitionJournal competitionJournal) {
+                        CareerCompetitionJournal competitionJournal,
+                        RealClubRosterRepository realClubs, CareerOpponentRosterService opponents) {
                 this.clubs = clubs;
                 this.calendar = calendar;
                 this.competitionJournal = competitionJournal;
+                this.realClubs = realClubs;
+                this.opponents = opponents;
         }
 
         @Transactional
@@ -57,7 +68,7 @@ public class CareerSeasonService {
                 long seasonId = createSeason(
                                 club.getId(),
                                 club.getName(),
-                                PILOT_START);
+                                PILOT_START, selectOpponents(club.getCountry(), ThreadLocalRandom.current()));
 
                 return new InitializationResult(seasonId, true);
         }
@@ -84,20 +95,48 @@ public class CareerSeasonService {
                 }
 
                 LocalDate nextStart = current.startsOn().plusYears(1);
+                var previousOpponents = calendar.findRealOpponentIds(current.id());
+                var selection = previousOpponents.isEmpty() ? OpponentSelection.pilot()
+                                : new OpponentSelection(calendar.findLeagueName(current.id()), previousOpponents);
 
                 long nextSeasonId = createSeason(
                                 club.getId(),
                                 club.getName(),
-                                nextStart);
+                                nextStart, selection);
 
                 competitionJournal.publishBallonOr(club.getId(), current.id(), current.startsOn(), nextStart);
                 return new InitializationResult(nextSeasonId, true);
         }
 
+        OpponentSelection selectOpponents(String country, Random random) {
+                var countries = switch (country.strip().toLowerCase(Locale.ROOT)) {
+                        case "france" -> List.of("france");
+                        case "espagne" -> List.of("espagne", "spain");
+                        case "angleterre" -> List.of("angleterre", "england");
+                        case "allemagne" -> List.of("allemagne", "germany");
+                        case "italie" -> List.of("italie", "italy");
+                        default -> List.<String>of();
+                };
+                if (countries.isEmpty()) return OpponentSelection.pilot();
+                var leagues = realClubs.findEligibleFirstDivisionClubs(countries).stream().collect(Collectors.groupingBy(
+                                EligibleClub::leagueId, LinkedHashMap::new, Collectors.toList()));
+                return leagues.values().stream().filter(league -> league.size() >= 7).findFirst().map(league -> {
+                        var ids = new ArrayList<>(league.stream().map(EligibleClub::clubId).toList());
+                        Collections.shuffle(ids, random);
+                        return new OpponentSelection(league.getFirst().leagueName(), List.copyOf(ids.subList(0, 7)));
+                }).orElseGet(OpponentSelection::pilot);
+        }
+
+        record OpponentSelection(String leagueName, List<Long> clubIds) {
+                static OpponentSelection pilot() {
+                        return new OpponentSelection("Ligue pilote", List.of());
+                }
+        }
+
         private long createSeason(
                         long clubId,
                         String clubName,
-                        LocalDate startsOn) {
+                        LocalDate startsOn, OpponentSelection selection) {
 
                 long seasonId = calendar.insertSeason(
                                 clubId,
@@ -106,7 +145,7 @@ public class CareerSeasonService {
                 long leagueId = calendar.insertCompetition(
                                 seasonId,
                                 "PILOT_LEAGUE",
-                                "Ligue pilote");
+                                selection.leagueName());
 
                 List<Long> teamIds = new ArrayList<>();
 
@@ -116,12 +155,12 @@ public class CareerSeasonService {
                                                 clubName,
                                                 true));
 
-                for (String opponent : PilotOpponentCatalog.names()) {
-                        teamIds.add(
-                                        calendar.insertTeam(
-                                                        seasonId,
-                                                        opponent,
-                                                        false));
+                if (!selection.clubIds().isEmpty()) {
+                        teamIds.addAll(opponents.createTeams(seasonId, selection.clubIds()));
+                } else {
+                        for (String opponent : PilotOpponentCatalog.names()) {
+                                teamIds.add(calendar.insertTeam(seasonId, opponent, false));
+                        }
                 }
 
                 var fixtures = generator.generate(teamIds);
