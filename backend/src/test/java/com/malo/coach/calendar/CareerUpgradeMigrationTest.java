@@ -19,6 +19,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -72,7 +73,7 @@ class CareerUpgradeMigrationTest {
         assertTrue(news.insert(club, new NewArticle("match:" + oldMatch, start, Category.MATCH,
                 "Un résultat déjà publié", "Texte enregistré avant V25.",
                 new Score("Malo FC", "Union Nord", 3, 1))));
-        var originalArticle = news.findLatest(club, 10).getFirst();
+        var originalArticle = jdbc.queryForMap("SELECT * FROM club_news WHERE club_id = ?", club);
         var originalScores = officialScores(jdbc, season);
         var originalScorers = new ClubHistoryRepository(jdbc).findHistoricalScorers(club);
 
@@ -153,7 +154,11 @@ class CareerUpgradeMigrationTest {
         assertEquals(originalScores.getFirst(), officialScores(jdbc, season).getFirst());
         assertEquals(originalScores.getLast(), officialScores(jdbc, season).getLast());
         assertEquals(originalScorers, new ClubHistoryRepository(jdbc).findHistoricalScorers(club));
-        assertEquals(List.of(originalArticle), news.findLatest(club, 10));
+        assertEquals(originalArticle, jdbc.queryForMap("SELECT * FROM club_news WHERE club_id = ?", club));
+        var migratedArticle = news.findLatest(club, 10).getFirst();
+        assertEquals("Un résultat déjà publié", migratedArticle.title());
+        assertNull(migratedArticle.homeClubLogoId());
+        assertNull(migratedArticle.awayClubLogoId());
         assertEquals(List.of(nextMatch, followingMatch), jdbc.queryForList("""
                 SELECT fixture_id FROM career_match_coverage ORDER BY fixture_id
                 """, Long.class));

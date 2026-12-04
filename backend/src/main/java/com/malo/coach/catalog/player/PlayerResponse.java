@@ -17,6 +17,7 @@ public record PlayerResponse(
         Short defending,
         Short pace,
         Short passing,
-        Short physical
+        Short physical,
+        Long clubLogoId
 ) {
 }

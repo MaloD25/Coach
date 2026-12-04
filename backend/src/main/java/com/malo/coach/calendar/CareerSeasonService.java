@@ -214,6 +214,13 @@ public class CareerSeasonService {
         }
 
         @Transactional(readOnly = true)
+        public List<CareerMatch> findNationalCupMatches(String ownerEmail) {
+                return findCurrentSeason(ownerEmail)
+                                .map(season -> calendar.findNationalCupMatches(season.id()))
+                                .orElseGet(List::of);
+        }
+
+        @Transactional(readOnly = true)
         public List<CareerMatch> findMatchesInMonth(
                         String ownerEmail,
                         YearMonth month) {

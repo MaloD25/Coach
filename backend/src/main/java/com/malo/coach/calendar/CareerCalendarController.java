@@ -14,9 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import java.security.Principal;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/clubs/me/calendar")
@@ -74,6 +72,11 @@ public class CareerCalendarController {
         }
 
         return seasons.findMatchesInMonth(authentication.getName(), YearMonth.parse(month));
+    }
+
+    @GetMapping("/national-cup")
+    public List<CareerMatch> getNationalCup(Authentication authentication) {
+        return seasons.findNationalCupMatches(authentication.getName());
     }
 
     @GetMapping("/standings")

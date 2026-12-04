@@ -1,6 +1,8 @@
 
 package com.malo.coach.calendar;
 
+import com.malo.coach.catalog.organization.ClubLogoReference;
+
 import java.time.LocalDate;
 import java.util.Optional;
 
@@ -28,13 +30,15 @@ public class CareerSeasonReportRepository {
                     OR (f.home_goals = f.away_goals AND f.away_penalties > f.home_penalties)
                 THEN f.away_team_id
             END
+            LEFT JOIN real_clubs real ON real.id = winner.real_club_id
             WHERE c.code = 'NATIONAL_CUP' AND f.round_no = 3 AND f.cup_slot = 1
             """;
 
     public Optional<CupWinner> findCupWinner(long seasonId) {
-        return jdbc.query("SELECT winner.id, winner.name, winner.player_controlled " + CUP_WINNER
+        return jdbc.query("SELECT winner.id, winner.name, winner.player_controlled, real.source, real.source_club_id " + CUP_WINNER
                 + " AND s.id = ?", (row, index) -> new CupWinner(
-                        row.getLong("id"), row.getString("name"), row.getBoolean("player_controlled")), seasonId)
+                        row.getLong("id"), row.getString("name"), row.getBoolean("player_controlled"),
+                        ClubLogoReference.from(row.getString("source"), row.getString("source_club_id"))), seasonId)
                 .stream().findFirst();
     }
 
@@ -76,6 +80,9 @@ public class CareerSeasonReportRepository {
 
     public record CupWinner(
             long teamId,
-            String teamName, boolean playerControlled) {
+            String teamName, boolean playerControlled, Long clubLogoId) {
+        public CupWinner(long teamId, String teamName, boolean playerControlled) {
+            this(teamId, teamName, playerControlled, null);
+        }
     }
 }

@@ -60,7 +60,10 @@ public class LiveMatchSessionService {
 
                 var existing = findKickoff(matchId);
                 if (existing.isPresent()) {
-                        return existing.orElseThrow();
+                        var saved = existing.orElseThrow();
+                        return new Kickoff(saved.fixture().withOpponentLogo(fixture.opponentClubLogoId()),
+                                        saved.home(), saved.away(), saved.minute(), saved.homeGoals(),
+                                        saved.awayGoals(), saved.tacticCode(), saved.endMinute());
                 }
 
                 if (fixture.homeGoals() != null) {

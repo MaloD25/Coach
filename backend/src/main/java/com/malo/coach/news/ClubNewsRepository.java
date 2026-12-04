@@ -1,6 +1,7 @@
 package com.malo.coach.news;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.malo.coach.catalog.organization.ClubLogoReference;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -90,24 +91,37 @@ public class ClubNewsRepository {
 
         return jdbc.query("""
                 SELECT
-                    id,
+                    news.id,
                     article_date,
                     category,
                     title,
                     description,
-                    home_team,
-                    away_team,
-                    home_goals,
-                    away_goals
+                    news.home_team,
+                    news.away_team,
+                    news.home_goals,
+                    news.away_goals,
+                    home_club.source AS home_source, home_club.source_club_id AS home_source_id,
+                    away_club.source AS away_source, away_club.source_club_id AS away_source_id
 
-                FROM club_news
+                FROM club_news news
+                LEFT JOIN LATERAL (
+                    SELECT substring(news.event_key FROM '^match:([1-9][0-9]{0,18})(:|$)') AS fixture_key
+                ) key ON true
+                LEFT JOIN career_fixtures fixture ON fixture.id = CASE
+                    WHEN pg_input_is_valid(key.fixture_key, 'bigint') THEN key.fixture_key::bigint
+                END
+                LEFT JOIN career_seasons season ON season.id = fixture.season_id AND season.club_id = news.club_id
+                LEFT JOIN career_teams home ON home.id = fixture.home_team_id AND home.season_id = season.id
+                LEFT JOIN career_teams away ON away.id = fixture.away_team_id AND away.season_id = season.id
+                LEFT JOIN real_clubs home_club ON home_club.id = home.real_club_id
+                LEFT JOIN real_clubs away_club ON away_club.id = away.real_club_id
 
-                WHERE club_id = ?
+                WHERE news.club_id = ?
 
                 ORDER BY article_date DESC,
                     CASE category WHEN 'TROPHY' THEN 0 WHEN 'RECORD' THEN 1
                         WHEN 'AWARD' THEN 2 WHEN 'FUN' THEN 4 ELSE 3 END,
-                    id DESC
+                    news.id DESC
 
                 LIMIT ? OFFSET ?
                 """,
@@ -135,7 +149,9 @@ public class ClubNewsRepository {
                                     row.getString("category")),
                             row.getString("title"),
                             row.getString("description"),
-                            score);
+                            score,
+                            ClubLogoReference.from(row.getString("home_source"), row.getString("home_source_id")),
+                            ClubLogoReference.from(row.getString("away_source"), row.getString("away_source_id")));
                 },
                 clubId,
                 limit,
@@ -176,6 +192,8 @@ public class ClubNewsRepository {
             String title,
             String description,
             @JsonInclude(JsonInclude.Include.NON_NULL)
-            Score score) {
+            Score score,
+            Long homeClubLogoId,
+            Long awayClubLogoId) {
     }
 }

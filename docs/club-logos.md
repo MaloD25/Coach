@@ -29,8 +29,33 @@ Le script réutilise les PNG valides, préserve les fichiers existants, refuse l
 
 Le CDN média ne nécessite pas de clé et ses requêtes sont soumises à des limites de fréquence distinctes du quota quotidien. L’accès aux fichiers ne confère pas les droits de réutilisation ou de redistribution. Vérifier les autorisations applicables à chaque usage, y compris au moment d’une publication. [Documentation API-Football](https://www.api-football.com/documentation-v3) · [Conditions API-Football](https://www.api-football.com/terms)
 
-## Intégration prévue pour LOGO-02
+## Contrats backend
 
-- Résoudre la clé catalogue en identifiant de logo à partir du registre et de la source directe. Une migration Flyway est évitable tant que ces correspondances restent disponibles. Préparer une résolution groupée à partir des relations existantes.
-- Enrichir les DTO des cartes joueurs via `Player.realClub` et les DTO sportifs via les équipes de carrière. Couvrir prochain match, calendrier, classement, coupe, coup d’envoi du direct et résultats. Le journal et les historiques devront utiliser les références structurées lorsqu’elles existent. Pour une entrée historique qui ne contient qu’un nom, utiliser le blason générique. Les futures compétitions pourront réutiliser la même résolution.
-- Servir les images installées depuis une configuration locale dédiée ou un stockage statique contrôlé. Prévoir un résolveur Angular partagé qui utilise le blason générique pour les équipes fictives, les références absentes et les échecs de chargement. Le `logoId` personnalisé du club utilisateur conserve son parcours actuel.
+Les références sont des entiers API-Football, ou `null` lorsqu’aucun club réel identifiable n’est associé. Elles identifient le club même si son PNG est absent. Le backend les résout depuis `real_clubs.source / source_club_id` et conserve les trois correspondances Wikidata du registre. Le calendrier, le classement, le journal et les historiques joignent les clubs dans leurs requêtes existantes.
+
+| Réponse | Champs |
+| --- | --- |
+| Catalogue joueur, y compris « Voir la carte » depuis l’effectif ou les packs | `clubLogoId` |
+| Saison et prochain match, calendrier mensuel, coup d’envoi du direct sous `fixture` | `homeClubLogoId`, `awayClubLogoId` |
+| Résultat officiel rapide ou direct | `homeClubLogoId`, `awayClubLogoId` |
+| Classement | `clubLogoId` |
+| Tableau de coupe nationale | `GET /api/clubs/me/calendar/national-cup` retourne les matchs créés, classés par tour et emplacement, avec les deux références |
+| Bilan de saison et bilans archivés | `leagueWinnerClubLogoId`, `cup.winnerClubLogoId` |
+| Historique des buteurs | `player.clubLogoId` |
+| Journal | `homeClubLogoId`, `awayClubLogoId` lorsque la clé d’événement désigne un match de la carrière du lecteur |
+
+La reprise du direct résout la référence à la lecture, y compris pour un coup d’envoi sauvegardé avant LOGO-02. Les entrées historiques dépourvues d’une référence de match structurée gardent une référence de logo absente. La lecture ne modifie aucun résultat. La même résolution pourra être utilisée par les futures compétitions.
+
+## Mise à disposition locale
+
+Configurer explicitement le répertoire auprès du backend. Depuis la racine du dépôt sous PowerShell, avant de démarrer le backend dans la même session.
+
+```powershell
+$env:COACH_CLUB_LOGOS_DIRECTORY = Join-Path (Get-Location) '.coach-club-logos'
+```
+
+`GET /api/club-logos/{id}.png` requiert une session Coach authentifiée. La route renvoie un PNG installé ou un statut 404 pour une image absente, invalide ou un stockage désactivé. L’identifiant se limite à 1–10 chiffres, sans zéro initial. Le fichier doit être ordinaire, dans le répertoire configuré, sans lien ni redirection de chemin. Sa taille et sa signature PNG sont contrôlées avant l’envoi. Le collecteur valide également le décodage complet avant installation. Réserver l’écriture du répertoire au compte qui installe les images. Les fichiers restent hors des ressources empaquetées et de PostgreSQL.
+
+## Intégration prévue pour LOGO-03
+
+Créer un composant Angular partagé. Pour un club réel, charger `/api/club-logos/{id}.png` via la même origine que l’API. En l’absence de référence ou en cas d’erreur de chargement, afficher `/images/club-generic.svg`. Ce même blason convient aux équipes fictives. Pour les équipes contrôlées par le joueur, utiliser le mécanisme de personnalisation existant, avec `logoId` renvoyé par `/api/clubs/me`.

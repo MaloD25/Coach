@@ -12,5 +12,6 @@ public record CareerLeagueStanding(
         int goalsFor,
         int goalsAgainst,
         int goalDifference,
-        int points) {
+        int points,
+        Long clubLogoId) {
 }
