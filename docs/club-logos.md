@@ -48,6 +48,7 @@ Les références sont des entiers API-Football, ou `null` lorsqu’aucun club r�
 | Réponse | Champs |
 | --- | --- |
 | Catalogue joueur, y compris « Voir la carte » depuis l’effectif ou les packs | `clubLogoId` |
+| Cartes de l’effectif, des packs ouverts et des joueurs du direct | `clubLogoId` dans chaque joueur ou carte |
 | Saison et prochain match, calendrier mensuel, coup d’envoi du direct sous `fixture` | `homeClubLogoId`, `awayClubLogoId` |
 | Résultat officiel rapide ou direct | `homeClubLogoId`, `awayClubLogoId` |
 | Classement | `clubLogoId` |
@@ -75,6 +76,8 @@ $env:COACH_CLUB_LOGOS_DIRECTORY = $logoDirectory
 Le composant Angular partagé utilise `/api/club-logos/{id}.png` via la même origine que l’API. En l’absence de référence ou en cas d’erreur de chargement, il affiche `/images/club-generic.svg`. Pour le club utilisateur, il conserve le blason personnalisé fourni par `/api/clubs/me` lorsque le contexte identifie le côté du joueur.
 
 Les logos s’affichent dans les confrontations, les classements, le tableau de coupe, le direct, les cartes détaillées, les listes de buteurs et les bilans. Le journal conserve la présentation textuelle des anciennes entrées sans référence. Le tableau de coupe est chargé lorsqu’on l’ouvre. Les champs `playerAtHome` et `playerAtAway` identifient le club utilisateur sans dépendre du mois affiché. Si les deux valent `false`, la rencontre oppose deux autres clubs.
+
+Sur une carte joueur, le logo apparaît à droite du poste naturel et représente le club réel du catalogue. Les listes fournissent la référence avec les autres données de carte. Le détail utilise aussi la réponse de catalogue déjà chargée à l’ouverture. Une référence absente ou une image indisponible affiche le blason générique.
 
 Pour la recette locale, comparer un club avec PNG installé et un club dont le PNG est absent dans le tableau de coupe, le direct et les cartes détaillées. Refaire le parcours avec le stockage désactivé pour vérifier les blasons génériques. Les références sont déjà dans les réponses métier. Le backend envoie les PNG avec `Cache-Control: no-store`, ce qui désactive leur mise en cache HTTP persistante par le navigateur.
 

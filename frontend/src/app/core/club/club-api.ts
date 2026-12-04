@@ -33,6 +33,7 @@ export interface SquadPlayerResponse {
   position: string;
   overallRating: number;
   cardTier: 'TKT' | 'ROOKIE' | 'TITULAIRE' | 'STAR' | 'GOAT';
+  clubLogoId?: number | null;
 }
 
 export interface TrophySeason {

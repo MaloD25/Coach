@@ -1,6 +1,7 @@
 package com.malo.coach.pack;
 
 import com.malo.coach.catalog.player.CardTier;
+import com.malo.coach.catalog.organization.ClubLogoReference;
 import com.malo.coach.catalog.player.PlayerRepository;
 import com.malo.coach.club.ClubRepository;
 
@@ -90,7 +91,8 @@ public class PackOpeningService {
                                                 player.getName(),
                                                 player.getPosition(),
                                                 player.getOverallRating(),
-                                                player.getCardTier()))
+                                                player.getCardTier(),
+                                                ClubLogoReference.from(player.getRealClub())))
                                 .toList();
 
                 return new Result(
@@ -102,6 +104,6 @@ public class PackOpeningService {
     }
 
         public record Card(
-                        Long id, String name, String position, short overallRating, CardTier cardTier) {
+                        Long id, String name, String position, short overallRating, CardTier cardTier, Long clubLogoId) {
         }
 }

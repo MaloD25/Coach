@@ -1,6 +1,6 @@
 import { ClubLogo } from '../club-logo/club-logo';
 import { HttpClient } from '@angular/common/http';
-import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { Subscription } from 'rxjs';
 import { clubLabel, leagueLabel, nationalityLabel } from '../../../core/catalog/catalog-labels';
@@ -29,6 +29,13 @@ export class PlayerCardDialog {
 
   protected readonly card = signal<SelectedCard | null>(null);
   protected readonly details = signal<PlayerCatalogDetails | 'loading' | 'error'>('loading');
+  protected readonly displayedCard = computed(() => {
+    const card = this.card();
+    const details = this.details();
+    return card && typeof details !== 'string'
+      ? { ...card, clubLogoId: details.clubLogoId ?? card.clubLogoId }
+      : card;
+  });
 
   open(card: SelectedCard): void {
     this.card.set(card);

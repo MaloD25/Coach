@@ -1,5 +1,7 @@
 package com.malo.coach.calendar;
 
+import com.malo.coach.catalog.organization.ClubLogoReference;
+
 import com.malo.coach.catalog.organization.RealClubRosterRepository.Roster;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -81,10 +83,13 @@ class CareerOpponentRosterRepository {
     Map<Long, List<CareerOpponentRosterService.SnapshotPlayer>> findPlayersByTeamIds(
             long careerClubId, Collection<Long> teamIds) {
         return jdbc.query("""
-                SELECT t.id AS team_id, p.id, p.catalog_player_id, p.player_name, p.natural_position, p.overall_rating
+                SELECT t.id AS team_id, p.id, p.catalog_player_id, p.player_name, p.natural_position, p.overall_rating,
+                       c.source, c.source_club_id
                 FROM career_teams t
                 JOIN career_opponent_players p ON p.career_club_id = t.opponent_career_club_id
                     AND p.real_club_id = t.real_club_id
+                JOIN players catalog ON catalog.id = p.catalog_player_id
+                LEFT JOIN real_clubs c ON c.id = catalog.real_club_id
                 WHERE t.opponent_career_club_id = :careerClubId AND t.id IN (:teamIds)
                 ORDER BY t.id, p.overall_rating DESC, p.catalog_player_id
                 """, Map.of("careerClubId", careerClubId, "teamIds", teamIds), rows -> {
@@ -93,7 +98,8 @@ class CareerOpponentRosterRepository {
                 rosters.computeIfAbsent(rows.getLong("team_id"), ignored -> new ArrayList<>())
                         .add(new CareerOpponentRosterService.SnapshotPlayer(rows.getLong("id"),
                                 rows.getLong("catalog_player_id"), rows.getString("player_name"),
-                                rows.getString("natural_position"), rows.getShort("overall_rating")));
+                                rows.getString("natural_position"), rows.getShort("overall_rating"),
+                                ClubLogoReference.from(rows.getString("source"), rows.getString("source_club_id"))));
             }
             rosters.replaceAll((id, players) -> List.copyOf(players));
             return Collections.unmodifiableMap(rosters);

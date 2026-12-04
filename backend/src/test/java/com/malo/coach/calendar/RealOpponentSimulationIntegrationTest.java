@@ -84,6 +84,10 @@ class RealOpponentSimulationIntegrationTest {
         String calendarApi = "/api/clubs/me/calendar";
         mvc.perform(get("/api/players/" + fixture.sharedCatalogId()).with(login))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.clubLogoId").value(541));
+        mvc.perform(get("/api/clubs/me/squad").with(login))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + fixture.sharedCatalogId() + ")].clubLogoId",
+                        org.hamcrest.Matchers.contains(541)));
         mvc.perform(get("/api/clubs/me").with(login))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.logoId").value("lion"));
         mvc.perform(get(calendarApi + "/next-match").with(login))
@@ -108,7 +112,11 @@ class RealOpponentSimulationIntegrationTest {
         mvc.perform(get("/api/club-logos/541.png")).andExpect(status().isForbidden());
         mvc.perform(get("/api/club-logos/541.png").with(login)).andExpect(status().isNotFound());
 
-        assertEquals(541L, sessions.start(EMAIL, fixture.match()).fixture().awayClubLogoId());
+        var kickoff = sessions.start(EMAIL, fixture.match());
+        assertEquals(541L, kickoff.fixture().awayClubLogoId());
+        assertEquals(541L, kickoff.home().squad().stream().filter(p -> p.id() == fixture.sharedCatalogId())
+                .findFirst().orElseThrow().clubLogoId());
+        assertTrue(kickoff.away().squad().stream().allMatch(p -> Long.valueOf(541).equals(p.clubLogoId())));
         // Simulate a kickoff saved before the logo fields existed.
         jdbc.update("""
                 UPDATE career_live_match_sessions

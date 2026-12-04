@@ -610,7 +610,8 @@ public class LiveMatchSessionService {
                         squad = squad.stream().map(player -> {
                                 String position = normalizeLegacyPosition(player.position());
                                 return position.equals(player.position()) ? player : new SquadPlayerResponse(
-                                                player.id(), player.name(), position, player.overallRating(), player.cardTier());
+                                                player.id(), player.name(), position, player.overallRating(),
+                                                player.cardTier(), player.clubLogoId());
                         }).toList();
                         starterIds = List.copyOf(starterIds);
                         opponentIdentities = opponentIdentities == null ? Map.of() : Map.copyOf(opponentIdentities);

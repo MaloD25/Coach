@@ -56,6 +56,10 @@ public class CareerOpponentRosterService {
     }
 
     public record SnapshotPlayer(long snapshotPlayerId, long catalogPlayerId, String name,
-                                 String naturalPosition, short overallRating) {
+                                 String naturalPosition, short overallRating, Long catalogClubLogoId) {
+        public SnapshotPlayer(long snapshotPlayerId, long catalogPlayerId, String name,
+                              String naturalPosition, short overallRating) {
+            this(snapshotPlayerId, catalogPlayerId, name, naturalPosition, overallRating, null);
+        }
     }
 }

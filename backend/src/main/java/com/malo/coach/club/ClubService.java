@@ -85,7 +85,7 @@ public class ClubService {
 
     @Transactional(readOnly = true)
     public Optional<List<SquadPlayerResponse>> getMySquad(String authenticatedEmail) {
-        return clubRepository.findByOwner_Email(authenticatedEmail)
+        return clubRepository.findWithSquadPlayersByOwner_Email(authenticatedEmail)
                 .map(club -> club.getSquadPlayers().stream()
                         .map(SquadPlayerResponse::from)
                         .sorted(java.util.Comparator
