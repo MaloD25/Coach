@@ -11,7 +11,7 @@ Les PNG autorisés sont installés dans `.coach-club-logos/` à la racine du dé
 Depuis la racine du dépôt, avec Python et l’export CAT-06 local. Le script accepte un TSV ordinaire dans les répertoires déjà autorisés par les outils du catalogue, dont les dossiers temporaires. Pour un autre dossier local approuvé, configurer `COACH_CATALOG_ROOTS` selon les conventions du catalogue.
 
 ```powershell
-python -m pip install -r scripts/catalog/requirements-logos.txt
+python -m pip install --only-binary=:all: --require-hashes -r scripts/catalog/requirements-logos.txt
 $clubs = Join-Path $env:TEMP 'outputs/coach-cat06-final-20261203/clubs-pilot.tsv'
 $manifest = Join-Path $env:TEMP 'outputs/coach-logo01-manifest.json'
 python -B scripts/catalog/collect_club_logos.py --clubs $clubs | Set-Content -Encoding UTF8 $manifest
@@ -40,6 +40,14 @@ python -B scripts/catalog/collect_club_logos.py --clubs $clubs --interval 2 @log
 Le script réutilise les PNG valides, préserve les fichiers existants, refuse les redirections et attend deux secondes par défaut entre les requêtes. Après une réponse HTTP 429, les requêtes restantes sont reportées. Relancer la commande après le délai applicable. Un fichier local invalide doit être déplacé par l’opérateur avant de retenter son installation. Un échec pour un club autorisé produit un code de sortie non nul. L’installation atomique requiert un système de fichiers compatible avec les liens physiques, comme NTFS ou ext4. Utiliser un répertoire de travail dont les accès en écriture sont maîtrisés.
 
 Le CDN média ne nécessite pas de clé et ses requêtes sont soumises à des limites de fréquence distinctes du quota quotidien. L’accès aux fichiers ne confère pas les droits de réutilisation ou de redistribution. Vérifier les autorisations applicables à chaque usage, y compris au moment d’une publication. [Documentation API-Football](https://www.api-football.com/documentation-v3) · [Conditions API-Football](https://www.api-football.com/terms)
+
+## Mettre à jour la dépendance Python
+
+Le verrou de la validation des PNG couvre CPython x86-64 sous Linux glibc (3.12 et 3.13) et Windows (3.13 et 3.15). Pillow est installé sans extras. Toute nouvelle dépendance résolue doit elle aussi avoir une version exacte et les hachages de ses wheels pour les environnements pris en charge.
+
+1. Consulter les notes de version et les avis de sécurité de Pillow. Vérifier la compatibilité Python et les dépendances effectives de la version cible sur PyPI. [Notes de version](https://pillow.readthedocs.io/en/stable/releasenotes/) · [Avis du projet](https://github.com/python-pillow/Pillow/security/advisories)
+2. Identifier sur PyPI les wheels CPython x86-64 de chaque environnement. Pour chaque fichier, comparer le SHA-256 publié dans les métadonnées PyPI (`urls[].digests.sha256` dans le JSON de la version) au résultat de `python -m pip hash <wheel>` sur le fichier téléchargé. Conserver uniquement les hachages de wheels requises dans `scripts/catalog/requirements-logos.txt`. [Fichiers Pillow sur PyPI](https://pypi.org/project/pillow/#files)
+3. Créer un environnement virtuel neuf sur chaque plateforme cible, installer avec `--only-binary=:all: --require-hashes` et exécuter `python -B -m unittest discover -s scripts/catalog -p 'test_*.py'`. Sur une copie temporaire du verrou, essayer une empreinte erronée avec un second environnement neuf et vérifier que pip rejette le fichier.
 
 ## Contrats backend
 
