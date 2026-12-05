@@ -24,7 +24,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
@@ -45,7 +47,47 @@ class CareerOpponentRosterIntegrationTest {
     @Autowired private CareerSeasonService seasons;
     @Autowired private CareerMatchSimulationService simulation;
     @Autowired private LiveMatchSessionService live;
+    @Autowired private ChampionsLeagueDrawService championsLeagueDraw;
     @Autowired private EntityManager entities;
+
+    @Test
+    @Transactional
+    void preparesChampionsLeagueDrawFromCatalogWithoutChangingTheNationalSeason() {
+        long domesticLeague = jdbc.queryForObject("""
+                INSERT INTO leagues (name, country, division_level) VALUES ('C1 France', 'France', 1) RETURNING id
+                """, Long.class);
+        var rankings = new LinkedHashMap<Long, List<Long>>();
+        for (String country : List.of("France", "Angleterre", "Allemagne", "Espagne", "Italie")) {
+            long league = country.equals("France") ? domesticLeague : jdbc.queryForObject("""
+                    INSERT INTO leagues (name, country, division_level) VALUES (?, ?, 1) RETURNING id
+                    """, Long.class, "C1 " + country, country);
+            List<Long> ranking = new ArrayList<>();
+            for (int index = 0; index < 7; index++) {
+                String name = country + " C1 " + index;
+                ranking.add(insertPlayableClub(league, name));
+            }
+            rankings.put(league, ranking.reversed());
+        }
+
+        String email = "coach-c1@example.test";
+        var user = users.saveAndFlush(new User("Coach C1", email, "hash"));
+        clubs.saveAndFlush(new Club(user, "Coach C1 FC", "Stade", "Ville", "France"));
+        long seasonId = seasons.initializePilotSeason(email).seasonId();
+        var nextMatch = seasons.findNextMatch(email);
+        var cup = seasons.findNationalCupMatches(email);
+
+        var draw = championsLeagueDraw.prepare(domesticLeague, true, rankings, new Random(42));
+        assertEquals(24, draw.participants().size());
+        assertEquals(72, draw.fixtures().size());
+        assertEquals(rankings.get(domesticLeague).subList(0, 3), draw.participants().stream()
+                .filter(p -> p.leagueId() == domesticLeague && !p.playerControlled())
+                .map(ChampionsLeagueDrawService.Participant::realClubId).toList());
+        assertEquals(List.of("NATIONAL_CUP", "PILOT_LEAGUE"), jdbc.queryForList("""
+                SELECT code FROM career_competitions WHERE season_id = ? ORDER BY code
+                """, String.class, seasonId));
+        assertEquals(nextMatch, seasons.findNextMatch(email));
+        assertEquals(cup, seasons.findNationalCupMatches(email));
+    }
 
     @Test
     void rollsBackCareerWhenOpponentSnapshotCannotBeWritten() {

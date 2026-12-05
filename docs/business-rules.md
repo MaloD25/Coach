@@ -101,6 +101,12 @@ Références — [Générateur du championnat](../backend/src/main/java/com/malo
 
 Références — [Tours de coupe](../backend/src/main/java/com/malo/coach/calendar/NationalCupRoundService.java), [tests du tirage](../backend/src/test/java/com/malo/coach/calendar/NationalCupDrawTest.java), [tests du départage](../backend/src/test/java/com/malo/coach/calendar/NationalCupMatchResolverTest.java).
 
+## Ligue des champions
+
+- Le tirage backend prépare 24 participants issus de cinq championnats de première division. Le championnat du club utilisateur dispose de quatre places et chacun des quatre autres de cinq places. Si la participation du club utilisateur est confirmée, celui-ci occupe une des quatre places nationales. Le tirage prend les clubs réels dans l’ordre des classements fournis.
+- La phase de ligue compte six journées de douze rencontres. Chaque équipe affronte six adversaires distincts et joue trois fois à domicile et trois fois à l’extérieur.
+- **À valider avant activation.** La source et l’ordre des classements provisoires de la première saison, les règles de qualification du club utilisateur après la première saison et le raccord aux classements sportifs restent à définir. Le choix de participation est fourni au tirage, en attendant son raccord à la création du club. Le tirage ne crée aucune rencontre dans la carrière. À l’activation, les adversaires réutiliseront les snapshots d’effectif conservés par carrière. La qualification des seize premiers et les huitièmes de finale seront traités ultérieurement.
+
 ## Simulation rapide et matchs en direct
 
 - **Simulation rapide.** En championnat, le score dépend de la force du onze du club et de l’adversaire, avec un effet du domicile dans le simulateur. Une équipe réelle utilise la force effective de son onze issu du snapshot, y compris dans les rencontres entre adversaires. Une équipe pilote conserve sa note fixe. En coupe, une rencontre avec au moins une équipe réelle utilise le même simulateur de scores. Dans une rencontre sans équipe réelle, chaque équipe reçoit toujours de zéro à trois buts avant un éventuel départage. Une nouvelle demande concernant un match déjà validé restitue son résultat officiel.
