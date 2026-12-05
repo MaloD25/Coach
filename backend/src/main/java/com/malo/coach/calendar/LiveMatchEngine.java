@@ -52,6 +52,10 @@ final class LiveMatchEngine {
     }
 
     State advance(State state, int minutes, RandomGenerator random) {
+        return advance(state, minutes, random, false);
+    }
+
+    State advance(State state, int minutes, RandomGenerator random, boolean neutralVenue) {
 
         if (minutes < 1) {
             throw new IllegalArgumentException(
@@ -73,7 +77,7 @@ final class LiveMatchEngine {
         State current = state;
 
         while (current.minute() < target) {
-            current = advanceOneMinute(current, random);
+            current = advanceOneMinute(current, random, neutralVenue);
         }
 
         return current;
@@ -81,15 +85,15 @@ final class LiveMatchEngine {
 
     private State advanceOneMinute(
             State state,
-            RandomGenerator random) {
+            RandomGenerator random, boolean neutralVenue) {
 
         int minute = state.minute() + 1;
 
         double homeChance = chanceToShoot(
-                state.home(), state.away(), true);
+                state.home(), state.away(), neutralVenue ? 0 : HOME_ADVANTAGE);
 
         double awayChance = chanceToShoot(
-                state.away(), state.home(), false);
+                state.away(), state.home(), neutralVenue ? 0 : -HOME_ADVANTAGE);
 
         double initiative = random.nextDouble();
 
@@ -323,7 +327,7 @@ final class LiveMatchEngine {
     private double chanceToShoot(
             Lineup attacking,
             Lineup defending,
-            boolean atHome) {
+            double homeAdjustment) {
 
         double attack = averageRating(attacking.attackers());
 
@@ -332,10 +336,6 @@ final class LiveMatchEngine {
                         .filter(player -> player.role() == Role.DEFENDER
                                 || player.id() == defending.goalkeeperId())
                         .toList());
-
-        double homeAdjustment = atHome
-                ? HOME_ADVANTAGE
-                : -HOME_ADVANTAGE;
 
         double baseChance = Math.clamp(
                 BASE_SHOT_CHANCE

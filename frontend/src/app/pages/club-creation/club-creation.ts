@@ -1,5 +1,6 @@
 
-import { Component, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
 import { CircleUserRound, LucideAngularModule } from 'lucide-angular';
@@ -15,6 +16,7 @@ import {
 } from '../../core/club/club-api';
 
 import { Auth } from '../../core/auth/auth';
+import { CareerCalendarApi } from '../../core/calendar/career-calendar-api';
 
 @Component({
   selector: 'app-club-creation',
@@ -22,12 +24,13 @@ import { Auth } from '../../core/auth/auth';
   templateUrl: './club-creation.html',
   styleUrl: './club-creation.css',
 })
-export class ClubCreation {
+export class ClubCreation implements OnInit {
   clubName = '';
   stadiumName = '';
   city = '';
   country = 'France';
   supportersName = '';
+  europeanChoice: 'NONE' | 'CHAMPIONS_LEAGUE' = 'NONE';
 
   primaryColor = '#006341';
   secondaryColor = '#f6f0dc';
@@ -37,9 +40,19 @@ export class ClubCreation {
   private readonly clubApi = inject(ClubApi);
   private readonly auth = inject(Auth);
   private readonly router = inject(Router);
+  private readonly calendar = inject(CareerCalendarApi);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly loading = signal(false);
   readonly errorMessage = signal('');
+  readonly championsLeagueEnabled = signal(false);
+
+  ngOnInit(): void {
+    this.calendar.getFeatures().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: features => this.championsLeagueEnabled.set(features.championsLeagueEnabled),
+      error: () => this.championsLeagueEnabled.set(false),
+    });
+  }
 
 
   readonly CircleUserRound = CircleUserRound;
@@ -91,6 +104,7 @@ export class ClubCreation {
       primaryColor: this.primaryColor,
       secondaryColor: this.secondaryColor,
       detailColor: this.accentColor,
+      ...(this.championsLeagueEnabled() ? { europeanChoice: this.europeanChoice } : {}),
     };
 
     if (!data.name || !data.stadiumName || !data.city || !data.country) {

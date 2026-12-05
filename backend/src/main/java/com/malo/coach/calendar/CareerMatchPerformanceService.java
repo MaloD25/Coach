@@ -113,7 +113,7 @@ class CareerMatchPerformanceService {
         var allocated = goals.allocate(candidates, team.goals(),
                 new SplittableRandom(match.id() ^ Long.rotateLeft(team.id(), 32)));
         return starters.stream().map(player -> new Performance(player.identity().memberNumber(), player.name(), player.position(),
-                90, allocated.getOrDefault(player.identity().memberNumber(), 0), null)).toList();
+                match.extraTime() ? 120 : 90, allocated.getOrDefault(player.identity().memberNumber(), 0), null)).toList();
     }
 
     static List<Performance> fromEvents(LiveMatchSessionService.Team team, LiveMatchEngine.State state,

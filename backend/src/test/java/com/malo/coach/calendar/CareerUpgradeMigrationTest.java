@@ -82,9 +82,16 @@ class CareerUpgradeMigrationTest {
         var performances = new CareerMatchPerformanceRepository(jdbc);
         for (long match : List.of(nextMatch, followingMatch)) {
             assertEquals(1, calendar.saveFixtureScore(match, 1, 0));
-            assertTrue(performances.insert(performances.findMatch(match), "QUICK",
-                    List.of(new CareerMatchPerformanceRepository.Performance(player, "Buteur historique", "BU", 90, 1, null)),
-                    List.of(new CareerMatchPerformanceRepository.Performance(1, "Buteur adverse", "BU", 90, 0, null))));
+            jdbc.update("INSERT INTO career_match_coverage (fixture_id, source) VALUES (?, 'QUICK')", match);
+            assertEquals(2, jdbc.update("""
+                    INSERT INTO career_match_performances
+                        (fixture_id, team_id, player_number, player_name, position, minutes, goals)
+                    SELECT id, home_team_id, ?, 'Buteur historique', 'BU', 90, 1
+                    FROM career_fixtures WHERE id = ?
+                    UNION ALL
+                    SELECT id, away_team_id, 1, 'Buteur adverse', 'BU', 90, 0
+                    FROM career_fixtures WHERE id = ?
+                    """, player, match, match));
         }
 
         Flyway.configure().dataSource(source).target("27").load().migrate();

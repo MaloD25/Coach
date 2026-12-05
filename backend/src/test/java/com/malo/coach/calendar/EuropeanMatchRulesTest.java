@@ -1,0 +1,43 @@
+package com.malo.coach.calendar;
+
+import com.malo.coach.calendar.MatchScoreSimulator.Score;
+import org.junit.jupiter.api.Test;
+
+import java.util.Random;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class EuropeanMatchRulesTest {
+    @Test
+    void returnUsesTheAggregateRatherThanTheScoreOfTheLeg() {
+        var rules = new EuropeanMatchRules(false, true, 0, 1);
+        assertFalse(rules.tied(new Score(1, 1)));
+        assertNull(rules.finish(new Score(1, 1), null, new Random(42)).shootout());
+        assertTrue(rules.tied(new Score(1, 0)));
+        var afterExtra = rules.finish(new Score(1, 0), new Score(1, 0), new Random(42));
+        assertEquals(2, afterExtra.homeGoals());
+        assertEquals(0, afterExtra.awayGoals());
+        assertNull(afterExtra.shootout());
+        var afterPenalties = rules.finish(new Score(1, 0), new Score(0, 0), new Random(42));
+        assertEquals(1, afterPenalties.homeGoals());
+        assertEquals(0, afterPenalties.awayGoals());
+        assertNotEquals(afterPenalties.shootout().homeScored(), afterPenalties.shootout().awayScored());
+    }
+
+    @Test
+    void firstLegDoesNotUseExtraTimeAndNeutralExpectedGoalsAreSymmetric() {
+        var firstLeg = new EuropeanMatchRules(false, false, 0, 0);
+        assertFalse(firstLeg.tied(new Score(0, 0)));
+        assertNull(firstLeg.finish(new Score(0, 0), null, new Random(42)).shootout());
+        var simulator = new MatchScoreSimulator();
+        var fixed = new Random() {
+            @Override
+            public double nextDouble() {
+                return 0.28;
+            }
+        };
+        assertEquals(new Score(1, 0), simulator.simulate(80, 80, fixed));
+        var neutral = simulator.simulate(80, 80, fixed, true, 90);
+        assertEquals(neutral.homeGoals(), neutral.awayGoals());
+    }
+}

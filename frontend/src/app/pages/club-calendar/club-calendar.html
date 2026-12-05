@@ -66,13 +66,13 @@
 
                         <button type="button" class="calendar-match" popovertarget="calendar-match-details"
                             popovertargetaction="show" [class.is-next]="view.match?.matchId === match.matchId"
-                            [class.is-cup]="isCup" [class.is-played]="home != null && away != null"
+                            [class.is-cup]="isCup" [class.is-europe]="match.competitionCode === championsLeague" [class.is-played]="home != null && away != null"
                             [class.is-selected]="selectedMatch()?.matchId === match.matchId"
                             [attr.aria-expanded]="selectedMatch()?.matchId === match.matchId"
                             [attr.aria-label]="match.competitionName + ' contre ' + opponent
                                                 + (home != null && away != null ? ', score ' + home + ' à ' + away : ', match à venir')" (click)="selectedMatch.set(match)">
-                            <small class="calendar-match-competition">
-                                {{ isCup ? 'Coupe' : match.competitionName }}
+                            <small class="calendar-match-competition" [title]="match.competitionName">
+                                {{ isCup ? 'Coupe' : match.competitionCode === championsLeague ? 'C1' : match.competitionName }}
                             </small>
 
                             <span class="calendar-match-line">
@@ -111,6 +111,7 @@
                 <li><span class="legend-swatch legend-swatch--played" aria-hidden="true"></span> Joué</li>
                 <li><span class="legend-swatch legend-swatch--next" aria-hidden="true"></span> Prochain match</li>
                 <li><span class="legend-swatch legend-swatch--cup" aria-hidden="true"></span> Coupe</li>
+                <li><span class="legend-swatch legend-swatch--europe" aria-hidden="true"></span> Ligue des champions (C1)</li>
             </ul>
             }
             }
@@ -149,7 +150,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @for (row of standings.rows; track row.teamId) {
+                            @for (row of standings.rows.slice(0, 5); track row.teamId) {
                             <tr [class.standings-player]="row.playerControlled">
                                 <td>{{ row.position }}</td>
                                 <th scope="row">
@@ -170,61 +171,48 @@
                 }
                 }
                 }
+                <button #leagueTrigger type="button" class="competition-open" aria-haspopup="dialog"
+                    aria-label="Ouvrir les détails du championnat"
+                    (click)="openCompetition('league', competitionDialog, leagueTrigger)"><span aria-hidden="true">↗</span></button>
             </section>
 
             <div class="competition-grid">
                 <section class="calendar-panel competition-panel cup-panel" aria-labelledby="cup-title">
                     <h2 id="cup-title" class="calendar-panel-heading">Coupe nationale</h2>
-
                     <div class="competition-card-body">
-                        @if (cupPreview(); as preview) {
-                        @let cupMatch = preview.match;
-                        <p class="competition-badge">{{ matchRoundLabel(cupMatch) }}</p>
-                        <p class="match-teams"><app-club-logo [clubLogoId]="cupMatch.homeClubLogoId"
-                            [customLogoId]="cupMatch.playerAtHome ? club()?.logoId : null" /> {{ cupMatch.homeTeam }} – {{ cupMatch.awayTeam }} <app-club-logo [clubLogoId]="cupMatch.awayClubLogoId"
-                            [customLogoId]="!cupMatch.playerAtHome ? club()?.logoId : null" /></p>
-                        <time [attr.datetime]="cupMatch.scheduledOn">
-                            {{ cupMatch.scheduledOn | date:'dd/MM/yyyy' }}
-                        </time>
+                        @if (cupPreview(); as match) {
+                            <ng-container [ngTemplateOutlet]="previewFixture" [ngTemplateOutletContext]="{ match }" />
                         } @else {
-                        <p class="competition-empty">Pas de match de coupe à venir dans ce mois.</p>
+                            <p class="competition-empty">{{ cupState().kind === 'error'
+                                ? 'Impossible de charger la coupe.' : cupState().kind === 'loading'
+                                ? 'Chargement…' : 'Pas de prochain match de coupe programmé.' }}</p>
                         }
-                        <details class="cup-bracket" #bracket (toggle)="bracket.open && loadCup()">
-                            <summary>Tableau de la coupe</summary>
-                            @let table = cupState();
-                            @if (table.kind === 'loading') {
-                            <p role="status">Chargement du tableau…</p>
-                            } @else if (table.kind === 'error') {
-                            <p role="alert">Impossible de charger le tableau.</p>
-                            <button type="button" (click)="loadCup()">Réessayer</button>
-                            } @else if (table.kind === 'ready') {
-                            @for (fixture of table.matches; track fixture.matchId) {
-                            <p>
-                                <small>{{ matchRoundLabel(fixture) }}</small><br />
-                                <app-club-logo [clubLogoId]="fixture.homeClubLogoId"
-                                    [customLogoId]="fixture.playerAtHome ? club()?.logoId : null" />
-                                {{ fixture.homeTeam }}
-                                <strong>{{ fixture.homeGoals ?? '–' }} – {{ fixture.awayGoals ?? '–' }}</strong>
-                                {{ fixture.awayTeam }}
-                                <app-club-logo [clubLogoId]="fixture.awayClubLogoId"
-                                    [customLogoId]="fixture.playerAtAway ? club()?.logoId : null" />
-                            </p>
-                            } @empty {
-                            <p>Aucune rencontre programmée.</p>
-                            }
-                            }
-                        </details>
                     </div>
+                    <button #cupTrigger type="button" class="competition-open" aria-haspopup="dialog"
+                        aria-label="Ouvrir le tableau de la coupe nationale"
+                        (click)="openCompetition('cup', competitionDialog, cupTrigger)"><span aria-hidden="true">↗</span></button>
                 </section>
 
                 <section class="calendar-panel competition-panel europe-panel" aria-labelledby="europe-title">
                     <h2 id="europe-title" class="calendar-panel-heading">Europe</h2>
                     <div class="competition-card-body">
-                        <p class="competition-badge">À venir</p>
+                        @if (europeState().kind === 'ready') {
+                            <p class="preview-team"><img [src]="championsLeagueImage" alt="" width="15" height="19" />
+                                Ligue des champions</p>
+                        }
+                        @if (europeanPreview(); as match) {
+                            <ng-container [ngTemplateOutlet]="previewFixture" [ngTemplateOutletContext]="{ match }" />
+                        } @else {
+                            <p class="competition-empty">{{ europeSummary() }}</p>
+                        }
                     </div>
+                    @if (europeState().kind === 'ready') {
+                        <button #europeTrigger type="button" class="competition-open" aria-haspopup="dialog"
+                            aria-label="Ouvrir les détails de la Ligue des champions"
+                            (click)="openCompetition('europe', competitionDialog, europeTrigger)"><span aria-hidden="true">↗</span></button>
+                    }
                 </section>
             </div>
-
             <section class="next-match-panel" [class.calendar-panel]="!view.match" aria-label="Prochain match">
                 @if (view.match; as nextMatch) {
                 @let matchDay = +nextMatch.scheduledOn.slice(8, 10);
@@ -243,6 +231,9 @@
 
                         <span id="next-match-description" class="ticket-fixture">
                             <span class="ticket-competition">
+                                @if (nextMatch.competitionCode === championsLeague) {
+                                <img [src]="championsLeagueImage" alt="" width="14" height="18" />
+                                }
                                 {{ nextMatch.competitionName }} · {{ matchRoundLabel(nextMatch, true) }}
                             </span>
                             <span class="ticket-teams">
@@ -253,7 +244,7 @@
                                         [customLogoId]="!nextMatch.playerAtHome ? club()?.logoId : null" /> {{ nextMatch.awayTeam }}</span>
                             </span>
                             <span class="ticket-venue">
-                                {{ nextMatch.playerAtHome ? 'À domicile' : 'À l’extérieur' }}
+                                {{ matchVenueLabel(nextMatch) }}
                             </span>
                         </span>
 
@@ -267,8 +258,10 @@
                     </span>
                 </button>
 
-                @if (playError()) {
-                <p class="calendar-feedback" role="alert">{{ playError() }}</p>
+                @if (nextMatch.competitionCode === championsLeague) {
+                <button type="button" class="calendar-button" [disabled]="playingMatch()" (click)="simulateNextMatch()">
+                    Simulation rapide
+                </button>
                 }
 
 
@@ -288,6 +281,12 @@
                 }
 
 
+                @if (quickResult(); as result) {
+                <p class="calendar-feedback" role="status">{{ result }}</p>
+                }
+                @if (playError()) {
+                <p class="calendar-feedback" role="alert">{{ playError() }}</p>
+                }
             </section>
         </aside>
         }
@@ -347,9 +346,111 @@
                 <time [attr.datetime]="match.scheduledOn">
                     {{ matchDay }} {{ monthsLong[matchMonth] }} {{ matchYear }}
                 </time>
-                <span>{{ match.playerAtHome ? 'À domicile' : 'À l’extérieur' }}</span>
+                <span>{{ matchVenueLabel(match) }}</span>
             </footer>
             }
         </div>
     </section>
 </main>
+
+<ng-template #previewFixture let-match="match">
+    <div class="preview-team"><app-club-logo [clubLogoId]="match.homeClubLogoId"
+        [customLogoId]="match.playerAtHome ? club()?.logoId : null" /><span [title]="match.homeTeam">{{ match.homeTeam }}</span></div>
+    <div class="preview-team"><app-club-logo [clubLogoId]="match.awayClubLogoId"
+        [customLogoId]="!match.playerAtHome ? club()?.logoId : null" /><span [title]="match.awayTeam">{{ match.awayTeam }}</span></div>
+    <small><time [attr.datetime]="match.scheduledOn">{{ match.scheduledOn | date:'dd/MM/yyyy' }}</time>
+        · {{ matchRoundLabel(match) }} · {{ matchVenueLabel(match) }}</small>
+</ng-template>
+
+<ng-template #fixtureScore let-match="match">
+    <div class="competition-fixture">
+        <time [attr.datetime]="match.scheduledOn">{{ match.scheduledOn | date:'dd/MM' }}</time>
+        <app-club-logo [clubLogoId]="match.homeClubLogoId" [customLogoId]="match.playerAtHome ? club()?.logoId : null" />
+        <span>{{ match.homeTeam }}</span>
+        <strong>{{ match.homeGoals ?? '–' }} – {{ match.awayGoals ?? '–' }}</strong>
+        <span>{{ match.awayTeam }}</span>
+        <app-club-logo [clubLogoId]="match.awayClubLogoId" [customLogoId]="match.playerAtAway ? club()?.logoId : null" />
+        @if (match.homePenalties != null) {
+            <small>{{ match.homePenalties }} – {{ match.awayPenalties }} t.a.b.</small>
+        }
+    </div>
+</ng-template>
+
+<app-competition-dialog #competitionDialog (closed)="activeCompetition.set(null)"
+    [logo]="activeCompetition() === 'europe' ? championsLeagueImage : null"
+    [title]="activeCompetition() === 'league' ? leagueName() : activeCompetition() === 'cup' ? 'Coupe nationale' : 'Ligue des champions'">
+    @switch (activeCompetition()) {
+        @case ('league') {
+            @let standings = standingsState();
+            @if (standings.kind === 'ready') {
+                <div class="competition-scroll" tabindex="0" role="region" aria-label="Classement national">
+                    <table class="standings-table" aria-label="Classement complet du championnat">
+                        <thead><tr><th>#</th><th>Club</th><th>Pts</th><th>MJ</th><th>V</th><th>N</th><th>D</th>
+                            <th>BM</th><th>BE</th><th>Diff.</th></tr></thead>
+                        <tbody>
+                            @for (row of standings.rows; track row.teamId) {
+                                <tr [class.standings-player]="row.playerControlled"
+                                    [class.qualification-line]="row.position === 4">
+                                    <td>{{ row.position }}</td>
+                                    <th scope="row"><span class="standings-club">
+                                        <app-club-logo class="standings-club-logo" [clubLogoId]="row.clubLogoId"
+                                            [customLogoId]="row.playerControlled ? club()?.logoId : null" />
+                                        <span>{{ row.teamName }}</span></span></th>
+                                    <td>{{ row.points }}</td><td>{{ row.played }}</td><td>{{ row.wins }}</td>
+                                    <td>{{ row.draws }}</td><td>{{ row.losses }}</td><td>{{ row.goalsFor }}</td>
+                                    <td>{{ row.goalsAgainst }}</td><td>{{ row.goalDifference }}</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p>Places 1 à 4 · Qualification pour la prochaine Ligue des champions au classement final.</p>
+            }
+            @switch (leagueFixtures().kind) {
+                @case ('loading') { <p role="status">Chargement des rencontres…</p> }
+                @case ('error') { <button type="button" (click)="loadLeagueFixtures()">Réessayer de charger les rencontres</button> }
+                @case ('ready') {
+                    @for (round of leagueRounds(); track round.round) {
+                        <h3>Journée {{ round.round }}</h3>
+                        @for (match of round.matches; track match.matchId) {
+                            <ng-container [ngTemplateOutlet]="fixtureScore" [ngTemplateOutletContext]="{ match }" />
+                        }
+                    } @empty { <p>Aucune rencontre programmée.</p> }
+                }
+            }
+        }
+        @case ('cup') {
+            @switch (cupState().kind) {
+                @case ('loading') { <p role="status">Chargement du tableau…</p> }
+                @case ('error') { <button type="button" (click)="loadCup()">Réessayer de charger la coupe</button> }
+                @case ('ready') {
+                    <div class="competition-rounds cup-bracket" tabindex="0" role="region" aria-label="Tableau de la coupe nationale">
+                        @for (phase of [{name: 'Quarts de finale', slots: [0,1,2,3]}, {name: 'Demi-finales', slots: [0,1]}, {name: 'Finale', slots: [0]}]; track phase.name; let phaseIndex = $index) {
+                            <section class="competition-round">
+                                <h3>{{ phase.name }}</h3>
+                                <div class="competition-ties">
+                                    @for (slot of phase.slots; track slot) {
+                                        <article class="competition-tie">
+                                            <div>
+
+                                                @if (cupFixture(phaseIndex + 1, slot); as match) {
+                                                    <ng-container [ngTemplateOutlet]="fixtureScore" [ngTemplateOutletContext]="{ match }" />
+                                                } @else { <small>Participants à déterminer</small> }
+                                            </div>
+                                        </article>
+                                    }
+                                </div>
+                            </section>
+                        }
+                    </div>
+                }
+            }
+        }
+        @case ('europe') {
+            @let europe = europeState();
+            @if (europe.kind === 'ready') {
+                <app-champions-league-panel [view]="europe.view" [playerLogoId]="club()?.logoId ?? null" />
+            }
+        }
+    }
+</app-competition-dialog>

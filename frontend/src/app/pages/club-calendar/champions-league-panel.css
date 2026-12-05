@@ -1,0 +1,30 @@
+:host { display: block; }
+.europe-fixture { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
+.europe-status { margin-block: .4rem; }
+.europe-tabs { display: flex; gap: .5rem; margin-block: .75rem; }
+.europe-tabs button { padding: .5rem .75rem; border: 1px solid #849a7b; border-radius: 6px;
+    background: #edf1e6; color: #203d2a; font: inherit; cursor: pointer; }
+.europe-tabs button[aria-pressed="true"] { background: #285d3b; color: white; }
+.europe-table-scroll { overflow: auto; }
+table { inline-size: 100%; border-collapse: collapse; }
+td, th { padding: .4rem; text-align: center; border-bottom: 1px solid #cbd6c3; }
+th:nth-child(2) { text-align: start; }
+.europe-top { background: #edf2e8; }
+.europe-top:has(+ tr:not(.europe-top)) { border-bottom: 2px solid #548264; }
+.europe-player { background: #d3e6cf; font-weight: 800; }
+app-club-logo { display: inline-block; inline-size: 1.15rem; vertical-align: middle; }
+.europe-fixture { padding-bottom: .35rem; border-bottom: 1px solid #d5decc; }
+.europe-bracket { display: flex; gap: 24px; overflow-x: auto; }
+.europe-round { display: grid; grid-template-rows: auto 1fr; flex: 1 0 190px; }
+.europe-round h3 { margin: 0 0 .4rem; }
+ol { display: grid; grid-auto-rows: 1fr; margin: 0; padding: 0; list-style: none; }
+li { display: grid; align-items: center; position: relative; min-block-size: 70px; }
+li > div { background: #eef1e6; border: 1px solid #b4c3aa; border-radius: 6px; padding: .35rem; }
+li p { margin: .25rem 0; }
+.europe-round:last-child li > div { border-color: #9c7d43; background: #f5edd7; }
+.europe-round:not(:last-child) li::after, .europe-round:not(:first-child) li::before {
+    content: ''; position: absolute; inline-size: 12px; inset-block-start: 50%; border-top: 1px solid #6f876d;
+}
+li::before { inset-inline-start: -12px; }
+.europe-round:not(:last-child) li::after { inset-inline-end: -12px; border-inline-end: 1px solid #6f876d; block-size: 50%; }
+.europe-round:not(:last-child) li:nth-child(even)::after { inset-block-start: 0; border-top: 0; border-bottom: 1px solid #6f876d; }

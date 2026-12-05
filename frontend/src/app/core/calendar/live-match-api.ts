@@ -47,6 +47,7 @@ export interface LiveMatchEvent {
 
 export interface LiveMatchProgress {
     readonly minute: number;
+    readonly endMinute?: number;
     readonly homeGoals: number;
     readonly awayGoals: number;
     readonly finished: boolean;

@@ -71,7 +71,7 @@ import java.util.Set;
 
 import tools.jackson.databind.ObjectMapper;
 
-@SpringBootTest(properties = "coach.catalog.import.enabled=false")
+@SpringBootTest(properties = {"coach.catalog.import.enabled=false", "coach.champions-league.enabled=false"})
 @AutoConfigureMockMvc
 @Testcontainers
 @Transactional
@@ -286,6 +286,10 @@ class CareerCalendarSchemaTest {
 
                 String endpoint = "/api/clubs/me/calendar";
 
+                mockMvc.perform(get(endpoint + "/features"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.championsLeagueEnabled").value(false));
+
                 mockMvc.perform(get(endpoint + "/next-match"))
                                 .andExpect(status().isNoContent());
 
@@ -316,6 +320,8 @@ class CareerCalendarSchemaTest {
                 mockMvc.perform(get(endpoint + "/next-match"))
                                 .andExpect(status().isForbidden());
 
+                mockMvc.perform(get(endpoint + "/league-matches"))
+                                .andExpect(status().isForbidden());
                 mockMvc.perform(post(endpoint + "/season").with(csrf()))
                                 .andExpect(status().isForbidden());
         }
@@ -331,6 +337,9 @@ class CareerCalendarSchemaTest {
 
                 String endpoint = "/api/clubs/me/calendar";
 
+                mockMvc.perform(get(endpoint + "/league-matches"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(0));
                 mockMvc.perform(get(endpoint + "/matches").param("month", "2026-08"))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.length()").value(0));
@@ -347,6 +356,13 @@ class CareerCalendarSchemaTest {
                                 .andExpect(jsonPath("$[1].scheduledOn").value("2026-08-22"))
                                 .andExpect(jsonPath("$[2].scheduledOn").value("2026-08-29"));
 
+                mockMvc.perform(get(endpoint + "/league-matches"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(56))
+                                .andExpect(jsonPath("$[3].round").value(1))
+                                .andExpect(jsonPath("$[4].round").value(2))
+                                .andExpect(jsonPath("$[?(@.playerAtHome == false && @.playerAtAway == false)]").value(org.hamcrest.Matchers.hasSize(42)))
+                                .andExpect(jsonPath("$[?(@.competitionCode != 'PILOT_LEAGUE')]").isEmpty());
                 mockMvc.perform(get(endpoint + "/matches").param("month", "2026-09"))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.length()").value(5))

@@ -1,6 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { switchMap, tap } from 'rxjs';
+import { catchError, of, switchMap, tap, throwError } from 'rxjs';
+import { CHAMPIONS_LEAGUE, europeanRoundLabel, type ChampionsLeagueView } from './champions-league';
 import { CurrentClub } from '../club/current-club';
 
 import { Auth } from '../auth/auth';
@@ -106,7 +107,17 @@ export function matchRoundLabel(
         }
     }
 
+    if (match.competitionCode === CHAMPIONS_LEAGUE) {
+        const label = europeanRoundLabel(match.round);
+        if (label) return label;
+    }
+
     return compact ? `J${match.round}` : `Journée ${match.round}`;
+}
+
+export function matchVenueLabel(match: Pick<CareerNextMatch, 'competitionCode' | 'round' | 'playerAtHome'>): string {
+    if (match.competitionCode === CHAMPIONS_LEAGUE && match.round === 13) return 'Terrain neutre';
+    return match.playerAtHome ? 'À domicile' : 'À l’extérieur';
 }
 
 export function cupOutcomeLabel(
@@ -160,8 +171,23 @@ export class CareerCalendarApi {
         return this.http.get<CareerLeagueStanding[]>(`${this.baseUrl}/standings`);
     }
 
+    getLeagueMatches() {
+        return this.http.get<CareerCalendarMatch[]>(`${this.baseUrl}/league-matches`);
+    }
+
     getNationalCup() {
         return this.http.get<CareerCalendarMatch[]>(`${this.baseUrl}/national-cup`);
+    }
+
+    getFeatures() {
+        return this.http.get<{ readonly championsLeagueEnabled: boolean }>(`${this.baseUrl}/features`);
+    }
+
+    getChampionsLeague(seasonId?: number) {
+        return this.http.get<ChampionsLeagueView>(`${this.baseUrl}/champions-league`, {
+            params: seasonId == null ? {} : { seasonId },
+        }).pipe(catchError((error: HttpErrorResponse) =>
+            error.status === 404 ? of(null) : throwError(() => error)));
     }
 
     initializeSeason() {

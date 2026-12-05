@@ -152,10 +152,19 @@
                 </div>
 
                 <div class="form-row">
+                    @if (championsLeagueEnabled()) {
+                    <label for="europeanChoice">Compétition européenne</label>
+                    <select id="europeanChoice" name="europeanChoice" [(ngModel)]="europeanChoice">
+                        <option value="NONE">Aucune</option>
+                        <option value="CHAMPIONS_LEAGUE">Ligue des champions</option>
+                        <option value="EUROPA_LEAGUE" disabled>Ligue Europa · indisponible</option>
+                    </select>
+                    } @else {
                     <div class="row-label">Compétition européenne</div>
                     <div class="competition-info">
-                        À débloquer avec les résultats du club
+                        Indisponible
                     </div>
+                    }
                 </div>
 
 

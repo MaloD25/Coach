@@ -59,6 +59,15 @@ public record CreateClubRequest(
                 regexp = "^#[0-9A-Fa-f]{6}$",
                 message = "Couleur de detail invalide"
         )
-        String detailColor
+        String detailColor,
 
-) {}
+        EuropeanChoice europeanChoice
+
+) {
+    public CreateClubRequest(String name, String stadiumName, String city, String country, String supportersName,
+                             String logoId, String homeKitId, String primaryColor, String secondaryColor,
+                             String detailColor) {
+        this(name, stadiumName, city, country, supportersName, logoId, homeKitId, primaryColor, secondaryColor,
+                detailColor, null);
+    }
+}

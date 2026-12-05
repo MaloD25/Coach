@@ -3,7 +3,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, Subject, throwError, type Observable } from 'rxjs';
 
-import type { CareerMatchResult } from '../../core/calendar/career-calendar-api';
+import { CareerCalendarApi, type CareerMatchResult } from '../../core/calendar/career-calendar-api';
 import {
   LiveMatchApi,
   type LiveMatchKickoff,
@@ -78,6 +78,7 @@ describe('ClubMatch', () => {
       providers: [
         provideRouter([]),
         { provide: LiveMatchApi, useValue: live },
+        { provide: CareerCalendarApi, useValue: { getChampionsLeague: () => of(null) } },
         { provide: ClubApi, useValue: { getMyClub: () => of({ name: 'FC Martin', logoId: 'lion' }) } },
       ],
     }).compileComponents();
@@ -101,6 +102,46 @@ describe('ClubMatch', () => {
 
     return fixture.componentInstance;
   }
+
+  it('reprend une prolongation et passe directement au score officiel et aux tirs au but', () => {
+    live.start.mockReturnValueOnce(of({
+      ...kickoff, endMinute: 96, fixture: {
+        ...kickoff.fixture, competitionCode: 'CHAMPIONS_LEAGUE', competitionName: 'Ligue des champions', round: 13,
+      },
+    }));
+    live.getProgress.mockReturnValueOnce(of({ ...at(114), endMinute: 126 }));
+    live.advance.mockReturnValueOnce(of({ ...at(126), endMinute: 126, finished: true }));
+    live.finish.mockReturnValueOnce(of({
+      matchId: 42, round: 13, homeGoals: 1, awayGoals: 1, homePenalties: 4, awayPenalties: 3,
+    }));
+    const component = open();
+    expect(component.paused()).toBe(true);
+    expect(component.endMinute()).toBe(126);
+    expect(component.formatMatchMinute(114)).toBe('108′');
+    expect(fixture.nativeElement.textContent).toContain('Terrain neutre');
+    expect(fixture.nativeElement.textContent).toContain('Prolongations');
+
+    component.skipToResult();
+    fixture.detectChanges();
+    expect(live.advance).toHaveBeenCalledWith(42, 126);
+    expect(live.finish).toHaveBeenCalledOnce();
+    expect(fixture.nativeElement.textContent).toContain('Tirs au but 4 – 3');
+  });
+
+  it('termine les prolongations lorsqu’elles sont déclenchées par le serveur pendant le saut au résultat', () => {
+    live.start.mockReturnValueOnce(of({
+      ...kickoff, endMinute: 96, fixture: {
+        ...kickoff.fixture, competitionCode: 'CHAMPIONS_LEAGUE', competitionName: 'Ligue des champions', round: 8,
+      },
+    }));
+    live.advance.mockReturnValueOnce(of({ ...at(96), endMinute: 126, finished: false }))
+      .mockReturnValueOnce(of({ ...at(126), endMinute: 126, finished: true }));
+
+    open().skipToResult();
+
+    expect(live.advance.mock.calls).toEqual([[42, 96], [42, 126]]);
+    expect(live.finish).toHaveBeenCalledOnce();
+  });
 
   it('reprend à la minute sauvegardée sans avancer le match', () => {
     live.getProgress.mockReturnValueOnce(of(at(25)));

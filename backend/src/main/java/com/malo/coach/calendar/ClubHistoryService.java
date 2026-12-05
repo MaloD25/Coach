@@ -19,17 +19,19 @@ public class ClubHistoryService {
     private final ClubHistoryRepository history;
     private final CareerCalendarRepository calendar;
     private final CareerSeasonReportRepository reports;
+    private final ChampionsLeagueCalendarRepository european;
 
     public ClubHistoryService(
             ClubRepository clubs,
             ClubHistoryRepository history,
             CareerCalendarRepository calendar,
-            CareerSeasonReportRepository reports) {
+            CareerSeasonReportRepository reports, ChampionsLeagueCalendarRepository european) {
 
         this.clubs = clubs;
         this.history = history;
         this.calendar = calendar;
         this.reports = reports;
+        this.european = european;
     }
 
     @Transactional(readOnly = true)
@@ -73,6 +75,7 @@ public class ClubHistoryService {
 
         List<TrophySeason> leagueTitles = new ArrayList<>();
         List<TrophySeason> nationalCups = new ArrayList<>();
+        List<TrophySeason> europeanTitles = new ArrayList<>();
 
         for (var season : history.findSeasonTeams(clubId)) {
 
@@ -99,10 +102,13 @@ public class ClubHistoryService {
             if (wonCup) {
                 nationalCups.add(trophySeason);
             }
+            if (european.wonTitle(seasonId, teamId)) {
+                europeanTitles.add(trophySeason);
+            }
         }
 
         return new TrophySeasons(
-                List.of(),
+                List.copyOf(europeanTitles),
                 List.of(),
                 List.copyOf(leagueTitles),
                 List.copyOf(nationalCups));

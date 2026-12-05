@@ -38,6 +38,18 @@ public class Club {
     @Column(nullable = false, length = 100)
     private String country;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "european_choice", length = 20)
+    private EuropeanChoice europeanChoice;
+
+    public EuropeanChoice getEuropeanChoice() {
+        return europeanChoice;
+    }
+
+    void chooseEuropeanCompetition(EuropeanChoice choice) {
+        europeanChoice = choice;
+    }
+
     @Column(name = "supporters_name", length = 100)
     private String supportersName;
 

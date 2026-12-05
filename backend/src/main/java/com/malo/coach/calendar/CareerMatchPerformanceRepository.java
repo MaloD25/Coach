@@ -29,7 +29,7 @@ class CareerMatchPerformanceRepository {
                 SELECT f.id, f.season_id, s.club_id, f.competition_id, c.code, f.round_no, f.scheduled_on,
                     h.id AS home_id, h.name AS home_name, h.player_controlled AS home_managed,
                     a.id AS away_id, a.name AS away_name, a.player_controlled AS away_managed,
-                    f.home_goals, f.away_goals, f.home_penalties, f.away_penalties
+                    f.home_goals, f.away_goals, f.home_penalties, f.away_penalties, f.home_extra_goals IS NOT NULL AS extra_time
                 FROM career_fixtures f
                 JOIN career_seasons s ON s.id = f.season_id
                 JOIN career_competitions c ON c.id = f.competition_id
@@ -43,7 +43,8 @@ class CareerMatchPerformanceRepository {
                         new Team(row.getLong("home_id"), row.getString("home_name"), row.getBoolean("home_managed"),
                                 row.getInt("home_goals"), row.getObject("home_penalties", Integer.class)),
                         new Team(row.getLong("away_id"), row.getString("away_name"), row.getBoolean("away_managed"),
-                                row.getInt("away_goals"), row.getObject("away_penalties", Integer.class))),
+                                row.getInt("away_goals"), row.getObject("away_penalties", Integer.class)),
+                        row.getBoolean("extra_time")),
                 fixtureIds.toArray());
         if (result.size() != fixtureIds.size()) {
             throw new IllegalStateException("Résultat officiel indisponible pour le relevé.");
@@ -82,7 +83,7 @@ class CareerMatchPerformanceRepository {
     }
 
     record Match(long id, long season, long club, long competition, String code, int round,
-            LocalDate date, Team home, Team away) {
+            LocalDate date, Team home, Team away, boolean extraTime) {
         boolean isFinal() {
             return code.equals("NATIONAL_CUP") && round == 3;
         }

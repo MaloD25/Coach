@@ -33,18 +33,23 @@ public class CareerSeasonService {
         private final CareerCompetitionJournal competitionJournal;
         private final RealClubRosterRepository realClubs;
         private final CareerOpponentRosterService opponents;
+        private final ChampionsLeagueCalendarService european;
+        private final ChampionsLeaguePlayService europeanPlay;
         private final LeagueScheduleGenerator generator = new LeagueScheduleGenerator();
 
         public CareerSeasonService(
                         ClubRepository clubs,
                         CareerCalendarRepository calendar,
                         CareerCompetitionJournal competitionJournal,
-                        RealClubRosterRepository realClubs, CareerOpponentRosterService opponents) {
+                        RealClubRosterRepository realClubs, CareerOpponentRosterService opponents,
+                        ChampionsLeagueCalendarService european, ChampionsLeaguePlayService europeanPlay) {
                 this.clubs = clubs;
                 this.calendar = calendar;
                 this.competitionJournal = competitionJournal;
                 this.realClubs = realClubs;
                 this.opponents = opponents;
+                this.european = european;
+                this.europeanPlay = europeanPlay;
         }
 
         @Transactional
@@ -69,6 +74,8 @@ public class CareerSeasonService {
                                 club.getId(),
                                 club.getName(),
                                 PILOT_START, selectOpponents(club.getCountry(), ThreadLocalRandom.current()));
+                european.startSeason(club, seasonId, true);
+                europeanPlay.advanceNeutral(ownerEmail, club.getId(), seasonId);
 
                 return new InitializationResult(seasonId, true);
         }
@@ -103,20 +110,15 @@ public class CareerSeasonService {
                                 club.getId(),
                                 club.getName(),
                                 nextStart, selection);
+                european.startSeason(club, nextSeasonId, false);
+                europeanPlay.advanceNeutral(ownerEmail, club.getId(), nextSeasonId);
 
                 competitionJournal.publishBallonOr(club.getId(), current.id(), current.startsOn(), nextStart);
                 return new InitializationResult(nextSeasonId, true);
         }
 
         OpponentSelection selectOpponents(String country, Random random) {
-                var countries = switch (country.strip().toLowerCase(Locale.ROOT)) {
-                        case "france" -> List.of("france");
-                        case "espagne" -> List.of("espagne", "spain");
-                        case "angleterre" -> List.of("angleterre", "england");
-                        case "allemagne" -> List.of("allemagne", "germany");
-                        case "italie" -> List.of("italie", "italy");
-                        default -> List.<String>of();
-                };
+                var countries = catalogCountries(country);
                 if (countries.isEmpty()) return OpponentSelection.pilot();
                 var leagues = realClubs.findEligibleFirstDivisionClubs(countries).stream().collect(Collectors.groupingBy(
                                 EligibleClub::leagueId, LinkedHashMap::new, Collectors.toList()));
@@ -125,6 +127,17 @@ public class CareerSeasonService {
                         Collections.shuffle(ids, random);
                         return new OpponentSelection(league.getFirst().leagueName(), List.copyOf(ids.subList(0, 7)));
                 }).orElseGet(OpponentSelection::pilot);
+        }
+
+        static List<String> catalogCountries(String country) {
+                return switch (country.strip().toLowerCase(Locale.ROOT)) {
+                        case "france" -> List.of("france");
+                        case "espagne" -> List.of("espagne", "spain");
+                        case "angleterre" -> List.of("angleterre", "england");
+                        case "allemagne" -> List.of("allemagne", "germany");
+                        case "italie" -> List.of("italie", "italy");
+                        default -> List.<String>of();
+                };
         }
 
         record OpponentSelection(String leagueName, List<Long> clubIds) {
@@ -213,7 +226,28 @@ public class CareerSeasonService {
                                 .flatMap(season -> calendar.findFirstPlayerMatch(season.id()));
         }
 
+        boolean championsLeagueEnabled() {
+                return european.enabled();
+        }
+
         @Transactional(readOnly = true)
+        public Optional<ChampionsLeaguePlayService.View> findChampionsLeague(String ownerEmail, Long seasonId) {
+                if (seasonId == null) {
+                        return findCurrentSeason(ownerEmail).flatMap(season -> europeanPlay.find(season.id()));
+                }
+                var club = clubs.findByOwner_Email(ownerEmail)
+                                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Club introuvable."));
+                return calendar.findSeasonForClub(club.getId(), seasonId)
+                                .flatMap(season -> europeanPlay.find(season.id()));
+        }
+
+        @Transactional(readOnly = true)
+        public List<CareerMatch> findLeagueMatches(String ownerEmail) {
+                return findCurrentSeason(ownerEmail)
+                                .map(season -> calendar.findLeagueMatches(season.id()))
+                                .orElseGet(List::of);
+        }
+
         public List<CareerMatch> findNationalCupMatches(String ownerEmail) {
                 return findCurrentSeason(ownerEmail)
                                 .map(season -> calendar.findNationalCupMatches(season.id()))
