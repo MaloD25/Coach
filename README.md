@@ -37,7 +37,7 @@ Le multijoueur et le marché entre joueurs sont envisagés dans une phase ultér
 - Environnement local : Docker Compose.
 - Gestion du code : Git et GitHub.
 
-Les versions seront précisées lors de la configuration des applications.
+Pour le développement local, installer Docker Desktop avec Docker Compose, Java 25 et Node.js avec npm.
 
 ## Organisation du dépôt
 
@@ -45,8 +45,35 @@ Les versions seront précisées lors de la configuration des applications.
 - `frontend/` : interface Angular.
 - `docs/` : documentation fonctionnelle et technique.
 
-## État du projet
+## Démarrage local sous Windows
 
-Initialisation du dépôt et de la documentation.
+Depuis la racine d'un clone neuf, copier le modèle, puis renseigner les trois paramètres PostgreSQL dans le fichier local ignoré par Git. Choisir un mot de passe propre à cet environnement. Sur une installation existante, conserver le fichier local et les identifiants déjà utilisés par PostgreSQL.
 
-Les applications ne sont pas encore créées.
+```powershell
+Copy-Item .env.example .env
+# Renseigner .env dans un éditeur avant de poursuivre.
+docker compose up -d --wait database
+.\scripts\Start-CoachBackend.ps1
+```
+
+Le lanceur transmet au backend la connexion à `127.0.0.1:5433` pour la base définie dans `.env`. Dans un second terminal à la racine, démarrer Angular avec son proxy local.
+
+```powershell
+Set-Location frontend
+npm ci
+npm start
+```
+
+### Format du fichier `.env`
+
+Le lanceur accepte un sous-ensemble de la syntaxe Compose. Utiliser une affectation `NOM=valeur` par ligne et placer les commentaires sur leur propre ligne ou après un espace. Les valeurs simples acceptent les lettres ASCII, les chiffres et les caractères `._@%+=:/-`. Les guillemets doubles acceptent notamment les espaces et `#`, sans interpolation ni échappement. Les apostrophes permettent aussi de conserver `$` littéralement. Utiliser par exemple `POSTGRES_PASSWORD='exemple #$%&!'` pour illustrer le format uniquement. Les antislashs dans les valeurs, les échappements, les interpolations et les valeurs multilignes sont exclus de ce sous-ensemble. Les trois paramètres PostgreSQL doivent être définis une seule fois et contenir une valeur. Le nom de la base doit respecter le format `[A-Za-z0-9_][A-Za-z0-9_-]{0,62}`.
+
+**Limite du démarrage local avec `.env`** — Les mots de passe contenant une séquence de type `${VARIABLE}` sont incompatibles avec ce parcours. Même entourée d'apostrophes dans `.env`, cette séquence est interprétée par Spring comme une référence à une propriété. Les autres caractères spéciaux restent soumis à la syntaxe décrite ci-dessus.
+
+Les variables du shell priment sur `.env` pour l'interpolation Compose. Le lanceur signale un conflit si une variable PostgreSQL héritée diffère du fichier. Garder les surcharges de connexion Spring et Flyway hors de la session utilisée pour le lancement local.
+
+Sur un volume PostgreSQL vide, l'image crée la base et le rôle à partir des variables d'initialisation. Une fois le volume initialisé, modifier `POSTGRES_PASSWORD` dans `.env` ne change pas le mot de passe du rôle enregistré. Conserver les identifiants d'une base existante tant qu'aucune procédure de rotation adaptée n'est prévue. Lors d'une rotation, appliquer le changement dans PostgreSQL, puis synchroniser les paramètres locaux.
+
+### CI et déploiement
+
+Injecter `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` et `SPRING_DATASOURCE_PASSWORD` dans l'environnement du processus Spring Boot. Ces variables sont obligatoires pour le backend. GitHub Actions les fournit déjà pour sa base éphémère. Le déploiement fournit ses propres valeurs via sa configuration de secrets.

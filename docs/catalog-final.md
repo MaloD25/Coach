@@ -58,6 +58,21 @@ python -B .\scripts\catalog\verify_postgres_catalog.py --evidence $evidence --ex
 
 À exécuter lors d’une étape autorisée distincte, après sauvegarde et répétition sur la copie. Préparer `$exports` avec les TSV locaux validés et `$jar` avec le chemin du JAR Spring Boot construit à partir de la révision voulue. L’entrée par classpath permet de réutiliser les deux importateurs.
 
+Dans une session PowerShell dédiée, injecter les trois paramètres Spring décrits dans le [README](../README.md#ci-et-déploiement). Vérifier que l’URL, la base et le rôle correspondent à la cible autorisée pour cet import. Garder la session exempte de surcharges de connexion Flyway, de configuration Spring supplémentaire et de `SPRING_APPLICATION_JSON`. Pour une saisie interactive, le bloc ci-dessous conserve le mot de passe dans l’environnement de la session et des processus Java lancés, sans l’afficher ni l’ajouter aux arguments. Fermer la session après l’import.
+
+```powershell
+$env:SPRING_DATASOURCE_URL = Read-Host 'URL JDBC de la base autorisee pour cet import'
+$env:SPRING_DATASOURCE_USERNAME = Read-Host 'Role PostgreSQL autorise'
+$password = Read-Host 'Mot de passe PostgreSQL' -AsSecureString
+try {
+    $env:SPRING_DATASOURCE_PASSWORD = [PSCredential]::new(
+        $env:SPRING_DATASOURCE_USERNAME, $password).GetNetworkCredential().Password
+} finally {
+    $password.Dispose()
+    Remove-Variable password
+}
+```
+
 ```powershell
 $importHome = Join-Path ([IO.Path]::GetTempPath()) "coach-catalog-import-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Force "$importHome/overlay/catalog" | Out-Null
@@ -84,11 +99,8 @@ class RunCatalog {
     & javac -encoding UTF-8 -cp $cp RunCatalog.java
     if ($LASTEXITCODE) { throw 'Compilation du lanceur impossible' }
     $common = @('--server.address=127.0.0.1', '--server.port=0',
-      '--spring.datasource.url=jdbc:postgresql://127.0.0.1:5433/coach',
-      '--spring.datasource.username=coach', '--spring.flyway.clean-disabled=true',
+      '--spring.flyway.clean-disabled=true',
       '--spring.flyway.validate-on-migrate=true', '--spring.jpa.hibernate.ddl-auto=validate')
-    # Utiliser la configuration de connexion locale. Pour remplacer un mot de passe,
-    # renseigner SPRING_DATASOURCE_PASSWORD dans la session sans l'afficher.
     & java -cp ".;$cp" RunCatalog @common '--coach.catalog.organizations-import.enabled=true' '--coach.catalog.import.enabled=false'
     if ($LASTEXITCODE) { throw 'Import des organisations interrompu' }
     & java -cp ".;$cp" RunCatalog @common '--coach.catalog.organizations-import.enabled=false' '--coach.catalog.import.enabled=true'

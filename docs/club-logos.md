@@ -96,8 +96,7 @@ Ouvrir un nouveau terminal PowerShell depuis la racine du dépôt après la conf
 Si un terminal intégré hérite encore de l’ancien environnement, relancer son application hôte ou recharger la variable depuis le profil Windows avec `$env:COACH_CLUB_LOGOS_DIRECTORY = [Environment]::GetEnvironmentVariable('COACH_CLUB_LOGOS_DIRECTORY', 'User')`.
 
 ```powershell
-Set-Location backend
-.\mvnw.cmd clean spring-boot:run
+.\scripts\Start-CoachBackend.ps1
 ```
 
 Dans un second terminal ouvert à la racine, lancer Angular avec le proxy habituel.
