@@ -4,12 +4,14 @@ import com.malo.coach.calendar.MatchScoreSimulator.Score;
 import com.malo.coach.calendar.NationalCupMatchResolver.PenaltyScore;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.random.RandomGenerator;
 
 final class ChampionsLeagueKnockout {
     private static final List<Integer> ROUND_OF_16_SEEDS = List.of(1, 8, 4, 5, 2, 7, 3, 6);
@@ -23,10 +25,34 @@ final class ChampionsLeagueKnockout {
             throw new IllegalStateException("La phase de ligue doit être officiellement terminée.");
         }
         var seeds = table.qualified();
-        if (new HashSet<>(seeds.stream().map(CareerLeagueStanding::teamId).toList()).size() != 16) {
+        validateParticipants(seeds);
+        var ordered = new ArrayList<CareerLeagueStanding>();
+        for (int seed : ROUND_OF_16_SEEDS) {
+            ordered.add(seeds.get(seed - 1));
+            ordered.add(seeds.get(16 - seed));
+        }
+        return progress(ordered, results, true);
+    }
+
+    static Draw draw(List<CareerLeagueStanding> participants, RandomGenerator random) {
+        validateParticipants(participants);
+        var ordered = new ArrayList<>(participants);
+        Collections.shuffle(ordered, random);
+        return new Draw(ordered);
+    }
+
+    Bracket build(Draw draw, List<OfficialResult> results) {
+        return progress(draw.ordered(), results, false);
+    }
+
+    private static void validateParticipants(List<CareerLeagueStanding> participants) {
+        if (participants.size() != 16
+                || new HashSet<>(participants.stream().map(CareerLeagueStanding::teamId).toList()).size() != 16) {
             throw new IllegalArgumentException("Le tableau exige seize équipes qualifiées distinctes.");
         }
+    }
 
+    private Bracket progress(List<CareerLeagueStanding> ordered, List<OfficialResult> results, boolean seeded) {
         Map<MatchKey, OfficialResult> remaining = new HashMap<>();
         for (var result : results) {
             var previous = remaining.putIfAbsent(result.match().key(), result);
@@ -43,9 +69,8 @@ final class ChampionsLeagueKnockout {
                 CareerLeagueStanding first;
                 CareerLeagueStanding second;
                 if (round == Round.ROUND_OF_16) {
-                    int seed = ROUND_OF_16_SEEDS.get(slot - 1);
-                    first = seeds.get(seed - 1);
-                    second = seeds.get(16 - seed);
+                    first = ordered.get(2 * slot - 2);
+                    second = ordered.get(2 * slot - 1);
                 } else {
                     first = winners.get(2 * slot - 1);
                     second = winners.get(2 * slot);
@@ -53,7 +78,7 @@ final class ChampionsLeagueKnockout {
                         continue;
                     }
                 }
-                var tie = resolve(round, slot, first, second, remaining);
+                var tie = resolve(round, slot, first, second, remaining, seeded);
                 ties.add(tie);
                 tie.winner().ifPresent(winner -> nextWinners.put(tie.slot(), winner));
             }
@@ -66,7 +91,7 @@ final class ChampionsLeagueKnockout {
     }
 
     private Tie resolve(Round round, int slot, CareerLeagueStanding first, CareerLeagueStanding second,
-                        Map<MatchKey, OfficialResult> remaining) {
+                        Map<MatchKey, OfficialResult> remaining, boolean seeded) {
         if (round == Round.FINAL) {
             var match = new Match(new MatchKey(round, slot, 1), first, second);
             var result = consume(match, remaining);
@@ -75,10 +100,10 @@ final class ChampionsLeagueKnockout {
             return new Tie(round, slot, List.of(match), Optional.empty(), winner);
         }
 
-        var betterSeed = first.position() < second.position() ? first : second;
-        var other = betterSeed.equals(first) ? second : first;
-        var firstLeg = new Match(new MatchKey(round, slot, 1), other, betterSeed);
-        var secondLeg = new Match(new MatchKey(round, slot, 2), betterSeed, other);
+        var firstLegHome = seeded && first.position() < second.position() ? second : first;
+        var firstLegAway = firstLegHome.equals(first) ? second : first;
+        var firstLeg = new Match(new MatchKey(round, slot, 1), firstLegHome, firstLegAway);
+        var secondLeg = new Match(new MatchKey(round, slot, 2), firstLegAway, firstLegHome);
         var matches = List.of(firstLeg, secondLeg);
         var firstResult = consume(firstLeg, remaining);
         if (firstResult == null) {
@@ -147,6 +172,14 @@ final class ChampionsLeagueKnockout {
     }
 
     record MatchKey(Round round, int slot, int leg) {
+    }
+
+    /** L'ordre du tirage fixe les paires et l'équipe qui reçoit à l'aller. */
+    record Draw(List<CareerLeagueStanding> ordered) {
+        Draw {
+            validateParticipants(ordered);
+            ordered = List.copyOf(ordered);
+        }
     }
 
     record Match(MatchKey key, CareerLeagueStanding home, CareerLeagueStanding away) {

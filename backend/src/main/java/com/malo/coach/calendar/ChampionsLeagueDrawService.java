@@ -7,19 +7,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
 
 @Service
 public class ChampionsLeagueDrawService {
-    private static final int LEAGUE_COUNT = 5;
-    private static final int TEAM_COUNT = 24;
     // Le groupe 0 est celui de quatre clubs. Les quatre autres groupes ont chacun cinq clubs.
     private static final int[] LEFT_GROUPS = {0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4};
     private static final int[] RIGHT_GROUPS = {0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4};
@@ -48,53 +44,22 @@ public class ChampionsLeagueDrawService {
     public Draw prepare(long domesticLeagueId, boolean includePlayerClub,
                         Map<Long, List<Long>> rankedRealClubIds, RandomGenerator random) {
         Objects.requireNonNull(random, "Le générateur aléatoire est obligatoire.");
-        if (rankedRealClubIds == null || rankedRealClubIds.size() != LEAGUE_COUNT
-                || !rankedRealClubIds.containsKey(domesticLeagueId)
-                || rankedRealClubIds.keySet().stream().anyMatch(id -> id == null || id <= 0)) {
-            throw new IllegalArgumentException("Le tirage exige cinq championnats distincts, dont celui du club.");
-        }
-
-        Set<Long> rankedIds = new HashSet<>();
-        for (var ranking : rankedRealClubIds.values()) {
-            if (ranking == null) {
-                throw new IllegalArgumentException("Il manque un classement de championnat.");
-            }
-            for (Long clubId : ranking) {
-                if (clubId == null || clubId <= 0 || !rankedIds.add(clubId)) {
-                    throw new IllegalArgumentException("Les clubs classés doivent être valides et distincts.");
-                }
-            }
-        }
-
+        EuropeanQualification.validate(domesticLeagueId, rankedRealClubIds);
+        var rankedIds = rankedRealClubIds.values().stream().flatMap(List::stream).toList();
         Map<Long, RealClub> catalog = realClubs.findAllById(rankedIds).stream()
                 .collect(Collectors.toMap(RealClub::getId, Function.identity()));
-        List<Participant> participants = new ArrayList<>(TEAM_COUNT);
-        for (long leagueId : rankedRealClubIds.keySet().stream().sorted().toList()) {
-            List<Long> ranking = rankedRealClubIds.get(leagueId);
-            int realClubQuota = 5;
-            if (leagueId == domesticLeagueId) {
-                realClubQuota = includePlayerClub ? 3 : 4;
-                if (includePlayerClub) {
-                    participants.add(new Participant(leagueId, null));
-                }
-            }
-            if (ranking.size() < realClubQuota) {
-                throw new IllegalArgumentException("Classement incomplet pour le championnat " + leagueId + ".");
-            }
-            for (int position = 0; position < ranking.size(); position++) {
-                long clubId = ranking.get(position);
+        rankedRealClubIds.forEach((leagueId, ranking) -> {
+            for (long clubId : ranking) {
                 var club = catalog.get(clubId);
-                if (club == null || club.getLeague().getId() != leagueId
+                if (club == null || !leagueId.equals(club.getLeague().getId())
                         || !Short.valueOf((short) 1).equals(club.getLeague().getDivisionLevel())) {
                     throw new IllegalArgumentException(
                             "Le club " + clubId + " n'appartient pas à la première division " + leagueId + ".");
                 }
-                if (position < realClubQuota) {
-                    participants.add(new Participant(leagueId, clubId));
-                }
             }
-        }
-
+        });
+        var participants = EuropeanQualification.championsLeague(domesticLeagueId, rankedRealClubIds, includePlayerClub)
+                .stream().map(p -> new Participant(p.leagueId(), p.realClubId())).toList();
         return new Draw(participants, schedule(participants, domesticLeagueId, random));
     }
 
@@ -104,7 +69,7 @@ public class ChampionsLeagueDrawService {
                 .filter(id -> id != domesticLeagueId).distinct().toList());
         Collections.shuffle(foreignLeagues, random);
 
-        List<Long> leagues = new ArrayList<>(LEAGUE_COUNT);
+        List<Long> leagues = new ArrayList<>(5);
         leagues.add(domesticLeagueId);
         leagues.addAll(foreignLeagues);
         List<List<Participant>> groups = leagues.stream().<List<Participant>>map(leagueId -> {
@@ -113,7 +78,7 @@ public class ChampionsLeagueDrawService {
             return clubs;
         }).toList();
 
-        int[] nextSlot = new int[LEAGUE_COUNT];
+        int[] nextSlot = new int[5];
         List<Participant> left = assignSlots(LEFT_GROUPS, groups, nextSlot);
         List<Participant> right = assignSlots(RIGHT_GROUPS, groups, nextSlot);
 
