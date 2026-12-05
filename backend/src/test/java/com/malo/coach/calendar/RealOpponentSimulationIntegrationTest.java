@@ -11,10 +11,13 @@ import com.malo.coach.club.LineupFormation;
 import com.malo.coach.news.ClubNewsRepository;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.MediaType;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -25,6 +28,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.ObjectMapper;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +44,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -43,6 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Testcontainers
 @Transactional
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class RealOpponentSimulationIntegrationTest {
     private static final String EMAIL = "real-match@example.test";
     private static final LocalDate DATE = LocalDate.of(2026, 8, 15);
@@ -50,11 +60,16 @@ class RealOpponentSimulationIntegrationTest {
 
     @Container static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
 
+    @TempDir
+    static Path logoDirectory;
+
     @DynamicPropertySource
-    static void configureDatabase(DynamicPropertyRegistry registry) {
+    static void configureTestProperties(DynamicPropertyRegistry registry) throws IOException {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
+        String logoPath = logoDirectory.toRealPath().toString();
+        registry.add("coach.club-logos.directory", () -> logoPath);
     }
 
     @Autowired private JdbcTemplate jdbc;
@@ -111,6 +126,13 @@ class RealOpponentSimulationIntegrationTest {
                 .andExpect(jsonPath("$[4].homeClubLogoId").value(541));
         mvc.perform(get("/api/club-logos/541.png")).andExpect(status().isForbidden());
         mvc.perform(get("/api/club-logos/541.png").with(login)).andExpect(status().isNotFound());
+        Path installedLogo = logoDirectory.resolve("489.png");
+        assertTrue(ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB), "png",
+                installedLogo.toFile()));
+        mvc.perform(get("/api/club-logos/489.png").with(login))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG))
+                .andExpect(content().bytes(Files.readAllBytes(installedLogo)));
 
         var kickoff = sessions.start(EMAIL, fixture.match());
         assertEquals(541L, kickoff.fixture().awayClubLogoId());
