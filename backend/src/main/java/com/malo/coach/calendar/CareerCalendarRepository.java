@@ -39,7 +39,7 @@ public class CareerCalendarRepository {
         ON away.season_id = f.season_id AND away.id = f.away_team_id
       LEFT JOIN real_clubs home_club ON home_club.id = home.real_club_id
       LEFT JOIN real_clubs away_club ON away_club.id = away.real_club_id
-      WHERE f.season_id = ?
+      WHERE f.season_id = ? AND c.calendar_enabled
       """;
   private static final String PLAYER_MATCHES_SQL = SEASON_MATCHES_SQL
       + " AND (home.player_controlled OR away.player_controlled) ";
@@ -118,8 +118,10 @@ public class CareerCalendarRepository {
   // L’alias season désigne la saison évaluée, y compris dans les requêtes groupées.
   private static final String SEASON_COMPLETED = """
       NOT EXISTS (
-          SELECT 1 FROM career_fixtures
-          WHERE season_id = season.id AND (home_goals IS NULL OR away_goals IS NULL)
+          SELECT 1 FROM career_fixtures f
+          JOIN career_competitions c ON c.id = f.competition_id
+          WHERE f.season_id = season.id AND c.calendar_enabled
+            AND (f.home_goals IS NULL OR f.away_goals IS NULL)
       )
       AND EXISTS (
           SELECT 1 FROM career_fixtures f
@@ -545,6 +547,10 @@ public class CareerCalendarRepository {
             FROM league l
             JOIN career_teams t ON t.season_id = l.season_id
             LEFT JOIN played p ON p.team_id = t.id
+            WHERE EXISTS (
+                SELECT 1 FROM career_fixtures f
+                WHERE f.competition_id = l.id AND t.id IN (f.home_team_id, f.away_team_id)
+            )
             GROUP BY t.id, t.name, t.player_controlled
         ),
         standings AS (
@@ -605,7 +611,12 @@ public class CareerCalendarRepository {
 
   List<Long> findRealOpponentIds(long seasonId) {
     return jdbc.queryForList("""
-        SELECT real_club_id FROM career_teams WHERE season_id = ? AND real_club_id IS NOT NULL ORDER BY id
+        SELECT t.real_club_id FROM career_teams t
+        WHERE t.season_id = ? AND t.real_club_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM career_fixtures f JOIN career_competitions c ON c.id = f.competition_id
+            WHERE f.season_id = t.season_id AND c.code = 'PILOT_LEAGUE' AND t.id IN (f.home_team_id, f.away_team_id)
+        )
+        ORDER BY t.id
         """, Long.class, seasonId);
   }
 

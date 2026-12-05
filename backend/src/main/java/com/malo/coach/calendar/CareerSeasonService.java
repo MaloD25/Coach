@@ -109,14 +109,7 @@ public class CareerSeasonService {
         }
 
         OpponentSelection selectOpponents(String country, Random random) {
-                var countries = switch (country.strip().toLowerCase(Locale.ROOT)) {
-                        case "france" -> List.of("france");
-                        case "espagne" -> List.of("espagne", "spain");
-                        case "angleterre" -> List.of("angleterre", "england");
-                        case "allemagne" -> List.of("allemagne", "germany");
-                        case "italie" -> List.of("italie", "italy");
-                        default -> List.<String>of();
-                };
+                var countries = catalogCountries(country);
                 if (countries.isEmpty()) return OpponentSelection.pilot();
                 var leagues = realClubs.findEligibleFirstDivisionClubs(countries).stream().collect(Collectors.groupingBy(
                                 EligibleClub::leagueId, LinkedHashMap::new, Collectors.toList()));
@@ -125,6 +118,17 @@ public class CareerSeasonService {
                         Collections.shuffle(ids, random);
                         return new OpponentSelection(league.getFirst().leagueName(), List.copyOf(ids.subList(0, 7)));
                 }).orElseGet(OpponentSelection::pilot);
+        }
+
+        static List<String> catalogCountries(String country) {
+                return switch (country.strip().toLowerCase(Locale.ROOT)) {
+                        case "france" -> List.of("france");
+                        case "espagne" -> List.of("espagne", "spain");
+                        case "angleterre" -> List.of("angleterre", "england");
+                        case "allemagne" -> List.of("allemagne", "germany");
+                        case "italie" -> List.of("italie", "italy");
+                        default -> List.<String>of();
+                };
         }
 
         record OpponentSelection(String leagueName, List<Long> clubIds) {

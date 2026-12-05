@@ -48,6 +48,7 @@ class CareerOpponentRosterIntegrationTest {
     @Autowired private CareerMatchSimulationService simulation;
     @Autowired private LiveMatchSessionService live;
     @Autowired private ChampionsLeagueDrawService championsLeagueDraw;
+    @Autowired private ChampionsLeagueCalendarService europeanCalendar;
     @Autowired private EntityManager entities;
 
     @Test
@@ -87,6 +88,118 @@ class CareerOpponentRosterIntegrationTest {
                 """, String.class, seasonId));
         assertEquals(nextMatch, seasons.findNextMatch(email));
         assertEquals(cup, seasons.findNationalCupMatches(email));
+    }
+
+    @Test
+    @Transactional
+    void persistsTheEuropeanPlanAndKeepsNationalSchedulingAndCareerSnapshots() {
+        var rankings = new LinkedHashMap<Long, List<Long>>();
+        for (String country : List.of("France", "England", "Germany", "Spain", "Italy")) {
+            long league = jdbc.queryForObject("""
+                    INSERT INTO leagues (name, country, division_level) VALUES (?, ?, 1) RETURNING id
+                    """, Long.class, "C1 persistance " + country, country);
+            List<Long> ranking = new ArrayList<>();
+            for (int index = 0; index < 7; index++) {
+                ranking.add(insertPlayableClub(league, "C1 persistance " + country + " " + index));
+            }
+            rankings.put(league, ranking.reversed());
+        }
+        long domesticLeague = rankings.firstEntry().getKey();
+        var supplied = new LinkedHashMap<>(rankings);
+        supplied.remove(supplied.lastEntry().getKey()); // Ce championnat utilise le classement simulé.
+        String email = "coach-c1-plan@example.test";
+        var user = users.saveAndFlush(new User("Coach C1 plan", email, "hash"));
+        long clubId = clubs.saveAndFlush(new Club(user, "C1 Plan FC", "Stade", "Ville", "France")).getId();
+        long seasonId = seasons.initializePilotSeason(email).seasonId();
+        var next = seasons.findNextMatch(email);
+        var cup = seasons.findNationalCupMatches(email);
+        var domesticClubs = calendar.findRealOpponentIds(seasonId);
+        var domesticStandings = calendar.findPilotLeagueStandings(seasonId);
+
+        assertTrue(europeanCalendar.find(seasonId).isEmpty());
+        var plan = europeanCalendar.prepare(seasonId, domesticLeague, rankings.keySet(), true, supplied, new Random(42));
+        assertEquals(plan, europeanCalendar.find(seasonId).orElseThrow());
+        assertEquals(plan, europeanCalendar.prepare(seasonId, domesticLeague, rankings.keySet(), false, supplied,
+                new Random(99)));
+        assertEquals(24, plan.participants().size());
+        assertEquals(24, plan.participants().stream().map(ChampionsLeagueCalendarRepository.Participant::teamId).distinct().count());
+        for (long league : rankings.keySet()) {
+            assertEquals(league == domesticLeague ? 4 : 5,
+                    plan.participants().stream().filter(p -> p.leagueId() == league).count());
+        }
+        assertEquals(1, plan.participants().stream().filter(p -> p.realClubId() == null).count());
+        assertEquals(72, plan.fixtures().size());
+        for (int round = 1; round <= 6; round++) {
+            int matchday = round;
+            assertEquals(12, plan.fixtures().stream().filter(f -> f.round() == matchday).count());
+        }
+        assertEquals(List.of("LEAGUE", "LEAGUE", "LEAGUE", "LEAGUE", "LEAGUE", "LEAGUE", "ROUND_OF_16",
+                "ROUND_OF_16", "QUARTER_FINAL", "QUARTER_FINAL", "SEMI_FINAL", "SEMI_FINAL", "FINAL"),
+                plan.matchdays().stream().map(ChampionsLeagueCalendarRepository.Matchday::phase).toList());
+        assertEquals(List.of(1, 1, 1, 1, 1, 1, 1, 2, 1, 2, 1, 2, 1),
+                plan.matchdays().stream().map(ChampionsLeagueCalendarRepository.Matchday::leg).toList());
+        assertEquals(0, jdbc.queryForObject("""
+                SELECT count(*) FROM (
+                    SELECT f.scheduled_on, t.team_id
+                    FROM career_fixtures f
+                    CROSS JOIN LATERAL (VALUES (f.home_team_id), (f.away_team_id)) t(team_id)
+                    WHERE f.season_id = ? GROUP BY f.scheduled_on, t.team_id HAVING count(*) > 1
+                ) conflicts
+                """, Integer.class, seasonId));
+        assertEquals(0, jdbc.queryForObject("""
+                SELECT count(*) FROM career_competition_matchdays d JOIN career_fixtures f
+                  ON f.scheduled_on = d.scheduled_on AND f.competition_id <> d.competition_id
+                WHERE d.competition_id = ? AND f.season_id = ?
+                """, Integer.class, plan.competitionId(), seasonId));
+        assertEquals(next, seasons.findNextMatch(email));
+        assertEquals(cup, seasons.findNationalCupMatches(email));
+        assertEquals(domesticStandings, calendar.findPilotLeagueStandings(seasonId));
+        assertEquals(domesticClubs, calendar.findRealOpponentIds(seasonId));
+
+        var foreignLeague = supplied.keySet().stream().filter(id -> id != domesticLeague).findFirst().orElseThrow();
+        var realClub = rankings.get(foreignLeague).getFirst();
+        var snapshotIds = snapshotIds(clubId, realClub);
+        assertEquals(11, snapshotIds.size());
+        finishNationalSeason(seasonId, true);
+        assertTrue(calendar.isSeasonCompleted(seasonId));
+        assertTrue(seasons.findNextMatch(email).isEmpty());
+        long secondSeason = seasons.startNextSeason(email).seasonId();
+        assertEquals(domesticClubs, calendar.findRealOpponentIds(secondSeason));
+        var second = europeanCalendar.prepare(secondSeason, domesticLeague, rankings.keySet(), false, rankings, new Random(42));
+        assertEquals(1, second.participants().stream().filter(p -> p.realClubId() == null).count());
+        assertEquals(snapshotIds, snapshotIds(clubId, realClub));
+        assertEquals(plan, europeanCalendar.find(seasonId).orElseThrow());
+
+        finishNationalSeason(secondSeason, false);
+        long thirdSeason = seasons.startNextSeason(email).seasonId();
+        var third = europeanCalendar.prepare(thirdSeason, domesticLeague, rankings.keySet(), true, rankings, new Random(42));
+        assertEquals(24, third.participants().size());
+        assertTrue(third.participants().stream().noneMatch(p -> p.realClubId() == null));
+    }
+
+    private List<Long> snapshotIds(long careerClub, long realClub) {
+        return jdbc.queryForList("""
+                SELECT id FROM career_opponent_players WHERE career_club_id = ? AND real_club_id = ? ORDER BY id
+                """, Long.class, careerClub, realClub);
+    }
+
+    private void finishNationalSeason(long seasonId, boolean playerWins) {
+        jdbc.update("""
+                UPDATE career_fixtures f
+                SET home_goals = CASE WHEN h.player_controlled = ? THEN 1 ELSE 0 END,
+                    away_goals = CASE WHEN h.player_controlled = ? THEN 0 ELSE 1 END
+                FROM career_competitions c, career_teams h
+                WHERE f.competition_id = c.id AND c.calendar_enabled
+                  AND f.home_team_id = h.id AND f.season_id = ?
+                """, playerWins, playerWins, seasonId);
+        long cup = jdbc.queryForObject("""
+                SELECT id FROM career_competitions WHERE season_id = ? AND code = 'NATIONAL_CUP'
+                """, Long.class, seasonId);
+        var teams = jdbc.queryForList("SELECT id FROM career_teams WHERE season_id = ? ORDER BY id LIMIT 2", Long.class, seasonId);
+        var date = calendar.findLatestSeason(jdbc.queryForObject("SELECT club_id FROM career_seasons WHERE id = ?",
+                Long.class, seasonId)).orElseThrow().startsOn().plusWeeks(12).plusDays(4);
+        calendar.insertNationalCupFixture(seasonId, cup, 3, 1, date, teams.getFirst(), teams.getLast());
+        jdbc.update("UPDATE career_fixtures SET home_goals = 1, away_goals = 0 WHERE competition_id = ? AND round_no = 3", cup);
     }
 
     @Test
