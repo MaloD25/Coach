@@ -244,6 +244,12 @@ public class Club {
         squadPlayers.add(player);
     }
 
+    public boolean hasGoalkeeperAfterDepartures(Set<Long> departureIds) {
+        return squadPlayers.stream()
+                .filter(player -> !departureIds.contains(player.getId()))
+                .anyMatch(Player::isGoalkeeper);
+    }
+
     public void applyPackRecruitment(Set<Long> departureIds, List<Player> recruits) {
         squadPlayers.removeIf(player -> departureIds.contains(player.getId()));
         squadPlayers.addAll(recruits);

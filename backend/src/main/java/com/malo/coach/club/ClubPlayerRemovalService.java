@@ -61,11 +61,10 @@ public class ClubPlayerRemovalService {
 
         // 4. Empêcher le départ du dernier gardien.
         long goalkeeperCount = squad.stream()
-                .filter(candidate ->
-                        "G".equals(candidate.getPosition()))
+                .filter(Player::isGoalkeeper)
                 .count();
 
-        if ("G".equals(player.getPosition())
+        if (player.isGoalkeeper()
                 && goalkeeperCount <= 1) {
 
             throw new ResponseStatusException(

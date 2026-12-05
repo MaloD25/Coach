@@ -325,7 +325,7 @@ class PackAvailabilityIntegrationTest {
 
                 var squad = playerRepository.saveAllAndFlush(
                                 IntStream.range(0, 30)
-                                                .mapToObj(index -> new Player("Effectif test " + index, "MC",
+                                                .mapToObj(index -> new Player("Effectif test " + index, index == 29 ? "G" : "MC",
                                                                 (short) 75))
                                                 .toList());
 
@@ -404,6 +404,54 @@ class PackAvailabilityIntegrationTest {
                 assertEquals(30, squadAfter.size());
                 assertTrue(squadAfter.contains(recruitId));
                 assertFalse(squadAfter.contains(departureId));
+        }
+
+        @Test
+        @WithMockUser(username = "pack-goalkeeper@test.fr")
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void preservesAGoalkeeperWhenConfirmingWithoutASavedLineup() throws Exception {
+                Club club = createClub("pack-goalkeeper@test.fr");
+                long clubId = club.getId();
+                var squad = playerRepository.saveAllAndFlush(IntStream.range(0, 30)
+                                .mapToObj(index -> new Player("Effectif gardien " + index,
+                                                index == 0 ? "G" : "DC", (short) 75))
+                                .toList());
+                for (Player player : squad) {
+                        jdbc.update("INSERT INTO club_players (club_id, player_id) VALUES (?, ?)", clubId, player.getId());
+                }
+                var cards = playerRepository.saveAllAndFlush(IntStream.range(0, 5)
+                                .mapToObj(index -> new Player("Carte gardien " + index,
+                                                index == 0 ? "G" : "BU", (short) 80))
+                                .toList());
+                openings.saveAndFlush(new PackOpening(club, Instant.now(), 1L, cards));
+
+                var before = clubs.findSquadPlayerIds(clubId);
+                assertTrue(persistedLineup(clubId).isEmpty());
+                long goalkeeperId = squad.getFirst().getId();
+                String path = PACKS_URL + "/1/confirm";
+                String choices = """
+                                {"recruitIds":[%d],"departureIds":[%d]}
+                                """;
+
+                mockMvc.perform(post(path).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                                .content(choices.formatted(cards.get(1).getId(), goalkeeperId)))
+                                .andExpect(status().isConflict());
+                assertEquals(before, clubs.findSquadPlayerIds(clubId));
+                assertTrue(persistedLineup(clubId).isEmpty());
+                assertFalse(openings.findByClub_IdAndPackNumber(clubId, 1L).orElseThrow().isConfirmed());
+                assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM club_news WHERE club_id = ?",
+                                Long.class, clubId));
+
+                long replacementId = cards.getFirst().getId();
+                mockMvc.perform(post(path).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                                .content(choices.formatted(replacementId, goalkeeperId)))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.finalSquadSize").value(30));
+                var after = clubs.findSquadPlayerIds(clubId);
+                assertEquals(30, after.size());
+                assertFalse(after.contains(goalkeeperId));
+                assertTrue(after.contains(replacementId));
+                assertTrue(openings.findByClub_IdAndPackNumber(clubId, 1L).orElseThrow().isConfirmed());
         }
 
         @Test
