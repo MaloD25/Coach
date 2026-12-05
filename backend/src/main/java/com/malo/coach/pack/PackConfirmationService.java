@@ -89,9 +89,14 @@ public class PackConfirmationService {
                                 .filter(player -> plan.recruitIds().contains(player.getId()))
                                 .toList();
 
-                club.applyPackRecruitment(
-                                Set.copyOf(plan.departureIds()),
-                                recruits);
+                var departureIds = Set.copyOf(plan.departureIds());
+                if (recruits.stream().noneMatch(Player::isGoalkeeper)
+                                && !club.hasGoalkeeperAfterDepartures(departureIds)) {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT,
+                                        "Le club doit conserver au moins un gardien.");
+                }
+
+                club.applyPackRecruitment(departureIds, recruits);
 
                 // Appliquer les changements en base avant de réparer.
                 // La suppression d'un joueur peut supprimer son emplacement

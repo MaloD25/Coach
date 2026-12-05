@@ -34,6 +34,7 @@ class ClubPlayerRemovalServiceTest {
         Player player = mock(Player.class);
         when(player.getId()).thenReturn(id);
         when(player.getPosition()).thenReturn(position);
+        when(player.isGoalkeeper()).thenCallRealMethod();
         return player;
     }
 

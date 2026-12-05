@@ -96,6 +96,10 @@ public class Player {
         return position;
     }
 
+    public boolean isGoalkeeper() {
+        return "G".equals(getPosition());
+    }
+
     public short getOverallRating() {
         return overallRating;
     }
