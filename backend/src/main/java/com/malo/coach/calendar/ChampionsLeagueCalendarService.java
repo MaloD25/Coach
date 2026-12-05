@@ -3,6 +3,9 @@ package com.malo.coach.calendar;
 import com.malo.coach.calendar.ChampionsLeagueCalendarRepository.Matchday;
 import com.malo.coach.calendar.ChampionsLeagueCalendarRepository.Participant;
 import com.malo.coach.calendar.ChampionsLeagueCalendarRepository.Plan;
+import com.malo.coach.club.Club;
+import com.malo.coach.club.EuropeanChoice;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,9 +15,11 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.random.RandomGenerator;
 
 @Service
@@ -25,16 +30,32 @@ class ChampionsLeagueCalendarService {
     private final ChampionsLeagueCalendarRepository european;
     private final ChampionsLeagueRankings rankings;
     private final ChampionsLeagueDrawService draws;
+    private final boolean enabled;
 
     ChampionsLeagueCalendarService(CareerCalendarRepository calendar, CareerOpponentRosterRepository rosterStore,
                                   CareerOpponentRosterService opponents, ChampionsLeagueCalendarRepository european,
-                                  ChampionsLeagueRankings rankings, ChampionsLeagueDrawService draws) {
+                                  ChampionsLeagueRankings rankings, ChampionsLeagueDrawService draws,
+                                  @Value("${coach.champions-league.enabled:false}") boolean enabled) {
         this.calendar = calendar;
         this.rosterStore = rosterStore;
         this.opponents = opponents;
         this.european = european;
         this.rankings = rankings;
         this.draws = draws;
+        this.enabled = enabled;
+    }
+
+    void startSeason(Club club, long seasonId, boolean firstSeason) {
+        boolean choseChampionsLeague = club.getEuropeanChoice() == EuropeanChoice.CHAMPIONS_LEAGUE;
+        if (!enabled || (firstSeason && !choseChampionsLeague)) return;
+        var divisions = rankings.firstDivisions();
+        Long domestic = divisions.get(club.getCountry().strip().toLowerCase(Locale.ROOT));
+        if (domestic == null || divisions.size() != 5) {
+            throw new IllegalStateException("Les cinq championnats européens du catalogue sont requis.");
+        }
+        prepare(seasonId, domestic, Set.copyOf(divisions.values()), choseChampionsLeague,
+                Map.of(), ThreadLocalRandom.current());
+        european.activate(seasonId);
     }
 
     @Transactional
@@ -52,8 +73,12 @@ class ChampionsLeagueCalendarService {
             throw new IllegalStateException("La planification européenne exige une saison courante encore non jouée.");
         }
         boolean participates = season.previousId() == null ? initialParticipation : qualifies(season.previousId());
-        var draw = draws.prepare(domesticLeagueId, participates,
-                rankings.resolve(clubId, season.country(), domesticLeagueId, leagues, sportingRankings, random), random);
+        var reference = european.findRankings(seasonId);
+        if (reference.isEmpty()) {
+            reference = rankings.resolve(clubId, season.country(), domesticLeagueId, leagues, sportingRankings, random);
+            european.insertRankings(seasonId, reference);
+        }
+        var draw = draws.prepare(domesticLeagueId, participates, reference, random);
 
         var realClubs = draw.participants().stream().filter(p -> !p.playerControlled())
                 .map(ChampionsLeagueDrawService.Participant::realClubId).toList();

@@ -1,6 +1,8 @@
 package com.malo.coach.calendar;
 
 import com.malo.coach.calendar.CareerOpponentRosterService.SnapshotPlayer;
+import com.malo.coach.calendar.ChampionsLeagueKnockout.Match;
+import com.malo.coach.calendar.ChampionsLeaguePhaseService.Team;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -9,6 +11,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,6 +33,103 @@ class ChampionsLeagueCalendarRepository {
         return jdbc.queryForList("""
                 SELECT id FROM career_competitions WHERE season_id = ? AND code = ?
                 """, Long.class, seasonId, CODE).stream().findFirst();
+    }
+
+    Optional<Long> findActiveCompetition(long seasonId) {
+        return jdbc.queryForList("""
+                SELECT id FROM career_competitions WHERE season_id = ? AND code = ? AND calendar_enabled
+                """, Long.class, seasonId, CODE).stream().findFirst();
+    }
+
+    boolean wonTitle(long seasonId, long teamId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM career_fixtures f JOIN career_competitions c ON c.id = f.competition_id
+                    WHERE c.code = ? AND c.calendar_enabled AND f.season_id = ? AND f.round_no = 13
+                      AND f.bracket_slot = 1 AND f.home_goals IS NOT NULL
+                      AND ? = CASE WHEN f.home_goals > f.away_goals OR
+                                  (f.home_goals = f.away_goals AND f.home_penalties > f.away_penalties)
+                                  THEN f.home_team_id ELSE f.away_team_id END
+                )
+                """, Boolean.class, CODE, seasonId, teamId));
+    }
+
+    void activate(long seasonId) {
+        jdbc.update("UPDATE career_competitions SET calendar_enabled = TRUE WHERE season_id = ? AND code = ?",
+                seasonId, CODE);
+    }
+
+    Map<Long, List<Long>> findRankings(long seasonId) {
+        return jdbc.query("""
+                SELECT league_id, real_club_id FROM career_european_rankings
+                WHERE season_id = ? ORDER BY league_id, ranking_position
+                """, rows -> {
+            Map<Long, List<Long>> result = new LinkedHashMap<>();
+            while (rows.next()) {
+                result.computeIfAbsent(rows.getLong(1), ignored -> new ArrayList<>()).add(rows.getLong(2));
+            }
+            return result;
+        }, seasonId);
+    }
+
+    void insertRankings(long seasonId, Map<Long, List<Long>> rankings) {
+        List<Object[]> rows = new ArrayList<>();
+        rankings.forEach((league, clubs) -> {
+            for (int index = 0; index < clubs.size(); index++) {
+                rows.add(new Object[]{seasonId, league, index + 1, clubs.get(index)});
+            }
+        });
+        jdbc.batchUpdate("""
+                INSERT INTO career_european_rankings (season_id, league_id, ranking_position, real_club_id)
+                VALUES (?, ?, ?, ?)
+                """, rows);
+    }
+
+    List<Team> teams(long competitionId) {
+        return jdbc.query("""
+                SELECT t.id, t.name, t.player_controlled, c.source, c.source_club_id
+                FROM career_competition_participants p JOIN career_teams t ON t.id = p.team_id
+                LEFT JOIN real_clubs c ON c.id = t.real_club_id
+                WHERE p.competition_id = ? ORDER BY t.id
+                """, (row, index) -> new Team(row.getLong(1), row.getString(2), row.getBoolean(3),
+                com.malo.coach.catalog.organization.ClubLogoReference.from(row.getString(4), row.getString(5))),
+                competitionId);
+    }
+
+    List<PlayedFixture> matches(long competitionId) {
+        return jdbc.query("""
+                SELECT f.id, f.round_no, f.scheduled_on, f.bracket_slot, f.home_team_id, f.away_team_id,
+                    f.home_goals, f.away_goals, f.home_extra_goals, f.away_extra_goals,
+                    f.home_penalties, f.away_penalties
+                FROM career_fixtures f WHERE f.competition_id = ? ORDER BY f.round_no, f.id
+                """, (row, index) -> new PlayedFixture(row.getLong(1), row.getInt(2),
+                row.getObject(3, LocalDate.class), row.getObject(4, Integer.class), row.getLong(5), row.getLong(6),
+                row.getObject(7, Integer.class), row.getObject(8, Integer.class),
+                row.getObject(9, Integer.class), row.getObject(10, Integer.class),
+                row.getObject(11, Integer.class), row.getObject(12, Integer.class)), competitionId);
+    }
+
+    void insertKnockoutFixture(long seasonId, long competitionId, int round, Match match) {
+        jdbc.update("""
+                INSERT INTO career_fixtures
+                    (season_id, competition_id, round_no, scheduled_on, bracket_slot, home_team_id, away_team_id)
+                SELECT ?, competition_id, round_no, scheduled_on, ?, ?, ?
+                FROM career_competition_matchdays WHERE competition_id = ? AND round_no = ?
+                ON CONFLICT (competition_id, round_no, bracket_slot) DO NOTHING
+                """, seasonId, match.key().slot(), match.home().teamId(), match.away().teamId(), competitionId, round);
+    }
+
+    void saveScore(long matchId, EuropeanMatchRules.Result result) {
+        var extra = result.extraTime();
+        var penalties = result.shootout();
+        int changed = jdbc.update("""
+                UPDATE career_fixtures SET home_goals = ?, away_goals = ?,
+                    home_extra_goals = ?, away_extra_goals = ?, home_penalties = ?, away_penalties = ?
+                WHERE id = ? AND home_goals IS NULL
+                """, result.homeGoals(), result.awayGoals(), extra == null ? null : extra.homeGoals(),
+                extra == null ? null : extra.awayGoals(), penalties == null ? null : penalties.homeScored(),
+                penalties == null ? null : penalties.awayScored(), matchId);
+        if (changed != 1) throw new IllegalStateException("Le résultat européen est déjà enregistré.");
     }
 
     Season season(long seasonId) {
@@ -153,6 +253,14 @@ class ChampionsLeagueCalendarRepository {
     }
 
     record Fixture(long id, int round, long homeTeamId, long awayTeamId) {
+    }
+
+    record PlayedFixture(long id, int round, LocalDate date, Integer slot, long home, long away,
+                         Integer homeGoals, Integer awayGoals, Integer homeExtra, Integer awayExtra,
+                         Integer homePenalties, Integer awayPenalties) {
+        boolean played() {
+            return homeGoals != null;
+        }
     }
 
     record Plan(long competitionId, List<Participant> participants, List<Matchday> matchdays, List<Fixture> fixtures) {

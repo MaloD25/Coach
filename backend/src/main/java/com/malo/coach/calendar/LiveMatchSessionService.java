@@ -35,6 +35,7 @@ public class LiveMatchSessionService {
         private final LiveMatchEngine engine = new LiveMatchEngine();
         private final CareerMatchSimulationService results;
         private final ClubMatchConfigurationService configuration;
+        private final ChampionsLeaguePlayService european;
 
         public LiveMatchSessionService(
                         ClubRepository clubs,
@@ -43,7 +44,7 @@ public class LiveMatchSessionService {
                         ClubMatchConfigurationService configuration,
                         CareerMatchSimulationService results,
                         JdbcTemplate jdbc,
-                        ObjectMapper json) {
+                        ObjectMapper json, ChampionsLeaguePlayService european) {
 
                 this.clubs = clubs;
                 this.calendar = calendar;
@@ -52,6 +53,7 @@ public class LiveMatchSessionService {
                 this.results = results;
                 this.jdbc = jdbc;
                 this.json = json;
+                this.european = european;
         }
 
         @Transactional
@@ -100,11 +102,13 @@ public class LiveMatchSessionService {
         @Transactional
         public LiveProgress advance(String ownerEmail, long matchId, int targetMinute) {
 
-                if (targetMinute < 1 || targetMinute > MAX_MATCH_END) {
+                var fixture = requireUnplayedFixture(ownerEmail, matchId);
+                var rules = ChampionsLeagueCalendarRepository.CODE.equals(fixture.competitionCode())
+                                ? european.rules(fixture.competitionId(), matchId) : null;
+                int maxMinute = MAX_MATCH_END + (rules != null && rules.decisive() ? EuropeanMatchRules.EXTRA_TIME_MINUTES : 0);
+                if (targetMinute < 1 || targetMinute > maxMinute) {
                         throw new InvalidTargetMinuteException();
                 }
-
-                requireUnplayedFixture(ownerEmail, matchId);
 
                 Progress saved = loadProgress(matchId).orElseThrow(SessionNotStartedException::new);
                 var state = saved.state();
@@ -113,13 +117,17 @@ public class LiveMatchSessionService {
                         return toLiveProgress(state);
                 }
 
-                // Ne jamais simuler au-delà de la fin réelle du match.
-                int finalTarget = Math.min(targetMinute, state.endMinute());
-
-                for (int minute = state.minute() + 1; minute <= finalTarget; minute++) {
+                for (int minute = state.minute() + 1; minute <= targetMinute && !state.finished(); minute++) {
                         // La même minute utilise le même tirage, quelle que soit la vitesse choisie.
                         long minuteSeed = saved.seed() ^ (MINUTE_SEED_STEP * minute);
-                        state = engine.advance(state, 1, new SplittableRandom(minuteSeed));
+                        state = engine.advance(state, 1, new SplittableRandom(minuteSeed), rules != null && rules.neutral());
+                        if (state.finished() && rules != null && rules.decisive()) {
+                                int regulationEnd = findKickoff(matchId).orElseThrow(SessionNotStartedException::new).endMinute();
+                                if (state.minute() == regulationEnd && rules.tied(rules.regulation(state, regulationEnd))) {
+                                        state = new LiveMatchEngine.State(state.minute(), state.home(), state.away(),
+                                                        state.events(), regulationEnd + EuropeanMatchRules.EXTRA_TIME_MINUTES);
+                                }
+                        }
                 }
 
                 saveProgress(matchId, new Progress(saved.seed(), state));
@@ -130,13 +138,16 @@ public class LiveMatchSessionService {
         @Transactional
         public LiveProgress substitute(
                         String ownerEmail, long matchId, int expectedMinute, long outgoingId, long incomingId) {
-                if (expectedMinute < 0 || expectedMinute > MAX_MATCH_END
+                if (expectedMinute < 0 || expectedMinute > MAX_MATCH_END + EuropeanMatchRules.EXTRA_TIME_MINUTES
                                 || outgoingId < 1 || incomingId < 1 || outgoingId == incomingId) {
                         throw new InvalidSubstitutionException(
                                         "La minute ou les joueurs du remplacement sont invalides.");
                 }
 
-                requireUnplayedFixture(ownerEmail, matchId);
+                var fixture = requireUnplayedFixture(ownerEmail, matchId);
+                if (expectedMinute > MAX_MATCH_END && !ChampionsLeagueCalendarRepository.CODE.equals(fixture.competitionCode())) {
+                        throw new InvalidSubstitutionException("La minute ou les joueurs du remplacement sont invalides.");
+                }
 
                 Kickoff kickoff = findKickoff(matchId).orElseThrow(SessionNotStartedException::new);
                 Progress saved = loadProgress(matchId).orElseThrow(SessionNotStartedException::new);
@@ -191,10 +202,12 @@ public class LiveMatchSessionService {
                                 """, json.writeValueAsString(progress), matchId);
         }
 
-        private void requireUnplayedFixture(String ownerEmail, long matchId) {
-                if (lockClubAndFindFixture(ownerEmail, matchId).homeGoals() != null) {
+        private CareerCalendarRepository.PlayableFixture requireUnplayedFixture(String ownerEmail, long matchId) {
+                var fixture = lockClubAndFindFixture(ownerEmail, matchId);
+                if (fixture.homeGoals() != null) {
                         throw new CareerMatchSimulationService.MatchNotPlayableException();
                 }
+                return fixture;
         }
 
         @Transactional
@@ -439,7 +452,8 @@ public class LiveMatchSessionService {
                 return new LiveProgress(
                                 state.minute(), state.homeGoals(), state.awayGoals(), state.finished(), events,
                                 LineupView.from(state.home(), state.substitutionsRemaining(LiveMatchEngine.Side.HOME)),
-                                LineupView.from(state.away(), state.substitutionsRemaining(LiveMatchEngine.Side.AWAY)));
+                                LineupView.from(state.away(), state.substitutionsRemaining(LiveMatchEngine.Side.AWAY)),
+                                state.endMinute());
         }
 
         private record Progress(long seed, LiveMatchEngine.State state) {
@@ -681,7 +695,8 @@ public class LiveMatchSessionService {
                         boolean finished,
                         List<LiveEvent> events,
                         LineupView homeLineup,
-                        LineupView awayLineup) {
+                        LineupView awayLineup,
+                        int endMinute) {
         }
 
         public record LineupView(
@@ -725,7 +740,7 @@ public class LiveMatchSessionService {
 
         public static class InvalidTargetMinuteException extends RuntimeException {
                 public InvalidTargetMinuteException() {
-                        super("La minute cible doit être comprise entre 1 et 99.");
+                        super("La minute cible est hors des limites de cette rencontre.");
                 }
         }
 

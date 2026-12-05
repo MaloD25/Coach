@@ -33,18 +33,23 @@ public class CareerSeasonService {
         private final CareerCompetitionJournal competitionJournal;
         private final RealClubRosterRepository realClubs;
         private final CareerOpponentRosterService opponents;
+        private final ChampionsLeagueCalendarService european;
+        private final ChampionsLeaguePlayService europeanPlay;
         private final LeagueScheduleGenerator generator = new LeagueScheduleGenerator();
 
         public CareerSeasonService(
                         ClubRepository clubs,
                         CareerCalendarRepository calendar,
                         CareerCompetitionJournal competitionJournal,
-                        RealClubRosterRepository realClubs, CareerOpponentRosterService opponents) {
+                        RealClubRosterRepository realClubs, CareerOpponentRosterService opponents,
+                        ChampionsLeagueCalendarService european, ChampionsLeaguePlayService europeanPlay) {
                 this.clubs = clubs;
                 this.calendar = calendar;
                 this.competitionJournal = competitionJournal;
                 this.realClubs = realClubs;
                 this.opponents = opponents;
+                this.european = european;
+                this.europeanPlay = europeanPlay;
         }
 
         @Transactional
@@ -69,6 +74,8 @@ public class CareerSeasonService {
                                 club.getId(),
                                 club.getName(),
                                 PILOT_START, selectOpponents(club.getCountry(), ThreadLocalRandom.current()));
+                european.startSeason(club, seasonId, true);
+                europeanPlay.advanceNeutral(ownerEmail, club.getId(), seasonId);
 
                 return new InitializationResult(seasonId, true);
         }
@@ -103,6 +110,8 @@ public class CareerSeasonService {
                                 club.getId(),
                                 club.getName(),
                                 nextStart, selection);
+                european.startSeason(club, nextSeasonId, false);
+                europeanPlay.advanceNeutral(ownerEmail, club.getId(), nextSeasonId);
 
                 competitionJournal.publishBallonOr(club.getId(), current.id(), current.startsOn(), nextStart);
                 return new InitializationResult(nextSeasonId, true);
@@ -215,6 +224,17 @@ public class CareerSeasonService {
         public Optional<CareerMatch> findNextMatch(String ownerEmail) {
                 return findCurrentSeason(ownerEmail)
                                 .flatMap(season -> calendar.findFirstPlayerMatch(season.id()));
+        }
+
+        @Transactional(readOnly = true)
+        public Optional<ChampionsLeaguePlayService.View> findChampionsLeague(String ownerEmail, Long seasonId) {
+                if (seasonId == null) {
+                        return findCurrentSeason(ownerEmail).flatMap(season -> europeanPlay.find(season.id()));
+                }
+                var club = clubs.findByOwner_Email(ownerEmail)
+                                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Club introuvable."));
+                return calendar.findSeasonForClub(club.getId(), seasonId)
+                                .flatMap(season -> europeanPlay.find(season.id()));
         }
 
         @Transactional(readOnly = true)

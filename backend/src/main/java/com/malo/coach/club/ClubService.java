@@ -68,6 +68,7 @@ public class ClubService {
                 request.primaryColor(),
                 request.secondaryColor(),
                 request.detailColor());
+        club.chooseEuropeanCompetition(request.europeanChoice());
 
         // Tirer l'effectif avant d'enregistrer le club.
         starterSquadDraw.draw(

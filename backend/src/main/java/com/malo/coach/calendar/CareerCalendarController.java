@@ -79,6 +79,12 @@ public class CareerCalendarController {
         return seasons.findNationalCupMatches(authentication.getName());
     }
 
+    @GetMapping("/champions-league")
+    public ResponseEntity<ChampionsLeaguePlayService.View> findChampionsLeague(
+            Principal principal, @RequestParam(required = false) Long seasonId) {
+        return ResponseEntity.of(seasons.findChampionsLeague(principal.getName(), seasonId));
+    }
+
     @GetMapping("/standings")
     public List<CareerLeagueStanding> getStandings(Authentication authentication) {
         return seasons.findPilotLeagueStandings(authentication.getName());

@@ -21,6 +21,10 @@ final class MatchScoreSimulator {
             double homeStrength,
             double awayStrength,
             RandomGenerator random) {
+        return simulate(homeStrength, awayStrength, random, false, 90);
+    }
+
+    Score simulate(double homeStrength, double awayStrength, RandomGenerator random, boolean neutralVenue, int minutes) {
 
         validateStrength(homeStrength);
         validateStrength(awayStrength);
@@ -29,18 +33,20 @@ final class MatchScoreSimulator {
         double difference = homeStrength - awayStrength;
 
         double expectedHome = Math.clamp(
-                HOME_EXPECTED_GOALS + difference * STRENGTH_IMPACT,
+                (neutralVenue ? (HOME_EXPECTED_GOALS + AWAY_EXPECTED_GOALS) / 2 : HOME_EXPECTED_GOALS)
+                        + difference * STRENGTH_IMPACT,
                 MIN_EXPECTED_GOALS,
                 MAX_EXPECTED_GOALS);
 
         double expectedAway = Math.clamp(
-                AWAY_EXPECTED_GOALS - difference * STRENGTH_IMPACT,
+                (neutralVenue ? (HOME_EXPECTED_GOALS + AWAY_EXPECTED_GOALS) / 2 : AWAY_EXPECTED_GOALS)
+                        - difference * STRENGTH_IMPACT,
                 MIN_EXPECTED_GOALS,
                 MAX_EXPECTED_GOALS);
 
         return new Score(
-                drawGoals(expectedHome, random),
-                drawGoals(expectedAway, random));
+                drawGoals(expectedHome * (minutes / 90.0), random),
+                drawGoals(expectedAway * (minutes / 90.0), random));
     }
 
     private static int drawGoals(

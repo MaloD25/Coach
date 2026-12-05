@@ -34,6 +34,7 @@ public class CareerMatchSimulationService {
     private final MatchScoreSimulator scoreSimulator;
     private final CareerOpponentMatchService opponents;
     private final ClubNewsService news;
+    private final ChampionsLeaguePlayService european;
 
     public CareerMatchSimulationService(
             ClubRepository clubs,
@@ -46,7 +47,7 @@ public class CareerMatchSimulationService {
             CareerEconomyService economy,
             CareerSeasonReportRepository reports,
             MatchScoreSimulator scoreSimulator,
-            CareerOpponentMatchService opponents) {
+            CareerOpponentMatchService opponents, ChampionsLeaguePlayService european) {
 
         this.clubs = clubs;
         this.calendar = calendar;
@@ -59,6 +60,7 @@ public class CareerMatchSimulationService {
         this.reports = reports;
         this.scoreSimulator = scoreSimulator;
         this.opponents = opponents;
+        this.european = european;
     }
 
     @Transactional
@@ -101,6 +103,33 @@ public class CareerMatchSimulationService {
                 .filter(next -> next.matchId() == matchId)
                 .orElseThrow(MatchNotPlayableException::new);
 
+        if (ChampionsLeagueCalendarRepository.CODE.equals(fixture.competitionCode())) {
+            EuropeanMatchRules.Result result = null;
+            if (live != null) {
+                var rules = european.rules(fixture.competitionId(), matchId);
+                int regulationEnd = live.kickoff().endMinute();
+                var regulation = rules.regulation(live.state(), regulationEnd);
+                if (rules.tied(regulation) && live.state().endMinute() != regulationEnd + EuropeanMatchRules.EXTRA_TIME_MINUTES) {
+                    throw new MatchNotPlayableException("Les prolongations ne sont pas terminées.");
+                }
+                var extra = live.state().endMinute() > regulationEnd ? new MatchScoreSimulator.Score(
+                        liveScore.homeGoals() - regulation.homeGoals(),
+                        liveScore.awayGoals() - regulation.awayGoals()) : null;
+                result = rules.finish(regulation, extra, ThreadLocalRandom.current());
+            }
+            var opponentRating = european.playPlayerRound(ownerEmail, club.getId(), fixture.seasonId(), fixture.competitionId(),
+                    fixture.round(), matchId, result);
+            if (live != null) performances.recordLive(matchId, live.kickoff(), live.state());
+            var official = calendar.findPlayablePlayerFixture(club.getId(), matchId).orElseThrow();
+            if (live != null) opponentRating = supporterRating(fixture, null, live);
+            var sporting = sportingResult(matchId, official, opponentRating);
+            supporters.afterMatch(club, sporting);
+            economy.afterMatch(club, sporting);
+            advanceNeutralCupRounds(ownerEmail, fixture.seasonId(), nextMatch.scheduledOn());
+            european.advanceNeutral(ownerEmail, club.getId(), fixture.seasonId());
+            return toResult(matchId, official);
+        }
+
         Comparison comparison = switch (fixture.competitionCode()) {
             case "PILOT_LEAGUE" -> playLeagueRound(ownerEmail, fixture, liveScore);
             case "NATIONAL_CUP" -> cupRounds.playRound(ownerEmail, fixture.competitionId(), fixture.round(), liveScore);
@@ -127,6 +156,7 @@ public class CareerMatchSimulationService {
         var facts = live == null ? MatchEditorialFacts.quick(comparison != null && comparison.isUpset(wonOnScore))
                 : LiveMatchNewsFacts.fromMatch(live.kickoff(), live.state());
         news.publishMatchResult(ownerEmail, fixture.seasonId(), matchId, facts);
+        european.advanceNeutral(ownerEmail, club.getId(), fixture.seasonId());
 
         return toResult(matchId, official);
 
@@ -160,12 +190,19 @@ public class CareerMatchSimulationService {
                 atHome ? fixture.awayGoals() : fixture.homeGoals(),
                 atHome ? fixture.homePenalties() : fixture.awayPenalties(),
                 atHome ? fixture.awayPenalties() : fixture.homePenalties());
+        if (ChampionsLeagueCalendarRepository.CODE.equals(fixture.competitionCode()) && fixture.homePenalties() != null) {
+            outcome = OfficialCareerResult.Outcome.fromScore(
+                    atHome ? fixture.homePenalties() : fixture.awayPenalties(),
+                    atHome ? fixture.awayPenalties() : fixture.homePenalties(), null, null);
+        }
         boolean wonTitle = switch (fixture.competitionCode()) {
             case "PILOT_LEAGUE" -> calendar.isCompetitionCompleted(fixture.competitionId())
                     && calendar.findPilotLeagueStandings(fixture.seasonId()).stream().findFirst()
                             .filter(CareerLeagueStanding::playerControlled).isPresent();
             case "NATIONAL_CUP" -> fixture.round() == 3 && reports.findCupWinner(fixture.seasonId())
                     .filter(CareerSeasonReportRepository.CupWinner::playerControlled).isPresent();
+            case ChampionsLeagueCalendarRepository.CODE -> fixture.round() == 13
+                    && outcome == OfficialCareerResult.Outcome.WIN;
             default -> false;
         };
         return new OfficialCareerResult(fixtureId, fixture.competitionId(), fixture.competitionCode(),

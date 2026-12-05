@@ -130,6 +130,14 @@ public class CareerCalendarRepository {
             AND f.round_no = 3 AND f.cup_slot = 1
             AND f.home_goals IS NOT NULL AND f.away_goals IS NOT NULL
       )
+      AND NOT EXISTS (
+          SELECT 1 FROM career_competitions c
+          WHERE c.season_id = season.id AND c.code = 'CHAMPIONS_LEAGUE' AND c.calendar_enabled
+            AND NOT EXISTS (
+                SELECT 1 FROM career_fixtures f WHERE f.competition_id = c.id
+                AND f.round_no = 13 AND f.bracket_slot = 1 AND f.home_goals IS NOT NULL
+            )
+      )
       """;
 
   public boolean isSeasonCompleted(long seasonId) {
@@ -275,9 +283,11 @@ public class CareerCalendarRepository {
         LEFT JOIN real_clubs real ON real.id = opponent.real_club_id
         WHERE s.club_id = ?
           AND f.id = ?
+          AND c.calendar_enabled
           AND (
               (c.code = 'PILOT_LEAGUE' AND f.cup_slot IS NULL)
               OR (c.code = 'NATIONAL_CUP' AND f.cup_slot IS NOT NULL)
+              OR c.code = 'CHAMPIONS_LEAGUE'
           )
         """, (row, index) -> new PlayableFixture(
         row.getLong("season_id"),

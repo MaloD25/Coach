@@ -39,6 +39,21 @@ class ChampionsLeagueRankings {
         this.simulator = simulator;
     }
 
+    Map<String, Long> firstDivisions() {
+        Map<String, Long> found = new HashMap<>();
+        for (var league : leagues.findAll()) {
+            if (!Short.valueOf((short) 1).equals(league.getDivisionLevel())) continue;
+            String country = league.getCountry().strip().toLowerCase(Locale.ROOT);
+            COUNTRIES.stream().filter(key -> CareerSeasonService.catalogCountries(key).contains(country))
+                    .findFirst().ifPresent(key -> {
+                        if (found.putIfAbsent(key, league.getId()) != null) {
+                            throw new IllegalStateException("Plusieurs premières divisions européennes pour " + key + ".");
+                        }
+                    });
+        }
+        return found;
+    }
+
     Map<Long, List<Long>> resolve(long careerClubId, String domesticCountry, long domesticLeagueId,
                                   Set<Long> leagueIds, Map<Long, List<Long>> sportingRankings, RandomGenerator random) {
         validateLeagues(domesticCountry, domesticLeagueId, leagueIds);
