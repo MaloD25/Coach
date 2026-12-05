@@ -10,3 +10,5 @@ body {
 html:has(app-club-match) {
   scrollbar-gutter: stable;
 }
+html:has(app-competition-dialog) { scrollbar-gutter: stable; }
+html:has(app-competition-dialog dialog[open]) { overflow: hidden; }

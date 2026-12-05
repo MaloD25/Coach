@@ -1,0 +1,97 @@
+@if (view().knockout?.champion; as champion) {
+    <p class="europe-status">Vainqueur : {{ champion.teamName }}</p>
+} @else if (!playerStanding()) {
+    <p class="europe-status">Ton club ne participe pas à cette édition.</p>
+} @else if (view().table.complete) {
+    <p class="europe-status">{{ playerQualified() ? 'Phase de ligue terminée · Qualifié' : 'Phase de ligue terminée · Éliminé' }}</p>
+} @else {
+    <p class="europe-status">Phase de ligue en cours</p>
+}
+
+
+<nav class="europe-tabs" aria-label="Phases de la Ligue des champions">
+    <button type="button" [attr.aria-pressed]="tab() === 'league'" (click)="tab.set('league')">Phase de ligue</button>
+    <button type="button" [attr.aria-pressed]="tab() === 'knockout'" (click)="tab.set('knockout')">Phase finale</button>
+</nav>
+@if (tab() === 'league') {
+    <p class="europe-status">{{ view().table.complete ? 'Les 16 premiers sont qualifiés.' : 'Places 1 à 16 · Qualification après la dernière journée.' }}</p>
+    <div class="europe-table-scroll" tabindex="0" role="region" aria-label="Classement de la phase de ligue">
+        <table aria-label="Classement européen">
+            <thead>
+                <tr>
+                    <th scope="col">Rang</th><th scope="col">Club</th><th scope="col"><abbr title="Matchs joués">MJ</abbr></th>
+                    <th scope="col"><abbr title="Victoires">V</abbr></th><th scope="col"><abbr title="Nuls">N</abbr></th>
+                    <th scope="col"><abbr title="Défaites">D</abbr></th><th scope="col"><abbr title="Différence de buts">DB</abbr></th>
+                    <th scope="col">Pts</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (team of view().table.standings; track team.teamId) {
+                    <tr [class.europe-player]="team.playerControlled" [class.europe-top]="team.position <= 16">
+                        <td>{{ team.position }}</td>
+                        <th scope="row"><app-club-logo [clubLogoId]="team.clubLogoId"
+                            [customLogoId]="team.playerControlled ? playerLogoId() : null" /> {{ team.teamName }}</th>
+                        <td>{{ team.played }}</td><td>{{ team.wins }}</td><td>{{ team.draws }}</td>
+                        <td>{{ team.losses }}</td><td>{{ team.goalDifference }}</td><td>{{ team.points }}</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @for (day of matchdays(); track day.round) {
+        <h3>Journée {{ day.round }} · {{ day.date | date:'dd/MM/yyyy' }}</h3>
+        @for (match of day.matches; track match.id) {
+            <p class="europe-fixture">
+                <app-club-logo [clubLogoId]="match.homeTeam?.clubLogoId"
+                    [customLogoId]="match.homeTeam?.playerControlled ? playerLogoId() : null" />
+                {{ match.homeTeam?.name }}
+                <strong>{{ match.homeGoals ?? '–' }} – {{ match.awayGoals ?? '–' }}</strong>
+                {{ match.awayTeam?.name }}
+                <app-club-logo [clubLogoId]="match.awayTeam?.clubLogoId"
+                    [customLogoId]="match.awayTeam?.playerControlled ? playerLogoId() : null" />
+            </p>
+        }
+    }
+} @else {
+<div class="europe-bracket" tabindex="0" role="region" aria-label="Tableau éliminatoire">
+    @for (stage of stages(); track stage.code) {
+        <section class="europe-round">
+            <h3>{{ stage.label }}</h3>
+            <ol>
+                @for (slot of stage.slots; track slot.slot) {
+                    <li><div>
+                        @for (match of slot.matches ?? []; track match.key.leg) {
+                            <p>
+                                <span>{{ stage.code === 'FINAL' ? 'Terrain neutre' : match.key.leg === 1 ? 'Aller' : 'Retour' }}</span>
+                                @if (match.date) { <time [attr.datetime]="match.date">{{ match.date | date:'dd/MM' }}</time> }
+                                <br />
+                                <app-club-logo [clubLogoId]="match.home.clubLogoId"
+                                    [customLogoId]="match.home.playerControlled ? playerLogoId() : null" />
+                                {{ match.home.teamName }}
+                                @if (match.score?.homeGoals != null) {
+                                    <strong>{{ match.score?.homeGoals }} – {{ match.score?.awayGoals }}</strong>
+                                } @else { – }
+                                {{ match.away.teamName }}
+                                <app-club-logo [clubLogoId]="match.away.clubLogoId"
+                                    [customLogoId]="match.away.playerControlled ? playerLogoId() : null" />
+                                @if (match.score?.homePenalties != null) {
+                                    <small> · {{ match.score?.homePenalties }} – {{ match.score?.awayPenalties }} t.a.b.</small>
+                                }
+                            </p>
+                        } @empty {
+                            <p>Participants à déterminer</p>
+                        }
+                        @if (slot.tie?.aggregate; as aggregate) {
+                            @let returnLeg = slot.tie?.matches?.[1];
+                            <p>Cumul · {{ returnLeg?.home?.teamName }} {{ aggregate.homeGoals }} – {{ aggregate.awayGoals }} {{ returnLeg?.away?.teamName }}</p>
+                        }
+                        @if (slot.tie?.winner; as winner) {
+                            <p><strong>{{ stage.code === 'FINAL' ? 'Vainqueur' : 'Qualifié' }} : {{ winner.teamName }}</strong></p>
+                        }
+                    </div></li>
+                }
+            </ol>
+        </section>
+    }
+</div>
+}

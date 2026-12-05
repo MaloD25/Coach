@@ -237,6 +237,13 @@ public class CareerCalendarRepository {
         month.plusMonths(1).atDay(1));
   }
 
+  List<CareerMatch> findLeagueMatches(long seasonId) {
+    return jdbc.query(SEASON_MATCHES_SQL + """
+        AND c.code = 'PILOT_LEAGUE'
+        ORDER BY f.round_no, f.id
+        """, MATCH_MAPPER, seasonId);
+  }
+
   List<CareerMatch> findNationalCupMatches(long seasonId) {
     return jdbc.query(SEASON_MATCHES_SQL + """
         AND c.code = 'NATIONAL_CUP' AND f.cup_slot IS NOT NULL
@@ -617,6 +624,15 @@ public class CareerCalendarRepository {
         VALUES (?, ?)
         RETURNING id
         """, Long.class, clubId, startsOn);
+  }
+
+  List<Long> findRankedRealLeagueClubs(long seasonId) {
+    return jdbc.queryForList(leagueStandingsSql("season.id = ?") + """
+        SELECT real_club_id
+        FROM standings
+        WHERE real_club_id IS NOT NULL AND NOT player_controlled
+        ORDER BY rank_no
+        """, Long.class, seasonId);
   }
 
   List<Long> findRealOpponentIds(long seasonId) {

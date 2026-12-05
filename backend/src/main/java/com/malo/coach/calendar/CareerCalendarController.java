@@ -74,10 +74,22 @@ public class CareerCalendarController {
         return seasons.findMatchesInMonth(authentication.getName(), YearMonth.parse(month));
     }
 
+    @GetMapping("/league-matches")
+    public List<CareerMatch> getLeagueMatches(Authentication authentication) {
+        return seasons.findLeagueMatches(authentication.getName());
+    }
+
     @GetMapping("/national-cup")
     public List<CareerMatch> getNationalCup(Authentication authentication) {
         return seasons.findNationalCupMatches(authentication.getName());
     }
+
+    @GetMapping("/features")
+    public CalendarFeatures features() {
+        return new CalendarFeatures(seasons.championsLeagueEnabled());
+    }
+
+    public record CalendarFeatures(boolean championsLeagueEnabled) {}
 
     @GetMapping("/champions-league")
     public ResponseEntity<ChampionsLeaguePlayService.View> findChampionsLeague(

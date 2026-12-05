@@ -87,17 +87,18 @@
             } @else if (match) {
 
             <p>
+              @if (match.competitionCode === championsLeague) {
+              <img [src]="championsLeagueImage" alt="" width="18" height="24" />
+              }
               {{ match.competitionName }}
               ·
-              {{ match.competitionCode === 'NATIONAL_CUP'
-              ? 'Tour ' + match.round
-              : 'Journée ' + match.round }}
+              {{ matchRoundLabel(match) }}
             </p>
 
             <p>
               {{ match.scheduledOn | date:'dd/MM/yyyy' }}
               ·
-              {{ match.playerAtHome ? 'À domicile' : 'À l’extérieur' }}
+              {{ matchVenueLabel(match) }}
             </p>
 
             } @else {
@@ -305,9 +306,11 @@
           <a class="calendar-event" [routerLink]="['/club/match', calendarMatch.matchId]">
 
             <span class="calendar-round">
-              {{ calendarMatch.competitionCode === 'NATIONAL_CUP'
-              ? '🏆'
-              : 'J' + calendarMatch.round }}
+              @if (calendarMatch.competitionCode === championsLeague) {
+              <img [src]="championsLeagueImage" alt="Ligue des champions" width="14" height="18" />
+              } @else {
+              {{ calendarMatch.competitionCode === 'NATIONAL_CUP' ? '🏆' : 'J' + calendarMatch.round }}
+              }
             </span>
 
             <span class="calendar-team">

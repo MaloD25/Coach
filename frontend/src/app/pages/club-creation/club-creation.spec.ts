@@ -31,6 +31,7 @@ describe('ClubCreation', () => {
   let fixture: ComponentFixture<ClubCreation>;
   let httpMock: HttpTestingController;
   let router: Router;
+  let featuresRequest: ReturnType<HttpTestingController['expectOne']>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -53,6 +54,7 @@ describe('ClubCreation', () => {
     router = TestBed.inject(Router);
 
     fixture.detectChanges();
+    featuresRequest = httpMock.expectOne('/api/clubs/me/calendar/features');
   });
 
   afterEach(() => {
@@ -94,9 +96,28 @@ describe('ClubCreation', () => {
 
   it('doit créer le composant', () => {
     expect(component).toBeTruthy();
+    featuresRequest.flush({ championsLeagueEnabled: false });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#europeanChoice')).toBeNull();
+  });
+
+  it('transmet le choix de Ligue des champions lorsque le backend l’autorise', async () => {
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    featuresRequest.flush({ championsLeagueEnabled: true });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('#europeanChoice');
+    expect(select.querySelector<HTMLOptionElement>('[value="EUROPA_LEAGUE"]')?.disabled).toBe(true);
+    select.value = 'CHAMPIONS_LEAGUE';
+    select.dispatchEvent(new Event('change'));
+    fillValidForm();
+    const request = startCreation();
+    expect(request.request.body.europeanChoice).toBe('CHAMPIONS_LEAGUE');
+    request.flush({ id: 1 });
   });
 
   it('enregistre la personnalisation et redirige vers le dashboard', () => {
+    featuresRequest.flush({ championsLeagueEnabled: false });
     const navigateSpy = vi.spyOn(router, 'navigate')
       .mockResolvedValue(true);
 

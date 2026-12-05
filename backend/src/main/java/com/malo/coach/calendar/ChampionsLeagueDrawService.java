@@ -20,7 +20,19 @@ import java.util.stream.Collectors;
 public class ChampionsLeagueDrawService {
     private static final int LEAGUE_COUNT = 5;
     private static final int TEAM_COUNT = 24;
-    private static final int ROUND_COUNT = 6;
+    // Le groupe 0 est celui de quatre clubs. Les quatre autres groupes ont chacun cinq clubs.
+    private static final int[] LEFT_GROUPS = {0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4};
+    private static final int[] RIGHT_GROUPS = {0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4};
+
+    // À chaque journée, la colonne indique le créneau de gauche et la valeur celui de droite.
+    // Les six appariements évitent le même groupe, avec au plus deux adversaires de chaque autre groupe.
+    private static final List<List<Integer>> PAIRINGS = List.of(
+            List.of(7, 10, 6, 11, 4, 2, 0, 3, 1, 8, 9, 5),
+            List.of(3, 8, 10, 5, 0, 1, 11, 6, 7, 2, 4, 9),
+            List.of(6, 11, 0, 1, 10, 9, 3, 2, 5, 7, 8, 4),
+            List.of(11, 4, 8, 7, 9, 0, 2, 5, 10, 1, 3, 6),
+            List.of(2, 7, 5, 9, 11, 8, 10, 1, 4, 3, 6, 0),
+            List.of(8, 6, 9, 10, 3, 4, 7, 11, 0, 5, 1, 2));
 
     private final RealClubRepository realClubs;
 
@@ -83,26 +95,51 @@ public class ChampionsLeagueDrawService {
             }
         }
 
-        return new Draw(participants, schedule(participants, random));
+        return new Draw(participants, schedule(participants, domesticLeagueId, random));
     }
 
-    private static List<Fixture> schedule(List<Participant> participants, RandomGenerator random) {
-        List<Participant> shuffled = new ArrayList<>(participants);
-        Collections.shuffle(shuffled, random);
-        int groupSize = TEAM_COUNT / 2;
-        List<Fixture> fixtures = new ArrayList<>(ROUND_COUNT * groupSize);
-        for (int round = 0; round < ROUND_COUNT; round++) {
-            for (int slot = 0; slot < groupSize; slot++) {
-                Participant left = shuffled.get(slot);
-                Participant right = shuffled.get(groupSize + (slot + round) % groupSize);
-                // Chaque décalage donne un appariement inédit. Alterner le domicile équilibre les deux groupes.
-                fixtures.add(round % 2 == 0 ? new Fixture(round + 1, left, right)
-                        : new Fixture(round + 1, right, left));
+    private static List<Fixture> schedule(List<Participant> participants, long domesticLeagueId,
+                                          RandomGenerator random) {
+        var foreignLeagues = new ArrayList<>(participants.stream().map(Participant::leagueId)
+                .filter(id -> id != domesticLeagueId).distinct().toList());
+        Collections.shuffle(foreignLeagues, random);
+
+        List<Long> leagues = new ArrayList<>(LEAGUE_COUNT);
+        leagues.add(domesticLeagueId);
+        leagues.addAll(foreignLeagues);
+        List<List<Participant>> groups = leagues.stream().<List<Participant>>map(leagueId -> {
+            var clubs = new ArrayList<>(participants.stream().filter(p -> p.leagueId() == leagueId).toList());
+            Collections.shuffle(clubs, random);
+            return clubs;
+        }).toList();
+
+        int[] nextSlot = new int[LEAGUE_COUNT];
+        List<Participant> left = assignSlots(LEFT_GROUPS, groups, nextSlot);
+        List<Participant> right = assignSlots(RIGHT_GROUPS, groups, nextSlot);
+
+        var matchdays = new ArrayList<>(PAIRINGS);
+        Collections.shuffle(matchdays, random);
+        boolean leftStartsAtHome = random.nextBoolean();
+        List<Fixture> fixtures = new ArrayList<>(matchdays.size() * left.size());
+        for (int round = 0; round < matchdays.size(); round++) {
+            boolean leftAtHome = (round % 2 == 0) == leftStartsAtHome;
+            for (int slot = 0; slot < left.size(); slot++) {
+                Participant a = left.get(slot);
+                Participant b = right.get(matchdays.get(round).get(slot));
+                fixtures.add(leftAtHome ? new Fixture(round + 1, a, b) : new Fixture(round + 1, b, a));
             }
         }
         return fixtures;
     }
 
+    private static List<Participant> assignSlots(int[] groupBySlot, List<List<Participant>> groups,
+                                                  int[] nextSlot) {
+        List<Participant> slots = new ArrayList<>(groupBySlot.length);
+        for (int group : groupBySlot) {
+            slots.add(groups.get(group).get(nextSlot[group]++));
+        }
+        return slots;
+    }
     /** realClubId est absent uniquement pour le club utilisateur, qui appartient à la carrière. */
     public record Participant(long leagueId, Long realClubId) {
         public boolean playerControlled() {

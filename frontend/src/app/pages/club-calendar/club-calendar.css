@@ -342,10 +342,6 @@
     --club-logo-size: clamp(14px, min(2vw, 3dvh), 22px);
 }
 
-.cup-bracket summary {
-    cursor: pointer;
-}
-
 .calendar-match-score {
     padding: 2px 4px;
     border-radius: 4px;
@@ -532,22 +528,8 @@
     margin: 0;
 }
 
-.competition-badge {
-    padding: .22em .7em;
-    border-radius: 999px;
-    background: var(--calendar-green);
-    color: #fffdf3;
-    font-weight: 850;
-    font-style: italic;
-    text-transform: uppercase;
-}
-
 .competition-empty {
     color: #4d614c;
-}
-
-.match-teams {
-    font-weight: 800;
 }
 
 /* Billet du prochain match. Les encoches laissent voir le fond. */
@@ -848,19 +830,17 @@
 
 @media (min-width: 960px) and (min-height: 560px) {
     :host {
-        block-size: 100dvh;
-        min-block-size: 0;
+        min-block-size: 100dvh;
     }
 
     .calendar-page {
-        flex: 1 1 0;
+        flex: 1 0 auto;
         min-block-size: 0;
     }
 
     .calendar-layout.has-season {
         grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
         grid-template-rows: minmax(0, 1fr);
-        block-size: 100%;
     }
 
     .has-season :is(.calendar-main, .calendar-sidebar) {
@@ -883,12 +863,11 @@
 
     .month-grid {
         grid-template-rows: clamp(21px, 4dvh, 36px);
-        grid-auto-rows: minmax(0, 1fr);
+        grid-auto-rows: minmax(48px, 1fr);
     }
 
     .calendar-day {
-        overflow: auto;
-        scrollbar-width: thin;
+        min-block-size: 0;
     }
 
 }
@@ -987,3 +966,50 @@
     text-decoration: none;
     text-align: center;
 }
+.legend-swatch--europe { background: #244b89; border-color: #244b89; }
+.calendar-match.is-europe .calendar-match-competition { color: #244b89; }
+.calendar-day { min-inline-size: 0; }
+.calendar-match { gap: 1px; }
+.competition-panel, .standings-panel { position: relative; min-inline-size: 0; }
+.competition-panel { min-block-size: 9.5rem; }
+.competition-open {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: #2a583c;
+    cursor: pointer;
+    padding: 0;
+}
+.competition-open span { position: absolute; inset-inline-end: 8px; inset-block-end: 4px; }
+.competition-open:hover, .competition-open:focus-visible { box-shadow: inset 0 0 0 2px #427851; }
+.standings-retry { position: relative; z-index: 1; }
+.competition-card-body { padding-bottom: 15px; }
+.preview-team, .competition-fixture { display: flex; align-items: center; gap: .35rem; min-inline-size: 0; }
+.preview-team span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview-team app-club-logo, .competition-fixture app-club-logo { inline-size: 1.1rem; flex: none; }
+.competition-fixture { flex-wrap: wrap; padding: .35rem 0; border-bottom: 1px solid #d5decc; }
+.competition-scroll { overflow: auto; }
+.competition-rounds { display: flex; gap: 24px; overflow-x: auto; }
+.competition-round { flex: 1 0 165px; display: grid; grid-template-rows: auto 1fr; }
+.competition-round h3 { margin: 0 0 .4rem; }
+.competition-ties { display: grid; grid-auto-rows: 1fr; }
+.competition-tie { display: grid; align-items: center; position: relative; min-block-size: 72px; }
+.competition-tie > div { background: #eef1e6; border: 1px solid #b4c3aa; border-radius: 6px; padding: .35rem; }
+.competition-round:not(:last-child) .competition-tie::after,
+.competition-round:not(:first-child) .competition-tie::before {
+    content: ''; position: absolute; inline-size: 12px; inset-block-start: 50%; border-top: 1px solid #6f876d;
+}
+.competition-tie::after { inset-inline-end: -12px; }
+.competition-tie::before { inset-inline-start: -12px; }
+.qualification-line td, .qualification-line th { border-bottom: 2px solid #548264; }
+
+.competition-round:not(:last-child) .competition-tie::after { border-inline-end: 1px solid #6f876d; block-size: 50%; }
+.competition-round:not(:last-child) .competition-tie:nth-child(even)::after {
+    inset-block-start: 0; border-top: 0; border-bottom: 1px solid #6f876d;
+}
+.calendar-match-competition { display: block; }
+.competition-card-body p { margin-block: 0 .15rem; }
+.competition-scroll .standings-table { min-inline-size: 520px; table-layout: auto; }
+.competition-scroll .standings-table thead th { inline-size: auto; }

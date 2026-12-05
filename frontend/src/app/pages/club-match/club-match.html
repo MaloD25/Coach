@@ -21,6 +21,10 @@
     <section class="scoreboard" aria-label="Tableau d’affichage">
       <div class="fixture-meta">
         <p class="eyebrow">Radio du stade · {{ match.competitionName }}</p>
+        @if (match.competitionCode === championsLeague) {
+        <p class="eyebrow"><img [src]="championsLeagueImage" alt="" width="15" height="20" />
+          {{ matchRoundLabel(match) }} · {{ matchVenueLabel(match) }}</p>
+        }
         <h1 class="fixture-title">Match en direct</h1>
       </div>
 
@@ -42,7 +46,9 @@
               {{ finished() ? 'Fin du match' : formatMatchMinute(minute()) }}
             </span>
 
-            @if (minute() >= 90 && stoppageMinutes() > 0 && !finished()) {
+            @if (extraTimePeriod(); as period) {
+            @if (!finished()) { <span class="score-minute">Prolongations · période {{ period }}</span> }
+            } @else if (minute() >= 90 && stoppageMinutes() > 0 && !finished()) {
             <span class="score-minute">
               Temps additionnel +{{ stoppageMinutes() }}
             </span>
@@ -86,6 +92,9 @@
           }
         </div>
       </div>
+      @if (europeanAggregate(); as aggregate) {
+      <p class="eyebrow" role="status">{{ finished() ? 'Cumul' : 'Cumul en direct' }} · {{ aggregate.home }} – {{ aggregate.away }}</p>
+      }
 
 
       <div class="broadcast-meta">

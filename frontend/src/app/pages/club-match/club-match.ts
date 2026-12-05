@@ -3,16 +3,20 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { finalize, interval, map, of, switchMap, tap, type Observable } from 'rxjs';
+import { catchError, finalize, interval, map, of, Subject, switchMap, tap, type Observable } from 'rxjs';
 import {
   generateGoalReactions,
   type GoalReaction,
 } from './live-match-goal-reactions';
 import {
   cupOutcomeLabel,
+  CareerCalendarApi,
+  matchRoundLabel,
+  matchVenueLabel,
   type CareerMatchResult,
   type CareerNextMatch,
 } from '../../core/calendar/career-calendar-api';
+import { CHAMPIONS_LEAGUE, CHAMPIONS_LEAGUE_IMAGE, europeanTieFor, type ChampionsLeagueView } from '../../core/calendar/champions-league';
 import {
   LiveMatchApi,
   type LiveMatchKickoff,
@@ -92,6 +96,7 @@ const BENCH_POSITION_ORDER: Readonly<Partial<Record<string, number>>> = {
 })
 export class ClubMatch implements OnInit {
   private readonly live = inject(LiveMatchApi);
+  private readonly calendar = inject(CareerCalendarApi);
   private readonly clubApi = inject(ClubApi);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -99,6 +104,12 @@ export class ClubMatch implements OnInit {
   private readonly kickoff = signal<LiveMatchKickoff | null>(null);
   private readonly progress = signal<LiveMatchProgress | null>(null);
   private readonly official = signal<CareerMatchResult | null>(null);
+  private readonly europeanView = signal<ChampionsLeagueView | null>(null);
+  private readonly europeanRequests = new Subject<void>();
+  protected readonly championsLeague = CHAMPIONS_LEAGUE;
+  protected readonly championsLeagueImage = CHAMPIONS_LEAGUE_IMAGE;
+  protected readonly matchRoundLabel = matchRoundLabel;
+  protected readonly matchVenueLabel = matchVenueLabel;
 
   readonly state = signal<MatchPageState>({ kind: 'loading' });
   readonly club = signal<ClubResponse | null>(null);
@@ -115,12 +126,15 @@ export class ClubMatch implements OnInit {
 
   readonly minute = computed(() => this.progress()?.minute ?? 0);
 
-  readonly endMinute = computed(
-    () => this.kickoff()?.endMinute ?? 90
-  );
+  private readonly regulationEnd = computed(() => this.kickoff()?.endMinute ?? 90);
+  readonly endMinute = computed(() => this.progress()?.endMinute ?? this.regulationEnd());
+  protected readonly extraTimePeriod = computed(() => {
+    if (this.endMinute() <= this.regulationEnd() || this.minute() < this.regulationEnd()) return null;
+    return this.minute() <= this.regulationEnd() + 15 ? 1 : 2;
+  });
 
   readonly stoppageMinutes = computed(
-    () => Math.max(0, this.endMinute() - 90)
+    () => Math.max(0, this.regulationEnd() - 90)
   );
 
   readonly homeGoals = computed(() => this.official()?.homeGoals ?? this.progress()?.homeGoals ?? 0);
@@ -137,7 +151,31 @@ export class ClubMatch implements OnInit {
   readonly cupOutcome = computed(() => {
     const fixture = this.kickoff()?.fixture;
     const result = this.official();
+    const view = this.europeanView();
+    if (fixture?.competitionCode === CHAMPIONS_LEAGUE && result && view) {
+      const tie = europeanTieFor(view, fixture.matchId);
+      if (!tie?.winner || fixture.round % 2 !== 0 && fixture.round !== 13) return '';
+      if (fixture.round === 13) return tie.winner.playerControlled ? 'Vainqueur de la Ligue des champions' : 'Finaliste';
+      return tie.winner.playerControlled ? 'Qualifié' : 'Éliminé';
+    }
     return fixture && result ? cupOutcomeLabel(fixture, result) : '';
+  });
+
+  protected readonly europeanAggregate = computed(() => {
+    const view = this.europeanView();
+    const matchId = this.kickoff()?.fixture.matchId;
+    if (!view || matchId == null) return null;
+    const match = view.results.find(fixture => fixture.id === matchId);
+    if (!match || match.round < 8 || match.round > 12 || match.round % 2 !== 0) return null;
+    if (this.official()) {
+      const aggregate = europeanTieFor(view, matchId)?.aggregate;
+      if (view.results.some(fixture => fixture.id === matchId && fixture.homeGoals != null) && aggregate) {
+        return { home: aggregate.homeGoals, away: aggregate.awayGoals };
+      }
+    }
+    const first = view.results.find(fixture => fixture.round === match.round - 1 && fixture.slot === match.slot);
+    if (first?.homeGoals == null || first.awayGoals == null) return null;
+    return { home: first.awayGoals + this.homeGoals(), away: first.homeGoals + this.awayGoals() };
   });
 
 
@@ -510,6 +548,11 @@ export class ClubMatch implements OnInit {
       return;
     }
 
+    this.europeanRequests.pipe(
+      switchMap(() => this.calendar.getChampionsLeague().pipe(catchError(() => of(null)))),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(view => this.europeanView.set(view));
+
     this.clubApi.getMyClub()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -526,6 +569,7 @@ export class ClubMatch implements OnInit {
         this.kickoff.set(kickoff);
         this.progress.set(progress);
         this.state.set({ kind: 'ready', match: kickoff.fixture });
+        this.loadEuropeanView();
 
         // Une session reprise attend un clic sur Reprendre.
         this.paused.set(progress.minute > 0);
@@ -574,14 +618,18 @@ export class ClubMatch implements OnInit {
     const progress = this.progress();
     if (!matchId || !progress) return;
 
-    this.runProgress(
-      matchId,
-      progress.finished
-        ? of(progress)
-        : this.live.advance(matchId, this.endMinute()),);
+    const target = this.endMinute();
+    this.runProgress(matchId, progress.finished ? of(progress) : this.live.advance(matchId, target).pipe(
+      tap(updated => this.progress.set(updated)),
+      switchMap(updated => !updated.finished && updated.endMinute != null && updated.endMinute > target
+        ? this.live.advance(matchId, updated.endMinute) : of(updated)),
+    ));
   }
 
   formatMatchMinute(minute: number): string {
+    if (this.endMinute() > this.regulationEnd() && minute > this.regulationEnd()) {
+      return `${90 + minute - this.regulationEnd()}′`;
+    }
     if (minute <= 90) {
       return `${minute}′`;
     }
@@ -672,7 +720,10 @@ export class ClubMatch implements OnInit {
     request.pipe(
       tap(progress => this.progress.set(progress)),
       switchMap(progress => progress.finished
-        ? this.live.finish(matchId).pipe(tap(result => this.official.set(result)))
+        ? this.live.finish(matchId).pipe(tap(result => {
+          this.official.set(result);
+          this.loadEuropeanView();
+        }))
         : of(null)),
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.busy.set(false)),
@@ -694,5 +745,10 @@ export class ClubMatch implements OnInit {
             : 'La demande n’a pas abouti. Vérifie la connexion, puis réessaie.');
       },
     });
+  }
+
+  private loadEuropeanView(): void {
+    if (this.kickoff()?.fixture.competitionCode !== CHAMPIONS_LEAGUE) return;
+    this.europeanRequests.next();
   }
 }

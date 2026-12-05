@@ -29,6 +29,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -40,7 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest(properties = {"coach.catalog.import.enabled=false", "coach.catalog.organizations-import.enabled=false"})
+@SpringBootTest(properties = {"coach.catalog.import.enabled=false", "coach.catalog.organizations-import.enabled=false",
+        "coach.champions-league.enabled=false"})
 @Testcontainers
 class CareerOpponentRosterIntegrationTest {
 
@@ -49,6 +51,7 @@ class CareerOpponentRosterIntegrationTest {
     @Autowired private LiveMatchSessionService live;
     @Autowired private ChampionsLeagueDrawService championsLeagueDraw;
     @Autowired private ChampionsLeagueCalendarService europeanCalendar;
+    @Autowired private ChampionsLeagueCalendarRepository european;
     @Autowired private EntityManager entities;
 
     @Test
@@ -126,6 +129,10 @@ class CareerOpponentRosterIntegrationTest {
         for (long league : rankings.keySet()) {
             assertEquals(league == domesticLeague ? 4 : 5,
                     plan.participants().stream().filter(p -> p.leagueId() == league).count());
+            if (supplied.containsKey(league)) {
+                assertEquals(Set.copyOf(supplied.get(league).subList(0, league == domesticLeague ? 3 : 5)),
+                        realParticipants(plan, league));
+            }
         }
         assertEquals(1, plan.participants().stream().filter(p -> p.realClubId() == null).count());
         assertEquals(72, plan.fixtures().size());
@@ -163,18 +170,32 @@ class CareerOpponentRosterIntegrationTest {
         finishNationalSeason(seasonId, true);
         assertTrue(calendar.isSeasonCompleted(seasonId));
         assertTrue(seasons.findNextMatch(email).isEmpty());
+        var firstOfficialRanking = calendar.findRankedRealLeagueClubs(seasonId);
+        assertNotEquals(rankings.get(domesticLeague), firstOfficialRanking);
         long secondSeason = seasons.startNextSeason(email).seasonId();
         assertEquals(domesticClubs, calendar.findRealOpponentIds(secondSeason));
+        assertTrue(europeanCalendar.find(secondSeason).isEmpty());
         var second = europeanCalendar.prepare(secondSeason, domesticLeague, rankings.keySet(), false, rankings, new Random(42));
         assertEquals(1, second.participants().stream().filter(p -> p.realClubId() == null).count());
+        assertEquals(Set.copyOf(firstOfficialRanking.subList(0, 3)), realParticipants(second, domesticLeague));
+        assertEquals(firstOfficialRanking, european.findRankings(secondSeason).get(domesticLeague));
         assertEquals(snapshotIds, snapshotIds(clubId, realClub));
         assertEquals(plan, europeanCalendar.find(seasonId).orElseThrow());
 
         finishNationalSeason(secondSeason, false);
+        var secondOfficialRanking = calendar.findRankedRealLeagueClubs(secondSeason);
         long thirdSeason = seasons.startNextSeason(email).seasonId();
         var third = europeanCalendar.prepare(thirdSeason, domesticLeague, rankings.keySet(), true, rankings, new Random(42));
         assertEquals(24, third.participants().size());
         assertTrue(third.participants().stream().noneMatch(p -> p.realClubId() == null));
+        assertEquals(Set.copyOf(secondOfficialRanking.subList(0, 4)), realParticipants(third, domesticLeague));
+        assertEquals(secondOfficialRanking, european.findRankings(thirdSeason).get(domesticLeague));
+        assertEquals(firstOfficialRanking, european.findRankings(secondSeason).get(domesticLeague));
+    }
+
+    private static Set<Long> realParticipants(ChampionsLeagueCalendarRepository.Plan plan, long league) {
+        return Set.copyOf(plan.participants().stream().filter(p -> p.leagueId() == league && p.realClubId() != null)
+                .map(ChampionsLeagueCalendarRepository.Participant::realClubId).toList());
     }
 
     private List<Long> snapshotIds(long careerClub, long realClub) {

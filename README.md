@@ -64,6 +64,19 @@ npm ci
 npm start
 ```
 
+### Disponibilité de la Ligue des champions
+
+La Ligue des champions est activée par défaut. Elle utilise le catalogue complet des cinq premières divisions. La Ligue Europa reste indisponible.
+
+Pour désactiver la Ligue des champions, définir la variable dans la session PowerShell qui lance le backend, puis démarrer le serveur depuis la racine.
+
+```powershell
+$env:COACH_CHAMPIONS_LEAGUE_ENABLED = 'false'
+.\scripts\Start-CoachBackend.ps1
+```
+
+La propriété Spring `coach.champions-league.enabled` permet également de régler ce paramètre. Pour revenir à l’activation par défaut, arrêter le serveur, exécuter `Remove-Item Env:COACH_CHAMPIONS_LEAGUE_ENABLED` et le redémarrer. Le réglage s’applique à la création des nouvelles saisons. Les compétitions déjà enregistrées sont conservées.
+
 ### Format du fichier `.env`
 
 Le lanceur accepte un sous-ensemble de la syntaxe Compose. Utiliser une affectation `NOM=valeur` par ligne et placer les commentaires sur leur propre ligne ou après un espace. Les valeurs simples acceptent les lettres ASCII, les chiffres et les caractères `._@%+=:/-`. Les guillemets doubles acceptent notamment les espaces et `#`, sans interpolation ni échappement. Les apostrophes permettent aussi de conserver `$` littéralement. Utiliser par exemple `POSTGRES_PASSWORD='exemple #$%&!'` pour illustrer le format uniquement. Les antislashs dans les valeurs, les échappements, les interpolations et les valeurs multilignes sont exclus de ce sous-ensemble. Les trois paramètres PostgreSQL doivent être définis une seule fois et contenir une valeur. Le nom de la base doit respecter le format `[A-Za-z0-9_][A-Za-z0-9_-]{0,62}`.

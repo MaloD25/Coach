@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {"coach.champions-league.enabled=true", "coach.catalog.import.enabled=false",
+@SpringBootTest(properties = {"coach.catalog.import.enabled=false",
         "coach.catalog.organizations-import.enabled=false"})
 @Testcontainers
 @AutoConfigureMockMvc
@@ -63,22 +63,88 @@ class ChampionsLeagueCareerIntegrationTest {
 
     @BeforeEach
     void catalog() {
-        for (String country : List.of("France", "England", "Germany", "Spain", "Italy")) {
+        var historical = InitialEuropeanRankings.load();
+        var leagues = java.util.Map.of(
+                "France", new InitialEuropeanRankings.Key("api-football", "61"),
+                "England", new InitialEuropeanRankings.Key("wikidata", "Q9448"),
+                "Germany", new InitialEuropeanRankings.Key("wikidata", "Q82595"),
+                "Spain", new InitialEuropeanRankings.Key("wikidata", "Q324867"),
+                "Italy", new InitialEuropeanRankings.Key("api-football", "135"));
+        for (var entry : new java.util.TreeMap<>(leagues).entrySet()) {
+            String country = entry.getKey();
+            var key = entry.getValue();
             long league = jdbc.queryForObject("""
-                    INSERT INTO leagues (name, country, division_level) VALUES (?, ?, 1) RETURNING id
-                    """, Long.class, "D1 " + country, country);
+                    INSERT INTO leagues (name, country, division_level, source, source_league_id)
+                    VALUES (?, ?, 1, ?, ?) RETURNING id
+                    """, Long.class, "D1 " + country, country, key.source(), key.id());
             for (int index = 0; index < 7; index++) {
-                long club = jdbc.queryForObject("""
-                        INSERT INTO real_clubs (name, league_id) VALUES (?, ?) RETURNING id
-                        """, Long.class, country + " " + index, league);
-                for (String position : List.of("G", "DG", "DC", "DC", "DD", "MDC", "MC", "MOC", "AG", "AD", "BU")) {
-                    jdbc.update("""
-                            INSERT INTO players (name, position, overall_rating, real_club_id)
-                            VALUES (?, ?, 75, ?)
-                            """, country + " " + position, position, club);
-                }
+                insertPlayableClub(league, country + " " + index, historical.get(key).get(index));
             }
         }
+    }
+
+    private void insertPlayableClub(long league, String name, InitialEuropeanRankings.Key key) {
+        long club = jdbc.queryForObject("""
+                INSERT INTO real_clubs (name, league_id, source, source_club_id)
+                VALUES (?, ?, ?, ?) RETURNING id
+                """, Long.class, name, league, key.source(), key.id());
+        for (String position : List.of("G", "DG", "DC", "DC", "DD", "MDC", "MC", "MOC", "AG", "AD", "BU")) {
+            jdbc.update("""
+                    INSERT INTO players (name, position, overall_rating, real_club_id)
+                    VALUES (?, ?, 75, ?)
+                    """, name + " " + position, position, club);
+        }
+    }
+
+    @Test
+    void selectsTheOfficialOrderAndSkipsMissingClubsAndUnplayableSquads() {
+        long domesticLeague = jdbc.queryForObject("SELECT id FROM leagues WHERE name = 'D1 France'", Long.class);
+        // Les clubs sans identité externe ne remplacent pas leurs anciens rangs.
+        jdbc.update("UPDATE real_clubs SET source = NULL, source_club_id = NULL WHERE name IN ('France 0', 'France 6')");
+        jdbc.update("DELETE FROM players WHERE real_club_id = (SELECT id FROM real_clubs WHERE name = 'France 1')");
+        insertPlayableClub(domesticLeague, "Nouveau promu", new InitialEuropeanRankings.Key("api-football", "999998"));
+        createClub(EMAIL, EuropeanChoice.CHAMPIONS_LEAGUE);
+        long seasonId = seasons.initializePilotSeason(EMAIL).seasonId();
+        var plan = seasons.findChampionsLeague(EMAIL, seasonId).orElseThrow().plan();
+        assertEquals(24, plan.participants().size());
+        assertEquals(24, plan.participants().stream().map(ChampionsLeagueCalendarRepository.Participant::teamId).distinct().count());
+        assertEquals(1, plan.participants().stream().filter(p -> p.realClubId() == null).count());
+        for (String country : List.of("France", "England", "Germany", "Spain", "Italy")) {
+            int first = country.equals("France") ? 2 : 0;
+            var expected = java.util.stream.IntStream.range(first, 5).mapToObj(index -> country + " " + index).toList();
+            var selected = jdbc.queryForList("""
+                    SELECT c.name FROM career_competition_participants p
+                    JOIN career_teams t ON t.id = p.team_id
+                    JOIN real_clubs c ON c.id = t.real_club_id
+                    JOIN leagues l ON l.id = p.league_id
+                    JOIN career_european_rankings r ON r.season_id = t.season_id
+                        AND r.league_id = p.league_id AND r.real_club_id = c.id
+                    WHERE p.competition_id = ? AND l.country = ? ORDER BY r.ranking_position
+                    """, String.class, plan.competitionId(), country);
+            assertEquals(expected, selected);
+        }
+        assertEquals(plan, seasons.findChampionsLeague(EMAIL, seasonId).orElseThrow().plan());
+        String otherEmail = "c1-other@example.test";
+        createClub(otherEmail, EuropeanChoice.CHAMPIONS_LEAGUE);
+        long otherSeason = seasons.initializePilotSeason(otherEmail).seasonId();
+        var otherPlan = seasons.findChampionsLeague(otherEmail, otherSeason).orElseThrow().plan();
+        assertEquals(realParticipants(plan), realParticipants(otherPlan));
+    }
+
+    private static List<Long> realParticipants(ChampionsLeagueCalendarRepository.Plan plan) {
+        return plan.participants().stream().map(ChampionsLeagueCalendarRepository.Participant::realClubId)
+                .filter(java.util.Objects::nonNull).sorted().toList();
+    }
+
+    @Test
+    void refusesToReplaceMissingHistoricalQualifiersWithUnrankedClubs() {
+        jdbc.update("""
+                UPDATE real_clubs SET source_club_id = 'unranked-' || id
+                WHERE name IN ('England 0', 'England 1', 'England 2')
+                """);
+        createClub(EMAIL, EuropeanChoice.CHAMPIONS_LEAGUE);
+        assertTrue(org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> seasons.initializePilotSeason(EMAIL)).getMessage().contains("Classement incomplet"));
     }
 
     @Test
@@ -95,6 +161,12 @@ class ChampionsLeagueCareerIntegrationTest {
     @Test
     void playsACompleteCareerWithLiveAndQuickMatchesAndKeepsTheEuropeanChampion() throws Exception {
         createClub(EMAIL, EuropeanChoice.CHAMPIONS_LEAGUE);
+        assertEquals("CHAMPIONS_LEAGUE", jdbc.queryForObject("""
+                SELECT c.european_choice FROM clubs c JOIN users u ON u.id = c.user_id WHERE u.email = ?
+                """, String.class, EMAIL));
+        mvc.perform(get("/api/clubs/me/calendar/features").with(user(EMAIL)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.championsLeagueEnabled").value(true));
         long seasonId = seasons.initializePilotSeason(EMAIL).seasonId();
         var initial = seasons.findChampionsLeague(EMAIL, seasonId).orElseThrow();
         assertEquals(24, initial.table().standings().size());

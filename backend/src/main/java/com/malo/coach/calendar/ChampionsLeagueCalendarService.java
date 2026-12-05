@@ -35,7 +35,7 @@ class ChampionsLeagueCalendarService {
     ChampionsLeagueCalendarService(CareerCalendarRepository calendar, CareerOpponentRosterRepository rosterStore,
                                   CareerOpponentRosterService opponents, ChampionsLeagueCalendarRepository european,
                                   ChampionsLeagueRankings rankings, ChampionsLeagueDrawService draws,
-                                  @Value("${coach.champions-league.enabled:false}") boolean enabled) {
+                                  @Value("${coach.champions-league.enabled:${COACH_CHAMPIONS_LEAGUE_ENABLED:true}}") boolean enabled) {
         this.calendar = calendar;
         this.rosterStore = rosterStore;
         this.opponents = opponents;
@@ -45,9 +45,15 @@ class ChampionsLeagueCalendarService {
         this.enabled = enabled;
     }
 
+    boolean enabled() {
+        return enabled;
+    }
+
     void startSeason(Club club, long seasonId, boolean firstSeason) {
         boolean choseChampionsLeague = club.getEuropeanChoice() == EuropeanChoice.CHAMPIONS_LEAGUE;
         if (!enabled || (firstSeason && !choseChampionsLeague)) return;
+        // Une ancienne carrière de la Ligue pilote peut n'avoir aucun adversaire relié au catalogue.
+        if (!firstSeason && calendar.findRealOpponentIds(seasonId).isEmpty()) return;
         var divisions = rankings.firstDivisions();
         Long domestic = divisions.get(club.getCountry().strip().toLowerCase(Locale.ROOT));
         if (domestic == null || divisions.size() != 5) {
@@ -75,7 +81,11 @@ class ChampionsLeagueCalendarService {
         boolean participates = season.previousId() == null ? initialParticipation : qualifies(season.previousId());
         var reference = european.findRankings(seasonId);
         if (reference.isEmpty()) {
-            reference = rankings.resolve(clubId, season.country(), domesticLeagueId, leagues, sportingRankings, random);
+            var source = season.previousId() == null ? sportingRankings
+                    : Map.of(domesticLeagueId, calendar.findRankedRealLeagueClubs(season.previousId()));
+            boolean useInitialReference = season.previousId() == null && sportingRankings.isEmpty();
+            reference = rankings.resolve(clubId, season.country(), domesticLeagueId, leagues, source,
+                    useInitialReference, random);
             european.insertRankings(seasonId, reference);
         }
         var draw = draws.prepare(domesticLeagueId, participates, reference, random);

@@ -226,6 +226,10 @@ public class CareerSeasonService {
                                 .flatMap(season -> calendar.findFirstPlayerMatch(season.id()));
         }
 
+        boolean championsLeagueEnabled() {
+                return european.enabled();
+        }
+
         @Transactional(readOnly = true)
         public Optional<ChampionsLeaguePlayService.View> findChampionsLeague(String ownerEmail, Long seasonId) {
                 if (seasonId == null) {
@@ -238,6 +242,12 @@ public class CareerSeasonService {
         }
 
         @Transactional(readOnly = true)
+        public List<CareerMatch> findLeagueMatches(String ownerEmail) {
+                return findCurrentSeason(ownerEmail)
+                                .map(season -> calendar.findLeagueMatches(season.id()))
+                                .orElseGet(List::of);
+        }
+
         public List<CareerMatch> findNationalCupMatches(String ownerEmail) {
                 return findCurrentSeason(ownerEmail)
                                 .map(season -> calendar.findNationalCupMatches(season.id()))

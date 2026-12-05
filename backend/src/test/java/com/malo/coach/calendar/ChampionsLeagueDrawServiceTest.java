@@ -78,30 +78,43 @@ class ChampionsLeagueDrawServiceTest {
         assertEquals(first, draws.prepare(1L, true, rankings, new Random(42)));
         assertNotEquals(first.fixtures(), draws.prepare(1L, true, rankings, new Random(43)).fixtures());
 
-        for (int seed = 0; seed < 40; seed++) {
-            var draw = draws.prepare(1L, seed % 2 == 0, rankings, new Random(seed));
-            assertEquals(72, draw.fixtures().size());
-            for (int round = 1; round <= 6; round++) {
-                int matchday = round;
-                var fixtures = draw.fixtures().stream().filter(f -> f.round() == matchday).toList();
-                assertEquals(12, fixtures.size());
-                Set<ChampionsLeagueDrawService.Participant> teams = new HashSet<>();
-                for (var fixture : fixtures) {
-                    assertTrue(teams.add(fixture.home()));
-                    assertTrue(teams.add(fixture.away()));
-                }
-                assertEquals(Set.copyOf(draw.participants()), teams);
+        for (int seed = 0; seed < 100; seed++) {
+            for (long domesticLeagueId = 1; domesticLeagueId <= 5; domesticLeagueId++) {
+                assertSchedule(draws.prepare(domesticLeagueId, seed % 2 == 0, rankings, new Random(seed)));
             }
+        }
+    }
 
-            for (var team : draw.participants()) {
-                var home = draw.fixtures().stream().filter(f -> f.home().equals(team)).toList();
-                var away = draw.fixtures().stream().filter(f -> f.away().equals(team)).toList();
-                assertEquals(3, home.size());
-                assertEquals(3, away.size());
-                Set<ChampionsLeagueDrawService.Participant> opponents = new HashSet<>();
-                home.forEach(f -> assertTrue(opponents.add(f.away())));
-                away.forEach(f -> assertTrue(opponents.add(f.home())));
-                assertEquals(6, opponents.size());
+    private static void assertSchedule(ChampionsLeagueDrawService.Draw draw) {
+        assertEquals(24, draw.participants().size());
+        assertEquals(24, Set.copyOf(draw.participants()).size());
+        assertEquals(72, draw.fixtures().size());
+        for (int round = 1; round <= 6; round++) {
+            int matchday = round;
+            var fixtures = draw.fixtures().stream().filter(f -> f.round() == matchday).toList();
+            assertEquals(12, fixtures.size());
+            Set<ChampionsLeagueDrawService.Participant> teams = new HashSet<>();
+            for (var fixture : fixtures) {
+                assertTrue(teams.add(fixture.home()));
+                assertTrue(teams.add(fixture.away()));
+            }
+            assertEquals(Set.copyOf(draw.participants()), teams);
+        }
+
+        for (var team : draw.participants()) {
+            var home = draw.fixtures().stream().filter(f -> f.home().equals(team)).toList();
+            var away = draw.fixtures().stream().filter(f -> f.away().equals(team)).toList();
+            assertEquals(3, home.size());
+            assertEquals(3, away.size());
+            Set<ChampionsLeagueDrawService.Participant> opponents = new HashSet<>();
+            home.forEach(f -> assertTrue(opponents.add(f.away())));
+            away.forEach(f -> assertTrue(opponents.add(f.home())));
+            assertEquals(6, opponents.size());
+
+            var byLeague = new HashMap<Long, Integer>();
+            for (var opponent : opponents) {
+                assertNotEquals(team.leagueId(), opponent.leagueId());
+                assertTrue(byLeague.merge(opponent.leagueId(), 1, Integer::sum) <= 2);
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.malo.coach.calendar;
 
 import com.malo.coach.calendar.CareerOpponentRosterService.SnapshotPlayer;
+import com.malo.coach.catalog.organization.League;
 import com.malo.coach.catalog.organization.LeagueRepository;
 import com.malo.coach.catalog.organization.RealClub;
 import com.malo.coach.catalog.organization.RealClubRepository;
@@ -55,8 +56,9 @@ class ChampionsLeagueRankings {
     }
 
     Map<Long, List<Long>> resolve(long careerClubId, String domesticCountry, long domesticLeagueId,
-                                  Set<Long> leagueIds, Map<Long, List<Long>> sportingRankings, RandomGenerator random) {
-        validateLeagues(domesticCountry, domesticLeagueId, leagueIds);
+                                  Set<Long> leagueIds, Map<Long, List<Long>> sportingRankings,
+                                  boolean useInitialReference, RandomGenerator random) {
+        var divisions = validateLeagues(domesticCountry, domesticLeagueId, leagueIds);
         if (!leagueIds.containsAll(sportingRankings.keySet())) {
             throw new IllegalArgumentException("Un classement concerne un championnat hors du tirage.");
         }
@@ -74,6 +76,21 @@ class ChampionsLeagueRankings {
         }
         var candidates = catalog.stream().filter(club -> eligible.containsKey(club.getId()))
                 .collect(Collectors.groupingBy(club -> club.getLeague().getId()));
+        if (useInitialReference) {
+            var historical = InitialEuropeanRankings.load();
+            return divisions.stream().collect(Collectors.toMap(League::getId, league -> {
+                var key = new InitialEuropeanRankings.Key(league.getSource(), league.getSourceLeagueId());
+                var ordered = historical.get(key);
+                if (ordered == null) {
+                    throw new IllegalStateException("Référence européenne 2025-2026 absente pour " + league.getName() + ".");
+                }
+                var eligibleIds = candidates.getOrDefault(league.getId(), List.of()).stream()
+                        .filter(club -> club.getSource() != null)
+                        .collect(Collectors.toMap(club -> new InitialEuropeanRankings.Key(
+                                club.getSource(), club.getSourceClubId()), RealClub::getId));
+                return ordered.stream().filter(eligibleIds::containsKey).map(eligibleIds::get).toList();
+            }));
+        }
         Map<Long, List<Long>> rankings = new HashMap<>();
         for (long leagueId : leagueIds.stream().sorted().toList()) {
             var leagueClubs = candidates.getOrDefault(leagueId, List.of());
@@ -91,7 +108,7 @@ class ChampionsLeagueRankings {
         return rankings;
     }
 
-    private void validateLeagues(String domesticCountry, long domesticLeagueId, Set<Long> leagueIds) {
+    private List<League> validateLeagues(String domesticCountry, long domesticLeagueId, Set<Long> leagueIds) {
         var selected = leagues.findAllById(leagueIds);
         var domesticAliases = CareerSeasonService.catalogCountries(domesticCountry);
         Set<String> countries = new HashSet<>();
@@ -111,6 +128,7 @@ class ChampionsLeagueRankings {
         if (leagueIds.size() != COUNTRIES.size() || countries.size() != COUNTRIES.size() || !domesticFound) {
             throw new IllegalArgumentException("Le tirage exige cinq championnats, dont celui du club utilisateur.");
         }
+        return selected;
     }
 
     private List<Long> provisional(List<RealClub> clubs, Map<Long, List<SnapshotPlayer>> squads, RandomGenerator random) {
