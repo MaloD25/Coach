@@ -100,15 +100,19 @@ describe('ClubSeasonReport', () => {
     // CHARGEMENT DU BILAN
     // =====================================
 
+    function renderReport() {
+        const fixture = TestBed.createComponent(ClubSeasonReport);
+        fixture.detectChanges();
+        return fixture;
+    }
+
     it('affiche le chargement puis le vrai bilan', () => {
 
         const response = new Subject<CareerSeasonReport>();
 
         api.getCurrentSeasonReport.mockReturnValue(response);
 
-        const fixture = TestBed.createComponent(ClubSeasonReport);
-
-        fixture.detectChanges();
+        const fixture = renderReport();
 
         const page = fixture.nativeElement as HTMLElement;
 
@@ -134,9 +138,7 @@ describe('ClubSeasonReport', () => {
             throwError(() => ({ status: 409 }))
         );
 
-        const fixture = TestBed.createComponent(ClubSeasonReport);
-
-        fixture.detectChanges();
+        const fixture = renderReport();
 
         const page = fixture.nativeElement as HTMLElement;
 
@@ -152,9 +154,7 @@ describe('ClubSeasonReport', () => {
             )
             .mockReturnValueOnce(of(report));
 
-        const fixture = TestBed.createComponent(ClubSeasonReport);
-
-        fixture.detectChanges();
+        const fixture = renderReport();
 
         const page = fixture.nativeElement as HTMLElement;
 
@@ -301,11 +301,7 @@ describe('ClubSeasonReport', () => {
                 of(europe)
             );
 
-            const fixture = TestBed.createComponent(
-                ClubSeasonReport
-            );
-
-            fixture.detectChanges();
+            const fixture = renderReport();
 
             const page = fixture.nativeElement as HTMLElement;
 
@@ -427,11 +423,7 @@ describe('ClubSeasonReport', () => {
             of(europe)
         );
 
-        const fixture = TestBed.createComponent(
-            ClubSeasonReport
-        );
-
-        fixture.detectChanges();
+        const fixture = renderReport();
 
         const page = fixture.nativeElement as HTMLElement;
 
@@ -484,11 +476,7 @@ describe('ClubSeasonReport', () => {
             of(report)
         );
 
-        const fixture = TestBed.createComponent(
-            ClubSeasonReport
-        );
-
-        fixture.detectChanges();
+        const fixture = renderReport();
 
         const page = fixture.nativeElement as HTMLElement;
 
@@ -530,11 +518,7 @@ describe('ClubSeasonReport', () => {
             throwError(() => ({ status: 500 }))
         );
 
-        const fixture = TestBed.createComponent(
-            ClubSeasonReport
-        );
-
-        fixture.detectChanges();
+        const fixture = renderReport();
 
         const page = fixture.nativeElement as HTMLElement;
 
@@ -578,11 +562,7 @@ describe('ClubSeasonReport', () => {
             'navigate'
         ).mockResolvedValue(true);
 
-        const fixture = TestBed.createComponent(
-            ClubSeasonReport
-        );
-
-        fixture.detectChanges();
+        const fixture = renderReport();
 
         const page = fixture.nativeElement as HTMLElement;
 
@@ -623,11 +603,7 @@ describe('ClubSeasonReport', () => {
             throwError(() => ({ status: 409 }))
         );
 
-        const fixture = TestBed.createComponent(
-            ClubSeasonReport
-        );
-
-        fixture.detectChanges();
+        const fixture = renderReport();
 
         const page = fixture.nativeElement as HTMLElement;
 
@@ -669,11 +645,7 @@ describe('ClubSeasonReport', () => {
             of(scorers)
         );
 
-        const fixture = TestBed.createComponent(
-            ClubSeasonReport
-        );
-
-        fixture.detectChanges();
+        const fixture = renderReport();
 
         expect(api.getSeasonScorers)
             .toHaveBeenCalledExactlyOnceWith(1);
@@ -695,11 +667,7 @@ describe('ClubSeasonReport', () => {
             throwError(() => ({ status: 500 }))
         );
 
-        const fixture = TestBed.createComponent(
-            ClubSeasonReport
-        );
-
-        fixture.detectChanges();
+        const fixture = renderReport();
 
         expect(fixture.componentInstance.state())
             .toBe('ready');
@@ -741,11 +709,7 @@ describe('ClubSeasonReport', () => {
             },
         ]));
 
-        const fixture = TestBed.createComponent(
-            ClubSeasonReport
-        );
-
-        fixture.detectChanges();
+        const fixture = renderReport();
 
         const page = fixture.nativeElement as HTMLElement;
 

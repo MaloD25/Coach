@@ -25,37 +25,6 @@
             : 'Phase finale en cours' }}
     </p>
 }
-@if (view().knockout?.champion; as champion) {
-<p class="europe-status">
-    Vainqueur : {{ champion.teamName }}
-</p>
-
-} @else if (!playerParticipates()) {
-<p class="europe-status">
-    Ton club ne participe pas à cette édition.
-</p>
-
-} @else if (leagueView(); as league) {
-
-@if (league.table.complete) {
-<p class="europe-status">
-    {{ playerQualified()
-    ? 'Phase de ligue terminée · Qualifié'
-    : 'Phase de ligue terminée · Éliminé' }}
-</p>
-} @else {
-<p class="europe-status">
-    Phase de ligue en cours
-</p>
-}
-
-} @else {
-<p class="europe-status">
-    {{ playerEliminated()
-    ? 'Club éliminé'
-    : 'Phase finale en cours' }}
-</p>
-}
 @if (leagueView(); as league) {
 <nav class="europe-tabs" aria-label="Phases de la Ligue des champions">
     <button type="button" [attr.aria-pressed]="tab() === 'league'" (click)="tab.set('league')">Phase de ligue</button>

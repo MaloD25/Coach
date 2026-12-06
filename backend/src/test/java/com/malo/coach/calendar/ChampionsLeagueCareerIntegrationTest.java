@@ -34,7 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {"coach.catalog.import.enabled=false",
-        "coach.catalog.organizations-import.enabled=false"})
+        "coach.catalog.organizations-import.enabled=false",
+        "coach.europa-league.enabled=false"})
 @Testcontainers
 @AutoConfigureMockMvc
 @Transactional
