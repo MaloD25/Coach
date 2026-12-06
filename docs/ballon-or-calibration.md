@@ -114,3 +114,80 @@ Vainqueurs par division, ordre France / Angleterre / Espagne / Allemagne / Itali
 2. Exiger les quatre divisions étrangères attendues, leurs calendriers complets et leurs relevés cohérents, ainsi que les compétitions nationales et européennes effectivement jouées. Une compétition absente par conception n’est pas obligatoire. Contrôler le calendrier et la couverture par compétition avant de classer. Les tests de la campagne refusent une édition absente ou un match non couvert.
 3. Calculer et départager avec un composant pur, puis réutiliser les mécanismes transactionnels d’écriture et de publication existants. Maintenir le calcul historique pour la Ligue pilote si ce choix est validé. Pour une carrière internationale incomplète, conserver l’historique et signaler l’absence de récompense internationale ; tout éventuel trophée de repli doit être présenté comme tel.
 4. Valider les seuils et l’échelle défensive, la part offensive de chaque poste, le traitement des recrues, la définition du poste dominant et le périmètre des minutes de prolongation. Tester en priorité davantage de carrières jouées, des remplacements et des compétitions à volume inégal. Choisir ensuite les paramètres, sans quota de vainqueurs par poste.
+
+## PERF-05A-FINAL — Seuils par poste
+
+### Campagne et choix expérimental
+
+La nouvelle campagne couvre **100 saisons synthétiques, 159 460 matchs et 3 508 120 relevés**. Les données sportives et les limites sont celles du protocole précédent. Les 12 saisons historiques (50301–50312) ont été reproduites une fois par exécution de la campagne principale. Les 60 graines 50401–50460 constituent le premier lot indépendant. Le réglage choisi uniquement sur les 12 premières saisons, **A2-22-14-0,57**, a échoué à généraliser. Après lecture des 60 résultats, **A2-26-14-0,57** a été retenu pour confirmation en raison de sa proximité à la cible et de sa simplicité. Les paramètres ont été figés avant les 28 graines inédites 50501–50528. La confirmation est donc le seul lot indépendant du choix final de ce réglage. Les 88 saisons présentées ensemble restent descriptives.
+
+~~~powershell
+python -B scripts/awards/calibrate_final.py --output "$env:TEMP/coach-perf05a-final"
+python -B scripts/awards/calibrate_final.py --confirmation --output "$env:TEMP/coach-perf05a-confirmation"
+~~~
+
+Chaque exécution produit des top 5 détaillés en CSV et des indicateurs par lot et variante en JSON. La campagne principale compare 35 réglages sur les mêmes relevés. Le choix initial minimise la somme des écarts quadratiques à 60/25/10/5 parmi les réglages qui passent les cas métier. Les courbes linéaires sont prioritaires à égalité. La confirmation compare les réglages préannoncés et des contre-factuels. Les expériences restent hors CI.
+
+### Origine du déséquilibre
+
+La référence A0 donne aux gardiens **55 points issus du seul signal défensif**, contre 35 aux défenseurs et 20 aux milieux. Avec l’échelle 0,47, le plafond est atteint dès que le signal défensif agrégé `U` défini plus haut atteint **0,329**. Ensuite, les victoires et les trophées valorisent souvent à nouveau le même contexte favorable. Le taux de clean sheets et les points collectifs pondérés avaient une corrélation de 0,725 en PERF-05A. Les titulaires fixes du championnat étranger maximisent par ailleurs la régularité. Côté attaque, les 34 buts pondérés nécessaires au plafond sont exigeants sur ce calendrier.
+
+Sur les 60 nouvelles saisons, A0 donne **31 gardiens au plafond individuel sur 4 899 éligibles** (0,63 %) et **6 attaquants sur 14 690** (0,04 %). Les meilleurs gardiens cumulent donc beaucoup plus souvent plafond individuel et avantages collectifs. A2-26-14-0,57 ramène ces nombres à **3 gardiens et 42 attaquants**, soit 0,06 % et 0,29 %. Les seuils seuls modifient l’accès aux points. Le maximum individuel reste 55 pour chaque poste.
+
+### Modèles testés et résultats
+
+- **A0** : équations de A et paramètres historiques.
+- **A1** : multiplication de l’échelle défensive des G et D par 1,10 / 1,20 / 1,30 / 1,40. Augmenter l’échelle rend plus difficile la progression défensive au-dessus du point neutre.
+- **A2** : seuils offensifs A = 22/26/30, M = 11/14, D = 6. Échelles défensives G = 0,57/0,70/0,83, D = 0,58 et M = 0,50. Progression linéaire et plafonnée.
+- **A3** : mêmes seuils offensifs testés, avec 85 % de volume et 15 % d’efficacité. Le terme d’efficacité vaut `clip(2880 × buts pondérés / (T × minutes))`. Échelles défensives G/D/M = 0,54/0,54/0,50. Le terme défensif borné est élevé à la puissance 1,30 ou 1,65 pour G, 1,20 pour D et 1 pour M.
+
+Toutes les valeurs suivantes sont données dans l’ordre **A / M / D / G**.
+
+| Variante | Calibration · 12 | Premier lot · 60 | Confirmation · 28 |
+|---|---:|---:|---:|
+| A0 | 2 / 3 / 1 / 6 | 10 / 10 / 7 / 33 | 3 / 3 / 4 / 18 |
+| A1 +10 % | 2 / 5 / 1 / 4 | 12 / 16 / 9 / 23 | — |
+| A1 +20 % | 3 / 5 / 1 / 3 | 16 / 20 / 9 / 15 | — |
+| A1 +30 % | 3 / 6 / 1 / 2 | 16 / 25 / 8 / 11 | — |
+| A1 +40 % | 3 / 6 / 1 / 2 | 17 / 26 / 8 / 9 | — |
+| A2-22-14-0,57 | 8 / 3 / 0 / 1 | 49 / 8 / 1 / 2 | 21 / 3 / 1 / 3 |
+| **A2-26-14-0,57** | **7 / 4 / 0 / 1** | **37 / 15 / 3 / 5** | **18 / 5 / 1 / 4** |
+| A3-26-14-1,65 | 7 / 4 / 0 / 1 | 33 / 17 / 5 / 5 | 15 / 7 / 2 / 4 |
+
+Pour A2-26-14-0,57, les 88 saisons totalisent **62,5 % / 22,7 % / 4,5 % / 10,2 %**, face à la cible **60 / 25 / 10 / 5**. Les attaquants sont majoritaires et les milieux deuxièmes dans les deux lots. La hiérarchie défenseurs devant gardiens reste non atteinte. Sur la confirmation indépendante, les fréquences sont **64,3 / 17,9 / 3,6 / 14,3 %**, avec des intervalles Wilson à 95 % de **45,8–79,3 / 7,9–35,6 / 0,6–17,7 / 5,7–31,5 %**. Ce sont des intervalles descriptifs pour les graines de ce modèle. Ils ne mesurent pas la représentativité du football réel.
+
+La confirmation compte **25 097 éligibles**, dont 6 845 A (27,27 %), 6 845 M (27,27 %), 9 128 D (36,37 %) et 2 279 G (9,08 %). Le rapport part des victoires / part des éligibles vaut **2,36 / 0,65 / 0,10 / 1,57**. Le podium cumulé est **40 / 20 / 17 / 7**, le top 10 cumulé **127 / 61 / 58 / 34**. Les moyennes individuelles sont **20,78 / 18,81 / 17,27 / 17,56** sur 55. Les quatre postes atteignent 55, pour **18 / 2 / 2 / 6** candidatures. Les médianes du meilleur score de chaque poste par saison sont **77,48 / 73,01 / 70,66 / 71,50**. L’écart moyen entre les deux premiers est **3,88**. Dix-huit vainqueurs ont la C1, trois n’ont aucun trophée et un seul représente le club utilisateur.
+
+Sur le lot de confirmation, avec A2 recommandé, retirer le prestige change **14 vainqueurs sur 28**, utiliser les trophées bruts en change **3**, retirer les trophées en change **13**, et passer la régularité en linéaire n’en change **aucun**. La C1 passe de 18 à 9 vainqueurs si on neutralise les coefficients, à trophées constants. Les cas maîtrisés montrent que les quatre postes peuvent gagner, qu’un attaquant exceptionnel sans titre dépasse un gardien ordinaire champion, que la C1 valorise une production comparable, et que les seuils, la couverture et les bornes restent respectés.
+
+### Top 5 moyen sur les 100 saisons
+
+Chaque ligne agrège un rang plutôt qu’un joueur fictif commun aux carrières. La moyenne inclut le lot de calibration pour répondre à la demande sur l’ensemble des saisons.
+
+| Rang | Score moyen | A | M | D | G |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 79,95 | 62 | 24 | 4 | 10 |
+| 2 | 76,25 | 47 | 28 | 16 | 9 |
+| 3 | 73,83 | 39 | 26 | 24 | 11 |
+| 4 | 72,08 | 38 | 27 | 21 | 14 |
+| 5 | 70,74 | 42 | 23 | 23 | 12 |
+
+Exemple de la graine indépendante **50501**, avec A2-26-14-0,57.
+
+| Rang | Joueur synthétique / poste | Matchs / min | Buts / CS | Titre | Individuel / collectif / régularité / trophées | Total |
+|---|---|---:|---:|---|---|---:|
+| 1 | D4-C5-J6 / MC | 47 / 4 230 | 15 / 21 | C1 | 49,99 / 10,00 / 10 / 11,43 | 81,41 |
+| 2 | D4-C5-J10 / BU | 47 / 4 230 | 18 / 21 | C1 | 49,18 / 10,00 / 10 / 11,43 | 80,61 |
+| 3 | D5-C5-J10 / BU | 51 / 4 590 | 25 / 26 | L | 55,00 / 9,69 / 10 / 5,71 | 80,40 |
+| 4 | D3-C1-J8 / MC | 46 / 4 140 | 16 / 24 | L | 53,59 / 10,24 / 10 / 5,71 | 79,54 |
+| 5 | D4-C1-J8 / MC | 42 / 3 780 | 12 / 25 | L | 53,75 / 9,48 / 10 / 5,71 | 78,94 |
+
+### Paramètres proposés pour validation métier
+
+Retenir **A2-26-14-0,57** comme proposition d’intégration simple, avec une réserve sur la rareté relative des gardiens et défenseurs. A3 reste un témoin utile si l’efficacité offensive et une courbe défensive plus progressive deviennent prioritaires. Le réglage recommandé conserve le volume pondéré, le plafond et les quatre budgets. Les notes générales n’interviennent que dans la génération des performances.
+
+- Pour A/M/D/G, budgets offensifs **55/35/20/0**, seuils de buts pondérés **26/14/6/sans objet** et échelles défensives **sans objet/0,50/0,58/0,57**. L’individuel vaut `O × clip(buts pondérés / T) + (55−O) × clip(0,30 + U / échelle)`. Ici `U` est le signal défensif exact défini dans la section précédente. Les seuils `U` du plafond défensif sont 0,350 pour M, 0,406 pour D et 0,399 pour G. Le taux de clean sheets seul ne suffit pas à définir le seuil, puisque les buts encaissés et la compétition y contribuent.
+- Conserver le collectif, la régularité plafonnée à 80 %, la normalisation des trophées, le seuil de 30 %, les 1 800 minutes et les 20 apparitions tels que spécifiés plus haut. Une séance départage le tableau, et sa rencontre reste nulle pour le collectif. Les minutes de prolongation effectivement disponibles comptent dans les dénominateurs. Comparer les totaux sans arrondi, puis les minutes, les apparitions, l’équipe et l’identifiant stable.
+- Pour un polyvalent, proposer la famille majoritaire en minutes de poste assigné, avec ordre fixe **A, M, D, G** à égalité. Calculer l’ensemble des relevés avec cette famille principale. Le choix ne dépend ni du dernier match ni de la famille qui maximise le total. Un changement ponctuel a peu d’effet hors égalité, mais un changement soutenu peut franchir le seuil de majorité et doit être testé en PERF-05B.
+- Les confirmations de packs enregistrent un horodatage réel et des identifiants de recrues et partants (`V15`). Le roster courant n’historise pas toutes les périodes d’appartenance. L’horodatage réel n’est pas une date sportive de recrutement fiable à comparer aux rencontres de carrière. Retenir par défaut les minutes disponibles de l’équipe sur toute la saison, y compris les non-sélections. Le seuil des trophées garde le dénominateur de toute la compétition.
+- Une carrière internationale à couverture incomplète peut continuer sa transition sans nouveau lauréat international. Préserver les récompenses déjà persistées. Pour le pilote, conserver le calcul historique et faire distinguer ce périmètre lors de la présentation PERF-06. Les limites de la campagne subsistent pour les remplacements, les arrêts, la couverture réelle, la rotation et les profils de clubs. Valider ces conventions et la tolérance métier à la fréquence G/D avant de mettre en service la formule.
