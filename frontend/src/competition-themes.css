@@ -44,8 +44,10 @@
     --competition-ink: #f4f7ff;
     --competition-header: linear-gradient(110deg, #163c85, var(--competition-surface));
     --competition-marker: #3978ff;
-    --competition-cell: #e5edfc;
+    --competition-cell: #eef2fa;
     --competition-cell-ink: #214587;
+    --competition-cell-fill: linear-gradient(155deg, #dce7fa, var(--competition-cell));
+    --competition-cell-outline: inset 0 0 0 1px #8daadc;
 }
 
 .competition-c3 {

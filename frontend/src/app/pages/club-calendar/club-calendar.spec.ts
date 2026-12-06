@@ -218,9 +218,11 @@ describe('ClubCalendar', () => {
         dialog.showModal = () =>
             dialog.setAttribute('open', '');
 
-        host.querySelector<HTMLButtonElement>(
-            '.europe-panel button'
-        )!.click();
+        const target = primary
+            ? panel!.querySelector<HTMLElement>('.europe-bracket h3')!
+            : panel!.querySelector<HTMLButtonElement>('.competition-open')!;
+        if (primary) expect(panel!.querySelector('.competition-open')?.textContent?.trim()).toBe('');
+        target.click();
 
         fixture.detectChanges();
 
@@ -373,7 +375,7 @@ describe('ClubCalendar', () => {
             abbreviation: 'C3',
         },
     ])(
-        'affiche la finale sur terrain neutre et simule un match de $competitionName',
+        'affiche la finale sur terrain neutre sans raccourci de simulation en $competitionName',
         ({ competitionCode, competitionName, theme, abbreviation }) => {
 
             const finale = {
@@ -390,24 +392,13 @@ describe('ClubCalendar', () => {
                     competitionCode === 'EUROPA_LEAGUE',
             }));
 
-            api.getSeasonOverview
-                .mockReturnValueOnce(of(seasonWith(finale)))
-                .mockReturnValue(of(seasonWith(null, true)));
+            api.getSeasonOverview.mockReturnValue(of(seasonWith(finale)));
 
             api.getMatches.mockReturnValue(of([{
                 ...finale,
                 homeGoals: null,
                 awayGoals: null,
             }]));
-
-            api.playMatch.mockReturnValue(of({
-                matchId: finale.matchId,
-                round: 13,
-                homeGoals: 1,
-                awayGoals: 1,
-                homePenalties: 5,
-                awayPenalties: 4,
-            }));
 
             const fixture = TestBed.createComponent(ClubCalendar);
             fixture.detectChanges();
@@ -425,28 +416,9 @@ describe('ClubCalendar', () => {
             expect(host.querySelector(`.calendar-legend .${theme}`)?.parentElement?.textContent)
                 .toContain(`${competitionName} (${abbreviation})`);
 
-            const simulate = Array.from(
-                host.querySelectorAll<HTMLButtonElement>('button')
-            ).find(button =>
-                button.textContent?.includes('Simulation rapide')
-            );
-
-            expect(simulate).toBeDefined();
-
-            simulate!.click();
-            fixture.detectChanges();
-
-            expect(api.playMatch)
-                .toHaveBeenCalledExactlyOnceWith(finale.matchId);
-
-            expect(fixture.nativeElement.textContent)
-                .toContain('5 – 4 t.a.b.');
-
-            expect(api.getChampionsLeague)
-                .toHaveBeenCalledTimes(2);
-
-            expect(api.getEuropaLeague)
-                .toHaveBeenCalledTimes(2);
+            expect(host.textContent).not.toContain('Simulation rapide');
+            expect(host.querySelector('.play-match-button')).not.toBeNull();
+            expect(api.playMatch).not.toHaveBeenCalled();
         }
     );
 

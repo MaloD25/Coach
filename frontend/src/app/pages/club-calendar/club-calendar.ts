@@ -5,7 +5,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import {
     catchError,
-    finalize,
     forkJoin,
     map,
     of,
@@ -294,7 +293,6 @@ export class ClubCalendar implements OnInit {
 
         return 'Prochain adversaire à déterminer.';
     });
-    protected readonly quickResult = signal('');
     readonly month = signal('');
     readonly selectedMatch = signal<CareerCalendarMatch | null>(null);
     readonly playingMatch = signal(false);
@@ -492,6 +490,14 @@ export class ClubCalendar implements OnInit {
         this.standingsRequests.next();
     }
 
+    protected openPrimaryPanel(event: MouseEvent, primary: boolean): void {
+        if (!primary || !(event.target instanceof Element) || event.target.closest('button, a')) return;
+        const panel = event.currentTarget as HTMLElement;
+        const trigger = panel.querySelector<HTMLButtonElement>('.competition-open');
+        trigger?.focus();
+        trigger?.click();
+    }
+
     protected openCompetition(kind: CompetitionPanel, dialog: CompetitionDialog, trigger: HTMLElement): void {
         this.activeCompetition.set(kind);
         if (kind === 'league') this.loadLeagueFixtures();
@@ -590,36 +596,6 @@ export class ClubCalendar implements OnInit {
         } finally {
             this.playingMatch.set(false);
         }
-    }
-
-    protected simulateNextMatch(): void {
-        const view = this.state();
-
-        if (
-            view.kind !== 'ready'
-            || !view.match
-            || !isEuropeanCompetition(view.match.competitionCode)
-            || this.playingMatch()
-        ) {
-            return;
-        }
-        const match = view.match;
-        this.playingMatch.set(true);
-        this.playError.set('');
-        this.quickResult.set('');
-        this.calendar.playMatch(match.matchId).pipe(
-            takeUntilDestroyed(this.destroyRef),
-            finalize(() => this.playingMatch.set(false)),
-        ).subscribe({
-            next: result => {
-                const penalties = result.homePenalties != null && result.awayPenalties != null
-                    ? ` (${result.homePenalties} – ${result.awayPenalties} t.a.b.)` : '';
-                this.quickResult.set(`${match.homeTeam} ${result.homeGoals} – ${result.awayGoals} ${match.awayTeam}${penalties}`);
-                this.reloadMonth();
-                this.loadNextMatch();
-            },
-            error: () => this.playError.set('Impossible de simuler le match. Réessaie.'),
-        });
     }
 
     changeMonth(offset: number): void {

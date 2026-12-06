@@ -25,6 +25,14 @@
 h3, thead { color: var(--competition-accent, inherit); }
 .europe-table-scroll { overflow: auto; }
 table { inline-size: 100%; border-collapse: collapse; }
+:host(.competition-preview) :is(td, th) { padding: .23rem .3rem; }
+:host(.competition-preview) table { table-layout: fixed; font-size: .85rem; }
+:host(.competition-preview) th:nth-child(2) { inline-size: 42%; }
+:host(.competition-preview) th[scope="row"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 thead { background: var(--competition-panel, #edf2e8); }
 td, th { padding: .4rem; text-align: center; border-bottom: 1px solid var(--competition-border, #cbd6c3); }
 th:nth-child(2) { text-align: start; }

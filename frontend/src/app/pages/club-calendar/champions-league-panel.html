@@ -1,3 +1,4 @@
+@if (previewTab() !== 'league') {
 @if (view().knockout?.champion; as champion) {
     <p class="europe-status">
         Vainqueur : {{ champion.teamName }}
@@ -25,6 +26,7 @@
             : 'Phase finale en cours' }}
     </p>
 }
+}
 @if (leagueView(); as league) {
 @if (!previewTab()) {
 <nav class="europe-tabs" aria-label="Phases de la Ligue des champions">
@@ -33,8 +35,10 @@
 </nav>
 }
 @if (visibleTab() === 'league') {
+@if (!previewTab()) {
 <p class="europe-status">{{ league.table.complete ? 'Les 16 premiers sont qualifiés.' : 'Places 1 à 16 · Qualification
     après la dernière journée.' }}</p>
+}
 <div class="europe-table-scroll" tabindex="0" role="region" aria-label="Classement de la phase de ligue">
     <table aria-label="Classement européen">
         <thead>
@@ -53,7 +57,7 @@
             @for (team of league.table.standings; track team.teamId) {
             <tr [class.europe-player]="team.playerControlled" [class.europe-top]="team.position <= 16">
                 <td>{{ team.position }}</td>
-                <th scope="row"><app-club-logo [clubLogoId]="team.clubLogoId"
+                <th scope="row" [attr.title]="previewTab() ? team.teamName : null"><app-club-logo [clubLogoId]="team.clubLogoId"
                         [customLogoId]="team.playerControlled ? playerLogoId() : null" /> {{ team.teamName }}</th>
                 <td>{{ team.played }}</td>
                 <td>{{ team.wins }}</td>

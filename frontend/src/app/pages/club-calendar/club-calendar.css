@@ -340,7 +340,7 @@
 }
 
 .calendar-match-logo {
-    --club-logo-size: clamp(14px, min(2vw, 3dvh), 22px);
+    --club-logo-size: clamp(16px, min(2.35vw, 3.35dvh), 25px);
 }
 
 .calendar-match-score {
@@ -1025,11 +1025,10 @@
 .europe-panel :is(.calendar-panel-heading, .competition-empty), .cup-panel .calendar-panel-heading {
     color: var(--competition-accent);
 }
-.competition-primary .calendar-panel-heading { padding-inline: 32px; }
-.competition-open--detail {
-    inset: 4px 4px auto auto;
-    inline-size: 32px;
-    block-size: 32px;
+.competition-open--detail { pointer-events: none; }
+.competition-primary > .calendar-panel:has(.competition-open):hover {
+    cursor: pointer;
+    border-color: var(--competition-accent);
 }
 .competition-detail {
     flex: 1;

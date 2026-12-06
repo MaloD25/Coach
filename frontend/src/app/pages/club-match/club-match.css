@@ -28,9 +28,9 @@
 
 :host(:is(.competition-c1, .competition-c3)) {
   --ink-soft: var(--competition-accent);
+  --score-tint: var(--competition-panel);
   --rule: var(--competition-border);
   --page-backdrop: radial-gradient(ellipse at top, var(--competition-panel), var(--competition-surface) 75%);
-  --panel-tint: var(--competition-panel);
   --success-ink: #b6dfc2;
   --outgoing-ink: #f3c6a9;
 }
@@ -112,8 +112,7 @@
   gap: clamp(12px, 2vw, 34px);
   padding: 14px clamp(0px, 1.2vw, 20px);
   border-block: 1px solid var(--rule);
-  background: var(--competition-header, linear-gradient(90deg, transparent, var(--score-tint, #fff4d747), transparent));
-  box-shadow: inset 0 2px var(--competition-marker, transparent);
+  background: radial-gradient(ellipse at center, var(--score-tint, #fff4d747), transparent 76%);
 }
 
 
@@ -329,15 +328,10 @@
 
 .feed-header h2 {
   margin-top: 3px;
-  font-size: clamp(1.22rem, 2.1vw, 2.03rem);
+  font-size: clamp(1.05rem, 1.55vw, 1.5rem);
   font-weight: 850;
   letter-spacing: -.032em;
   line-height: 1.09;
-}
-
-:is(.match-feed, .highlight-stage) {
-  background: var(--panel-tint);
-  border-radius: 6px;
 }
 
 .feed-label {
@@ -997,14 +991,12 @@
 }
 
 .fixture-title {
-  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: .55rem;
   color: var(--command);
-  font-size: clamp(1.25rem, 1.95vw, 2rem);
-  font-style: italic;
-  font-weight: 900;
-  letter-spacing: -.04em;
-  line-height: 1.06;
 }
+.fixture-title img { object-fit: contain; flex: none; }
 
 .replacement-drawer {
   padding: 0.25rem 1rem 1.5rem;

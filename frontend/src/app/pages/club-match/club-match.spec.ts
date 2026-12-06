@@ -135,7 +135,7 @@ describe('ClubMatch', () => {
     open();
 
     expect(fixture.nativeElement.matches(`.match-live.${theme}`)).toBe(true);
-    expect(fixture.nativeElement.querySelector('.scoreboard')?.textContent).toContain('Rencontre du club');
+    expect(fixture.nativeElement.querySelector('.fixture-meta img')?.getAttribute('alt')).toBe('Rencontre du club');
   });
 
   it('applique le thème dès le démarrage de la session et repart du thème neutre au match suivant', () => {
@@ -230,11 +230,12 @@ describe('ClubMatch', () => {
       expect(component.formatMatchMinute(114))
         .toBe('108′');
 
-      expect(fixture.nativeElement.textContent)
-        .toContain(competitionName);
-
-      expect(fixture.nativeElement.textContent)
-        .toContain('Terrain neutre');
+      const page: HTMLElement = fixture.nativeElement;
+      const meta = page.querySelector('.fixture-meta')!;
+      expect(meta.querySelector('img')?.alt).toBe(competitionName);
+      expect(meta.querySelector('.fixture-title')?.textContent?.trim()).toBe('Finale');
+      expect(page.querySelector('#live-commentary')?.textContent).toBe('Commentaires en direct');
+      expect(page.textContent).not.toContain('Le fil de la rencontre');
 
       expect(fixture.nativeElement.textContent)
         .toContain('Prolongations');

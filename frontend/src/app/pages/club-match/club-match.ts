@@ -12,7 +12,6 @@ import {
   cupOutcomeLabel,
   CareerCalendarApi,
   matchRoundLabel,
-  matchVenueLabel,
   type CareerMatchResult,
   type CareerNextMatch,
 } from '../../core/calendar/career-calendar-api';
@@ -123,10 +122,11 @@ export class ClubMatch implements OnInit {
     typeof CHAMPIONS_LEAGUE | typeof EUROPA_LEAGUE
   >();
 
-  protected readonly competitionImage =
-    europeanCompetitionImage;
+  protected competitionImage(code: string): string {
+    return europeanCompetitionImage(code) ?? (code === 'NATIONAL_CUP'
+      ? '/images/club-life/trophy-national-cup.webp' : '/images/logo-coach.png');
+  }
   protected readonly matchRoundLabel = matchRoundLabel;
-  protected readonly matchVenueLabel = matchVenueLabel;
 
   readonly state = signal<MatchPageState>({ kind: 'loading' });
   readonly club = signal<ClubResponse | null>(null);
