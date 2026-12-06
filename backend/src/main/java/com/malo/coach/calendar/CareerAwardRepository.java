@@ -10,7 +10,7 @@ import org.springframework.stereotype.Repository;
 class CareerAwardRepository {
     private static final String FIXTURES = """
             FROM career_fixtures f
-            WHERE f.season_id = ? AND (CAST(? AS bigint) IS NULL OR f.competition_id = ?)
+            WHERE f.season_id = ? AND NOT f.foreign_fixture AND (CAST(? AS bigint) IS NULL OR f.competition_id = ?)
               AND f.scheduled_on >= ? AND f.scheduled_on < ?
             """;
 

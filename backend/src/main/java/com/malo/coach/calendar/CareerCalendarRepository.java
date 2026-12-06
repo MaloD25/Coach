@@ -164,7 +164,7 @@ public class CareerCalendarRepository {
     return jdbc.queryForObject("""
         SELECT MAX(scheduled_on)
         FROM career_fixtures
-        WHERE season_id = ? AND home_goals IS NOT NULL AND away_goals IS NOT NULL
+        WHERE season_id = ? AND NOT foreign_fixture AND home_goals IS NOT NULL AND away_goals IS NOT NULL
         """, LocalDate.class, seasonId);
   }
 
@@ -185,7 +185,7 @@ public class CareerCalendarRepository {
         SELECT COALESCE(MAX(f.scheduled_on), s.starts_on)
         FROM career_seasons s
         LEFT JOIN career_fixtures f ON f.season_id = s.id
-          AND f.home_goals IS NOT NULL AND f.away_goals IS NOT NULL
+          AND NOT f.foreign_fixture AND f.home_goals IS NOT NULL AND f.away_goals IS NOT NULL
         WHERE s.id = ?
         GROUP BY s.starts_on
         """, LocalDate.class, season.id())).orElse(CareerSeasonService.PILOT_START);
@@ -464,7 +464,7 @@ public class CareerCalendarRepository {
         SELECT EXISTS (
             SELECT 1
             FROM career_fixtures
-            WHERE season_id = ? AND scheduled_on = ?
+            WHERE season_id = ? AND NOT foreign_fixture AND scheduled_on = ?
             UNION ALL
             SELECT 1 FROM career_competition_matchdays d
             JOIN career_competitions c ON c.id = d.competition_id

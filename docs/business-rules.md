@@ -118,6 +118,12 @@ Références — [Tours de coupe](../backend/src/main/java/com/malo/coach/calend
 
 La [référence historique embarquée](../backend/src/main/resources/catalog/european-rankings-2025.tsv) se régénère hors ligne avec `python -B scripts/catalog/export_european_rankings.py --cache <cache> --output <fichier>`. L’export vérifie les cinq saisons closes, les rangs, les identifiants et les journées jouées. Le cache API-Football compte 33 matchs pour Nantes et Toulouse. La Ligue a [homologué le 0-0 de la dernière journée](https://ligue1.com/fr/articles/l1_article_5189-discipline-toutes-les-decisions-l1-270526). L’export conserve les rangs et exclut les clubs de deuxième division ajoutés aux listes API de participants pour les barrages.
 
+### Persistance des championnats étrangers
+
+- Une édition étrangère est rattachée à la saison sportive dont elle conserve les résultats, au club propriétaire de cette saison et à la division du catalogue. Les rencontres aller et retour ont des équipes domicile et extérieur inversées.
+- Les performances réutilisent les identifiants des joueurs des snapshots adverses. Les relevés conservent le club représenté et le nom enregistré au moment du match. Les arrêts peuvent être absents.
+- Ces rencontres sont hors du calendrier jouable et des récompenses actuellement calculées. La persistance est disponible pour le futur simulateur. Les qualifications européennes continuent à lire les références enregistrées selon le mécanisme existant.
+
 ## Ligue Europa
 
 - La répartition européenne utilise les mêmes classements éligibles pour la Ligue des champions et la Ligue Europa. La C1 attribue ses places en premier. La Ligue Europa prend ensuite trois clubs par championnat et un quatrième dans un championnat étranger tiré au sort. Le tirage rend l’identité de ce championnat disponible pour la persistance de la saison.

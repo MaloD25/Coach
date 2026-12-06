@@ -18,11 +18,15 @@ import com.malo.coach.club.LineupFormation;
 import com.malo.coach.news.ClubNewsRepository;
 import com.malo.coach.news.ClubNewsService;
 
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -157,6 +161,196 @@ class CareerCalendarSchemaTest {
 
         @Autowired
         private CareerAwardRepository careerAwards;
+
+        @Autowired
+        private CareerForeignLeagueRepository foreignLeagues;
+
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void upgradesAUsedV35CareerWithoutRewritingItsHistory() {
+                var migration = Flyway.configure()
+                                .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                                .schemas("legacy_foreign_test").locations("classpath:db/migration");
+                migration.target("35").load().migrate();
+                var legacySource = new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(),
+                                postgres.getPassword());
+                legacySource.setSchema("legacy_foreign_test");
+                var legacy = new JdbcTemplate(legacySource);
+                legacy.execute("""
+                                INSERT INTO legacy_foreign_test.users (username, email, password_hash)
+                                VALUES ('legacy', 'legacy@test.fr', 'test');
+                                INSERT INTO legacy_foreign_test.clubs (user_id, name, stadium_name, city, country, home_kit_id)
+                                VALUES (1, 'Coach', 'Stade', 'Montpellier', 'France', 'classique');
+                                INSERT INTO legacy_foreign_test.club_kits VALUES (1, 'classique', '#006341', '#F6F0DC', '#F4BB36');
+                                INSERT INTO legacy_foreign_test.career_seasons (club_id, starts_on)
+                                VALUES (1, DATE '2026-08-15');
+                                INSERT INTO legacy_foreign_test.career_competitions (season_id, code, name)
+                                VALUES (1, 'PILOT_LEAGUE', 'Championnat');
+                                INSERT INTO legacy_foreign_test.career_teams (season_id, name, player_controlled)
+                                VALUES (1, 'Coach', TRUE), (1, 'Rival', FALSE);
+                                INSERT INTO legacy_foreign_test.career_fixtures
+                                    (season_id, competition_id, round_no, scheduled_on, home_team_id, away_team_id,
+                                     home_goals, away_goals)
+                                VALUES (1, 1, 1, DATE '2026-08-15', 1, 2, 1, 0);
+                                INSERT INTO legacy_foreign_test.career_match_coverage VALUES (1, 'LIVE', TRUE);
+                                INSERT INTO legacy_foreign_test.career_match_performances
+                                VALUES (1, 1, 1, 'Buteur', 'BU', 90, 1, NULL);
+                                INSERT INTO legacy_foreign_test.career_player_awards
+                                VALUES (1, 'PILOT_LEAGUE', 'TOP_SCORER', DATE '2026-08-15', DATE '2026-08-15',
+                                        1, 1, 'Buteur', 'Coach', 'BU', 1, 1, 0, 4)
+                                """);
+                migration.target("36").load().migrate();
+                assertEquals(1L, legacy.queryForObject("""
+                                SELECT COUNT(*) FROM legacy_foreign_test.career_fixtures f
+                                JOIN legacy_foreign_test.career_competitions c ON c.id = f.competition_id
+                                JOIN legacy_foreign_test.career_match_coverage cv ON cv.fixture_id = f.id
+                                JOIN legacy_foreign_test.career_match_performances p ON p.fixture_id = f.id
+                                JOIN legacy_foreign_test.career_player_awards a ON a.season_id = f.season_id
+                                WHERE NOT f.foreign_fixture AND c.foreign_league_id IS NULL AND c.calendar_enabled
+                                  AND f.home_goals = 1 AND cv.source = 'LIVE' AND p.goals = 1 AND a.winner_name = 'Buteur'
+                                """, Long.class));
+        }
+
+        @Test
+        void storesForeignResultsAndSnapshotPerformancesOutsideThePlayableCalendar() {
+                long season = createSeason("foreign-leagues");
+                long club = ownerOf(season);
+                long otherSeason = createSeason("foreign-other");
+                long england = createForeignLeague("Angleterre");
+                long spain = createForeignLeague("Espagne");
+                long catalogPlayer = players.saveAndFlush(new Player("Joueur commun", "BU", (short) 80)).getId();
+                var home = foreignSide(season, england, catalogPlayer, "A", 2);
+                var away = foreignSide(season, england, catalogPlayer, "B", 0);
+                var spanishHome = foreignSide(season, spain, catalogPlayer, "C", 0);
+                var spanishAway = foreignSide(season, spain, catalogPlayer, "D", 0);
+
+                long league = createCompetition(season);
+                long cup = calendar.insertCompetition(season, "NATIONAL_CUP", "Coupe");
+                long own = createTeam(season, "Coach FC", true);
+                long rival = createTeam(season, "Adversaire", false);
+                long domestic = scorerFixture(season, league, 1, own, rival, 3, 0, true);
+                scorerPerformance(domestic, own, catalogPlayer, 90, 3);
+                long finalFixture = scorerFixture(season, cup, 3, own, rival, 1, 0, true);
+                jdbc.update("UPDATE career_fixtures SET cup_slot = 1 WHERE id = ?", finalFixture);
+                var lastDate = calendar.findSeasonLastPlayedDate(season);
+                var recruitmentDate = calendar.findRecruitmentDate(club);
+                var awardPeriod = careerAwards.period(season, null, SEASON_START, SEASON_START.plusYears(1));
+                assertTrue(calendar.isSeasonCompleted(season));
+
+                var date = SEASON_START.plusMonths(8);
+                foreignLeagues.insert(club, season, england, List.of(
+                                new CareerForeignLeagueRepository.Result(1, date, home, away),
+                                new CareerForeignLeagueRepository.Result(2, date.plusDays(7), away, home)));
+                foreignLeagues.insert(club, season, spain, List.of(
+                                new CareerForeignLeagueRepository.Result(1, date, spanishHome, spanishAway)));
+                long otherClub = ownerOf(otherSeason);
+                var otherHome = foreignSide(otherSeason, england, catalogPlayer, "E", 0);
+                var otherAway = foreignSide(otherSeason, england, catalogPlayer, "F", 1);
+                foreignLeagues.insert(otherClub, otherSeason, england, List.of(
+                                new CareerForeignLeagueRepository.Result(1, date, otherHome, otherAway)));
+
+                var english = foreignLeagues.findResults(club, season, england);
+                assertEquals(2, english.size());
+                assertEquals(english.getFirst().home(), english.getLast().away());
+                assertEquals(2, english.getFirst().homeGoals());
+                assertTrue(english.stream().allMatch(result -> result.complete() && result.source().equals("FOREIGN")));
+                assertEquals(1, foreignLeagues.findResults(club, season, spain).size());
+                assertTrue(foreignLeagues.exists(club, season, england));
+                assertTrue(foreignLeagues.findResults(otherClub, season, england).isEmpty());
+                assertEquals(1, foreignLeagues.findResults(otherClub, otherSeason, england).getFirst().awayGoals());
+                var performances = foreignLeagues.findPerformances(club, season, england);
+                assertEquals(4, performances.size());
+                assertNotEquals(home.players().getFirst().number(), away.players().getFirst().number());
+                assertEquals(home.players().getFirst(), performances.getFirst().player());
+                assertEquals(lastDate, calendar.findSeasonLastPlayedDate(season));
+                assertEquals(recruitmentDate, calendar.findRecruitmentDate(club));
+                assertEquals(awardPeriod, careerAwards.period(season, null, SEASON_START, SEASON_START.plusYears(1)));
+                assertTrue(calendar.isSeasonCompleted(season));
+                assertEquals(1, calendar.findLeagueMatches(season).size());
+                assertEquals(3L, matchPerformances.findScorers(club, season, "PILOT_LEAGUE")
+                                .orElseThrow().scorers().getFirst().goals());
+                assertTrue(calendar.findFirstPlayerMatch(season).isEmpty());
+                assertTrue(calendar.findPlayerMatchesInMonth(season, java.time.YearMonth.from(date)).isEmpty());
+                jdbc.update("DELETE FROM career_opponent_players WHERE id = ?", home.players().getFirst().number());
+                assertEquals(performances, foreignLeagues.findPerformances(club, season, england));
+                long laterSeason = jdbc.queryForObject("""
+                                INSERT INTO career_seasons (club_id, starts_on) VALUES (?, ?) RETURNING id
+                                """, Long.class, club, SEASON_START.plusYears(1));
+                assertTrue(foreignLeagues.findPerformances(club, laterSeason, england).isEmpty());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"career", "season", "league", "snapshot", "duplicate-player", "minutes", "score"})
+        void rejectsInconsistentForeignResults(String defect) {
+                long season = createSeason("foreign-invalid");
+                long club = ownerOf(season);
+                long league = createForeignLeague("Allemagne");
+                long player = players.saveAndFlush(new Player("Joueur", "BU", (short) 80)).getId();
+                var home = foreignSide(season, league, player, "A", 0);
+                var away = switch (defect) {
+                        case "career" -> foreignSide(createSeason("foreign-invalid-other"), league, player, "B", 0);
+                        case "season" -> foreignSide(jdbc.queryForObject("""
+                                        INSERT INTO career_seasons (club_id, starts_on) VALUES (?, ?) RETURNING id
+                                        """, Long.class, club, SEASON_START.plusYears(1)), league, player, "B", 0);
+                        case "league" -> foreignSide(season, createForeignLeague("Espagne"), player, "B", 0);
+                        default -> foreignSide(season, league, player, "B", 0);
+                };
+                var entry = away.players().getFirst();
+                var invalid = switch (defect) {
+                        case "snapshot" -> new CareerForeignLeagueRepository.Side(away.team(), 0, home.players());
+                        case "duplicate-player" -> new CareerForeignLeagueRepository.Side(away.team(), 0, List.of(entry, entry));
+                        case "minutes" -> new CareerForeignLeagueRepository.Side(away.team(), 0, List.of(
+                                        new CareerMatchPerformanceRepository.Performance(entry.number(), entry.name(),
+                                                        entry.position(), 91, 0, null)));
+                        case "score" -> new CareerForeignLeagueRepository.Side(away.team(), -1, List.of());
+                        default -> away;
+                };
+                assertThrows(DataIntegrityViolationException.class, () -> foreignLeagues.insert(club, season, league,
+                                List.of(new CareerForeignLeagueRepository.Result(1, SEASON_START, home, invalid))));
+        }
+
+        @Test
+        void rejectsADuplicateForeignPairEvenAcrossRounds() {
+                long season = createSeason("foreign-duplicate");
+                long club = ownerOf(season);
+                long league = createForeignLeague("Italie");
+                long player = players.saveAndFlush(new Player("Joueur", "BU", (short) 80)).getId();
+                var home = foreignSide(season, league, player, "A", 0);
+                var away = foreignSide(season, league, player, "B", 0);
+                assertThrows(DataIntegrityViolationException.class, () -> foreignLeagues.insert(club, season, league,
+                                List.of(new CareerForeignLeagueRepository.Result(1, SEASON_START, home, away),
+                                        new CareerForeignLeagueRepository.Result(2, SEASON_START.plusDays(7), home, away))));
+        }
+
+        private long ownerOf(long season) {
+                return jdbc.queryForObject("SELECT club_id FROM career_seasons WHERE id = ?", Long.class, season);
+        }
+
+        private long createForeignLeague(String country) {
+                return jdbc.queryForObject("""
+                                INSERT INTO leagues (name, country, division_level) VALUES (?, ?, 1) RETURNING id
+                                """, Long.class, country, country);
+        }
+
+        private CareerForeignLeagueRepository.Side foreignSide(long season, long league, long player,
+                        String name, int goals) {
+                long club = ownerOf(season);
+                long real = jdbc.queryForObject("""
+                                INSERT INTO real_clubs (name, league_id) VALUES (?, ?) RETURNING id
+                                """, Long.class, name, league);
+                jdbc.update("INSERT INTO career_opponent_rosters VALUES (?, ?, ?)", club, real, name);
+                long snapshot = jdbc.queryForObject("""
+                                INSERT INTO career_opponent_players
+                                    (career_club_id, real_club_id, catalog_player_id, player_name, natural_position, overall_rating)
+                                VALUES (?, ?, ?, 'Joueur', 'BU', 80) RETURNING id
+                                """, Long.class, club, real, player);
+                long team = jdbc.queryForObject("""
+                                INSERT INTO career_teams (season_id, name, opponent_career_club_id, real_club_id)
+                                VALUES (?, ?, ?, ?) RETURNING id
+                                """, Long.class, season, name, club, real);
+                return new CareerForeignLeagueRepository.Side(team, goals, List.of(
+                                new CareerMatchPerformanceRepository.Performance(snapshot, "Joueur", "BU", 90, goals, null)));
+        }
 
         @Test
         void storesAndReadsTheFullPilotLeagueSchedule() {

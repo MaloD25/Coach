@@ -25,7 +25,7 @@ class CareerRivalTrendRepository {
                         ROW_NUMBER() OVER (PARTITION BY t.id ORDER BY f.scheduled_on DESC, f.id DESC) AS sequence
                     FROM teams t
                     JOIN career_fixtures f ON t.id IN (f.home_team_id, f.away_team_id)
-                    WHERE f.season_id = ? AND (f.scheduled_on, f.id) <= (?, ?)
+                    WHERE f.season_id = ? AND NOT f.foreign_fixture AND (f.scheduled_on, f.id) <= (?, ?)
                       AND f.home_goals IS NOT NULL AND f.away_goals IS NOT NULL
                 ), players AS (
                     SELECT p.*

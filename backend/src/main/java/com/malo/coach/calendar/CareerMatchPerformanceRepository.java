@@ -126,15 +126,19 @@ class CareerMatchPerformanceRepository {
         for (var item : away) {
             rows.add(row(match.id(), match.away().id(), item));
         }
+        insertRows(rows);
+        return true;
+    }
+
+    void insertRows(List<Object[]> rows) {
         jdbc.batchUpdate("""
                 INSERT INTO career_match_performances
                     (fixture_id, team_id, player_number, player_name, position, minutes, goals, saves)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """, rows);
-        return true;
     }
 
-    private Object[] row(long fixture, long team, Performance item) {
+    static Object[] row(long fixture, long team, Performance item) {
         return new Object[]{fixture, team, item.number(), item.name(), item.position(), item.minutes(),
                 item.goals(), item.saves()};
     }
