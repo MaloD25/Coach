@@ -1,0 +1,149 @@
+:host {
+    display: block;
+    min-inline-size: 0;
+    min-block-size: 0;
+    max-block-size: 100%;
+    overflow: auto;
+}
+
+.bracket {
+    --round-gap: 1.25rem;
+    display: flex;
+    gap: var(--round-gap);
+    padding: .25rem;
+}
+
+.round {
+    display: grid;
+    flex: 1 0 11rem;
+    grid-template-rows: auto 1fr;
+    min-inline-size: 0;
+}
+
+h3 {
+    margin: 0 0 .4rem;
+    color: var(--competition-accent);
+    font-size: .9rem;
+}
+
+ol {
+    display: grid;
+    grid-auto-rows: 1fr;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.slot {
+    display: grid;
+    position: relative;
+    align-items: center;
+    min-block-size: 4.25rem;
+}
+
+.tie {
+    min-inline-size: 0;
+    border: 1px solid var(--competition-border);
+    border-radius: 6px;
+    background: var(--competition-panel);
+}
+
+.round:last-child .tie { border-color: var(--competition-accent); }
+
+.team {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr) auto auto minmax(3ch, max-content);
+    align-items: center;
+    gap: .22rem;
+    padding: .18rem .35rem;
+    font-size: .85rem;
+    line-height: 1.2;
+}
+
+.team + .team { border-block-start: 1px solid var(--competition-border); }
+.team:first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
+.team:last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
+.team app-club-logo { --club-logo-size: 1rem; }
+.team-name { grid-column: 2; position: relative; }
+
+.clipped-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.full-name {
+    display: none;
+    position: absolute;
+    z-index: 1;
+    inset-inline: 0;
+    inset-block-start: 0;
+    padding: .2rem;
+    border: 1px solid var(--competition-border);
+    border-radius: 4px;
+    background: var(--competition-surface);
+    overflow-wrap: anywhere;
+}
+
+.team-name:is(:hover, :focus-visible) .full-name { display: block; }
+.unknown { font-style: italic; opacity: .8; }
+.player-marker { grid-column: 3; font-size: .65em; }
+.winner-marker { grid-column: 4; color: var(--competition-accent); }
+
+.is-winner {
+    background: color-mix(in srgb, var(--competition-accent) 18%, var(--competition-panel));
+    box-shadow: inset 3px 0 var(--competition-accent);
+    font-weight: 700;
+}
+
+.score {
+    grid-column: 5;
+    text-align: end;
+    font-size: .95rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.tie-note {
+    position: absolute;
+    inset-block-start: calc(50% + 1.5rem);
+    inset-inline-start: .35rem;
+    color: var(--competition-accent);
+    font-size: .68rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.round:not(:last-child) .slot::after,
+.round:not(:first-child) .slot::before {
+    content: '';
+    position: absolute;
+    inline-size: calc(var(--round-gap) / 2);
+    inset-block-start: 50%;
+    border-block-start: 1px solid var(--competition-border);
+}
+
+.round:not(:first-child) .slot::before { inset-inline-end: 100%; }
+.round:not(:last-child) .slot::after {
+    inset-inline-start: 100%;
+    block-size: 50%;
+    border-inline-end: 1px solid var(--competition-border);
+}
+
+.round:not(:last-child) .slot:nth-child(even)::after {
+    inset-block-start: 0;
+    border-block-start: 0;
+    border-block-end: 1px solid var(--competition-border);
+}
+
+:host(:focus-visible), .team-name:focus-visible {
+    outline: 2px solid var(--competition-accent);
+    outline-offset: -2px;
+}
+
+.sr-only {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}

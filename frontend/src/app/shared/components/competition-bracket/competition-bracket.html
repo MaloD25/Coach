@@ -1,0 +1,44 @@
+<div class="bracket">
+    @for (round of rounds(); track round.label; let final = $last) {
+    <section class="round">
+        <h3>{{ round.label }}</h3>
+        <ol role="list">
+            @for (tie of round.ties; track $index) {
+            <li class="slot">
+                <div class="tie">
+                    @for (team of tie?.teams ?? unknownTeams; track $index; let side = $index) {
+                    <div class="team" [class.is-winner]="tie?.winner === side"
+                        [class.is-player]="team?.playerControlled">
+                        @if (team) {
+                        <app-club-logo [clubLogoId]="team.clubLogoId"
+                            [customLogoId]="team.playerControlled ? playerLogoId() : null" />
+                        <span class="team-name" tabindex="0">
+                            <span class="clipped-name">{{ team.name }}</span>
+                            <span class="full-name" aria-hidden="true">{{ team.name }}</span>
+                        </span>
+                        } @else {
+                        <span class="team-name unknown">À déterminer</span>
+                        }
+                        @if (team?.playerControlled) {
+                        <span class="player-marker" aria-hidden="true">◆</span>
+                        <span class="sr-only">Ton club</span>
+                        }
+                        @if (tie?.winner === side) {
+                        <span class="winner-marker" aria-hidden="true">✓</span>
+                        <span class="sr-only">{{ final ? 'Vainqueur' : 'Qualifié' }}</span>
+                        }
+                        <strong class="score">{{ tie?.score?.[side] ?? '–' }}</strong>
+                    </div>
+                    }
+                </div>
+                @if (tie?.penalties; as penalties) {
+                <small class="tie-note"><abbr title="Tirs au but">TAB</abbr> {{ penalties[0] }}–{{ penalties[1] }}</small>
+                } @else if (tie?.provisional) {
+                <small class="tie-note">Cumul provisoire</small>
+                }
+            </li>
+            }
+        </ol>
+    </section>
+    }
+</div>

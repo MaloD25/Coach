@@ -442,8 +442,9 @@ describe('ClubCalendar', () => {
             primary ? { ...match, competitionCode: 'NATIONAL_CUP' } : match)));
         const cup = { ...match, competitionCode: 'NATIONAL_CUP', homeGoals: null, awayGoals: null };
         api.getNationalCup.mockReturnValue(of([
-            { ...cup, matchId: 6, awayClubLogoId: 541 },
-            { ...cup, matchId: 7, playerAtHome: false, playerAtAway: true, homeClubLogoId: 541 },
+            { ...cup, matchId: 7, awayClubLogoId: 541, homeGoals: 0, awayGoals: 0, homePenalties: 3, awayPenalties: 4 },
+            { ...cup, matchId: 6, homeTeam: 'Club à domicile', awayTeam: 'Malo FC',
+                playerAtHome: false, playerAtAway: true, homeClubLogoId: 541 },
             { ...cup, matchId: 8, playerAtHome: false, playerAtAway: false },
         ]));
         vi.spyOn(TestBed.inject(ClubApi), 'getMyClub').mockReturnValue(of({
@@ -467,12 +468,19 @@ describe('ClubCalendar', () => {
         expect(dialog.open).toBe(true);
         expect(dialog.closest('app-competition-dialog.competition-cup')).not.toBeNull();
         expect(bracket.querySelector('img[src="/api/club-logos/541.png"]')).not.toBeNull();
-        const rows = bracket.querySelectorAll('.competition-fixture');
-        expect(rows[0].querySelector('img')?.getAttribute('src')).toContain('logo-01-lion.png');
-        expect(rows[1].querySelectorAll('img')[1].getAttribute('src')).toContain('logo-01-lion.png');
-        expect([...rows[2].querySelectorAll('img')].map(img => img.getAttribute('src')))
+        const slots = bracket.querySelectorAll('.slot');
+        expect(slots).toHaveLength(7);
+        expect(slots[0].querySelector('.is-player img')?.getAttribute('src')).toContain('logo-01-lion.png');
+        expect([...slots[0].querySelectorAll('.score')].map(score => score.textContent)).toEqual(['0', '0']);
+        expect(slots[0].querySelector('.is-winner .clipped-name')?.textContent).toBe('Union Nord');
+        expect(slots[0].querySelector('.tie-note')?.textContent?.trim()).toBe('TAB 3–4');
+        expect(slots[1].querySelector('.is-player .clipped-name')?.textContent).toBe('Malo FC');
+        expect(slots[1].querySelectorAll('img')[1].getAttribute('src')).toContain('logo-01-lion.png');
+        expect([...slots[1].querySelectorAll('.score')].map(score => score.textContent)).toEqual(['–', '–']);
+        expect([...slots[2].querySelectorAll('img')].map(img => img.getAttribute('src')))
             .toEqual(['/images/club-generic.svg', '/images/club-generic.svg']);
-        expect(bracket.textContent).toContain('Participants à déterminer');
+        expect(slots[3].querySelectorAll('.unknown')).toHaveLength(2);
+        expect(slots[3].querySelector('app-club-logo')).toBeNull();
         expect(api.getNationalCup).toHaveBeenCalledTimes(1);
         const focus = vi.spyOn(trigger, 'focus');
         dialog.removeAttribute('open');

@@ -143,24 +143,33 @@ export function cupOutcomeLabel(
 ): string {
     if (match.competitionCode !== 'NATIONAL_CUP') return '';
 
-    const { homeGoals, awayGoals, homePenalties, awayPenalties } = score;
-    if (homeGoals == null || awayGoals == null) return '';
+    const winner = cupWinnerSide(score);
+    if (winner == null) return '';
 
-    let difference = homeGoals - awayGoals;
-
-    if (difference === 0) {
-        if (homePenalties == null || awayPenalties == null) return '';
-        difference = homePenalties - awayPenalties;
-        if (difference === 0) return '';
-    }
-
-    const won = match.playerAtHome ? difference > 0 : difference < 0;
+    const won = winner === (match.playerAtHome ? 'home' : 'away');
 
     if (match.round === 3) {
         return won ? 'Vainqueur de la Coupe' : 'Finaliste';
     }
 
     return won ? 'Qualifié' : 'Éliminé';
+}
+
+export function cupWinnerSide(
+    score: Pick<CareerCalendarMatch, 'homeGoals' | 'awayGoals' | 'homePenalties' | 'awayPenalties'>,
+): 'home' | 'away' | null {
+    const { homeGoals, awayGoals, homePenalties, awayPenalties } = score;
+    if (homeGoals == null || awayGoals == null) return null;
+
+    let difference = homeGoals - awayGoals;
+
+    if (difference === 0) {
+        if (homePenalties == null || awayPenalties == null) return null;
+        difference = homePenalties - awayPenalties;
+        if (difference === 0) return null;
+    }
+
+    return difference > 0 ? 'home' : 'away';
 }
 
 @Injectable({ providedIn: 'root' })

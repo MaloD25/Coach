@@ -15,6 +15,7 @@ import {
 import {
     CareerCalendarApi,
     cupOutcomeLabel,
+    cupWinnerSide,
     matchRoundLabel,
     matchVenueLabel,
     type CareerCalendarMatch,
@@ -35,6 +36,7 @@ import { competitionTheme } from '../../core/calendar/competition-theme';
 import { ClubApi, type ClubResponse } from '../../core/club/club-api';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
 import { CompetitionDialog } from '../../shared/components/competition-dialog/competition-dialog';
+import { CompetitionBracket, type BracketRound, type BracketTie } from '../../shared/components/competition-bracket/competition-bracket';
 import { ChampionsLeaguePanel } from './champions-league-panel';
 
 type CalendarState =
@@ -78,9 +80,17 @@ type EuropeState =
 const COMPETITION_PANELS = ['league', 'cup', 'europe'] as const;
 type CompetitionPanel = typeof COMPETITION_PANELS[number];
 
+const CUP_ROUNDS = [
+    { round: 1, label: 'Quarts de finale', slots: 4 },
+    { round: 2, label: 'Demi-finales', slots: 2 },
+    { round: 3, label: 'Finale', slots: 1 },
+] as const;
+
 @Component({
     selector: 'app-club-calendar',
-    imports: [ClubLogo, DatePipe, NgTemplateOutlet, PrivateNavbar, RouterLink, ChampionsLeaguePanel, CompetitionDialog], templateUrl: './club-calendar.html',
+    imports: [ClubLogo, DatePipe, NgTemplateOutlet, PrivateNavbar, RouterLink, ChampionsLeaguePanel,
+        CompetitionDialog, CompetitionBracket],
+    templateUrl: './club-calendar.html',
     styleUrl: './club-calendar.css',
 })
 export class ClubCalendar implements OnInit {
@@ -166,7 +176,17 @@ export class ClubCalendar implements OnInit {
     });
     protected readonly leagueFixtures = signal<CupState>({ kind: 'idle' });
     protected readonly leagueRounds = computed(() => this.rounds(this.leagueFixtures()));
-    protected readonly cupRounds = computed(() => this.rounds(this.cupState()));
+    protected readonly cupBracket = computed<BracketRound[]>(() => {
+        const rounds = this.rounds(this.cupState());
+        return CUP_ROUNDS.map(({ round, label, slots }) => {
+            const matches = rounds.find(group => group.round === round)?.matches ?? [];
+            return {
+                label,
+                // L'API ordonne déjà les matchs par emplacement dans chaque tour.
+                ties: Array.from({ length: slots }, (_, index) => this.cupTie(matches[index])),
+            };
+        });
+    });
     protected readonly leagueName = computed(() => this.leagueRounds()[0]?.matches[0]?.competitionName
         ?? 'Classement du championnat');
 
@@ -489,8 +509,19 @@ export class ClubCalendar implements OnInit {
         });
     }
 
-    protected cupFixture(round: number, slot: number): CareerCalendarMatch | undefined {
-        return this.cupRounds().find(group => group.round === round)?.matches[slot];
+    private cupTie(match: CareerCalendarMatch | undefined): BracketTie | null {
+        if (!match) return null;
+        const winner = cupWinnerSide(match);
+        const { homeGoals, awayGoals, homePenalties, awayPenalties } = match;
+        return {
+            teams: [
+                { name: match.homeTeam, clubLogoId: match.homeClubLogoId, playerControlled: match.playerAtHome },
+                { name: match.awayTeam, clubLogoId: match.awayClubLogoId, playerControlled: match.playerAtAway },
+            ],
+            score: homeGoals != null && awayGoals != null ? [homeGoals, awayGoals] : null,
+            penalties: homePenalties != null && awayPenalties != null ? [homePenalties, awayPenalties] : null,
+            winner: winner == null ? null : winner === 'home' ? 0 : 1,
+        };
     }
 
     private rounds(state: CupState) {

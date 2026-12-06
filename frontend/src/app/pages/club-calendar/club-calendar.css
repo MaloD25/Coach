@@ -543,6 +543,7 @@
 
 .competition-card-body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     flex: 1;
     min-block-size: clamp(55px, 12dvh, 122px);
     align-content: center;
@@ -1036,38 +1037,14 @@
     min-inline-size: 0;
     overflow: auto;
 }
-.competition-detail > .competition-rounds {
-    max-block-size: 100%;
-    overflow: auto;
-}
 .standings-retry { position: relative; z-index: 1; }
 .competition-grid .competition-card-body { min-block-size: 0; }
 .preview-team, .competition-fixture { display: flex; align-items: center; gap: .35rem; min-inline-size: 0; }
+.preview-team { max-inline-size: 100%; }
 .preview-team span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preview-team app-club-logo, .competition-fixture app-club-logo { inline-size: 1.1rem; flex: none; }
 .competition-fixture { flex-wrap: wrap; padding: .35rem 0; border-bottom: 1px solid var(--competition-border, #d5decc); }
 .competition-scroll { overflow: auto; }
-.competition-rounds { display: flex; gap: 24px; overflow-x: auto; }
-.competition-round { flex: 1 0 165px; display: grid; grid-template-rows: auto 1fr; }
-.competition-round h3 { margin: 0 0 .4rem; }
-.competition-ties { display: grid; grid-auto-rows: 1fr; }
-.competition-tie { display: grid; align-items: center; position: relative; min-block-size: 72px; }
-.competition-tie > div { background: var(--competition-panel, #eef1e6);
-    border: 1px solid var(--competition-border, #b4c3aa); border-radius: 6px; padding: .35rem; }
-.competition-round:not(:last-child) .competition-tie::after,
-.competition-round:not(:first-child) .competition-tie::before {
-    content: ''; position: absolute; inline-size: 12px; inset-block-start: 50%;
-    border-top: 1px solid var(--competition-border);
-}
-.competition-tie::after { inset-inline-end: -12px; }
-.competition-tie::before { inset-inline-start: -12px; }
 .qualification-line td, .qualification-line th { border-bottom: 2px solid #548264; }
-
-.competition-round:not(:last-child) .competition-tie::after {
-    border-inline-end: 1px solid var(--competition-border); block-size: 50%;
-}
-.competition-round:not(:last-child) .competition-tie:nth-child(even)::after {
-    inset-block-start: 0; border-top: 0; border-bottom: 1px solid var(--competition-border);
-}
 .competition-scroll .standings-table { min-inline-size: 520px; table-layout: auto; }
 .competition-scroll .standings-table thead th { inline-size: auto; }

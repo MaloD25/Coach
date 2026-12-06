@@ -465,26 +465,8 @@
     @case ('loading') { <p role="status">Chargement du tableau…</p> }
     @case ('error') { <button type="button" (click)="loadCup()">Réessayer de charger la coupe</button> }
     @case ('ready') {
-    <div class="competition-rounds cup-bracket" tabindex="0" role="region" aria-label="Tableau de la coupe nationale">
-        @for (phase of [{name: 'Quarts de finale', slots: [0,1,2,3]}, {name: 'Demi-finales', slots: [0,1]}, {name:
-        'Finale', slots: [0]}]; track phase.name; let phaseIndex = $index) {
-        <section class="competition-round">
-            <h3>{{ phase.name }}</h3>
-            <div class="competition-ties">
-                @for (slot of phase.slots; track slot) {
-                <article class="competition-tie">
-                    <div>
-
-                        @if (cupFixture(phaseIndex + 1, slot); as match) {
-                        <ng-container [ngTemplateOutlet]="fixtureScore" [ngTemplateOutletContext]="{ match }" />
-                        } @else { <small>Participants à déterminer</small> }
-                    </div>
-                </article>
-                }
-            </div>
-        </section>
-        }
-    </div>
+    <app-competition-bracket class="cup-bracket" label="Tableau de la coupe nationale"
+        [rounds]="cupBracket()" [playerLogoId]="club()?.logoId ?? null" />
     }
     }
 </ng-template>

@@ -5,7 +5,7 @@
     block-size: 100%;
     min-block-size: 0;
 }
-:host(.competition-preview) :is(.europe-bracket, .europe-table-scroll) {
+:host(.competition-preview) .europe-table-scroll {
     min-block-size: 0;
     overflow: auto;
 }
@@ -33,26 +33,3 @@ th:nth-child(2) { text-align: start; }
 .europe-player { background: #d3e6cf; color: #203d2a; font-weight: 800; }
 app-club-logo { display: inline-block; inline-size: 1.15rem; vertical-align: middle; }
 .europe-fixture { padding-bottom: .35rem; border-bottom: 1px solid var(--competition-border, #d5decc); }
-.europe-bracket { display: flex; gap: 24px; overflow-x: auto; }
-.europe-round { display: grid; grid-template-rows: auto 1fr; flex: 1 0 190px; }
-.europe-round h3 { margin: 0 0 .4rem; }
-ol { display: grid; grid-auto-rows: 1fr; margin: 0; padding: 0; list-style: none; }
-li { display: grid; align-items: center; position: relative; min-block-size: 70px; }
-li > div { background: var(--competition-panel, #eef1e6);
-    border: 1px solid var(--competition-border, #b4c3aa); border-radius: 6px; padding: .35rem; }
-li p { margin: .25rem 0; }
-.europe-round:last-child li > div {
-    border-color: var(--competition-accent, #9c7d43);
-    background: var(--competition-header, #f5edd7);
-}
-.europe-round:not(:last-child) li::after, .europe-round:not(:first-child) li::before {
-    content: ''; position: absolute; inline-size: 12px; inset-block-start: 50%;
-    border-top: 1px solid var(--competition-border, #6f876d);
-}
-li::before { inset-inline-start: -12px; }
-.europe-round:not(:last-child) li::after {
-    inset-inline-end: -12px; border-inline-end: 1px solid var(--competition-border, #6f876d); block-size: 50%;
-}
-.europe-round:not(:last-child) li:nth-child(even)::after {
-    inset-block-start: 0; border-top: 0; border-bottom: 1px solid var(--competition-border, #6f876d);
-}
