@@ -24,14 +24,15 @@ import {
 } from '../../core/calendar/career-calendar-api';
 import {
     CHAMPIONS_LEAGUE,
-    CHAMPIONS_LEAGUE_IMAGE,
     EUROPA_LEAGUE,
-    EUROPA_LEAGUE_IMAGE,
+    europeanCompetitionImage,
     isEuropeanCompetition,
     KNOCKOUT_ROUNDS,
     type ChampionsLeagueView,
     type EuropaLeagueView,
-} from '../../core/calendar/champions-league'; import { ClubApi, type ClubResponse } from '../../core/club/club-api';
+} from '../../core/calendar/champions-league';
+import { competitionTheme } from '../../core/calendar/competition-theme';
+import { ClubApi, type ClubResponse } from '../../core/club/club-api';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
 import { CompetitionDialog } from '../../shared/components/competition-dialog/competition-dialog';
 import { ChampionsLeaguePanel } from './champions-league-panel';
@@ -90,17 +91,10 @@ export class ClubCalendar implements OnInit {
     protected readonly europaLeague = EUROPA_LEAGUE;
     protected readonly isEuropeanCompetition = isEuropeanCompetition;
 
-    protected competitionImage(competitionCode: string): string | null {
-        if (competitionCode === CHAMPIONS_LEAGUE) {
-            return CHAMPIONS_LEAGUE_IMAGE;
-        }
-
-        if (competitionCode === EUROPA_LEAGUE) {
-            return EUROPA_LEAGUE_IMAGE;
-        }
-
-        return null;
-    }
+    protected readonly competitionImage = europeanCompetitionImage;
+    protected readonly competitionTheme = competitionTheme;
+    protected readonly leagueTheme = competitionTheme('PILOT_LEAGUE');
+    protected readonly cupTheme = competitionTheme('NATIONAL_CUP');
 
     private readonly calendar = inject(CareerCalendarApi);
     private readonly clubs = inject(ClubApi);
@@ -158,6 +152,18 @@ export class ClubCalendar implements OnInit {
             : null;
     });
     protected readonly activeCompetition = signal<CompetitionPanel | null>(null);
+    protected readonly europeTheme = computed(() => {
+        const state = this.europeState();
+        return competitionTheme(state.kind === 'ready' ? state.competitionCode : null);
+    });
+    protected readonly dialogTheme = computed(() => {
+        switch (this.activeCompetition()) {
+            case 'league': return this.leagueTheme;
+            case 'cup': return this.cupTheme;
+            case 'europe': return this.europeTheme();
+            default: return competitionTheme();
+        }
+    });
     protected readonly leagueFixtures = signal<CupState>({ kind: 'idle' });
     protected readonly leagueRounds = computed(() => this.rounds(this.leagueFixtures()));
     protected readonly cupRounds = computed(() => this.rounds(this.cupState()));

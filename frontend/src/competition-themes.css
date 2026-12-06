@@ -1,0 +1,62 @@
+.competition-neutral {
+    --competition-accent: #47544b;
+    --competition-on-accent: #fff;
+    --competition-surface: #fcfbf2;
+    --competition-panel: #eaede6;
+    --competition-border: #8d978b;
+    --competition-ink: #26332b;
+}
+
+.competition-league {
+    --competition-accent: #285d3b;
+    --competition-on-accent: #fff;
+    --competition-surface: #fcfbf2;
+    --competition-panel: #e5ecdc;
+    --competition-border: #6c8669;
+    --competition-ink: #203d2a;
+}
+
+.competition-cup {
+    --competition-accent: #7a531b;
+    --competition-on-accent: #fff;
+    --competition-surface: #fcfbf2;
+    --competition-panel: #f3ead6;
+    --competition-border: #9c7d43;
+    --competition-ink: #203d2a;
+    --competition-marker: #caa26b;
+    --competition-cell-ink: var(--competition-accent);
+}
+
+.competition-c1,
+.competition-c3 {
+    color-scheme: dark;
+    --competition-cell-outline: inset 0 0 0 1px var(--competition-marker);
+    --competition-cell-fill: linear-gradient(90deg, var(--competition-marker) 3px, transparent 3px)
+        var(--competition-cell);
+}
+
+.competition-c1 {
+    --competition-accent: #a9c8ff;
+    --competition-on-accent: #08152f;
+    --competition-surface: #08152f;
+    --competition-panel: #142a50;
+    --competition-border: #4a71b4;
+    --competition-ink: #f4f7ff;
+    --competition-header: linear-gradient(110deg, #163c85, var(--competition-surface));
+    --competition-marker: #3978ff;
+    --competition-cell: #e5edfc;
+    --competition-cell-ink: #214587;
+}
+
+.competition-c3 {
+    --competition-accent: #ffb266;
+    --competition-on-accent: #191716;
+    --competition-surface: #191716;
+    --competition-panel: #30221a;
+    --competition-border: #a56439;
+    --competition-ink: #fff5eb;
+    --competition-header: linear-gradient(110deg, #57301a, var(--competition-surface));
+    --competition-marker: #ec7927;
+    --competition-cell: #faebdc;
+    --competition-cell-ink: #7f3b0f;
+}

@@ -55,6 +55,7 @@
 
                     @for (day of days(); track day.iso) {
                     <div class="calendar-day" [class.outside-month]="!day.inMonth"
+                        [class]="competitionTheme(day.matches.length === 1 ? day.matches[0].competitionCode : null)"
                         [class.has-next-match]="day.iso === view.match?.scheduledOn">
                         <time class="calendar-day-number" [attr.datetime]="day.iso">{{ day.number }}</time>
 
@@ -66,7 +67,7 @@
 
                         <button type="button" class="calendar-match" popovertarget="calendar-match-details"
                             popovertargetaction="show" [class.is-next]="view.match?.matchId === match.matchId"
-                            [class.is-cup]="isCup" [class.is-europe]="isEuropeanCompetition(match.competitionCode)"
+                            [class]="competitionTheme(match.competitionCode)"
                             [class.is-played]="home != null && away != null"
                             [class.is-selected]="selectedMatch()?.matchId === match.matchId"
                             [attr.aria-expanded]="selectedMatch()?.matchId === match.matchId"
@@ -114,11 +115,17 @@
                 <li><span class="legend-swatch legend-swatch--scheduled" aria-hidden="true"></span> Programmé</li>
                 <li><span class="legend-swatch legend-swatch--played" aria-hidden="true"></span> Joué</li>
                 <li><span class="legend-swatch legend-swatch--next" aria-hidden="true"></span> Prochain match</li>
-                <li><span class="legend-swatch legend-swatch--cup" aria-hidden="true"></span> Coupe</li>
+                <li><span class="legend-swatch legend-swatch--competition" [class]="cupTheme" aria-hidden="true"></span>
+                    Coupe</li>
                 <li>
-                    <span class="legend-swatch legend-swatch--europe" aria-hidden="true">
-                    </span>
-                    Europe (C1 / C3)
+                    <span class="legend-swatch legend-swatch--competition" [class]="competitionTheme(championsLeague)"
+                        aria-hidden="true"></span>
+                    Ligue des champions (C1)
+                </li>
+                <li>
+                    <span class="legend-swatch legend-swatch--competition" [class]="competitionTheme(europaLeague)"
+                        aria-hidden="true"></span>
+                    Ligue Europa (C3)
                 </li>
             </ul>
             }
@@ -308,7 +315,7 @@
 </ng-template>
 
 <ng-template #leaguePanel let-primary="primary">
-    <section class="calendar-panel standings-panel" aria-labelledby="standings-title">
+    <section class="calendar-panel standings-panel" [class]="leagueTheme" aria-labelledby="standings-title">
         <h2 id="standings-title" class="calendar-panel-heading">
             {{ primary ? 'Classement du championnat' : 'Championnat' }}
         </h2>
@@ -375,7 +382,7 @@
 </ng-template>
 
 <ng-template #cupPanel let-primary="primary">
-    <section class="calendar-panel competition-panel cup-panel" aria-labelledby="cup-title">
+    <section class="calendar-panel competition-panel cup-panel" [class]="cupTheme" aria-labelledby="cup-title">
         <h2 id="cup-title" class="calendar-panel-heading">Coupe nationale</h2>
         @if (primary) {
         <div class="competition-detail">
@@ -401,7 +408,7 @@
 </ng-template>
 
 <ng-template #europePanel let-primary="primary">
-    <section class="calendar-panel competition-panel europe-panel" aria-labelledby="europe-title">
+    <section class="calendar-panel competition-panel europe-panel" [class]="europeTheme()" aria-labelledby="europe-title">
 
         <h2 id="europe-title" class="calendar-panel-heading">
             @if (primary && europeImage(); as image) {
@@ -489,7 +496,7 @@
     }
 </ng-template>
 
-<app-competition-dialog #competitionDialog (closed)="activeCompetition.set(null)"
+<app-competition-dialog #competitionDialog [class]="dialogTheme()" (closed)="activeCompetition.set(null)"
     [logo]="activeCompetition() === 'europe' ? europeImage() : null" [title]="activeCompetition() === 'league'
         ? leagueName()
         : activeCompetition() === 'cup'

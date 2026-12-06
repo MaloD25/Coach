@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import {
@@ -113,6 +113,7 @@ describe('ClubCalendar', () => {
         const fixture = TestBed.createComponent(ClubCalendar);
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain('Compétitions européennes indisponibles');
+        expect(fixture.nativeElement.querySelector('.europe-panel.competition-neutral')).not.toBeNull();
         expect(api.getChampionsLeague).toHaveBeenCalledTimes(1);
         expect(api.getEuropaLeague).toHaveBeenCalledTimes(1);
 
@@ -123,6 +124,13 @@ describe('ClubCalendar', () => {
         fixture.componentInstance.loadNextMatch();
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain('Club non qualifié pour cette édition');
+        expect(fixture.nativeElement.querySelector('.europe-panel.competition-neutral')).not.toBeNull();
+
+        api.getChampionsLeague.mockReturnValue(throwError(() => new Error('Données indisponibles')));
+        fixture.componentInstance.loadNextMatch();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.europe-panel.competition-neutral')).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('.europe-panel .competition-open')).toBeNull();
     });
     it.each([false, true])('affiche la Ligue Europa et ouvre son tableau (panneau principal : %s)', primary => {
         api.getSeasonOverview.mockReturnValue(
@@ -192,6 +200,7 @@ describe('ClubCalendar', () => {
 
         const panel = host.querySelector('.europe-panel');
 
+        expect(panel?.classList.contains('competition-c3')).toBe(true);
         expect(panel?.textContent).toContain('Ligue Europa');
         expect(panel?.textContent).toContain('Huitièmes de finale');
         if (primary) {
@@ -214,6 +223,7 @@ describe('ClubCalendar', () => {
         fixture.detectChanges();
 
         expect(dialog.open).toBe(true);
+        expect(dialog.closest('app-competition-dialog.competition-c3')).not.toBeNull();
         expect(dialog.querySelector('.europe-bracket')).not.toBeNull();
         expect(dialog.querySelector('.europe-tabs')).toBeNull();
         expect(dialog.textContent).toContain('Huitièmes de finale');
@@ -242,7 +252,7 @@ describe('ClubCalendar', () => {
         const fixture = TestBed.createComponent(ClubCalendar);
         fixture.detectChanges();
         const host: HTMLElement = fixture.nativeElement;
-        expect(host.querySelector('.europe-panel')?.textContent).toContain('AS Europe');
+        expect(host.querySelector('.competition-grid .europe-panel.competition-c1')?.textContent).toContain('AS Europe');
         expect(host.querySelector('.europe-panel')?.textContent).toContain('À l’extérieur');
         expect(host.querySelector('.next-match-panel')?.textContent).toContain('Union Nord');
         expect(host.querySelector('.europe-panel table')).toBeNull();
@@ -253,15 +263,34 @@ describe('ClubCalendar', () => {
         fixture.detectChanges();
         expect(dialog.textContent).toContain('AS Europe');
         expect(dialog.open).toBe(true);
+        const dialogHost = dialog.closest('app-competition-dialog')!;
+        expect(dialogHost.className).toBe('competition-c1');
 
         dialog.removeAttribute('open');
         dialog.dispatchEvent(new Event('close'));
+        fixture.detectChanges();
+        expect(dialogHost.className).toBe('competition-neutral');
+
+        for (const [selector, theme] of [
+            ['.standings-panel', 'competition-league'],
+            ['.cup-panel', 'competition-cup'],
+            ['.europe-panel', 'competition-c1'],
+        ]) {
+            host.querySelector<HTMLButtonElement>(selector + ' .competition-open')!.click();
+            fixture.detectChanges();
+            expect(dialog.open).toBe(true);
+            expect(dialogHost.className).toBe(theme);
+            dialog.removeAttribute('open');
+            dialog.dispatchEvent(new Event('close'));
+        }
+
         const europeanMatch = { ...match, matchId: 9, competitionCode: 'CHAMPIONS_LEAGUE', round: 1 };
         api.getSeasonOverview.mockReturnValue(of(seasonWith(europeanMatch)));
         fixture.componentInstance.loadNextMatch();
         fixture.detectChanges();
 
         const primary = host.querySelector('.competition-primary')!;
+        expect(primary.querySelector('.europe-panel.competition-c1')).not.toBeNull();
         expect(primary.querySelector('table[aria-label="Classement européen"]')).not.toBeNull();
         expect(primary.querySelector('.europe-bracket')).toBeNull();
         expect(primary.querySelector('.europe-tabs')).toBeNull();
@@ -271,6 +300,32 @@ describe('ClubCalendar', () => {
         fixture.detectChanges();
         expect(host.querySelector('.competition-primary .europe-bracket')).not.toBeNull();
         expect(host.querySelector('.competition-primary table')).toBeNull();
+    });
+
+    it('distingue les deux compétitions sur un même jour et conserve la sélection et le prochain match', () => {
+        const c1 = { ...match, competitionCode: 'CHAMPIONS_LEAGUE', competitionName: 'Ligue des champions' };
+        const c3 = { ...match, matchId: 2, competitionCode: 'EUROPA_LEAGUE', competitionName: 'Ligue Europa' };
+        api.getSeasonOverview.mockReturnValue(of(seasonWith(c3)));
+        api.getMatches.mockReturnValue(of([
+            { ...c1, homeGoals: 2, awayGoals: 0 },
+            { ...c3, homeGoals: null, awayGoals: null },
+        ]));
+
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+        const host: HTMLElement = fixture.nativeElement;
+        const day = host.querySelector('.calendar-day.has-next-match.competition-neutral')!;
+        const c1Button = day.querySelector<HTMLButtonElement>('.calendar-match.competition-c1')!;
+        const c3Button = day.querySelector<HTMLButtonElement>('.calendar-match.competition-c3')!;
+        expect(c1Button.querySelector('.calendar-match-score.is-won')?.textContent).toContain('2 – 0');
+        expect(c3Button.classList.contains('is-next')).toBe(true);
+        expect(c3Button.querySelector('.calendar-match-score.is-pending')).not.toBeNull();
+
+        c3Button.click();
+        fixture.detectChanges();
+        expect(c3Button.matches('.competition-c3.is-selected.is-next')).toBe(true);
+        expect(c3Button.getAttribute('aria-expanded')).toBe('true');
+        expect(c1Button.classList.contains('is-selected')).toBe(false);
     });
 
     it('charge toutes les journées du championnat uniquement à l’ouverture', () => {
@@ -295,14 +350,18 @@ describe('ClubCalendar', () => {
         {
             competitionCode: 'CHAMPIONS_LEAGUE',
             competitionName: 'Ligue des champions',
+            theme: 'competition-c1',
+            abbreviation: 'C1',
         },
         {
             competitionCode: 'EUROPA_LEAGUE',
             competitionName: 'Ligue Europa',
+            theme: 'competition-c3',
+            abbreviation: 'C3',
         },
     ])(
         'affiche la finale sur terrain neutre et simule un match de $competitionName',
-        ({ competitionCode, competitionName }) => {
+        ({ competitionCode, competitionName, theme, abbreviation }) => {
 
             const finale = {
                 ...match,
@@ -346,11 +405,12 @@ describe('ClubCalendar', () => {
             expect(fixture.nativeElement.textContent)
                 .toContain('Terrain neutre');
 
-            expect(fixture.nativeElement.querySelector(
-                '.calendar-match.is-europe .calendar-match-competition'
-            )).toBeTruthy();
-
             const host: HTMLElement = fixture.nativeElement;
+            expect(host.querySelector(
+                `.calendar-day.${theme} .calendar-match.${theme} .calendar-match-competition`
+            )?.textContent?.trim()).toBe(abbreviation);
+            expect(host.querySelector(`.calendar-legend .${theme}`)?.parentElement?.textContent)
+                .toContain(`${competitionName} (${abbreviation})`);
 
             const simulate = Array.from(
                 host.querySelectorAll<HTMLButtonElement>('button')
@@ -405,6 +465,7 @@ describe('ClubCalendar', () => {
 
         const bracket: HTMLElement = dialog.querySelector('.cup-bracket')!;
         expect(dialog.open).toBe(true);
+        expect(dialog.closest('app-competition-dialog.competition-cup')).not.toBeNull();
         expect(bracket.querySelector('img[src="/api/club-logos/541.png"]')).not.toBeNull();
         const rows = bracket.querySelectorAll('.competition-fixture');
         expect(rows[0].querySelector('img')?.getAttribute('src')).toContain('logo-01-lion.png');
