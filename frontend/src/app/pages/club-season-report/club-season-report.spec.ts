@@ -4,8 +4,8 @@ import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import {
-    type EuropaLeagueView,
     type ChampionsLeagueView,
+    type EuropaLeagueView,
 } from '../../core/calendar/champions-league';
 
 import {
@@ -80,15 +80,12 @@ describe('ClubSeasonReport', () => {
 
         await TestBed.configureTestingModule({
             imports: [ClubSeasonReport],
-
             providers: [
                 provideRouter([]),
-
                 {
                     provide: CareerCalendarApi,
                     useValue: api,
                 },
-
                 {
                     provide: ClubApi,
                     useValue: {
@@ -96,7 +93,6 @@ describe('ClubSeasonReport', () => {
                     },
                 },
             ],
-
         }).compileComponents();
     });
 
@@ -267,7 +263,6 @@ describe('ClubSeasonReport', () => {
                 nextMatch: null,
 
                 knockout: {
-
                     champion,
 
                     ties: [{
@@ -314,14 +309,21 @@ describe('ClubSeasonReport', () => {
 
             const page = fixture.nativeElement as HTMLElement;
 
-            const panel = page.querySelector(
+            const panel = page.querySelector<HTMLElement>(
                 '[aria-labelledby="europe-report-title"]'
             );
 
             expect(panel).not.toBeNull();
 
-            expect(panel?.querySelector('h2')?.textContent)
-                .toContain('Ligue Europa');
+            if (!panel) {
+                throw new Error(
+                    'Le panneau du bilan européen est introuvable.'
+                );
+            }
+
+            expect(
+                panel.querySelector('h2')?.textContent
+            ).toContain('Ligue Europa');
 
             expect(
                 panel.querySelector('.report-cup strong')
@@ -343,6 +345,8 @@ describe('ClubSeasonReport', () => {
             const trophies = page.querySelector(
                 '.report-trophies'
             );
+
+            expect(trophies).not.toBeNull();
 
             expect(
                 trophies?.textContent?.includes('Ligue Europa')
@@ -431,34 +435,43 @@ describe('ClubSeasonReport', () => {
 
         const page = fixture.nativeElement as HTMLElement;
 
-        const panel = page.querySelector(
+        const panel = page.querySelector<HTMLElement>(
             '[aria-labelledby="europe-report-title"]'
         );
 
         expect(panel).not.toBeNull();
 
-        expect(panel?.querySelector('h2')?.textContent)
-            .toContain('Ligue des champions');
+        if (!panel) {
+            throw new Error(
+                'Le panneau du bilan européen est introuvable.'
+            );
+        }
 
         expect(
-            panel?.querySelector('.report-cup strong')
+            panel.querySelector('h2')?.textContent
+        ).toContain('Ligue des champions');
+
+        expect(
+            panel.querySelector('.report-cup strong')
                 ?.textContent?.trim()
         ).toBe('Éliminé en phase de ligue');
 
         expect(
-            panel?.querySelector('.report-winner')
+            panel.querySelector('.report-winner')
                 ?.textContent
         ).toContain('Real Madrid');
 
         expect(
-            panel?.querySelector('h2 img')
+            panel.querySelector('h2 img')
                 ?.getAttribute('src')
         ).toBe(
             '/images/club-life/trophy-champions-league.webp'
         );
 
         expect(api.getChampionsLeague)
-            .toHaveBeenCalledExactlyOnceWith(report.seasonId);
+            .toHaveBeenCalledExactlyOnceWith(
+                report.seasonId
+            );
     });
 
     // =====================================
@@ -493,10 +506,14 @@ describe('ClubSeasonReport', () => {
         ).not.toBeNull();
 
         expect(api.getChampionsLeague)
-            .toHaveBeenCalledExactlyOnceWith(report.seasonId);
+            .toHaveBeenCalledExactlyOnceWith(
+                report.seasonId
+            );
 
         expect(api.getEuropaLeague)
-            .toHaveBeenCalledExactlyOnceWith(report.seasonId);
+            .toHaveBeenCalledExactlyOnceWith(
+                report.seasonId
+            );
     });
 
     // =====================================
@@ -529,6 +546,12 @@ describe('ClubSeasonReport', () => {
 
         expect(page.textContent)
             .toContain('BILAN DE SAISON');
+
+        expect(
+            page.querySelector(
+                '[aria-labelledby="europe-report-title"]'
+            )
+        ).toBeNull();
 
         expect(
             page.querySelector('.start-next-season')
