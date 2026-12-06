@@ -64,7 +64,10 @@ describe('ClubCalendar', () => {
         api.getNationalCup.mockReset();
         api.getNationalCup.mockReturnValue(of([]));
         api.getFeatures.mockReset();
-        api.getFeatures.mockReturnValue(of({ championsLeagueEnabled: false }));
+        api.getFeatures.mockReturnValue(of({
+            championsLeagueEnabled: false,
+            europaLeagueEnabled: false
+        }));
         api.getChampionsLeague.mockReset();
         api.getChampionsLeague.mockReturnValue(of(null));
 
@@ -85,7 +88,10 @@ describe('ClubCalendar', () => {
         expect(fixture.nativeElement.textContent).toContain('Compétitions européennes indisponibles');
         expect(api.getChampionsLeague).not.toHaveBeenCalled();
 
-        api.getFeatures.mockReturnValue(of({ championsLeagueEnabled: true }));
+        api.getFeatures.mockReturnValue(of({
+            championsLeagueEnabled: true,
+            europaLeagueEnabled: false
+        }));
         fixture.componentInstance.loadNextMatch();
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain('Club non qualifié pour cette édition');
@@ -93,16 +99,21 @@ describe('ClubCalendar', () => {
 
     it('affiche le prochain match européen au-delà du prochain match global', () => {
         api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
-        api.getFeatures.mockReturnValue(of({ championsLeagueEnabled: true }));
+        api.getFeatures.mockReturnValue(of({
+            championsLeagueEnabled: true,
+            europaLeagueEnabled: false
+        }));
         api.getChampionsLeague.mockReturnValue(of({
             plan: { competitionId: 1, participants: [], matchdays: [{ round: 1, phase: 'LEAGUE', leg: 1, date: '2026-09-01' }] },
             teams: [
                 { id: 1, name: 'Malo FC', playerControlled: true, clubLogoId: null },
                 { id: 2, name: 'AS Europe', playerControlled: false, clubLogoId: 541 },
             ],
-            results: [{ id: 9, round: 1, date: '2026-09-01', slot: null, home: 2, away: 1,
+            results: [{
+                id: 9, round: 1, date: '2026-09-01', slot: null, home: 2, away: 1,
                 homeGoals: null, awayGoals: null, homeExtra: null, awayExtra: null,
-                homePenalties: null, awayPenalties: null }],
+                homePenalties: null, awayPenalties: null
+            }],
             table: { standings: [], complete: false },
             knockout: null,
         }));
@@ -144,7 +155,10 @@ describe('ClubCalendar', () => {
         const finale = {
             ...match, competitionCode: 'CHAMPIONS_LEAGUE', competitionName: 'Ligue des champions', round: 13,
         };
-        api.getFeatures.mockReturnValue(of({ championsLeagueEnabled: true }));
+        api.getFeatures.mockReturnValue(of({
+            championsLeagueEnabled: true,
+            europaLeagueEnabled: false
+        }));
         api.getSeasonOverview.mockReturnValueOnce(of(seasonWith(finale))).mockReturnValue(of(seasonWith(null, true)));
         api.getMatches.mockReturnValue(of([{ ...finale, homeGoals: null, awayGoals: null }]));
         api.playMatch.mockReturnValue(of({

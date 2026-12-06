@@ -180,7 +180,10 @@ export class CareerCalendarApi {
     }
 
     getFeatures() {
-        return this.http.get<{ readonly championsLeagueEnabled: boolean }>(`${this.baseUrl}/features`);
+        return this.http.get<{
+            readonly championsLeagueEnabled: boolean;
+            readonly europaLeagueEnabled: boolean;
+        }>(`${this.baseUrl}/features`);
     }
 
     getChampionsLeague(seasonId?: number) {
