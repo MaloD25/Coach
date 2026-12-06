@@ -29,8 +29,9 @@ import {
   matchRoundLabel,
   matchVenueLabel,
 } from '../../core/calendar/career-calendar-api';
-import { CHAMPIONS_LEAGUE, CHAMPIONS_LEAGUE_IMAGE } from '../../core/calendar/champions-league';
-
+import {
+  europeanCompetitionImage,
+} from '../../core/calendar/champions-league';
 import {
   PackApi,
   PackAvailability,
@@ -62,8 +63,8 @@ interface PitchMarker {
 export class ClubDashboard implements OnInit {
   protected readonly matchRoundLabel = matchRoundLabel;
   protected readonly matchVenueLabel = matchVenueLabel;
-  protected readonly championsLeague = CHAMPIONS_LEAGUE;
-  protected readonly championsLeagueImage = CHAMPIONS_LEAGUE_IMAGE;
+  protected readonly competitionImage =
+    europeanCompetitionImage;
 
   // =====================================
   // SERVICES

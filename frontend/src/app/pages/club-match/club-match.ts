@@ -16,8 +16,15 @@ import {
   type CareerMatchResult,
   type CareerNextMatch,
 } from '../../core/calendar/career-calendar-api';
-import { CHAMPIONS_LEAGUE, CHAMPIONS_LEAGUE_IMAGE, europeanTieFor, type ChampionsLeagueView } from '../../core/calendar/champions-league';
 import {
+  CHAMPIONS_LEAGUE,
+  EUROPA_LEAGUE,
+  europeanCompetitionImage,
+  isEuropeanCompetition,
+  europeanTieFor,
+  type ChampionsLeagueView,
+  type EuropaLeagueView,
+} from '../../core/calendar/champions-league'; import {
   LiveMatchApi,
   type LiveMatchKickoff,
   type LiveMatchProgress,
@@ -104,10 +111,16 @@ export class ClubMatch implements OnInit {
   private readonly kickoff = signal<LiveMatchKickoff | null>(null);
   private readonly progress = signal<LiveMatchProgress | null>(null);
   private readonly official = signal<CareerMatchResult | null>(null);
-  private readonly europeanView = signal<ChampionsLeagueView | null>(null);
-  private readonly europeanRequests = new Subject<void>();
-  protected readonly championsLeague = CHAMPIONS_LEAGUE;
-  protected readonly championsLeagueImage = CHAMPIONS_LEAGUE_IMAGE;
+  private readonly europeanView = signal<
+    ChampionsLeagueView | EuropaLeagueView | null
+  >(null);
+
+  private readonly europeanRequests = new Subject<
+    typeof CHAMPIONS_LEAGUE | typeof EUROPA_LEAGUE
+  >();
+
+  protected readonly competitionImage =
+    europeanCompetitionImage;
   protected readonly matchRoundLabel = matchRoundLabel;
   protected readonly matchVenueLabel = matchVenueLabel;
 
@@ -152,13 +165,46 @@ export class ClubMatch implements OnInit {
     const fixture = this.kickoff()?.fixture;
     const result = this.official();
     const view = this.europeanView();
-    if (fixture?.competitionCode === CHAMPIONS_LEAGUE && result && view) {
-      const tie = europeanTieFor(view, fixture.matchId);
-      if (!tie?.winner || fixture.round % 2 !== 0 && fixture.round !== 13) return '';
-      if (fixture.round === 13) return tie.winner.playerControlled ? 'Vainqueur de la Ligue des champions' : 'Finaliste';
-      return tie.winner.playerControlled ? 'Qualifié' : 'Éliminé';
+
+    if (
+      fixture
+      && isEuropeanCompetition(fixture.competitionCode)
+      && result
+      && view
+    ) {
+      const tie = europeanTieFor(
+        view,
+        fixture.matchId
+      );
+
+      if (
+        !tie?.winner
+        || (
+          fixture.round % 2 !== 0
+          && fixture.round !== 13
+        )
+      ) {
+        return '';
+      }
+
+      if (fixture.round === 13) {
+        if (!tie.winner.playerControlled) {
+          return 'Finaliste';
+        }
+
+        return fixture.competitionCode === EUROPA_LEAGUE
+          ? 'Vainqueur de la Ligue Europa'
+          : 'Vainqueur de la Ligue des champions';
+      }
+
+      return tie.winner.playerControlled
+        ? 'Qualifié'
+        : 'Éliminé';
     }
-    return fixture && result ? cupOutcomeLabel(fixture, result) : '';
+
+    return fixture && result
+      ? cupOutcomeLabel(fixture, result)
+      : '';
   });
 
   protected readonly europeanAggregate = computed(() => {
@@ -549,8 +595,21 @@ export class ClubMatch implements OnInit {
     }
 
     this.europeanRequests.pipe(
-      switchMap(() => this.calendar.getChampionsLeague().pipe(catchError(() => of(null)))),
+      switchMap(competitionCode => {
+
+        const request: Observable<
+          ChampionsLeagueView | EuropaLeagueView | null
+        > = competitionCode === EUROPA_LEAGUE
+            ? this.calendar.getEuropaLeague()
+            : this.calendar.getChampionsLeague();
+
+        return request.pipe(
+          catchError(() => of(null))
+        );
+      }),
+
       takeUntilDestroyed(this.destroyRef),
+
     ).subscribe(view => this.europeanView.set(view));
 
     this.clubApi.getMyClub()
@@ -748,7 +807,16 @@ export class ClubMatch implements OnInit {
   }
 
   private loadEuropeanView(): void {
-    if (this.kickoff()?.fixture.competitionCode !== CHAMPIONS_LEAGUE) return;
-    this.europeanRequests.next();
+    const competitionCode =
+      this.kickoff()?.fixture.competitionCode;
+
+    if (
+      competitionCode !== CHAMPIONS_LEAGUE
+      && competitionCode !== EUROPA_LEAGUE
+    ) {
+      return;
+    }
+
+    this.europeanRequests.next(competitionCode);
   }
 }

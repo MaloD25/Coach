@@ -89,6 +89,20 @@ export function isEuropeanCompetition(
     return competitionCode === CHAMPIONS_LEAGUE
         || competitionCode === EUROPA_LEAGUE;
 }
+export function europeanCompetitionImage(
+    competitionCode: string
+): string | null {
+    switch (competitionCode) {
+        case CHAMPIONS_LEAGUE:
+            return CHAMPIONS_LEAGUE_IMAGE;
+
+        case EUROPA_LEAGUE:
+            return EUROPA_LEAGUE_IMAGE;
+
+        default:
+            return null;
+    }
+}
 export function europeanRoundLabel(round: number): string | null {
     const stage = KNOCKOUT_ROUNDS.find(item => round >= item.firstRound
         && round < item.firstRound + (item.code === 'FINAL' ? 1 : 2));
