@@ -1,0 +1,62 @@
+<div class="views" role="group" aria-label="Vues de la compétition">
+    <button type="button" aria-controls="competition-details" [attr.aria-pressed]="!showingScorers()"
+        (click)="showingScorers.set(false)">{{ detailsLabel() }}</button>
+    <button type="button" aria-controls="competition-scorers" [attr.aria-pressed]="showingScorers()"
+        (click)="showScorers()">Buteurs</button>
+</div>
+<div id="competition-details" [hidden]="showingScorers()"><ng-content /></div>
+<div id="competition-scorers" [hidden]="!showingScorers()">
+    @let result = state();
+    @switch (result.kind) {
+        @case ('loading') { <p role="status">Chargement des buteurs…</p> }
+        @case ('error') {
+            <p role="alert">Impossible de charger le classement des buteurs.</p>
+            <button type="button" (click)="load()">Réessayer</button>
+        }
+        @case ('ready') {
+            @let data = result.data;
+            @if (data.playedMatches === 0) {
+                <p>Aucun match n’a encore été joué.</p>
+            } @else {
+                @if (!data.complete) {
+                    <p class="coverage" role="status">Statistiques partielles : {{ data.fullyCoveredMatches }}
+                        matchs sur {{ data.playedMatches }} disposent de relevés complets.</p>
+                }
+                @if (!data.scorers.length) {
+                    @if (data.complete) {
+                        <p>Aucun but n’a encore été enregistré dans cette compétition.</p>
+                    } @else {
+                        <p>Les données disponibles ne permettent pas d’établir le classement des buteurs.</p>
+                    }
+                } @else {
+                    <div class="scorers-scroll" tabindex="0" role="region" aria-label="Classement des buteurs">
+                        <table aria-label="Meilleurs buteurs">
+                            <thead><tr>
+                                <th scope="col">Rang</th>
+                                <th scope="col">Joueur</th>
+                                <th scope="col"><abbr title="Matchs joués">MJ</abbr></th>
+                                <th scope="col">Buts</th>
+                            </tr></thead>
+                            <tbody>
+                                @for (scorer of data.scorers; track scorer.teamId + ':' + scorer.playerNumber) {
+                                    <tr>
+                                        <td>{{ scorer.position }}</td>
+                                        <th scope="row">
+                                            <span class="player">
+                                                <app-club-logo [clubLogoId]="scorer.clubLogoId"
+                                                    [customLogoId]="scorer.customClubLogoId" />
+                                                <span>{{ scorer.playerName }}<small>{{ scorer.teamName }}</small></span>
+                                            </span>
+                                        </th>
+                                        <td>{{ scorer.appearances }}</td>
+                                        <td class="goals">{{ scorer.goals }}</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+        }
+    }
+</div>
