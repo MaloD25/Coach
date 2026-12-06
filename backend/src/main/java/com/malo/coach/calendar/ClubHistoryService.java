@@ -76,6 +76,7 @@ public class ClubHistoryService {
         List<TrophySeason> leagueTitles = new ArrayList<>();
         List<TrophySeason> nationalCups = new ArrayList<>();
         List<TrophySeason> europeanTitles = new ArrayList<>();
+        List<TrophySeason> europaTitles = new ArrayList<>();
 
         for (var season : history.findSeasonTeams(clubId)) {
 
@@ -102,14 +103,17 @@ public class ClubHistoryService {
             if (wonCup) {
                 nationalCups.add(trophySeason);
             }
-            if (european.wonTitle(seasonId, teamId)) {
+            if (european.wonTitle(seasonId, teamId, ChampionsLeagueCalendarRepository.CODE)) {
                 europeanTitles.add(trophySeason);
+            }
+            if (european.wonTitle(seasonId, teamId, ChampionsLeagueCalendarRepository.EUROPA)) {
+                europaTitles.add(trophySeason);
             }
         }
 
         return new TrophySeasons(
                 List.copyOf(europeanTitles),
-                List.of(),
+                List.copyOf(europaTitles),
                 List.copyOf(leagueTitles),
                 List.copyOf(nationalCups));
     }

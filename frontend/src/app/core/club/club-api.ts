@@ -9,7 +9,10 @@ import type { ClubStadium, StadiumDefinition, StadiumLevel } from './stadium-cat
 import type { ClubKitCollection, KitOffer, StoredKitPalette } from './club-kits';
 
 export interface CreateClubRequest {
-  readonly europeanChoice?: 'NONE' | 'CHAMPIONS_LEAGUE' | 'EUROPA_LEAGUE';
+  readonly europeanChoice?:
+  | 'NONE'
+  | 'CHAMPIONS_LEAGUE'
+  | 'EUROPA_LEAGUE';
   name: string;
   stadiumName: string;
   city: string;

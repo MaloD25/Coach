@@ -86,10 +86,16 @@ public class CareerCalendarController {
 
     @GetMapping("/features")
     public CalendarFeatures features() {
-        return new CalendarFeatures(seasons.championsLeagueEnabled());
+        return new CalendarFeatures(seasons.championsLeagueEnabled(), seasons.europaLeagueEnabled());
     }
 
-    public record CalendarFeatures(boolean championsLeagueEnabled) {}
+    public record CalendarFeatures(boolean championsLeagueEnabled, boolean europaLeagueEnabled) {}
+
+    @GetMapping("/europa-league")
+    public ResponseEntity<ChampionsLeaguePlayService.EuropaView> findEuropaLeague(
+            Principal principal, @RequestParam(required = false) Long seasonId) {
+        return ResponseEntity.of(seasons.findEuropaLeague(principal.getName(), seasonId));
+    }
 
     @GetMapping("/champions-league")
     public ResponseEntity<ChampionsLeaguePlayService.View> findChampionsLeague(

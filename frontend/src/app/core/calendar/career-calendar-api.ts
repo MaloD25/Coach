@@ -1,8 +1,12 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, of, switchMap, tap, throwError } from 'rxjs';
-import { CHAMPIONS_LEAGUE, europeanRoundLabel, type ChampionsLeagueView } from './champions-league';
-import { CurrentClub } from '../club/current-club';
+import {
+    europeanRoundLabel,
+    isEuropeanCompetition,
+    type ChampionsLeagueView,
+    type EuropaLeagueView,
+} from './champions-league'; import { CurrentClub } from '../club/current-club';
 
 import { Auth } from '../auth/auth';
 
@@ -107,7 +111,7 @@ export function matchRoundLabel(
         }
     }
 
-    if (match.competitionCode === CHAMPIONS_LEAGUE) {
+    if (isEuropeanCompetition(match.competitionCode)) {
         const label = europeanRoundLabel(match.round);
         if (label) return label;
     }
@@ -115,9 +119,22 @@ export function matchRoundLabel(
     return compact ? `J${match.round}` : `Journée ${match.round}`;
 }
 
-export function matchVenueLabel(match: Pick<CareerNextMatch, 'competitionCode' | 'round' | 'playerAtHome'>): string {
-    if (match.competitionCode === CHAMPIONS_LEAGUE && match.round === 13) return 'Terrain neutre';
-    return match.playerAtHome ? 'À domicile' : 'À l’extérieur';
+export function matchVenueLabel(
+    match: Pick<
+        CareerNextMatch,
+        'competitionCode' | 'round' | 'playerAtHome'
+    >
+): string {
+    if (
+        isEuropeanCompetition(match.competitionCode)
+        && match.round === 13
+    ) {
+        return 'Terrain neutre';
+    }
+
+    return match.playerAtHome
+        ? 'À domicile'
+        : 'À l’extérieur';
 }
 
 export function cupOutcomeLabel(
@@ -180,7 +197,10 @@ export class CareerCalendarApi {
     }
 
     getFeatures() {
-        return this.http.get<{ readonly championsLeagueEnabled: boolean }>(`${this.baseUrl}/features`);
+        return this.http.get<{
+            readonly championsLeagueEnabled: boolean;
+            readonly europaLeagueEnabled: boolean;
+        }>(`${this.baseUrl}/features`);
     }
 
     getChampionsLeague(seasonId?: number) {
@@ -188,6 +208,23 @@ export class CareerCalendarApi {
             params: seasonId == null ? {} : { seasonId },
         }).pipe(catchError((error: HttpErrorResponse) =>
             error.status === 404 ? of(null) : throwError(() => error)));
+    }
+
+    getEuropaLeague(seasonId?: number) {
+        return this.http.get<EuropaLeagueView>(
+            `${this.baseUrl}/europa-league`,
+            {
+                params: seasonId == null
+                    ? {}
+                    : { seasonId },
+            }
+        ).pipe(
+            catchError((error: HttpErrorResponse) =>
+                error.status === 404
+                    ? of(null)
+                    : throwError(() => error)
+            )
+        );
     }
 
     initializeSeason() {

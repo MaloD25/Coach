@@ -96,15 +96,20 @@ describe('ClubCreation', () => {
 
   it('doit créer le composant', () => {
     expect(component).toBeTruthy();
-    featuresRequest.flush({ championsLeagueEnabled: false });
+    featuresRequest.flush({
+      championsLeagueEnabled: false,
+      europaLeagueEnabled: false
+    });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#europeanChoice')).toBeNull();
   });
 
   it('transmet le choix de Ligue des champions lorsque le backend l’autorise', async () => {
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    featuresRequest.flush({ championsLeagueEnabled: true });
-    fixture.detectChanges();
+    featuresRequest.flush({
+      championsLeagueEnabled: true,
+      europaLeagueEnabled: false
+    }); fixture.detectChanges();
     await fixture.whenStable();
     const select: HTMLSelectElement = fixture.nativeElement.querySelector('#europeanChoice');
     expect(select.querySelector<HTMLOptionElement>('[value="EUROPA_LEAGUE"]')?.disabled).toBe(true);
@@ -115,10 +120,103 @@ describe('ClubCreation', () => {
     expect(request.request.body.europeanChoice).toBe('CHAMPIONS_LEAGUE');
     request.flush({ id: 1 });
   });
+  it('transmet le choix de Ligue Europa lorsque le backend l’autorise', async () => {
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
+    featuresRequest.flush({
+      championsLeagueEnabled: true,
+      europaLeagueEnabled: true
+    });
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const select: HTMLSelectElement =
+      fixture.nativeElement.querySelector('#europeanChoice');
+
+    expect(
+      select.querySelector<HTMLOptionElement>(
+        '[value="EUROPA_LEAGUE"]'
+      )?.disabled
+    ).toBe(false);
+
+    select.value = 'EUROPA_LEAGUE';
+    select.dispatchEvent(new Event('change'));
+
+    fillValidForm();
+
+    const request = startCreation();
+
+    expect(request.request.body.europeanChoice)
+      .toBe('EUROPA_LEAGUE');
+
+    request.flush({ id: 1 });
+  });
+  it('autorise la Ligue Europa lorsque la Ligue des champions est désactivée', async () => {
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    featuresRequest.flush({
+      championsLeagueEnabled: false,
+      europaLeagueEnabled: true
+    });
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const select: HTMLSelectElement =
+      fixture.nativeElement.querySelector('#europeanChoice');
+
+    expect(select).toBeTruthy();
+
+    expect(
+      select.querySelector<HTMLOptionElement>(
+        '[value="CHAMPIONS_LEAGUE"]'
+      )?.disabled
+    ).toBe(true);
+
+    expect(
+      select.querySelector<HTMLOptionElement>(
+        '[value="EUROPA_LEAGUE"]'
+      )?.disabled
+    ).toBe(false);
+
+    select.value = 'EUROPA_LEAGUE';
+    select.dispatchEvent(new Event('change'));
+
+    fillValidForm();
+
+    const request = startCreation();
+
+    expect(request.request.body.europeanChoice)
+      .toBe('EUROPA_LEAGUE');
+
+    request.flush({ id: 1 });
+  });
+  it('refuse la Ligue Europa lorsque le backend la désactive', () => {
+    featuresRequest.flush({
+      championsLeagueEnabled: true,
+      europaLeagueEnabled: false
+    });
+
+    fillValidForm();
+
+    component.europeanChoice = 'EUROPA_LEAGUE';
+    component.continue();
+
+    expect(component.errorMessage()).toBe(
+      'Cette compétition européenne est indisponible.'
+    );
+
+    httpMock.expectNone('/api/auth/csrf');
+    httpMock.expectNone('/api/clubs');
+
+    expect(component.loading()).toBe(false);
+  });
   it('enregistre la personnalisation et redirige vers le dashboard', () => {
-    featuresRequest.flush({ championsLeagueEnabled: false });
-    const navigateSpy = vi.spyOn(router, 'navigate')
+    featuresRequest.flush({
+      championsLeagueEnabled: false,
+      europaLeagueEnabled: false
+    }); const navigateSpy = vi.spyOn(router, 'navigate')
       .mockResolvedValue(true);
 
     fillValidForm();

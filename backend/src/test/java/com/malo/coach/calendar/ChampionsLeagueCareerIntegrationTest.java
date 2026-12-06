@@ -34,7 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {"coach.catalog.import.enabled=false",
-        "coach.catalog.organizations-import.enabled=false"})
+        "coach.catalog.organizations-import.enabled=false",
+        "coach.europa-league.enabled=false"})
 @Testcontainers
 @AutoConfigureMockMvc
 @Transactional
@@ -166,7 +167,8 @@ class ChampionsLeagueCareerIntegrationTest {
                 """, String.class, EMAIL));
         mvc.perform(get("/api/clubs/me/calendar/features").with(user(EMAIL)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.championsLeagueEnabled").value(true));
+                .andExpect(jsonPath("$.championsLeagueEnabled").value(true))
+                .andExpect(jsonPath("$.europaLeagueEnabled").value(false));
         long seasonId = seasons.initializePilotSeason(EMAIL).seasonId();
         var initial = seasons.findChampionsLeague(EMAIL, seasonId).orElseThrow();
         assertEquals(24, initial.table().standings().size());

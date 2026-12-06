@@ -132,7 +132,7 @@ public class CareerCalendarRepository {
       )
       AND NOT EXISTS (
           SELECT 1 FROM career_competitions c
-          WHERE c.season_id = season.id AND c.code = 'CHAMPIONS_LEAGUE' AND c.calendar_enabled
+          WHERE c.season_id = season.id AND c.code IN ('CHAMPIONS_LEAGUE', 'EUROPA_LEAGUE') AND c.calendar_enabled
             AND NOT EXISTS (
                 SELECT 1 FROM career_fixtures f WHERE f.competition_id = c.id
                 AND f.round_no = 13 AND f.bracket_slot = 1 AND f.home_goals IS NOT NULL
@@ -294,7 +294,7 @@ public class CareerCalendarRepository {
           AND (
               (c.code = 'PILOT_LEAGUE' AND f.cup_slot IS NULL)
               OR (c.code = 'NATIONAL_CUP' AND f.cup_slot IS NOT NULL)
-              OR c.code = 'CHAMPIONS_LEAGUE'
+              OR c.code IN ('CHAMPIONS_LEAGUE', 'EUROPA_LEAGUE')
           )
         """, (row, index) -> new PlayableFixture(
         row.getLong("season_id"),
@@ -465,8 +465,12 @@ public class CareerCalendarRepository {
             SELECT 1
             FROM career_fixtures
             WHERE season_id = ? AND scheduled_on = ?
+            UNION ALL
+            SELECT 1 FROM career_competition_matchdays d
+            JOIN career_competitions c ON c.id = d.competition_id
+            WHERE c.season_id = ? AND d.scheduled_on = ? AND c.calendar_enabled
         )
-        """, Boolean.class, seasonId, date));
+        """, Boolean.class, seasonId, date, seasonId, date));
   }
 
   void insertNationalCupFixture(

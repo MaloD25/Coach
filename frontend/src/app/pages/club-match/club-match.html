@@ -21,9 +21,14 @@
     <section class="scoreboard" aria-label="Tableau d’affichage">
       <div class="fixture-meta">
         <p class="eyebrow">Radio du stade · {{ match.competitionName }}</p>
-        @if (match.competitionCode === championsLeague) {
-        <p class="eyebrow"><img [src]="championsLeagueImage" alt="" width="15" height="20" />
-          {{ matchRoundLabel(match) }} · {{ matchVenueLabel(match) }}</p>
+        @if (competitionImage(match.competitionCode); as image) {
+        <p class="eyebrow">
+          <img [src]="image" alt="" width="15" height="20" />
+
+          {{ matchRoundLabel(match) }}
+          ·
+          {{ matchVenueLabel(match) }}
+        </p>
         }
         <h1 class="fixture-title">Match en direct</h1>
       </div>
@@ -93,7 +98,8 @@
         </div>
       </div>
       @if (europeanAggregate(); as aggregate) {
-      <p class="eyebrow" role="status">{{ finished() ? 'Cumul' : 'Cumul en direct' }} · {{ aggregate.home }} – {{ aggregate.away }}</p>
+      <p class="eyebrow" role="status">{{ finished() ? 'Cumul' : 'Cumul en direct' }} · {{ aggregate.home }} – {{
+        aggregate.away }}</p>
       }
 
 

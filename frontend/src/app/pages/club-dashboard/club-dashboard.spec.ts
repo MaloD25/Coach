@@ -3,7 +3,10 @@ import {
   Component,
   Input,
 } from '@angular/core';
-
+import {
+  CHAMPIONS_LEAGUE_IMAGE,
+  EUROPA_LEAGUE_IMAGE,
+} from '../../core/calendar/champions-league';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import {
@@ -642,4 +645,59 @@ describe('ClubDashboard', () => {
     expect(component.bestPlayer()?.overallRating)
       .toBe(94);
   });
+  it.each([
+    {
+      competitionCode: 'CHAMPIONS_LEAGUE',
+      competitionName: 'Ligue des champions',
+      image: CHAMPIONS_LEAGUE_IMAGE,
+    },
+    {
+      competitionCode: 'EUROPA_LEAGUE',
+      competitionName: 'Ligue Europa',
+      image: EUROPA_LEAGUE_IMAGE,
+    },
+  ])(
+    'affiche correctement une finale de $competitionName',
+    ({ competitionCode, competitionName, image }) => {
+
+      calendarApiMock.getNextMatch.mockReturnValue(
+        of({
+          ...nextMatch,
+          competitionCode,
+          competitionName,
+          round: 13,
+        })
+      );
+
+      fixture.detectChanges();
+
+      const html = fixture.nativeElement as HTMLElement;
+
+      const card = html.querySelector('.next-match-card')!;
+
+      expect(card.textContent)
+        .toContain(competitionName);
+
+      expect(card.textContent)
+        .toContain('Finale');
+
+      expect(card.textContent)
+        .toContain('Terrain neutre');
+
+      expect(
+        card.querySelector('.match-details img')
+          ?.getAttribute('src')
+      ).toBe(image);
+
+      expect(
+        html.querySelector('.calendar-round img')
+          ?.getAttribute('src')
+      ).toBe(image);
+
+      expect(
+        card.querySelector('a.match-button')
+          ?.getAttribute('href')
+      ).toBe('/club/match/2');
+    }
+  );
 });

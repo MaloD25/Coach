@@ -103,7 +103,7 @@ public class LiveMatchSessionService {
         public LiveProgress advance(String ownerEmail, long matchId, int targetMinute) {
 
                 var fixture = requireUnplayedFixture(ownerEmail, matchId);
-                var rules = ChampionsLeagueCalendarRepository.CODE.equals(fixture.competitionCode())
+                var rules = ChampionsLeagueCalendarRepository.isEuropean(fixture.competitionCode())
                                 ? european.rules(fixture.competitionId(), matchId) : null;
                 int maxMinute = MAX_MATCH_END + (rules != null && rules.decisive() ? EuropeanMatchRules.EXTRA_TIME_MINUTES : 0);
                 if (targetMinute < 1 || targetMinute > maxMinute) {
@@ -145,7 +145,7 @@ public class LiveMatchSessionService {
                 }
 
                 var fixture = requireUnplayedFixture(ownerEmail, matchId);
-                if (expectedMinute > MAX_MATCH_END && !ChampionsLeagueCalendarRepository.CODE.equals(fixture.competitionCode())) {
+                if (expectedMinute > MAX_MATCH_END && !ChampionsLeagueCalendarRepository.isEuropean(fixture.competitionCode())) {
                         throw new InvalidSubstitutionException("La minute ou les joueurs du remplacement sont invalides.");
                 }
 

@@ -30,8 +30,10 @@ export class ClubCreation implements OnInit {
   city = '';
   country = 'France';
   supportersName = '';
-  europeanChoice: 'NONE' | 'CHAMPIONS_LEAGUE' = 'NONE';
-
+  europeanChoice:
+    | 'NONE'
+    | 'CHAMPIONS_LEAGUE'
+    | 'EUROPA_LEAGUE' = 'NONE';
   primaryColor = '#006341';
   secondaryColor = '#f6f0dc';
   accentColor = '#f4bb36';
@@ -46,12 +48,26 @@ export class ClubCreation implements OnInit {
   readonly loading = signal(false);
   readonly errorMessage = signal('');
   readonly championsLeagueEnabled = signal(false);
+  readonly europaLeagueEnabled = signal(false);
 
   ngOnInit(): void {
-    this.calendar.getFeatures().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: features => this.championsLeagueEnabled.set(features.championsLeagueEnabled),
-      error: () => this.championsLeagueEnabled.set(false),
-    });
+    this.calendar.getFeatures()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: features => {
+          this.championsLeagueEnabled.set(
+            features.championsLeagueEnabled
+          );
+
+          this.europaLeagueEnabled.set(
+            features.europaLeagueEnabled === true
+          );
+        },
+        error: () => {
+          this.championsLeagueEnabled.set(false);
+          this.europaLeagueEnabled.set(false);
+        },
+      });
   }
 
 
@@ -92,7 +108,18 @@ export class ClubCreation implements OnInit {
     if (this.loading()) {
       return;
     }
-
+    if (
+      (this.europeanChoice === 'CHAMPIONS_LEAGUE'
+        && !this.championsLeagueEnabled())
+      ||
+      (this.europeanChoice === 'EUROPA_LEAGUE'
+        && !this.europaLeagueEnabled())
+    ) {
+      this.errorMessage.set(
+        'Cette compétition européenne est indisponible.'
+      );
+      return;
+    }
     const data: CreateClubRequest = {
       name: this.clubName.trim(),
       stadiumName: this.stadiumName.trim(),
@@ -104,7 +131,9 @@ export class ClubCreation implements OnInit {
       primaryColor: this.primaryColor,
       secondaryColor: this.secondaryColor,
       detailColor: this.accentColor,
-      ...(this.championsLeagueEnabled() ? { europeanChoice: this.europeanChoice } : {}),
+      ...(this.championsLeagueEnabled() || this.europaLeagueEnabled()
+        ? { europeanChoice: this.europeanChoice }
+        : {}),
     };
 
     if (!data.name || !data.stadiumName || !data.city || !data.country) {

@@ -90,7 +90,8 @@
 
                 <p class="report-winner">
                     Champion : <strong><app-club-logo [clubLogoId]="summary.leagueWinnerClubLogoId"
-                        [customLogoId]="summary.clubLeague.position === 1 ? club()?.logoId : null" /> {{ summary.leagueWinner }}</strong>
+                            [customLogoId]="summary.clubLeague.position === 1 ? club()?.logoId : null" /> {{
+                        summary.leagueWinner }}</strong>
                 </p>
             </section>
 
@@ -105,12 +106,67 @@
 
                 <p class="report-winner">
                     Vainqueur : <strong><app-club-logo [clubLogoId]="summary.cup.winnerClubLogoId"
-                        [customLogoId]="summary.cup.result === 'VAINQUEUR' ? club()?.logoId : null" /> {{ summary.cup.winner }}</strong>
+                            [customLogoId]="summary.cup.result === 'VAINQUEUR' ? club()?.logoId : null" /> {{
+                        summary.cup.winner }}</strong>
                 </p>
             </section>
 
         </div>
+        @let europe = europeanReport();
 
+        @if (europe.kind === 'ready') {
+
+        <section class="report-panel" aria-labelledby="europe-report-title">
+
+            <h2 id="europe-report-title">
+
+                <img [src]="europe.image" alt="" width="22" height="30" />
+
+                {{ europe.name }}
+
+            </h2>
+
+            <div class="report-cup">
+
+                <span class="report-cup-symbol" aria-hidden="true">
+                    ★
+                </span>
+
+                <strong>{{ europe.outcome }}</strong>
+
+                <span>Parcours européen de ton club</span>
+
+            </div>
+
+            @if (europe.winner) {
+
+            <p class="report-winner">
+
+                Vainqueur :
+
+                <strong>
+                    {{ europe.winner }}
+                </strong>
+
+            </p>
+
+            }
+
+        </section>
+
+        } @else if (europe.kind === 'loading') {
+
+        <p class="report-feedback" role="status">
+            Chargement du bilan européen…
+        </p>
+
+        } @else if (europe.kind === 'error') {
+
+        <p class="report-feedback" role="alert">
+            Impossible de charger le bilan européen.
+        </p>
+
+        }
         <section class="report-panel report-trophies" aria-labelledby="trophies-title">
 
             <h2 id="trophies-title">Palmarès de la saison</h2>

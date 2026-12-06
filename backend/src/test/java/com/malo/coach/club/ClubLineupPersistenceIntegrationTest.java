@@ -28,7 +28,8 @@ import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(properties = "coach.catalog.import.enabled=false")
+@SpringBootTest(properties = {"coach.catalog.import.enabled=false",
+        "coach.europa-league.enabled=false"})
 @Testcontainers
 @Transactional
 class ClubLineupPersistenceIntegrationTest {

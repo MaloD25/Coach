@@ -12,6 +12,9 @@ import {
 import { ClubApi } from '../../core/club/club-api';
 import { ClubMatch } from './club-match';
 
+import type {
+  EuropaLeagueView,
+} from '../../core/calendar/champions-league';
 const kickoff: LiveMatchKickoff = {
   fixture: {
     matchId: 42,
@@ -59,7 +62,13 @@ function at(minute: number): LiveMatchProgress {
 
 describe('ClubMatch', () => {
   let fixture: ComponentFixture<ClubMatch>;
+  const calendar = {
+    getChampionsLeague:
+      vi.fn<CareerCalendarApi['getChampionsLeague']>(),
 
+    getEuropaLeague:
+      vi.fn<CareerCalendarApi['getEuropaLeague']>(),
+  };
   const live = {
     start: vi.fn((_matchId: number) => of(kickoff)),
     getProgress: vi.fn((_matchId: number) => of(at(0))),
@@ -72,13 +81,20 @@ describe('ClubMatch', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    calendar.getChampionsLeague.mockReset();
+    calendar.getChampionsLeague.mockReturnValue(of(null));
 
+    calendar.getEuropaLeague.mockReset();
+    calendar.getEuropaLeague.mockReturnValue(of(null));
     await TestBed.configureTestingModule({
       imports: [ClubMatch],
       providers: [
         provideRouter([]),
         { provide: LiveMatchApi, useValue: live },
-        { provide: CareerCalendarApi, useValue: { getChampionsLeague: () => of(null) } },
+        {
+          provide: CareerCalendarApi,
+          useValue: calendar,
+        },
         { provide: ClubApi, useValue: { getMyClub: () => of({ name: 'FC Martin', logoId: 'lion' }) } },
       ],
     }).compileComponents();
@@ -103,29 +119,304 @@ describe('ClubMatch', () => {
     return fixture.componentInstance;
   }
 
-  it('reprend une prolongation et passe directement au score officiel et aux tirs au but', () => {
+  it.each([
+    {
+      competitionCode: 'CHAMPIONS_LEAGUE',
+      competitionName: 'Ligue des champions',
+    },
+    {
+      competitionCode: 'EUROPA_LEAGUE',
+      competitionName: 'Ligue Europa',
+    },
+  ])(
+    'reprend une prolongation et affiche les tirs au but en $competitionName',
+    ({ competitionCode, competitionName }) => {
+
+      live.start.mockReturnValueOnce(of({
+        ...kickoff,
+        endMinute: 96,
+
+        fixture: {
+          ...kickoff.fixture,
+          competitionCode,
+          competitionName,
+          round: 13,
+        },
+      }));
+
+      live.getProgress.mockReturnValueOnce(of({
+        ...at(114),
+        endMinute: 126,
+      }));
+
+      live.advance.mockReturnValueOnce(of({
+        ...at(126),
+        endMinute: 126,
+        finished: true,
+      }));
+
+      live.finish.mockReturnValueOnce(of({
+        matchId: 42,
+        round: 13,
+        homeGoals: 1,
+        awayGoals: 1,
+        homePenalties: 4,
+        awayPenalties: 3,
+      }));
+
+      const component = open();
+
+      expect(component.paused()).toBe(true);
+      expect(component.endMinute()).toBe(126);
+
+      expect(component.formatMatchMinute(114))
+        .toBe('108′');
+
+      expect(fixture.nativeElement.textContent)
+        .toContain(competitionName);
+
+      expect(fixture.nativeElement.textContent)
+        .toContain('Terrain neutre');
+
+      expect(fixture.nativeElement.textContent)
+        .toContain('Prolongations');
+
+      component.skipToResult();
+      fixture.detectChanges();
+
+      expect(live.advance)
+        .toHaveBeenCalledWith(42, 126);
+
+      expect(live.finish)
+        .toHaveBeenCalledOnce();
+
+      expect(fixture.nativeElement.textContent)
+        .toContain('Tirs au but 4 – 3');
+
+      expect(calendar.getChampionsLeague)
+        .toHaveBeenCalledTimes(
+          competitionCode === 'CHAMPIONS_LEAGUE'
+            ? 2 : 0
+        );
+
+      expect(calendar.getEuropaLeague)
+        .toHaveBeenCalledTimes(
+          competitionCode === 'EUROPA_LEAGUE'
+            ? 2 : 0
+        );
+    }
+  );
+
+  it('affiche le cumul de Ligue Europa et la qualification officielle', () => {
+
+    const player = {
+      position: 0,
+      teamId: 1,
+      teamName: 'FC Martin',
+      playerControlled: true,
+      played: 0,
+      wins: 0,
+      draws: 0,
+      losses: 0,
+      goalsFor: 0,
+      goalsAgainst: 0,
+      goalDifference: 0,
+      points: 0,
+    };
+
+    const opponent = {
+      ...player,
+      teamId: 2,
+      teamName: 'Union Nord',
+      playerControlled: false,
+    };
+
+    const firstLeg = {
+      id: 41,
+      round: 7,
+      date: '2026-09-10',
+      slot: 1,
+      home: 2,
+      away: 1,
+      homeGoals: 2,
+      awayGoals: 1,
+      homeExtra: null,
+      awayExtra: null,
+      homePenalties: null,
+      awayPenalties: null,
+    };
+
+    const returnLeg = {
+      ...firstLeg,
+      id: 42,
+      round: 8,
+      date: '2026-09-17',
+      home: 1,
+      away: 2,
+      homeGoals: null,
+      awayGoals: null,
+    };
+
+    const view: EuropaLeagueView = {
+      plan: {
+        competitionId: 2,
+        participants: [],
+        matchdays: [
+          {
+            round: 7,
+            phase: 'ROUND_OF_16',
+            leg: 1,
+            date: firstLeg.date,
+          },
+          {
+            round: 8,
+            phase: 'ROUND_OF_16',
+            leg: 2,
+            date: returnLeg.date,
+          },
+        ],
+      },
+
+      extraLeagueId: 135,
+
+      teams: [
+        {
+          id: 1,
+          name: player.teamName,
+          playerControlled: true,
+          clubLogoId: null,
+        },
+        {
+          id: 2,
+          name: opponent.teamName,
+          playerControlled: false,
+          clubLogoId: null,
+        },
+      ],
+
+      results: [firstLeg, returnLeg],
+      nextMatch: returnLeg,
+
+      knockout: {
+        champion: null,
+        ties: [{
+          round: 'ROUND_OF_16',
+          slot: 1,
+
+          matches: [
+            {
+              key: {
+                round: 'ROUND_OF_16',
+                slot: 1,
+                leg: 1,
+              },
+              home: opponent,
+              away: player,
+            },
+            {
+              key: {
+                round: 'ROUND_OF_16',
+                slot: 1,
+                leg: 2,
+              },
+              home: player,
+              away: opponent,
+            },
+          ],
+
+          aggregate: null,
+          winner: null,
+        }],
+      },
+    };
+
+    const completedView: EuropaLeagueView = {
+      ...view,
+
+      nextMatch: null,
+
+      results: [
+        firstLeg,
+        {
+          ...returnLeg,
+          homeGoals: 2,
+          awayGoals: 0,
+        },
+      ],
+
+      knockout: {
+        champion: null,
+        ties: [{
+          ...view.knockout.ties[0],
+          aggregate: {
+            homeGoals: 3,
+            awayGoals: 2,
+          },
+          winner: player,
+        }],
+      },
+    };
+
+    calendar.getEuropaLeague
+      .mockReturnValueOnce(of(view))
+      .mockReturnValueOnce(of(completedView));
+
     live.start.mockReturnValueOnce(of({
-      ...kickoff, endMinute: 96, fixture: {
-        ...kickoff.fixture, competitionCode: 'CHAMPIONS_LEAGUE', competitionName: 'Ligue des champions', round: 13,
+      ...kickoff,
+
+      fixture: {
+        ...kickoff.fixture,
+        competitionCode: 'EUROPA_LEAGUE',
+        competitionName: 'Ligue Europa',
+        round: 8,
+        scheduledOn: returnLeg.date,
       },
     }));
-    live.getProgress.mockReturnValueOnce(of({ ...at(114), endMinute: 126 }));
-    live.advance.mockReturnValueOnce(of({ ...at(126), endMinute: 126, finished: true }));
-    live.finish.mockReturnValueOnce(of({
-      matchId: 42, round: 13, homeGoals: 1, awayGoals: 1, homePenalties: 4, awayPenalties: 3,
+
+    live.getProgress.mockReturnValueOnce(of(at(0)));
+
+    live.advance.mockReturnValueOnce(of({
+      ...at(90),
+      homeGoals: 2,
+      awayGoals: 0,
+      finished: true,
     }));
+
+    live.finish.mockReturnValueOnce(of({
+      matchId: 42,
+      round: 8,
+      homeGoals: 2,
+      awayGoals: 0,
+      homePenalties: null,
+      awayPenalties: null,
+    }));
+
     const component = open();
-    expect(component.paused()).toBe(true);
-    expect(component.endMinute()).toBe(126);
-    expect(component.formatMatchMinute(114)).toBe('108′');
-    expect(fixture.nativeElement.textContent).toContain('Terrain neutre');
-    expect(fixture.nativeElement.textContent).toContain('Prolongations');
+
+    expect(fixture.nativeElement.textContent)
+      .toContain('Cumul en direct · 1 – 2');
+
+    expect(component.cupOutcome()).toBe('');
 
     component.skipToResult();
     fixture.detectChanges();
-    expect(live.advance).toHaveBeenCalledWith(42, 126);
-    expect(live.finish).toHaveBeenCalledOnce();
-    expect(fixture.nativeElement.textContent).toContain('Tirs au but 4 – 3');
+
+    expect(component.finished()).toBe(true);
+
+    expect(component.cupOutcome())
+      .toBe('Qualifié');
+
+    expect(fixture.nativeElement.textContent)
+      .toContain('Cumul · 3 – 2');
+
+    expect(fixture.nativeElement.textContent)
+      .toContain('Résultat final · Qualifié');
+
+    expect(calendar.getEuropaLeague)
+      .toHaveBeenCalledTimes(2);
+
+    expect(calendar.getChampionsLeague)
+      .not.toHaveBeenCalled();
   });
 
   it('termine les prolongations lorsqu’elles sont déclenchées par le serveur pendant le saut au résultat', () => {

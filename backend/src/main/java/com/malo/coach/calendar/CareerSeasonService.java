@@ -230,15 +230,27 @@ public class CareerSeasonService {
                 return european.enabled();
         }
 
+        boolean europaLeagueEnabled() {
+                return european.europaEnabled();
+        }
+
         @Transactional(readOnly = true)
         public Optional<ChampionsLeaguePlayService.View> findChampionsLeague(String ownerEmail, Long seasonId) {
+                return findEuropeanSeason(ownerEmail, seasonId).flatMap(season -> europeanPlay.find(season.id()));
+        }
+
+        @Transactional(readOnly = true)
+        public Optional<ChampionsLeaguePlayService.EuropaView> findEuropaLeague(String ownerEmail, Long seasonId) {
+                return findEuropeanSeason(ownerEmail, seasonId).flatMap(season -> europeanPlay.findEuropa(season.id()));
+        }
+
+        private Optional<CareerCalendarRepository.SeasonIdentity> findEuropeanSeason(String ownerEmail, Long seasonId) {
                 if (seasonId == null) {
-                        return findCurrentSeason(ownerEmail).flatMap(season -> europeanPlay.find(season.id()));
+                        return findCurrentSeason(ownerEmail);
                 }
                 var club = clubs.findByOwner_Email(ownerEmail)
                                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Club introuvable."));
-                return calendar.findSeasonForClub(club.getId(), seasonId)
-                                .flatMap(season -> europeanPlay.find(season.id()));
+                return calendar.findSeasonForClub(club.getId(), seasonId);
         }
 
         @Transactional(readOnly = true)
