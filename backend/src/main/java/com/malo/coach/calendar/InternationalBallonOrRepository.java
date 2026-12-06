@@ -25,9 +25,11 @@ class InternationalBallonOrRepository {
     Optional<List<Entry>> candidates(long club, long season, Long leagueWinner, Long cupWinner,
             Map<Long, Long> foreignWinners) {
         return jdbc.query("""
-                SELECT c.id AS competition_id, c.code, c.foreign_league_id,
+                SELECT c.id AS competition_id, c.code, c.foreign_league_id, participants.total AS participants,
                     f.id AS fixture_id, f.home_team_id, f.away_team_id, f.home_goals, f.away_goals,
                     cv.complete, cv.source,
+                    (ph.team_id IS NOT NULL AND pa.team_id IS NOT NULL) AS registered_pair,
+                    (f.round_no = 13 AND f.bracket_slot = 1 AND f.home_goals IS NOT NULL) AS official_final,
                     COALESCE(NULLIF((live.kickoff->>'endMinute')::integer, 0), 90)
                         + CASE WHEN f.home_extra_goals IS NULL THEN 0 ELSE 30 END AS duration,
                     CASE WHEN f.round_no = 13 AND f.bracket_slot = 1 AND f.home_goals IS NOT NULL
@@ -38,7 +40,13 @@ class InternationalBallonOrRepository {
                     p.team_id, p.player_number, p.player_name, p.position, p.minutes, p.goals, p.saves, t.name
                 FROM career_seasons s
                 JOIN career_competitions c ON c.season_id = s.id
+                LEFT JOIN (
+                    SELECT competition_id, COUNT(*) AS total FROM career_competition_participants
+                    WHERE season_id = ? GROUP BY competition_id
+                ) participants ON participants.competition_id = c.id
                 LEFT JOIN career_fixtures f ON f.competition_id = c.id AND f.season_id = s.id
+                LEFT JOIN career_competition_participants ph ON ph.competition_id = c.id AND ph.team_id = f.home_team_id
+                LEFT JOIN career_competition_participants pa ON pa.competition_id = c.id AND pa.team_id = f.away_team_id
                 LEFT JOIN career_match_coverage cv ON cv.fixture_id = f.id
                 LEFT JOIN career_live_match_sessions live ON live.fixture_id = f.id AND cv.source = 'LIVE'
                 LEFT JOIN career_match_performances p ON p.fixture_id = f.id
@@ -58,7 +66,8 @@ class InternationalBallonOrRepository {
                 var edition = competitions.get(competitionId);
                 if (edition == null) {
                     var division = rows.getObject("foreign_league_id", Long.class);
-                    edition = new Edition(Competition.from(rows.getString("code"), division != null), division);
+                    edition = new Edition(Competition.from(rows.getString("code"), division != null), division,
+                            rows.getInt("participants"));
                     competitions.put(competitionId, edition);
                 }
                 long fixtureId = rows.getLong("fixture_id");
@@ -73,6 +82,9 @@ class InternationalBallonOrRepository {
                             rows.getString("source"), edition.division != null);
                     edition.add(fixture);
                     if (edition.division != null) {
+                        if (!rows.getBoolean("registered_pair")) {
+                            throw new InconsistentAwardDataException("Équipe absente de l’édition étrangère " + edition.division + ".");
+                        }
                         Long realWinner = foreignWinners.get(edition.division);
                         if (realWinner != null && realWinner.equals(rows.getObject("home_real", Long.class))) edition.winner = home;
                         if (realWinner != null && realWinner.equals(rows.getObject("away_real", Long.class))) edition.winner = away;
@@ -82,6 +94,9 @@ class InternationalBallonOrRepository {
                             case CUP -> cupWinner;
                             case CHAMPIONS, EUROPA -> {
                                 var winner = rows.getObject("european_winner", Long.class);
+                                if (rows.getBoolean("official_final") && winner == null) {
+                                    throw new InconsistentAwardDataException("Départage absent pour la finale européenne " + fixtureId + ".");
+                                }
                                 yield winner == null ? edition.winner : winner;
                             }
                         };
@@ -101,7 +116,7 @@ class InternationalBallonOrRepository {
                 }
             }
             covered &= fixture == null || fixture.covered();
-            if (!covered || !completeEditions(competitions, foreignWinners.keySet())) return Optional.empty();
+            if (!completeEditions(competitions, foreignWinners.keySet()) || !covered) return Optional.empty();
 
             var available = new HashMap<Long, Map<Long, Integer>>();
             var won = new HashMap<Long, Map<Long, Competition>>();
@@ -116,7 +131,7 @@ class InternationalBallonOrRepository {
                         available.get(player.team), won.getOrDefault(player.team, Map.of())));
             });
             return Optional.of(List.copyOf(result));
-        }, club, season);
+        }, season, club, season);
     }
 
     private boolean completeEditions(Map<Long, Edition> editions, Set<Long> expectedDivisions) {
@@ -125,15 +140,21 @@ class InternationalBallonOrRepository {
         boolean complete = true;
         for (var edition : editions.values()) {
             if (edition.division == null) {
-                if (!domestic.add(edition.kind)) throw new IllegalStateException("Compétition jouable dupliquée.");
+                if (!domestic.add(edition.kind)) throw new InconsistentAwardDataException("Compétition jouable dupliquée.");
             } else {
                 foreign.add(edition.division);
             }
             complete &= edition.complete();
         }
-        if (!expectedDivisions.containsAll(foreign)) throw new IllegalStateException("Division étrangère inattendue.");
+        if (!expectedDivisions.containsAll(foreign)) throw new InconsistentAwardDataException("Division étrangère inattendue.");
         return complete && expectedDivisions.size() == 4 && foreign.equals(expectedDivisions)
                 && domestic.containsAll(Set.of(Competition.LEAGUE, Competition.CUP));
+    }
+
+    static final class InconsistentAwardDataException extends RuntimeException {
+        InconsistentAwardDataException(String message) {
+            super(message);
+        }
     }
 
     private record Player(long team, long number) {}
@@ -142,14 +163,16 @@ class InternationalBallonOrRepository {
     private static final class Edition {
         private final Competition kind;
         private final Long division;
+        private final int participants;
         private final Map<Long, Integer> minutes = new HashMap<>();
         private final Set<Pair> pairs = new HashSet<>();
         private Long winner;
         private int matches;
 
-        private Edition(Competition kind, Long division) {
+        private Edition(Competition kind, Long division, int participants) {
             this.kind = kind;
             this.division = division;
+            this.participants = participants;
         }
 
         private void add(Fixture fixture) {
@@ -157,17 +180,20 @@ class InternationalBallonOrRepository {
             minutes.merge(fixture.home, fixture.duration, Integer::sum);
             minutes.merge(fixture.away, fixture.duration, Integer::sum);
             if (kind == Competition.LEAGUE && !pairs.add(new Pair(fixture.home, fixture.away))) {
-                throw new IllegalStateException("Rencontre de championnat dupliquée.");
+                throw new InconsistentAwardDataException("Rencontre de championnat dupliquée.");
             }
         }
 
         private boolean complete() {
             int expected = switch (kind) {
-                case LEAGUE -> division == null ? 56 : minutes.size() * (minutes.size() - 1);
+                case LEAGUE -> division == null ? 56 : participants * (participants - 1);
                 case CUP -> 7;
                 case CHAMPIONS -> 101;
                 case EUROPA -> 29;
             };
+            if (division != null && (participants < 2 || matches != expected || minutes.size() != participants)) {
+                throw new InconsistentAwardDataException("Calendrier étranger incohérent pour la division " + division + ".");
+            }
             return expected > 0 && matches == expected && winner != null && minutes.containsKey(winner);
         }
     }
@@ -208,7 +234,7 @@ class InternationalBallonOrRepository {
 
         private boolean record(long team, int minutes, int goals) {
             if (minutes > duration || team != home && team != away) {
-                throw new IllegalStateException("Relevé incohérent pour la rencontre " + id + ".");
+                throw new InconsistentAwardDataException("Relevé incohérent pour la rencontre " + id + ".");
             }
             if (team == home) {
                 homeEntries++;
@@ -223,15 +249,18 @@ class InternationalBallonOrRepository {
         }
 
         private boolean covered() {
-            if (!official() || !complete) return false;
+            if (!complete) return false;
+            if (!official()) throw new InconsistentAwardDataException("Couverture complète sans score officiel pour la rencontre " + id + ".");
             if (foreign != "FOREIGN".equals(source)) {
-                throw new IllegalStateException("Provenance incohérente pour la rencontre " + id + ".");
+                throw new InconsistentAwardDataException("Provenance incohérente pour la rencontre " + id + ".");
             }
             boolean live = "LIVE".equals(source);
             if (live ? homeEntries < 11 || awayEntries < 11 || homePlayers == 0 || awayPlayers == 0
-                    : homePlayers != 11 || awayPlayers != 11) return false;
+                    : homePlayers != 11 || awayPlayers != 11) {
+                throw new InconsistentAwardDataException("Couverture complète avec relevés manquants pour la rencontre " + id + ".");
+            }
             if (homeScored != homeGoals || awayScored != awayGoals) {
-                throw new IllegalStateException("Buts individuels incohérents pour la rencontre " + id + ".");
+                throw new InconsistentAwardDataException("Buts individuels incohérents pour la rencontre " + id + ".");
             }
             return true;
         }

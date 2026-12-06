@@ -63,6 +63,9 @@ class EuropaLeagueCareerIntegrationTest {
     @Autowired private CareerForeignLeagueSimulator foreign;
     @Autowired private CareerForeignLeagueRepository foreignRepository;
     @Autowired private ChampionsLeagueCalendarRepository european;
+    @Autowired private CareerCalendarRepository calendar;
+    @Autowired private CareerSeasonReportRepository seasonReports;
+    @Autowired private InternationalBallonOrRepository international;
 
     @BeforeEach
     void catalog() {
@@ -172,6 +175,7 @@ class EuropaLeagueCareerIntegrationTest {
         }
         long start = System.nanoTime();
         long following = seasons.startNextSeason(EMAIL).seasonId();
+        double transitionMillis = (System.nanoTime() - start) / 1e6;
         if (forceElimination) {
             assertEquals(0L, jdbc.queryForObject("""
                     SELECT COUNT(*) FROM career_player_awards WHERE season_id = ? AND distinction = 'ballon-or'
@@ -207,6 +211,59 @@ class EuropaLeagueCareerIntegrationTest {
                 assertEquals(original.get(division), foreignRepository.findResults(clubId, season, division));
             }
         }
+        if (!forceElimination) {
+            long award = jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM career_player_awards WHERE season_id = ? AND distinction = 'ballon-or'
+                    """, Long.class, season);
+            assertEquals(1, award);
+            var winners = divisions.stream().collect(java.util.stream.Collectors.toMap(division -> division,
+                    division -> official.get(division).getFirst()));
+            long leagueWinner = calendar.findPilotLeagueStandings(season).getFirst().teamId();
+            long cupWinner = seasonReports.findCupWinner(season).orElseThrow().teamId();
+            long read = System.nanoTime();
+            var entries = international.candidates(clubId, season, leagueWinner, cupWinner, winners).orElseThrow();
+            long sort = System.nanoTime();
+            var ranking = InternationalBallonOr.rank(entries);
+            System.out.printf("PERF-05C fixtures=%d rows=%d candidates=%d transitionMs=%.1f readMs=%.1f rankMs=%.1f%n",
+                    jdbc.queryForObject("SELECT COUNT(*) FROM career_fixtures WHERE season_id = ?", Long.class, season),
+                    jdbc.queryForObject("""
+                            SELECT COUNT(*) FROM career_match_performances p
+                            JOIN career_fixtures f ON f.id = p.fixture_id WHERE f.season_id = ?
+                    """, Long.class, season), entries.size(), transitionMillis,
+                    (sort - read) / 1e6, (System.nanoTime() - sort) / 1e6);
+            ranking.stream().limit(5).forEach(entry -> System.out.println("PERF-05C " + entry));
+            assertTrue(entries.stream().anyMatch(entry -> entry.appearances() > 18));
+            assertTrue(entries.stream().anyMatch(entry -> entry.teamId() == champion.teamId()
+                    && entry.trophies().contains(InternationalBallonOr.Competition.EUROPA)));
+            assertFinalShootout(season, clubId, completed.plan().competitionId(), leagueWinner, cupWinner, winners);
+        }
+    }
+
+    private void assertFinalShootout(long season, long club, long competition, long leagueWinner, long cupWinner,
+            Map<Long, Long> winners) {
+        long fixture = jdbc.queryForObject("""
+                SELECT id FROM career_fixtures WHERE competition_id = ? AND round_no = 13 AND bracket_slot = 1
+                """, Long.class, competition);
+        long away = jdbc.queryForObject("SELECT away_team_id FROM career_fixtures WHERE id = ?", Long.class, fixture);
+        long home = jdbc.queryForObject("SELECT home_team_id FROM career_fixtures WHERE id = ?", Long.class, fixture);
+        jdbc.update("""
+                UPDATE career_fixtures SET home_goals=1, away_goals=1, home_extra_goals=1, away_extra_goals=1,
+                    home_penalties=4, away_penalties=5 WHERE id = ?
+                """, fixture);
+        jdbc.update("""
+                UPDATE career_match_performances p SET minutes=120, goals=CASE WHEN p.player_number = (
+                    SELECT MIN(q.player_number) FROM career_match_performances q
+                    WHERE q.fixture_id = p.fixture_id AND q.team_id = p.team_id
+                ) THEN 1 ELSE 0 END WHERE p.fixture_id = ?
+                """, fixture);
+        var candidates = international.candidates(club, season, leagueWinner, cupWinner, winners).orElseThrow();
+        assertTrue(candidates.stream().anyMatch(entry -> entry.teamId() == away
+                && entry.trophies().contains(InternationalBallonOr.Competition.EUROPA)));
+        assertFalse(candidates.stream().anyMatch(entry -> entry.teamId() == home
+                && entry.trophies().contains(InternationalBallonOr.Competition.EUROPA)));
+        jdbc.update("UPDATE career_fixtures SET home_penalties=NULL, away_penalties=NULL WHERE id = ?", fixture);
+        assertFalse(european.wonTitle(season, away, EUROPA));
+        assertThrows(InternationalBallonOrRepository.InconsistentAwardDataException.class, () -> international.candidates(club, season, leagueWinner, cupWinner, winners));
     }
 
     private Set<Long> participantIds(ChampionsLeagueCalendarRepository.Plan plan, long division) {

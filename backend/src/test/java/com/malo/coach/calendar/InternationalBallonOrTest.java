@@ -89,6 +89,43 @@ class InternationalBallonOrTest {
                         .map(InternationalBallonOr.Ranked::entry).toList());
     }
 
+    @Test
+    void preservesPositionMajorityAndSeasonMinutesAfterARoleChange() {
+        var stats = new Totals();
+        add(stats, 1, LEAGUE, "BU", 18, 2, 1, 0);
+        add(stats, 1, LEAGUE, "MC", 1, 2, 1, 0);
+        stats.add(2, CHAMPIONS, "Joueur", "DC", 120, 1, 1, 1, null);
+        var player = stats.entry(8, 11, "Club", Map.of(1L, 3000, 2L, 120), Map.of());
+        assertEquals("BU", player.position());
+        assertEquals(20, player.appearances());
+        assertEquals(1830, player.minutes());
+        assertEquals(1, player.goals());
+        assertEquals(0, player.cleanSheets());
+        assertEquals(10 * (1830.0 / 3120 / .8), player.score().regularity(), EPSILON);
+
+        assertFalse(InternationalBallonOr.eligible(1799, 25));
+        assertFalse(InternationalBallonOr.eligible(2500, 19));
+        assertFalse(InternationalBallonOr.eligible(900, 30));
+    }
+
+    @Test
+    void scoresEachTrophyAtThirtyPercentAndRanksBeforeRounding() {
+        var stats = new Totals();
+        var available = Map.of(1L, 300, 2L, 300, 3L, 300, 4L, 300);
+        var titles = Map.of(1L, LEAGUE, 2L, CUP, 3L, EUROPA, 4L, CHAMPIONS);
+        titles.forEach((id, kind) -> add(stats, id, kind, "BU", 1, 1, 0, 0));
+        titles.forEach((id, kind) -> assertEquals(kind.trophyBonus * (20.0 / 14),
+                stats.entry(1, 1, "T", available, Map.of(id, kind)).score().trophies(), EPSILON));
+        assertEquals(20, stats.entry(1, 1, "T", available, titles).score().trophies());
+
+        var common = new Totals();
+        add(common, 1, LEAGUE, "BU", 20, 1, 1, 1);
+        var better = common.entry(2, 7, "B", Map.of(1L, 3000), Map.of());
+        var worse = common.entry(1, 7, "A", Map.of(1L, 3001), Map.of());
+        assertEquals(Math.round(better.score().total()), Math.round(worse.score().total()));
+        assertEquals(better, InternationalBallonOr.rank(List.of(worse, better)).getFirst().entry());
+    }
+
     private void add(Totals total, long id, Competition cup, String position, int matches, int scored,
             int conceded, int goals) {
         for (int match = 0; match < matches; match++) {

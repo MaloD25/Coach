@@ -251,6 +251,31 @@ class CareerCalendarSchemaTest {
                         assertEquals(season, calendar.findLatestSeason(club).orElseThrow().id());
                         assertEquals(0, ballonOrCount(season));
 
+                        String awardKey = "season:" + season + ":ALL:ballon-or:" + SEASON_START;
+                        assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM club_news WHERE club_id = ? AND event_key = ?",
+                                Long.class, club, awardKey));
+                        jdbc.execute("ALTER TABLE career_player_awards ADD CONSTRAINT test_reject_ballon_or "
+                                + "CHECK (season_id <> " + season + " OR distinction <> 'ballon-or')");
+                        try {
+                                assertThrows(DataIntegrityViolationException.class, () -> seasonService.startNextSeason(email));
+                        } finally {
+                                jdbc.execute("ALTER TABLE career_player_awards DROP CONSTRAINT test_reject_ballon_or");
+                        }
+                        assertEquals(0, ballonOrCount(season));
+                        assertTrue(foreignLeagues.findDivisions(club, season).isEmpty());
+
+                        jdbc.execute("ALTER TABLE club_news ADD CONSTRAINT test_reject_ballon_or_article "
+                                + "CHECK (club_id <> " + club + " OR event_key <> '" + awardKey + "')");
+                        try {
+                                assertThrows(DataIntegrityViolationException.class, () -> seasonService.startNextSeason(email));
+                        } finally {
+                                jdbc.execute("ALTER TABLE club_news DROP CONSTRAINT test_reject_ballon_or_article");
+                        }
+                        assertEquals(0, ballonOrCount(season));
+                        assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM club_news WHERE club_id = ? AND event_key = ?",
+                                Long.class, club, awardKey));
+                        assertTrue(foreignLeagues.findDivisions(club, season).isEmpty());
+
                         var ready = new CyclicBarrier(2);
                         Callable<Long> close = () -> {
                                 ready.await(10, TimeUnit.SECONDS);
@@ -321,6 +346,41 @@ class CareerCalendarSchemaTest {
                         assertTrue(description.contains("3. " + podium.getLast().entry().name()));
                         assertTrue(internationalBallonOr.candidates(club, following, leagueWinner, cupWinner, winners).isEmpty());
                         assertTrue(internationalBallonOr.candidates(-1, season, leagueWinner, cupWinner, winners).isEmpty());
+                        long domesticFixture = jdbc.queryForObject("""
+                                SELECT MIN(id) FROM career_fixtures WHERE season_id = ? AND NOT foreign_fixture
+                                """, Long.class, season);
+                        var probe = (java.util.function.Consumer<Runnable>) check -> transaction.executeWithoutResult(status -> {
+                                check.run();
+                                status.setRollbackOnly();
+                        });
+                        probe.accept(() -> {
+                                jdbc.update("DELETE FROM career_match_performances WHERE fixture_id = ?", domesticFixture);
+                                assertThrows(InternationalBallonOrRepository.InconsistentAwardDataException.class, () ->
+                                        internationalBallonOr.candidates(club, season, leagueWinner, cupWinner, winners));
+                                jdbc.update("UPDATE career_match_coverage SET complete = FALSE WHERE fixture_id = ?", domesticFixture);
+                                assertTrue(internationalBallonOr.candidates(club, season, leagueWinner, cupWinner, winners).isEmpty());
+                        });
+                        probe.accept(() -> {
+                                jdbc.update("UPDATE career_match_performances SET goals = goals + 1 WHERE fixture_id = ?",
+                                        domesticFixture);
+                                assertThrows(InternationalBallonOrRepository.InconsistentAwardDataException.class, () ->
+                                        internationalBallonOr.candidates(club, season, leagueWinner, cupWinner, winners));
+                        });
+                        probe.accept(() -> {
+                                jdbc.update("""
+                                        DELETE FROM career_fixtures WHERE id = (
+                                            SELECT MIN(id) FROM career_fixtures WHERE season_id = ? AND foreign_fixture
+                                        )
+                                        """, season);
+                                assertThrows(InternationalBallonOrRepository.InconsistentAwardDataException.class, () ->
+                                        internationalBallonOr.candidates(club, season, leagueWinner, cupWinner, winners));
+                        });
+                        probe.accept(() -> {
+                                jdbc.update("""
+                                        DELETE FROM career_competitions WHERE season_id = ? AND foreign_league_id = ?
+                                        """, season, divisions.getLast());
+                                assertTrue(internationalBallonOr.candidates(club, season, leagueWinner, cupWinner, winners).isEmpty());
+                        });
                         transaction.executeWithoutResult(status -> {
                                 jdbc.update("""
                                         DELETE FROM career_match_coverage WHERE fixture_id = (

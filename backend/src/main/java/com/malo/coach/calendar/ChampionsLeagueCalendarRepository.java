@@ -26,7 +26,10 @@ class ChampionsLeagueCalendarRepository {
     static final String FINAL_WINNER_SQL = """
             CASE WHEN f.home_goals > f.away_goals OR
                       (f.home_goals = f.away_goals AND f.home_penalties > f.away_penalties)
-                 THEN f.home_team_id ELSE f.away_team_id END
+                 THEN f.home_team_id
+                 WHEN f.away_goals > f.home_goals OR
+                      (f.home_goals = f.away_goals AND f.away_penalties > f.home_penalties)
+                 THEN f.away_team_id END
             """;
 
     static boolean isEuropean(String code) {
