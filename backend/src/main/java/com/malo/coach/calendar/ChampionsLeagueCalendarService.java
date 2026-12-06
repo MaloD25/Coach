@@ -34,10 +34,10 @@ class ChampionsLeagueCalendarService {
     private final boolean europaEnabled;
 
     ChampionsLeagueCalendarService(CareerCalendarRepository calendar, CareerOpponentRosterRepository rosterStore,
-                                  CareerOpponentRosterService opponents, ChampionsLeagueCalendarRepository european,
-                                  ChampionsLeagueRankings rankings, ChampionsLeagueDrawService draws,
-                                  @Value("${coach.champions-league.enabled:${COACH_CHAMPIONS_LEAGUE_ENABLED:true}}") boolean enabled,
-                                  @Value("${coach.europa-league.enabled:${COACH_EUROPA_LEAGUE_ENABLED:false}}") boolean europaEnabled) {
+            CareerOpponentRosterService opponents, ChampionsLeagueCalendarRepository european,
+            ChampionsLeagueRankings rankings, ChampionsLeagueDrawService draws,
+            @Value("${coach.champions-league.enabled:${COACH_CHAMPIONS_LEAGUE_ENABLED:true}}") boolean enabled,
+            @Value("${coach.europa-league.enabled:${COACH_EUROPA_LEAGUE_ENABLED:true}}") boolean europaEnabled) {
         this.calendar = calendar;
         this.rosterStore = rosterStore;
         this.opponents = opponents;
@@ -59,9 +59,12 @@ class ChampionsLeagueCalendarService {
     void startSeason(Club club, long seasonId, boolean firstSeason) {
         boolean choseChampionsLeague = club.getEuropeanChoice() == EuropeanChoice.CHAMPIONS_LEAGUE;
         boolean startChampionsLeague = enabled && (!firstSeason || choseChampionsLeague);
-        if (!startChampionsLeague && !europaEnabled) return;
-        // Une ancienne carrière de la Ligue pilote peut n'avoir aucun adversaire relié au catalogue.
-        if (!firstSeason && calendar.findRealOpponentIds(seasonId).isEmpty()) return;
+        if (!startChampionsLeague && !europaEnabled)
+            return;
+        // Une ancienne carrière de la Ligue pilote peut n'avoir aucun adversaire relié
+        // au catalogue.
+        if (!firstSeason && calendar.findRealOpponentIds(seasonId).isEmpty())
+            return;
         var divisions = rankings.firstDivisions();
         Long domestic = divisions.get(club.getCountry().strip().toLowerCase(Locale.ROOT));
         if (domestic == null || divisions.size() != 5) {
@@ -80,10 +83,12 @@ class ChampionsLeagueCalendarService {
 
     // Appelé dans la transaction de création de saison, sous le verrou du club.
     private void prepareEuropa(long seasonId, long domestic, Set<Long> leagues, EuropeanChoice choice,
-                               RandomGenerator random) {
-        if (european.findCompetition(seasonId, ChampionsLeagueCalendarRepository.EUROPA).isPresent()) return;
+            RandomGenerator random) {
+        if (european.findCompetition(seasonId, ChampionsLeagueCalendarRepository.EUROPA).isPresent())
+            return;
         var season = european.season(seasonId);
-        if (season.superseded() || season.played()) return;
+        if (season.superseded() || season.played())
+            return;
         long clubId = rosterStore.lockCareerForSeason(seasonId).orElseThrow();
         var reference = reference(seasonId, clubId, season, domestic, leagues, Map.of(), random);
         var allocation = season.previousId() == null
@@ -103,7 +108,8 @@ class ChampionsLeagueCalendarService {
                 .filter(java.util.Objects::nonNull).toList();
         var teamIds = opponents.createTeams(seasonId, realIds).iterator();
         var participants = qualified.stream().map(p -> new Participant(
-                p.realClubId() == null ? season.playerTeamId() : teamIds.next(), p.leagueId(), p.realClubId())).toList();
+                p.realClubId() == null ? season.playerTeamId() : teamIds.next(), p.leagueId(), p.realClubId()))
+                .toList();
         long id = european.insertCompetition(seasonId, ChampionsLeagueCalendarRepository.EUROPA,
                 "Ligue Europa", allocation.extraLeagueId());
         european.insertParticipants(seasonId, id, participants);
@@ -111,14 +117,15 @@ class ChampionsLeagueCalendarService {
                 DayOfWeek.THURSDAY, 7));
         var teams = european.teams(id).stream().map(ChampionsLeaguePlayService::unseeded).toList();
         var draw = ChampionsLeagueKnockout.draw(teams, random);
-        new ChampionsLeagueKnockout().build(draw, List.of()).ties().forEach(tie -> tie.matches().forEach(match ->
-                european.insertKnockoutFixture(seasonId, id, ChampionsLeaguePlayService.roundNumber(match.key()), match)));
+        new ChampionsLeagueKnockout().build(draw, List.of()).ties()
+                .forEach(tie -> tie.matches().forEach(match -> european.insertKnockoutFixture(seasonId, id,
+                        ChampionsLeaguePlayService.roundNumber(match.key()), match)));
         european.activate(seasonId, ChampionsLeagueCalendarRepository.EUROPA);
     }
 
     @Transactional
     Plan prepare(long seasonId, long domesticLeagueId, Set<Long> leagues, boolean initialParticipation,
-                 Map<Long, List<Long>> sportingRankings, RandomGenerator random) {
+            Map<Long, List<Long>> sportingRankings, RandomGenerator random) {
         long clubId = rosterStore.lockCareerForSeason(seasonId)
                 .orElseThrow(() -> new IllegalArgumentException("Saison de carrière inconnue."));
         var existing = european.findCompetition(seasonId);
@@ -130,7 +137,8 @@ class ChampionsLeagueCalendarService {
         if (season.superseded() || season.played()) {
             throw new IllegalStateException("La planification européenne exige une saison courante encore non jouée.");
         }
-        boolean participates = season.previousId() == null ? initialParticipation : officialPosition(season.previousId()) <= 4;
+        boolean participates = season.previousId() == null ? initialParticipation
+                : officialPosition(season.previousId()) <= 4;
         var reference = reference(seasonId, clubId, season, domesticLeagueId, leagues, sportingRankings, random);
         var draw = draws.prepare(domesticLeagueId, participates, reference, random);
 
@@ -142,8 +150,10 @@ class ChampionsLeagueCalendarService {
             teamByRealClub.put(realClubs.get(index), realTeams.get(index));
         }
         var participants = draw.participants().stream()
-                .map(p -> new Participant(p.playerControlled() ? season.playerTeamId() : teamByRealClub.get(p.realClubId()),
-                        p.leagueId(), p.realClubId())).toList();
+                .map(p -> new Participant(
+                        p.playerControlled() ? season.playerTeamId() : teamByRealClub.get(p.realClubId()),
+                        p.leagueId(), p.realClubId()))
+                .toList();
         Map<ChampionsLeagueDrawService.Participant, Long> teamIds = new HashMap<>();
         for (int index = 0; index < participants.size(); index++) {
             teamIds.put(draw.participants().get(index), participants.get(index).teamId());
@@ -165,10 +175,11 @@ class ChampionsLeagueCalendarService {
     }
 
     private Map<Long, List<Long>> reference(long seasonId, long clubId, ChampionsLeagueCalendarRepository.Season season,
-                                           long domestic, Set<Long> leagues, Map<Long, List<Long>> supplied,
-                                           RandomGenerator random) {
+            long domestic, Set<Long> leagues, Map<Long, List<Long>> supplied,
+            RandomGenerator random) {
         var stored = european.findRankings(seasonId);
-        if (!stored.isEmpty()) return stored;
+        if (!stored.isEmpty())
+            return stored;
         var source = season.previousId() == null ? supplied
                 : Map.of(domestic, calendar.findRankedRealLeagueClubs(season.previousId()));
         var reference = rankings.resolve(clubId, season.country(), domestic, leagues, source,
@@ -179,7 +190,8 @@ class ChampionsLeagueCalendarService {
 
     private int officialPosition(long previousSeasonId) {
         if (!calendar.isSeasonCompleted(previousSeasonId)) {
-            throw new IllegalStateException("La saison précédente doit être terminée pour déterminer la qualification.");
+            throw new IllegalStateException(
+                    "La saison précédente doit être terminée pour déterminer la qualification.");
         }
         return calendar.findPilotLeagueStandings(previousSeasonId).stream()
                 .filter(CareerLeagueStanding::playerControlled)
@@ -187,7 +199,7 @@ class ChampionsLeagueCalendarService {
     }
 
     private static List<Matchday> planMatchdays(LocalDate startsOn, Set<LocalDate> occupied, DayOfWeek weekday,
-                                               int firstRound) {
+            int firstRound) {
         // Le championnat se joue le samedi et les tours de coupe nationale le mercredi.
         LocalDate date = startsOn.with(TemporalAdjusters.nextOrSame(weekday));
         List<Matchday> days = new ArrayList<>();
