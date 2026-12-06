@@ -23,6 +23,12 @@ class ChampionsLeagueCalendarRepository {
 
     static final String EUROPA = "EUROPA_LEAGUE";
 
+    static final String FINAL_WINNER_SQL = """
+            CASE WHEN f.home_goals > f.away_goals OR
+                      (f.home_goals = f.away_goals AND f.home_penalties > f.away_penalties)
+                 THEN f.home_team_id ELSE f.away_team_id END
+            """;
+
     static boolean isEuropean(String code) {
         return CODE.equals(code) || EUROPA.equals(code);
     }
@@ -67,11 +73,8 @@ class ChampionsLeagueCalendarRepository {
                     SELECT 1 FROM career_fixtures f JOIN career_competitions c ON c.id = f.competition_id
                     WHERE c.code = ? AND c.calendar_enabled AND f.season_id = ? AND f.round_no = 13
                       AND f.bracket_slot = 1 AND f.home_goals IS NOT NULL
-                      AND ? = CASE WHEN f.home_goals > f.away_goals OR
-                                  (f.home_goals = f.away_goals AND f.home_penalties > f.away_penalties)
-                                  THEN f.home_team_id ELSE f.away_team_id END
-                )
-                """, Boolean.class, code, seasonId, teamId));
+                      AND ? =
+                """ + FINAL_WINNER_SQL + ")", Boolean.class, code, seasonId, teamId));
     }
 
     void activate(long seasonId) {

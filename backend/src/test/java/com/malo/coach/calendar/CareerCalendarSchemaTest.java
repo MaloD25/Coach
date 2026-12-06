@@ -169,6 +169,9 @@ class CareerCalendarSchemaTest {
         @Autowired
         private CareerForeignLeagueSimulator foreignSimulator;
 
+        @Autowired
+        private InternationalBallonOrRepository internationalBallonOr;
+
         @Test
         @Transactional(propagation = Propagation.NOT_SUPPORTED)
         void closesARealCareerAtomicallyAndSerializesConcurrentRequests() throws Exception {
@@ -202,9 +205,13 @@ class CareerCalendarSchemaTest {
                                 var teams = jdbc.queryForList("""
                                                 SELECT id FROM career_teams WHERE season_id = ? ORDER BY id LIMIT 2
                                                 """, Long.class, season);
+                                calendar.insertNationalCupFixture(season, cup, 2, 1, SEASON_START.plusMonths(4),
+                                                teams.getFirst(), teams.getLast());
+                                calendar.insertNationalCupFixture(season, cup, 2, 2, SEASON_START.plusMonths(4),
+                                                teams.getLast(), teams.getFirst());
                                 calendar.insertNationalCupFixture(season, cup, 3, 1, SEASON_START.plusMonths(5),
                                                 teams.getFirst(), teams.getLast());
-                                jdbc.update("UPDATE career_fixtures SET home_goals = 1, away_goals = 0 WHERE competition_id = ? AND round_no = 3", cup);
+                                jdbc.update("UPDATE career_fixtures SET home_goals = 1, away_goals = 0 WHERE competition_id = ? AND round_no > 1", cup);
                                 jdbc.update("""
                                         INSERT INTO career_match_coverage (fixture_id, source, complete)
                                         SELECT id, 'QUICK', TRUE FROM career_fixtures WHERE season_id = ?
@@ -212,10 +219,11 @@ class CareerCalendarSchemaTest {
                                 jdbc.update("""
                                         INSERT INTO career_match_performances
                                             (fixture_id, team_id, player_number, player_name, position, minutes, goals)
-                                        SELECT f.id, t.id, 1, 'Joueur national', 'BU', 90,
-                                            CASE WHEN f.home_team_id = t.id THEN f.home_goals ELSE f.away_goals END
-                                        FROM career_fixtures f JOIN career_teams t ON t.season_id = f.season_id
-                                            AND t.player_controlled AND t.id IN (f.home_team_id, f.away_team_id)
+                                        SELECT f.id, t.id, player, 'Joueur national ' || player, 'BU', 90,
+                                            CASE WHEN player <> 1 THEN 0
+                                                 WHEN f.home_team_id = t.id THEN f.home_goals ELSE f.away_goals END
+                                        FROM career_fixtures f JOIN career_teams t ON t.id IN (f.home_team_id, f.away_team_id)
+                                        CROSS JOIN GENERATE_SERIES(1, 11) player
                                         WHERE f.season_id = ?
                                         """, season);
                         });
@@ -279,9 +287,55 @@ class CareerCalendarSchemaTest {
                         assertTrue(calendar.findFirstPlayerMatch(season).isEmpty());
                         assertTrue(calendar.findFirstPlayerMatch(following).isPresent());
                         assertEquals(1, ballonOrCount(season));
+                        assertTrue(jdbc.queryForObject("""
+                                SELECT EXISTS (SELECT 1 FROM career_player_awards award
+                                    JOIN career_competition_participants p ON p.team_id = award.winner_team_id
+                                    JOIN career_competitions c ON c.id = p.competition_id
+                                    WHERE award.season_id = ? AND award.distinction = 'ballon-or'
+                                        AND c.foreign_league_id IS NOT NULL)
+                                """, Boolean.class, season));
                         assertEquals(1L, jdbc.queryForObject("""
                                 SELECT COUNT(*) FROM club_news WHERE club_id = ? AND event_key = ?
                                 """, Long.class, club, "season:" + season + ":ALL:ballon-or:" + SEASON_START));
+                        var winners = new java.util.HashMap<Long, Long>();
+                        for (long division : divisions.subList(1, 5)) {
+                                winners.put(division, foreignSimulator.findStandings(club, season, division).getFirst().clubId());
+                        }
+                        long leagueWinner = calendar.findPilotLeagueStandings(season).getFirst().teamId();
+                        long cupWinner = jdbc.queryForObject("""
+                                SELECT home_team_id FROM career_fixtures
+                                WHERE season_id = ? AND round_no = 3 AND cup_slot = 1
+                                """, Long.class, season);
+                        long readStarted = System.nanoTime();
+                        var eligible = internationalBallonOr.candidates(club, season, leagueWinner, cupWinner, winners).orElseThrow();
+                        long readFinished = System.nanoTime();
+                        var podium = InternationalBallonOr.rank(eligible).subList(0, 3);
+                        long ranked = System.nanoTime();
+                        assertEquals(podium.getFirst().entry().number(), jdbc.queryForObject("""
+                                SELECT winner_player_number FROM career_player_awards
+                                WHERE season_id = ? AND distinction = 'ballon-or'
+                                """, Long.class, season));
+                        String description = jdbc.queryForObject("""
+                                SELECT description FROM club_news WHERE club_id = ? AND event_key = ?
+                                """, String.class, club, "season:" + season + ":ALL:ballon-or:" + SEASON_START);
+                        assertTrue(description.contains("3. " + podium.getLast().entry().name()));
+                        assertTrue(internationalBallonOr.candidates(club, following, leagueWinner, cupWinner, winners).isEmpty());
+                        assertTrue(internationalBallonOr.candidates(-1, season, leagueWinner, cupWinner, winners).isEmpty());
+                        transaction.executeWithoutResult(status -> {
+                                jdbc.update("""
+                                        DELETE FROM career_match_coverage WHERE fixture_id = (
+                                            SELECT MIN(id) FROM career_fixtures WHERE season_id = ? AND NOT foreign_fixture
+                                        )
+                                        """, season);
+                                assertTrue(internationalBallonOr.candidates(club, season, leagueWinner, cupWinner, winners).isEmpty());
+                                competitionJournal.publishInternationalBallonOr(
+                                        club, season, SEASON_START, SEASON_START.plusYears(1), winners);
+                                assertEquals(1, ballonOrCount(season));
+                                status.setRollbackOnly();
+                        });
+                        System.out.printf("PERF-05B %d candidats, %d relevés, lecture et agrégation %.1f ms, classement %.1f ms%n",
+                                eligible.size(), performances + 63 * 22, (readFinished - readStarted) / 1_000_000.0,
+                                (ranked - readFinished) / 1_000_000.0);
                         System.out.printf("PERF-02C transition avec commit et requête concurrente, Europe désactivée,"
                                 + " %d matchs, %d relevés: %.1f ms%n", matches, performances, elapsed);
                 } finally {

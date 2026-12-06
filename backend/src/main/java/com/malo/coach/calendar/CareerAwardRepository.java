@@ -89,6 +89,12 @@ class CareerAwardRepository {
                 scorersOnly, scorersOnly);
     }
 
+    boolean hasBallonOr(long season) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM career_player_awards WHERE season_id = ? AND distinction = 'ballon-or')
+                """, Boolean.class, season));
+    }
+
     boolean insert(long season, String scope, String distinction, LocalDate period, LocalDate date, Candidate winner) {
         return jdbc.update("""
                 INSERT INTO career_player_awards (

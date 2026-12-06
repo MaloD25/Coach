@@ -3,6 +3,7 @@ package com.malo.coach.calendar;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 import com.malo.coach.calendar.CareerAwardService.Granted;
 import com.malo.coach.calendar.CareerMatchPerformanceRepository.Match;
@@ -64,6 +65,12 @@ class CareerCompetitionJournal {
 
     void publishBallonOr(long club, long season, LocalDate startsOn, LocalDate nextStart) {
         awards.nextSeason(season, startsOn, nextStart).forEach(item -> publishAward(club, item));
+    }
+
+    void publishInternationalBallonOr(long club, long season, LocalDate startsOn, LocalDate nextStart,
+            Map<Long, Long> foreignWinners) {
+        awards.internationalBallonOr(club, season, startsOn, nextStart, foreignWinners)
+                .ifPresent(item -> publishAward(club, item));
     }
 
     private void publishLeagueReview(Match match, LocalDate date) {

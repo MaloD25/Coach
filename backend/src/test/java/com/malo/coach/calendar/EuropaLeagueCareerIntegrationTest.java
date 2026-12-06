@@ -129,6 +129,7 @@ class EuropaLeagueCareerIntegrationTest {
                     // Déficit de l'aller imposé dans la base de test pour exercer la fin de saison sans joueur en C3.
                     jdbc.update("UPDATE career_fixtures SET home_goals = ?, away_goals = ? WHERE id = ?",
                             match.playerAtHome() ? 0 : 100, match.playerAtHome() ? 100 : 0, match.matchId());
+                    jdbc.update("UPDATE career_match_coverage SET complete = FALSE WHERE fixture_id = ?", match.matchId());
                 }
             } else {
                 var result = simulation.playMatch(EMAIL, match.matchId());
@@ -171,6 +172,11 @@ class EuropaLeagueCareerIntegrationTest {
         }
         long start = System.nanoTime();
         long following = seasons.startNextSeason(EMAIL).seasonId();
+        if (forceElimination) {
+            assertEquals(0L, jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM career_player_awards WHERE season_id = ? AND distinction = 'ballon-or'
+                    """, Long.class, season));
+        }
         System.out.printf("PERF-02C transition avec C1/C3, 40 clubs étrangers, reprise=%s: %.1f ms%n",
                 forceElimination, (System.nanoTime() - start) / 1_000_000.0);
         assertEquals(position >= 5 && position <= 7, seasons.findEuropaLeague(EMAIL, following).orElseThrow()

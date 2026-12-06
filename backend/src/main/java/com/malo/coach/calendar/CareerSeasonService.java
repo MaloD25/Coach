@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -110,12 +111,18 @@ public class CareerSeasonService {
                                 : new OpponentSelection(calendar.findLeagueName(current.id()), previousOpponents);
 
                 // Les anciennes ligues pilotes sans adversaires du catalogue restent nationales.
-                if (!previousOpponents.isEmpty()) {
+                if (previousOpponents.isEmpty()) {
+                        competitionJournal.publishBallonOr(club.getId(), current.id(), current.startsOn(), nextStart);
+                } else {
+                        var foreignWinners = new HashMap<Long, Long>();
                         for (long division : foreignLeagues.foreignDivisions(club.getId(), current.id())) {
-                                foreignLeagues.simulate(club.getId(), current.id(), division, current.startsOn().toEpochDay());
+                                var standings = foreignLeagues.simulate(
+                                                club.getId(), current.id(), division, current.startsOn().toEpochDay());
+                                foreignWinners.put(division, standings.getFirst().clubId());
                         }
+                        competitionJournal.publishInternationalBallonOr(
+                                        club.getId(), current.id(), current.startsOn(), nextStart, foreignWinners);
                 }
-                competitionJournal.publishBallonOr(club.getId(), current.id(), current.startsOn(), nextStart);
 
                 long nextSeasonId = createSeason(
                                 club.getId(),

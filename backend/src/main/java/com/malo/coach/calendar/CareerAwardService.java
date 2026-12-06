@@ -3,6 +3,8 @@ package com.malo.coach.calendar;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import com.malo.coach.calendar.CareerAwardRepository.Candidate;
 import com.malo.coach.calendar.CareerMatchPerformanceRepository.Match;
@@ -14,12 +16,14 @@ class CareerAwardService {
     private final CareerAwardRepository awards;
     private final CareerCalendarRepository calendar;
     private final CareerSeasonReportRepository reports;
+    private final InternationalBallonOrRepository international;
 
     CareerAwardService(CareerAwardRepository awards, CareerCalendarRepository calendar,
-            CareerSeasonReportRepository reports) {
+            CareerSeasonReportRepository reports, InternationalBallonOrRepository international) {
         this.awards = awards;
         this.calendar = calendar;
         this.reports = reports;
+        this.international = international;
     }
 
     LeagueProgress leagueProgress(Match match, LocalDate seasonStart) {
@@ -46,6 +50,7 @@ class CareerAwardService {
     }
 
     List<Granted> nextSeason(long season, LocalDate seasonStart, LocalDate awardedOn) {
+        if (awards.hasBallonOr(season)) return List.of();
         var period = awards.period(season, null, seasonStart, awardedOn);
         var result = new ArrayList<Granted>();
         if (period.closed() && period.covered()) {
@@ -58,6 +63,25 @@ class CareerAwardService {
                             true, 2, 120, false), result);
         }
         return result;
+    }
+
+    Optional<Granted> internationalBallonOr(long club, long season, LocalDate start, LocalDate awardedOn,
+            Map<Long, Long> foreignWinners) {
+        if (awards.hasBallonOr(season)) return Optional.empty();
+        Long league = calendar.findPilotLeagueStandings(season).stream().findFirst()
+                .map(CareerLeagueStanding::teamId).orElse(null);
+        Long cup = reports.findCupWinner(season).map(CareerSeasonReportRepository.CupWinner::teamId).orElse(null);
+        var candidates = international.candidates(club, season, league, cup, foreignWinners);
+        if (candidates.isEmpty()) return Optional.empty();
+        var podium = InternationalBallonOr.rank(candidates.orElseThrow()).stream().limit(3).map(rank -> {
+            var entry = rank.entry();
+            return new Candidate(entry.teamId(), entry.team(), entry.number(), entry.name(), entry.position(),
+                    entry.appearances(), entry.goals(), entry.cleanSheets(), Math.round(entry.score().total()),
+                    entry.cupAppearances(), entry.cupGoals(), entry.saves());
+        }).toList();
+        var grants = new ArrayList<Granted>();
+        grant(season, "ALL", "ballon-or", start, awardedOn, podium, grants);
+        return grants.stream().findFirst();
     }
 
     private void grant(long season, String scope, String type, LocalDate period, LocalDate date,
