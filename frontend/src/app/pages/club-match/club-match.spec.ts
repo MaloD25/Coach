@@ -120,17 +120,74 @@ describe('ClubMatch', () => {
   }
 
   it.each([
+    ['PILOT_LEAGUE', 'competition-league'],
+    ['NATIONAL_CUP', 'competition-cup'],
+    ['CHAMPIONS_LEAGUE', 'competition-c1'],
+    ['EUROPA_LEAGUE', 'competition-c3'],
+    ['UNKNOWN', 'competition-neutral'],
+    ['', 'competition-neutral'],
+  ])('habille le direct selon le code de la session %s', (competitionCode, theme) => {
+    live.start.mockReturnValueOnce(of({
+      ...kickoff,
+      fixture: { ...kickoff.fixture, competitionCode, competitionName: 'Rencontre du club' },
+    }));
+
+    open();
+
+    expect(fixture.nativeElement.matches(`.match-live.${theme}`)).toBe(true);
+    expect(fixture.nativeElement.querySelector('.fixture-meta img')?.getAttribute('alt')).toBe('Rencontre du club');
+  });
+
+  it('applique le thème dès le démarrage de la session et repart du thème neutre au match suivant', () => {
+    const firstKickoff = new Subject<LiveMatchKickoff>();
+    const progress = new Subject<LiveMatchProgress>();
+    live.start.mockReturnValueOnce(firstKickoff);
+    live.getProgress.mockReturnValueOnce(progress);
+
+    const firstMatch = open();
+    expect(fixture.nativeElement.classList.contains('competition-neutral')).toBe(true);
+    expect(live.getProgress).not.toHaveBeenCalled();
+
+    firstKickoff.next({ ...kickoff, fixture: { ...kickoff.fixture, competitionCode: 'EUROPA_LEAGUE' } });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.classList.contains('competition-c3')).toBe(true);
+    expect(fixture.nativeElement.querySelector('.scoreboard')).toBeNull();
+    expect(live.getProgress).toHaveBeenCalledExactlyOnceWith(42);
+    expect(calendar.getEuropaLeague).not.toHaveBeenCalled();
+
+    progress.next(at(17));
+    fixture.detectChanges();
+    expect(firstMatch.paused()).toBe(true);
+    expect(fixture.nativeElement.matches('.match-live.competition-c3')).toBe(true);
+    expect(fixture.nativeElement.querySelector('.score-numbers')?.textContent).toContain('1 – 0');
+    fixture.destroy();
+
+    const secondKickoff = new Subject<LiveMatchKickoff>();
+    live.start.mockReturnValueOnce(secondKickoff);
+    open();
+    expect(fixture.nativeElement.classList.contains('competition-neutral')).toBe(true);
+    expect(fixture.nativeElement.classList.contains('competition-c3')).toBe(false);
+
+    secondKickoff.next(kickoff);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.matches('.match-live.competition-cup')).toBe(true);
+    expect(fixture.nativeElement.classList.contains('competition-c3')).toBe(false);
+  });
+
+  it.each([
     {
       competitionCode: 'CHAMPIONS_LEAGUE',
       competitionName: 'Ligue des champions',
+      theme: 'competition-c1',
     },
     {
       competitionCode: 'EUROPA_LEAGUE',
       competitionName: 'Ligue Europa',
+      theme: 'competition-c3',
     },
   ])(
     'reprend une prolongation et affiche les tirs au but en $competitionName',
-    ({ competitionCode, competitionName }) => {
+    ({ competitionCode, competitionName, theme }) => {
 
       live.start.mockReturnValueOnce(of({
         ...kickoff,
@@ -168,15 +225,17 @@ describe('ClubMatch', () => {
 
       expect(component.paused()).toBe(true);
       expect(component.endMinute()).toBe(126);
+      expect(fixture.nativeElement.matches(`.match-live.${theme}`)).toBe(true);
 
       expect(component.formatMatchMinute(114))
         .toBe('108′');
 
-      expect(fixture.nativeElement.textContent)
-        .toContain(competitionName);
-
-      expect(fixture.nativeElement.textContent)
-        .toContain('Terrain neutre');
+      const page: HTMLElement = fixture.nativeElement;
+      const meta = page.querySelector('.fixture-meta')!;
+      expect(meta.querySelector('img')?.alt).toBe(competitionName);
+      expect(meta.querySelector('.fixture-title')?.textContent?.trim()).toBe('Finale');
+      expect(page.querySelector('#live-commentary')?.textContent).toBe('Commentaires en direct');
+      expect(page.textContent).not.toContain('Le fil de la rencontre');
 
       expect(fixture.nativeElement.textContent)
         .toContain('Prolongations');
@@ -192,6 +251,7 @@ describe('ClubMatch', () => {
 
       expect(fixture.nativeElement.textContent)
         .toContain('Tirs au but 4 – 3');
+      expect(fixture.nativeElement.classList.contains(theme)).toBe(true);
 
       expect(calendar.getChampionsLeague)
         .toHaveBeenCalledTimes(

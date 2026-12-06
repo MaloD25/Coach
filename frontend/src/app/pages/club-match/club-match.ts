@@ -12,7 +12,6 @@ import {
   cupOutcomeLabel,
   CareerCalendarApi,
   matchRoundLabel,
-  matchVenueLabel,
   type CareerMatchResult,
   type CareerNextMatch,
 } from '../../core/calendar/career-calendar-api';
@@ -24,7 +23,9 @@ import {
   europeanTieFor,
   type ChampionsLeagueView,
   type EuropaLeagueView,
-} from '../../core/calendar/champions-league'; import {
+} from '../../core/calendar/champions-league';
+import { competitionTheme } from '../../core/calendar/competition-theme';
+import {
   LiveMatchApi,
   type LiveMatchKickoff,
   type LiveMatchProgress,
@@ -98,6 +99,7 @@ const BENCH_POSITION_ORDER: Readonly<Partial<Record<string, number>>> = {
   templateUrl: './club-match.html',
   styleUrl: './club-match.css',
   host: {
+    '[class]': 'matchTheme()',
     '[class.match-live]': "state().kind === 'ready' && !finished()",
   },
 })
@@ -109,6 +111,7 @@ export class ClubMatch implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly kickoff = signal<LiveMatchKickoff | null>(null);
+  protected readonly matchTheme = computed(() => competitionTheme(this.kickoff()?.fixture.competitionCode));
   private readonly progress = signal<LiveMatchProgress | null>(null);
   private readonly official = signal<CareerMatchResult | null>(null);
   private readonly europeanView = signal<
@@ -119,10 +122,11 @@ export class ClubMatch implements OnInit {
     typeof CHAMPIONS_LEAGUE | typeof EUROPA_LEAGUE
   >();
 
-  protected readonly competitionImage =
-    europeanCompetitionImage;
+  protected competitionImage(code: string): string {
+    return europeanCompetitionImage(code) ?? (code === 'NATIONAL_CUP'
+      ? '/images/club-life/trophy-national-cup.webp' : '/images/logo-coach.png');
+  }
   protected readonly matchRoundLabel = matchRoundLabel;
-  protected readonly matchVenueLabel = matchVenueLabel;
 
   readonly state = signal<MatchPageState>({ kind: 'loading' });
   readonly club = signal<ClubResponse | null>(null);
@@ -620,12 +624,12 @@ export class ClubMatch implements OnInit {
       });
 
     this.live.start(matchId).pipe(
+      tap(kickoff => this.kickoff.set(kickoff)),
       switchMap(kickoff => this.live.getProgress(matchId)
         .pipe(map(progress => ({ kickoff, progress })))),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: ({ kickoff, progress }) => {
-        this.kickoff.set(kickoff);
         this.progress.set(progress);
         this.state.set({ kind: 'ready', match: kickoff.fixture });
         this.loadEuropeanView();

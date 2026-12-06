@@ -5,7 +5,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import {
     catchError,
-    finalize,
     forkJoin,
     map,
     of,
@@ -15,6 +14,7 @@ import {
 import {
     CareerCalendarApi,
     cupOutcomeLabel,
+    cupWinnerSide,
     matchRoundLabel,
     matchVenueLabel,
     type CareerCalendarMatch,
@@ -24,15 +24,18 @@ import {
 } from '../../core/calendar/career-calendar-api';
 import {
     CHAMPIONS_LEAGUE,
-    CHAMPIONS_LEAGUE_IMAGE,
     EUROPA_LEAGUE,
-    EUROPA_LEAGUE_IMAGE,
+    europeanCompetitionImage,
     isEuropeanCompetition,
+    KNOCKOUT_ROUNDS,
     type ChampionsLeagueView,
     type EuropaLeagueView,
-} from '../../core/calendar/champions-league'; import { ClubApi, type ClubResponse } from '../../core/club/club-api';
+} from '../../core/calendar/champions-league';
+import { competitionTheme } from '../../core/calendar/competition-theme';
+import { ClubApi, type ClubResponse } from '../../core/club/club-api';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
 import { CompetitionDialog } from '../../shared/components/competition-dialog/competition-dialog';
+import { CompetitionBracket, type BracketRound, type BracketTie } from '../../shared/components/competition-bracket/competition-bracket';
 import { ChampionsLeaguePanel } from './champions-league-panel';
 
 type CalendarState =
@@ -73,9 +76,20 @@ type EuropeState =
         view: EuropaLeagueView;
     };
 
+const COMPETITION_PANELS = ['league', 'cup', 'europe'] as const;
+type CompetitionPanel = typeof COMPETITION_PANELS[number];
+
+const CUP_ROUNDS = [
+    { round: 1, label: 'Quarts de finale', slots: 4 },
+    { round: 2, label: 'Demi-finales', slots: 2 },
+    { round: 3, label: 'Finale', slots: 1 },
+] as const;
+
 @Component({
     selector: 'app-club-calendar',
-    imports: [ClubLogo, DatePipe, NgTemplateOutlet, PrivateNavbar, RouterLink, ChampionsLeaguePanel, CompetitionDialog], templateUrl: './club-calendar.html',
+    imports: [ClubLogo, DatePipe, NgTemplateOutlet, PrivateNavbar, RouterLink, ChampionsLeaguePanel,
+        CompetitionDialog, CompetitionBracket],
+    templateUrl: './club-calendar.html',
     styleUrl: './club-calendar.css',
 })
 export class ClubCalendar implements OnInit {
@@ -86,17 +100,10 @@ export class ClubCalendar implements OnInit {
     protected readonly europaLeague = EUROPA_LEAGUE;
     protected readonly isEuropeanCompetition = isEuropeanCompetition;
 
-    protected competitionImage(competitionCode: string): string | null {
-        if (competitionCode === CHAMPIONS_LEAGUE) {
-            return CHAMPIONS_LEAGUE_IMAGE;
-        }
-
-        if (competitionCode === EUROPA_LEAGUE) {
-            return EUROPA_LEAGUE_IMAGE;
-        }
-
-        return null;
-    }
+    protected readonly competitionImage = europeanCompetitionImage;
+    protected readonly competitionTheme = competitionTheme;
+    protected readonly leagueTheme = competitionTheme('PILOT_LEAGUE');
+    protected readonly cupTheme = competitionTheme('NATIONAL_CUP');
 
     private readonly calendar = inject(CareerCalendarApi);
     private readonly clubs = inject(ClubApi);
@@ -115,6 +122,21 @@ export class ClubCalendar implements OnInit {
     });
 
     readonly state = signal<CalendarState>({ kind: 'loading' });
+    protected readonly primaryCompetition = computed<CompetitionPanel>(() => {
+        const state = this.state();
+        const code = state.kind === 'ready' ? state.match?.competitionCode : undefined;
+        if (code === 'NATIONAL_CUP') return 'cup';
+        if (code && isEuropeanCompetition(code)) return 'europe';
+        return 'league';
+    });
+    protected readonly secondaryCompetitions = computed(() =>
+        COMPETITION_PANELS.filter(panel => panel !== this.primaryCompetition()));
+    protected readonly primaryEuropeTab = computed(() => {
+        const state = this.state();
+        const match = state.kind === 'ready' ? state.match : null;
+        return match?.competitionCode === CHAMPIONS_LEAGUE && match.round < KNOCKOUT_ROUNDS[0].firstRound
+            ? 'league' : 'knockout';
+    });
     readonly monthState = signal<MonthState>({ kind: 'loading' });
     readonly standingsState = signal<StandingsState>({ kind: 'loading' });
     protected readonly cupState = signal<CupState>({ kind: 'idle' });
@@ -138,10 +160,32 @@ export class ClubCalendar implements OnInit {
             ? this.competitionImage(state.competitionCode)
             : null;
     });
-    protected readonly activeCompetition = signal<'league' | 'cup' | 'europe' | null>(null);
+    protected readonly activeCompetition = signal<CompetitionPanel | null>(null);
+    protected readonly europeTheme = computed(() => {
+        const state = this.europeState();
+        return competitionTheme(state.kind === 'ready' ? state.competitionCode : null);
+    });
+    protected readonly dialogTheme = computed(() => {
+        switch (this.activeCompetition()) {
+            case 'league': return this.leagueTheme;
+            case 'cup': return this.cupTheme;
+            case 'europe': return this.europeTheme();
+            default: return competitionTheme();
+        }
+    });
     protected readonly leagueFixtures = signal<CupState>({ kind: 'idle' });
     protected readonly leagueRounds = computed(() => this.rounds(this.leagueFixtures()));
-    protected readonly cupRounds = computed(() => this.rounds(this.cupState()));
+    protected readonly cupBracket = computed<BracketRound[]>(() => {
+        const rounds = this.rounds(this.cupState());
+        return CUP_ROUNDS.map(({ round, label, slots }) => {
+            const matches = rounds.find(group => group.round === round)?.matches ?? [];
+            return {
+                label,
+                // L'API ordonne déjà les matchs par emplacement dans chaque tour.
+                ties: Array.from({ length: slots }, (_, index) => this.cupTie(matches[index])),
+            };
+        });
+    });
     protected readonly leagueName = computed(() => this.leagueRounds()[0]?.matches[0]?.competitionName
         ?? 'Classement du championnat');
 
@@ -249,7 +293,6 @@ export class ClubCalendar implements OnInit {
 
         return 'Prochain adversaire à déterminer.';
     });
-    protected readonly quickResult = signal('');
     readonly month = signal('');
     readonly selectedMatch = signal<CareerCalendarMatch | null>(null);
     readonly playingMatch = signal(false);
@@ -447,7 +490,15 @@ export class ClubCalendar implements OnInit {
         this.standingsRequests.next();
     }
 
-    protected openCompetition(kind: 'league' | 'cup' | 'europe', dialog: CompetitionDialog, trigger: HTMLElement): void {
+    protected openPrimaryPanel(event: MouseEvent, primary: boolean): void {
+        if (!primary || !(event.target instanceof Element) || event.target.closest('button, a')) return;
+        const panel = event.currentTarget as HTMLElement;
+        const trigger = panel.querySelector<HTMLButtonElement>('.competition-open');
+        trigger?.focus();
+        trigger?.click();
+    }
+
+    protected openCompetition(kind: CompetitionPanel, dialog: CompetitionDialog, trigger: HTMLElement): void {
         this.activeCompetition.set(kind);
         if (kind === 'league') this.loadLeagueFixtures();
         if (kind === 'cup') this.loadCup();
@@ -464,8 +515,19 @@ export class ClubCalendar implements OnInit {
         });
     }
 
-    protected cupFixture(round: number, slot: number): CareerCalendarMatch | undefined {
-        return this.cupRounds().find(group => group.round === round)?.matches[slot];
+    private cupTie(match: CareerCalendarMatch | undefined): BracketTie | null {
+        if (!match) return null;
+        const winner = cupWinnerSide(match);
+        const { homeGoals, awayGoals, homePenalties, awayPenalties } = match;
+        return {
+            teams: [
+                { name: match.homeTeam, clubLogoId: match.homeClubLogoId, playerControlled: match.playerAtHome },
+                { name: match.awayTeam, clubLogoId: match.awayClubLogoId, playerControlled: match.playerAtAway },
+            ],
+            score: homeGoals != null && awayGoals != null ? [homeGoals, awayGoals] : null,
+            penalties: homePenalties != null && awayPenalties != null ? [homePenalties, awayPenalties] : null,
+            winner: winner == null ? null : winner === 'home' ? 0 : 1,
+        };
     }
 
     private rounds(state: CupState) {
@@ -534,36 +596,6 @@ export class ClubCalendar implements OnInit {
         } finally {
             this.playingMatch.set(false);
         }
-    }
-
-    protected simulateNextMatch(): void {
-        const view = this.state();
-
-        if (
-            view.kind !== 'ready'
-            || !view.match
-            || !isEuropeanCompetition(view.match.competitionCode)
-            || this.playingMatch()
-        ) {
-            return;
-        }
-        const match = view.match;
-        this.playingMatch.set(true);
-        this.playError.set('');
-        this.quickResult.set('');
-        this.calendar.playMatch(match.matchId).pipe(
-            takeUntilDestroyed(this.destroyRef),
-            finalize(() => this.playingMatch.set(false)),
-        ).subscribe({
-            next: result => {
-                const penalties = result.homePenalties != null && result.awayPenalties != null
-                    ? ` (${result.homePenalties} – ${result.awayPenalties} t.a.b.)` : '';
-                this.quickResult.set(`${match.homeTeam} ${result.homeGoals} – ${result.awayGoals} ${match.awayTeam}${penalties}`);
-                this.reloadMonth();
-                this.loadNextMatch();
-            },
-            error: () => this.playError.set('Impossible de simuler le match. Réessaie.'),
-        });
     }
 
     changeMonth(offset: number): void {

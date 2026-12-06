@@ -3,13 +3,24 @@ import { Component, computed, input, signal } from '@angular/core';
 import {
     KNOCKOUT_ROUNDS,
     type ChampionsLeagueView,
+    type EuropeanFixture,
+    type EuropeanTie,
     type EuropaLeagueView,
 } from '../../core/calendar/champions-league';
 import { ClubLogo } from '../../shared/components/club-logo/club-logo';
+import {
+    CompetitionBracket,
+    type BracketRound,
+    type BracketScore,
+    type BracketTeam,
+    type BracketTie,
+} from '../../shared/components/competition-bracket/competition-bracket';
+import type { CareerLeagueStanding } from '../../core/calendar/career-calendar-api';
 
 @Component({
     selector: 'app-champions-league-panel',
-    imports: [ClubLogo, DatePipe],
+    imports: [ClubLogo, DatePipe, CompetitionBracket],
+    host: { '[class.competition-preview]': 'previewTab() !== null' },
     templateUrl: './champions-league-panel.html',
     styleUrl: './champions-league-panel.css',
 })
@@ -23,7 +34,9 @@ export class ChampionsLeaguePanel {
         return 'table' in view ? view : null;
     });
     readonly playerLogoId = input<string | null>(null);
+    readonly previewTab = input<'league' | 'knockout' | null>(null);
     protected readonly tab = signal<'league' | 'knockout'>('league');
+    protected readonly visibleTab = computed(() => this.previewTab() ?? this.tab());
     protected readonly matchdays = computed(() => this.view().plan.matchdays
         .filter(day => day.phase === 'LEAGUE')
         .map(day => ({
@@ -64,23 +77,65 @@ export class ChampionsLeaguePanel {
     protected readonly playerQualified = computed(() => this.view().knockout?.ties.some(tie =>
         tie.round === 'ROUND_OF_16' && tie.matches.some(match =>
             match.home.playerControlled || match.away.playerControlled)) ?? false);
-    protected readonly stages = computed(() => {
+    protected readonly bracket = computed<BracketRound[]>(() => {
         const view = this.view();
-        return KNOCKOUT_ROUNDS.map(stage => ({
-            ...stage,
-            slots: Array.from({ length: stage.slots }, (_, index) => {
+        return KNOCKOUT_ROUNDS.map(({ code, label, slots, firstRound }) => ({
+            label,
+            ties: Array.from({ length: slots }, (_, index) => {
                 const slot = index + 1;
-                const tie = view.knockout?.ties.find(item => item.round === stage.code && item.slot === slot);
-                const matches = tie?.matches.map(match => {
-                    const round = stage.firstRound + match.key.leg - 1;
-                    return {
-                        ...match,
-                        date: view.plan.matchdays.find(day => day.round === round)?.date,
-                        score: view.results.find(fixture => fixture.round === round && fixture.slot === slot),
-                    };
-                });
-                return { slot, tie, matches };
+                const tie = view.knockout?.ties.find(item => item.round === code && item.slot === slot);
+                if (!tie) return null;
+
+                const firstResult = view.results.find(fixture => fixture.round === firstRound && fixture.slot === slot);
+                const returnResult = code === 'FINAL' ? undefined
+                    : view.results.find(fixture => fixture.round === firstRound + 1 && fixture.slot === slot);
+                return bracketTie(tie, firstResult, returnResult);
             }),
         }));
     });
+}
+
+function bracketTie(
+    tie: EuropeanTie,
+    firstResult: EuropeanFixture | undefined,
+    returnResult: EuropeanFixture | undefined,
+): BracketTie | null {
+    const firstLeg = tie.matches.find(match => match.key.leg === 1);
+    if (!firstLeg) return null;
+
+    const firstTeamId = firstLeg.home.teamId;
+    const secondTeamId = firstLeg.away.teamId;
+    const final = tie.round === 'FINAL';
+    const returnLeg = tie.matches.find(match => match.key.leg === 2);
+    const aggregate = tie.aggregate;
+    // Le cumul est fourni dans l'ordre domicile/extérieur du retour, même après l'aller seul.
+    const score = aggregate && returnLeg
+        ? inDisplayOrder([aggregate.homeGoals, aggregate.awayGoals], returnLeg.home.teamId, firstTeamId)
+        : final || returnResult?.homeGoals == null ? matchScore(firstResult) : null;
+    const decider = final ? firstResult : returnResult;
+    const penalties = decider?.homePenalties != null && decider.awayPenalties != null
+        ? inDisplayOrder([decider.homePenalties, decider.awayPenalties], decider.home, firstTeamId)
+        : null;
+
+    const winnerId = tie.winner?.teamId;
+    return {
+        teams: [bracketTeam(firstLeg.home), bracketTeam(firstLeg.away)],
+        score,
+        penalties,
+        winner: winnerId === firstTeamId ? 0 : winnerId === secondTeamId ? 1 : null,
+        provisional: !final && score != null && winnerId == null,
+    };
+}
+
+function inDisplayOrder(score: BracketScore, sourceHomeId: number, firstTeamId: number): BracketScore {
+    return sourceHomeId === firstTeamId ? score : [score[1], score[0]];
+}
+
+function matchScore(match: EuropeanFixture | undefined): BracketScore | null {
+    if (match?.homeGoals == null || match.awayGoals == null) return null;
+    return [match.homeGoals + (match.homeExtra ?? 0), match.awayGoals + (match.awayExtra ?? 0)];
+}
+
+function bracketTeam(team: CareerLeagueStanding): BracketTeam {
+    return { name: team.teamName, clubLogoId: team.clubLogoId, playerControlled: team.playerControlled };
 }

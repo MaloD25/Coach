@@ -1,3 +1,4 @@
+@if (previewTab() !== 'league') {
 @if (view().knockout?.champion; as champion) {
     <p class="europe-status">
         Vainqueur : {{ champion.teamName }}
@@ -25,14 +26,19 @@
             : 'Phase finale en cours' }}
     </p>
 }
+}
 @if (leagueView(); as league) {
+@if (!previewTab()) {
 <nav class="europe-tabs" aria-label="Phases de la Ligue des champions">
     <button type="button" [attr.aria-pressed]="tab() === 'league'" (click)="tab.set('league')">Phase de ligue</button>
     <button type="button" [attr.aria-pressed]="tab() === 'knockout'" (click)="tab.set('knockout')">Phase finale</button>
 </nav>
-@if (tab() === 'league') {
+}
+@if (visibleTab() === 'league') {
+@if (!previewTab()) {
 <p class="europe-status">{{ league.table.complete ? 'Les 16 premiers sont qualifiés.' : 'Places 1 à 16 · Qualification
     après la dernière journée.' }}</p>
+}
 <div class="europe-table-scroll" tabindex="0" role="region" aria-label="Classement de la phase de ligue">
     <table aria-label="Classement européen">
         <thead>
@@ -51,7 +57,7 @@
             @for (team of league.table.standings; track team.teamId) {
             <tr [class.europe-player]="team.playerControlled" [class.europe-top]="team.position <= 16">
                 <td>{{ team.position }}</td>
-                <th scope="row"><app-club-logo [clubLogoId]="team.clubLogoId"
+                <th scope="row" [attr.title]="previewTab() ? team.teamName : null"><app-club-logo [clubLogoId]="team.clubLogoId"
                         [customLogoId]="team.playerControlled ? playerLogoId() : null" /> {{ team.teamName }}</th>
                 <td>{{ team.played }}</td>
                 <td>{{ team.wins }}</td>
@@ -64,6 +70,7 @@
         </tbody>
     </table>
 </div>
+@if (!previewTab()) {
 @for (day of matchdays(); track day.round) {
 <h3>Journée {{ day.round }} · {{ day.date | date:'dd/MM/yyyy' }}</h3>
 @for (match of day.matches; track match.id) {
@@ -80,52 +87,9 @@
 }
 }
 }
+}
 
-@if (!leagueView() || tab() === 'knockout') {
-<div class="europe-bracket" tabindex="0" role="region" aria-label="Tableau éliminatoire">
-    @for (stage of stages(); track stage.code) {
-    <section class="europe-round">
-        <h3>{{ stage.label }}</h3>
-        <ol>
-            @for (slot of stage.slots; track slot.slot) {
-            <li>
-                <div>
-                    @for (match of slot.matches ?? []; track match.key.leg) {
-                    <p>
-                        <span>{{ stage.code === 'FINAL' ? 'Terrain neutre' : match.key.leg === 1 ? 'Aller' : 'Retour'
-                            }}</span>
-                        @if (match.date) { <time [attr.datetime]="match.date">{{ match.date | date:'dd/MM' }}</time> }
-                        <br />
-                        <app-club-logo [clubLogoId]="match.home.clubLogoId"
-                            [customLogoId]="match.home.playerControlled ? playerLogoId() : null" />
-                        {{ match.home.teamName }}
-                        @if (match.score?.homeGoals != null) {
-                        <strong>{{ match.score?.homeGoals }} – {{ match.score?.awayGoals }}</strong>
-                        } @else { – }
-                        {{ match.away.teamName }}
-                        <app-club-logo [clubLogoId]="match.away.clubLogoId"
-                            [customLogoId]="match.away.playerControlled ? playerLogoId() : null" />
-                        @if (match.score?.homePenalties != null) {
-                        <small> · {{ match.score?.homePenalties }} – {{ match.score?.awayPenalties }} t.a.b.</small>
-                        }
-                    </p>
-                    } @empty {
-                    <p>Participants à déterminer</p>
-                    }
-                    @if (slot.tie?.aggregate; as aggregate) {
-                    @let returnLeg = slot.tie?.matches?.[1];
-                    <p>Cumul · {{ returnLeg?.home?.teamName }} {{ aggregate.homeGoals }} – {{ aggregate.awayGoals }} {{
-                        returnLeg?.away?.teamName }}</p>
-                    }
-                    @if (slot.tie?.winner; as winner) {
-                    <p><strong>{{ stage.code === 'FINAL' ? 'Vainqueur' : 'Qualifié' }} : {{ winner.teamName }}</strong>
-                    </p>
-                    }
-                </div>
-            </li>
-            }
-        </ol>
-    </section>
-    }
-</div>
+@if (!leagueView() || visibleTab() === 'knockout') {
+<app-competition-bracket class="europe-bracket" label="Tableau éliminatoire"
+    [rounds]="bracket()" [playerLogoId]="playerLogoId()" />
 }
