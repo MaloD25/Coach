@@ -20,7 +20,7 @@ import {
 import { ClubLife } from './club-life';
 
 @Component({ template: '' })
-class MatchPageStub {}
+class MatchPageStub { }
 
 describe('ClubLife', () => {
 
@@ -606,13 +606,19 @@ describe('ClubLife', () => {
         expect(component.club()).toEqual(testClub);
     });
     const fixtureNews: ClubNewsArticle[] = [
-        { id: '7', date: '2030-08-18', category: 'TROPHY', title: 'La coupe',
-            description: 'La finale entre au palmarès.' },
-        { id: '19', date: '2030-08-18', category: 'RECORD', title: 'Le record',
-            description: 'Un nouveau total de victoires.' },
-        { id: '41', date: '2030-08-18', category: 'MATCH', title: 'Le résultat',
+        {
+            id: '7', date: '2030-08-18', category: 'TROPHY', title: 'La coupe',
+            description: 'La finale entre au palmarès.'
+        },
+        {
+            id: '19', date: '2030-08-18', category: 'RECORD', title: 'Le record',
+            description: 'Un nouveau total de victoires.'
+        },
+        {
+            id: '41', date: '2030-08-18', category: 'MATCH', title: 'Le résultat',
             description: 'Le score officiel du match.',
-            score: { homeTeam: 'FC Montpellier', awayTeam: 'Union Nord', homeGoals: 2, awayGoals: 0 } },
+            score: { homeTeam: 'FC Montpellier', awayTeam: 'Union Nord', homeGoals: 2, awayGoals: 0 }
+        },
     ];
 
     it('affiche le chargement du journal indépendamment des autres sections et permet de réessayer', () => {
@@ -764,5 +770,99 @@ describe('ClubLife', () => {
         action().click();
         expect(clubApiMock.getMyNews.mock.calls).toEqual([[20, 0], [20, 20], [20, 20], [20, 40]]);
     });
+    it('affiche les saisons remportées en Ligue Europa', () => {
 
+        const europeanHistory: ClubHistoryResponse = {
+            ...testHistory,
+
+            trophies: {
+                ...testHistory.trophies,
+                europaLeague: 2,
+            },
+
+            trophySeasons: {
+                ...testHistory.trophySeasons,
+
+                europaLeague: [
+                    {
+                        seasonId: 3,
+                        startsOn: '2028-08-15',
+                    },
+                    {
+                        seasonId: 1,
+                        startsOn: '2026-08-15',
+                    },
+                ],
+            },
+        };
+
+        clubApiMock.getMyHistory.mockReturnValue(
+            of(europeanHistory)
+        );
+
+        const dialog = prepareDialog();
+
+        const element = fixture.nativeElement as HTMLElement;
+
+        expect(
+            element.querySelector(
+                '[data-trophy="europa-league"] .trophy-count'
+            )?.textContent?.trim()
+        ).toBe('×2');
+
+        const button = element.querySelector<HTMLButtonElement>(
+            '[data-trophy="europa-league"]'
+        )!;
+
+        button.click();
+
+        fixture.detectChanges();
+
+        expect(dialog.open).toBe(true);
+
+        expect(dialog.querySelector('h2')?.textContent)
+            .toContain('Ligue Europa');
+
+        expect(dialog.textContent)
+            .toContain('2028 / 2029');
+
+        expect(dialog.textContent)
+            .toContain('2026 / 2027');
+
+        expect(dialog.textContent)
+            .not.toContain('2027 / 2028');
+
+        expect(
+            dialog.querySelectorAll('.trophy-season-row')
+        ).toHaveLength(2);
+    });
+    it('affiche une victoire en Ligue Europa dans le journal', () => {
+
+        const article: ClubNewsArticle = {
+            id: '100',
+            date: '2027-05-27',
+            category: 'TROPHY',
+            title: 'Le FC Montpellier remporte la Ligue Europa',
+            description: 'Un premier titre européen pour le club.',
+        };
+
+        clubApiMock.getMyNews.mockReturnValue(
+            of([article])
+        );
+
+        fixture.detectChanges();
+
+        const element = fixture.nativeElement as HTMLElement;
+
+        expect(
+            element.querySelector('.journal-headline')
+                ?.textContent?.trim()
+        ).toBe(article.title);
+
+        expect(component.journalArticles())
+            .toEqual([article]);
+
+        expect(clubApiMock.getMyNews)
+            .toHaveBeenCalledExactlyOnceWith(20, 0);
+    });
 });

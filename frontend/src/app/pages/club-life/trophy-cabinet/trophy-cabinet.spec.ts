@@ -205,4 +205,39 @@ describe('TrophyCabinet', () => {
       element.querySelectorAll('.trophy-image')
     ).toHaveLength(0);
   });
+  it('affiche le trophée de Ligue Europa après une victoire', () => {
+
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector(
+        '[data-trophy="europa-league"] .trophy-image'
+      )
+    ).toBeNull();
+
+    fixture.componentRef.setInput('counts', {
+      ...emptyCounts,
+      europaLeague: 1,
+    });
+
+    fixture.detectChanges();
+
+    const slot = fixture.nativeElement.querySelector(
+      '[data-trophy="europa-league"]'
+    ) as HTMLElement;
+
+    expect(
+      slot.querySelector('.trophy-image')
+        ?.getAttribute('src')
+    ).toBe('/images/club-life/trophy-europa-league.webp');
+
+    expect(
+      slot.querySelector('.trophy-count')
+        ?.textContent?.trim()
+    ).toBe('×1');
+
+    expect(
+      fixture.nativeElement.querySelectorAll('.trophy-image')
+    ).toHaveLength(1);
+  });
 });
