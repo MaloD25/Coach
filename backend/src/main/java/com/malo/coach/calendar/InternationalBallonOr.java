@@ -87,8 +87,10 @@ final class InternationalBallonOr {
 
     record Entry(long teamId, long number, String team, String name, String position,
             int appearances, int minutes, int goals, int cleanSheets, int cupGoals, int cupAppearances,
-            Long saves, List<Competition> trophies, Components score) {
+            Long saves, List<Competition> trophies, Components score, List<CompetitionStats> byCompetition) {
     }
+
+    record CompetitionStats(long competitionId, int appearances, int minutes, int goals, int cleanSheets) {}
 
     record Ranked(int position, Entry entry) {}
 
@@ -106,7 +108,7 @@ final class InternationalBallonOr {
     static final class Totals {
         private final Map<Family, Integer> families = new EnumMap<>(Family.class);
         private final Map<String, Integer> positions = new HashMap<>();
-        private final Map<Long, Integer> competitionMinutes = new HashMap<>();
+        private final Map<Long, CompetitionStats> competitionStats = new HashMap<>();
         private int minutes;
         private int appearances;
         private int goals;
@@ -139,7 +141,10 @@ final class InternationalBallonOr {
             }
             families.merge(Family.from(position), played, Integer::sum);
             positions.merge(position, played, Integer::sum);
-            competitionMinutes.merge(competitionId, played, Integer::sum);
+            competitionStats.merge(competitionId,
+                    new CompetitionStats(competitionId, 1, played, individualGoals, played >= 60 && conceded == 0 ? 1 : 0),
+                    (a, b) -> new CompetitionStats(competitionId, a.appearances() + b.appearances(),
+                            a.minutes() + b.minutes(), a.goals() + b.goals(), a.cleanSheets() + b.cleanSheets()));
             weightedGoals += (long) individualGoals * competition.weightPercent;
             if (played >= 60) {
                 meaningful++;
@@ -158,15 +163,16 @@ final class InternationalBallonOr {
             var position = positions.keySet().stream().filter(post -> Family.from(post) == family)
                     .min(Comparator.<String>comparingInt(positions::get).reversed().thenComparing(Comparator.naturalOrder()))
                     .orElseThrow();
-            var titles = won.entrySet().stream().filter(title -> trophyEligible(
-                    competitionMinutes.getOrDefault(title.getKey(), 0), available.getOrDefault(title.getKey(), 0)))
+            var titles = won.entrySet().stream().filter(title -> competitionStats.containsKey(title.getKey())
+                    && trophyEligible(competitionStats.get(title.getKey()).minutes(), available.getOrDefault(title.getKey(), 0)))
                     .map(Map.Entry::getValue).sorted().toList();
             var score = score(family, weightedGoals / 100.0, defensiveSignal / 10_000.0,
                     weightedResults / 100.0, meaningful, minutes,
                     available.values().stream().mapToInt(Integer::intValue).sum(),
                     titles.stream().mapToInt(title -> title.trophyBonus).sum());
             return new Entry(teamId, number, team, name, position, appearances, minutes, goals, cleanSheets,
-                    cupGoals, cupAppearances, saves, titles, score);
+                    cupGoals, cupAppearances, saves, titles, score, competitionStats.values().stream()
+                            .sorted(Comparator.comparingLong(CompetitionStats::competitionId)).toList());
         }
 
         boolean eligible() {

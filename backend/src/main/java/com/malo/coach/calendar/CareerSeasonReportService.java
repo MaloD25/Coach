@@ -18,15 +18,17 @@ public class CareerSeasonReportService {
     private final ClubRepository clubs;
     private final CareerCalendarRepository calendar;
     private final CareerSeasonReportRepository reports;
+    private final BallonOrSnapshotRepository snapshots;
 
     public CareerSeasonReportService(
             ClubRepository clubs,
             CareerCalendarRepository calendar,
-            CareerSeasonReportRepository reports) {
+            CareerSeasonReportRepository reports, BallonOrSnapshotRepository snapshots) {
 
         this.clubs = clubs;
         this.calendar = calendar;
         this.reports = reports;
+        this.snapshots = snapshots;
     }
 
     @Transactional(readOnly = true)
@@ -123,7 +125,8 @@ public class CareerSeasonReportService {
                         cupWinner.teamName(),
                         cupResult, cupWinner.clubLogoId()),
                 List.copyOf(trophies),
-                champion.clubLogoId());
+                champion.clubLogoId(),
+                snapshots.find(club.getId(), seasonId));
     }
 
     public record CupReport(
@@ -140,6 +143,7 @@ public class CareerSeasonReportService {
             String leagueWinner,
             CupReport cup,
             List<String> trophies,
-            Long leagueWinnerClubLogoId) {
+            Long leagueWinnerClubLogoId,
+            BallonOrSnapshotRepository.View ballonOr) {
     }
 }

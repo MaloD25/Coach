@@ -172,6 +172,9 @@ class CareerCalendarSchemaTest {
         @Autowired
         private InternationalBallonOrRepository internationalBallonOr;
 
+        @Autowired
+        private BallonOrSnapshotRepository podiums;
+
         @Test
         @Transactional(propagation = Propagation.NOT_SUPPORTED)
         void closesARealCareerAtomicallyAndSerializesConcurrentRequests() throws Exception {
@@ -276,6 +279,31 @@ class CareerCalendarSchemaTest {
                                 Long.class, club, awardKey));
                         assertTrue(foreignLeagues.findDivisions(club, season).isEmpty());
 
+                        String reportPath = "/api/clubs/me/calendar/seasons/" + season + "/report";
+                        String preparationPath = reportPath + "/ballon-or";
+                        mockMvc.perform(get(reportPath).with(user(email)))
+                                .andExpect(status().isOk()).andExpect(jsonPath("$.ballonOr.status").value("NOT_PREPARED"));
+                        mockMvc.perform(post(preparationPath).with(user("external@test.fr")).with(csrf()))
+                                .andExpect(status().isNotFound());
+                        mockMvc.perform(post(preparationPath).with(user(email)).with(csrf()))
+                                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("AVAILABLE"))
+                                .andExpect(jsonPath("$.snapshot.formulaVersion").value("A2-G0.627"))
+                                .andExpect(jsonPath("$.snapshot.podium.length()").value(3))
+                                .andExpect(jsonPath("$.snapshot.podium[2].rank").value(3))
+                                .andExpect(jsonPath("$.snapshot.podium[0].byCompetition[0].minutes").isNumber());
+                        String prepared = mockMvc.perform(get(reportPath).with(user(email)))
+                                .andExpect(status().isOk()).andExpect(jsonPath("$.ballonOr.status").value("AVAILABLE"))
+                                .andExpect(jsonPath("$.clubLeague").exists())
+                                .andReturn().getResponse().getContentAsString();
+                        assertEquals(prepared, mockMvc.perform(get(reportPath).with(user(email)))
+                                .andReturn().getResponse().getContentAsString());
+                        assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM club_news WHERE club_id = ? AND event_key = ?",
+                                Long.class, club, awardKey));
+                        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
+                                UPDATE career_player_awards SET ballon_or_snapshot = NULL
+                                WHERE season_id = ? AND distinction = 'ballon-or'
+                                """, season));
+
                         var ready = new CyclicBarrier(2);
                         Callable<Long> close = () -> {
                                 ready.await(10, TimeUnit.SECONDS);
@@ -311,6 +339,8 @@ class CareerCalendarSchemaTest {
                         assertEquals(31812, performances);
                         assertTrue(calendar.findFirstPlayerMatch(season).isEmpty());
                         assertTrue(calendar.findFirstPlayerMatch(following).isPresent());
+                        assertEquals(prepared, mockMvc.perform(get(reportPath).with(user(email)))
+                                .andReturn().getResponse().getContentAsString());
                         assertEquals(1, ballonOrCount(season));
                         assertTrue(jdbc.queryForObject("""
                                 SELECT EXISTS (SELECT 1 FROM career_player_awards award
@@ -336,6 +366,8 @@ class CareerCalendarSchemaTest {
                         long readFinished = System.nanoTime();
                         var podium = InternationalBallonOr.rank(eligible).subList(0, 3);
                         long ranked = System.nanoTime();
+                        assertEquals(1, podiums.capture(season, podium.subList(0, 1)).podium().size());
+                        assertEquals(2, podiums.capture(season, podium.subList(0, 2)).podium().size());
                         assertEquals(podium.getFirst().entry().number(), jdbc.queryForObject("""
                                 SELECT winner_player_number FROM career_player_awards
                                 WHERE season_id = ? AND distinction = 'ballon-or'
@@ -352,6 +384,18 @@ class CareerCalendarSchemaTest {
                         var probe = (java.util.function.Consumer<Runnable>) check -> transaction.executeWithoutResult(status -> {
                                 check.run();
                                 status.setRollbackOnly();
+                        });
+                        var frozen = podiums.find(club, season);
+                        probe.accept(() -> {
+                                jdbc.update("""
+                                        UPDATE players p SET name = 'Catalogue modifié', overall_rating = 12
+                                        WHERE p.id = (
+                                            SELECT catalog_player_id FROM career_opponent_players WHERE id = ?
+                                        )
+                                        """, frozen.snapshot().podium().getFirst().playerNumber());
+                                jdbc.update("DELETE FROM career_opponent_players WHERE id = ?",
+                                        frozen.snapshot().podium().getFirst().playerNumber());
+                                assertEquals(frozen, podiums.find(club, season));
                         });
                         probe.accept(() -> {
                                 jdbc.update("DELETE FROM career_match_performances WHERE fixture_id = ?", domesticFixture);
@@ -389,7 +433,7 @@ class CareerCalendarSchemaTest {
                                         """, season);
                                 assertTrue(internationalBallonOr.candidates(club, season, leagueWinner, cupWinner, winners).isEmpty());
                                 competitionJournal.publishInternationalBallonOr(
-                                        club, season, SEASON_START, SEASON_START.plusYears(1), winners);
+                                        club, season, SEASON_START, SEASON_START.plusYears(1));
                                 assertEquals(1, ballonOrCount(season));
                                 status.setRollbackOnly();
                         });
@@ -609,6 +653,7 @@ class CareerCalendarSchemaTest {
                                         1, 1, 'Buteur', 'Coach', 'BU', 1, 1, 0, 4)
                                 """);
                 migration.target("36").load().migrate();
+                migration.target("37").load().migrate();
                 assertEquals(1L, legacy.queryForObject("""
                                 SELECT COUNT(*) FROM legacy_foreign_test.career_fixtures f
                                 JOIN legacy_foreign_test.career_competitions c ON c.id = f.competition_id
@@ -616,6 +661,7 @@ class CareerCalendarSchemaTest {
                                 JOIN legacy_foreign_test.career_match_performances p ON p.fixture_id = f.id
                                 JOIN legacy_foreign_test.career_player_awards a ON a.season_id = f.season_id
                                 WHERE NOT f.foreign_fixture AND c.foreign_league_id IS NULL AND c.calendar_enabled
+                                  AND a.ballon_or_snapshot IS NULL
                                   AND f.home_goals = 1 AND cv.source = 'LIVE' AND p.goals = 1 AND a.winner_name = 'Buteur'
                                 """, Long.class));
         }

@@ -179,7 +179,7 @@ class CareerUpgradeMigrationTest {
         assertEquals(2, repository.rankings(season, null, start, start.plusYears(1),
                 null, null, true, 2, 120, false).getFirst().appearances());
         var awards = new CareerAwardService(repository, calendar, new CareerSeasonReportRepository(jdbc),
-                new InternationalBallonOrRepository(jdbc));
+                new InternationalBallonOrRepository(jdbc), new BallonOrSnapshotRepository(jdbc, new tools.jackson.databind.ObjectMapper()));
         assertTrue(awards.leagueProgress(performances.findMatch(followingMatch), start).grants().isEmpty());
         assertTrue(awards.nextSeason(season, start, start.plusYears(1)).isEmpty());
         assertTrue(jdbc.queryForList("SELECT * FROM career_player_awards").isEmpty());

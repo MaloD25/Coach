@@ -37,6 +37,8 @@ public class CareerSeasonService {
         private final ChampionsLeagueCalendarService european;
         private final ChampionsLeaguePlayService europeanPlay;
         private final CareerForeignLeagueSimulator foreignLeagues;
+        private final CareerAwardService awards;
+        private final BallonOrSnapshotRepository snapshots;
         private final LeagueScheduleGenerator generator = new LeagueScheduleGenerator();
 
         public CareerSeasonService(
@@ -45,7 +47,8 @@ public class CareerSeasonService {
                         CareerCompetitionJournal competitionJournal,
                         RealClubRosterRepository realClubs, CareerOpponentRosterService opponents,
                         ChampionsLeagueCalendarService european, ChampionsLeaguePlayService europeanPlay,
-                        CareerForeignLeagueSimulator foreignLeagues) {
+                        CareerForeignLeagueSimulator foreignLeagues, CareerAwardService awards,
+                        BallonOrSnapshotRepository snapshots) {
                 this.clubs = clubs;
                 this.calendar = calendar;
                 this.competitionJournal = competitionJournal;
@@ -54,6 +57,8 @@ public class CareerSeasonService {
                 this.european = european;
                 this.europeanPlay = europeanPlay;
                 this.foreignLeagues = foreignLeagues;
+                this.awards = awards;
+                this.snapshots = snapshots;
         }
 
         @Transactional
@@ -114,14 +119,12 @@ public class CareerSeasonService {
                 if (previousOpponents.isEmpty()) {
                         competitionJournal.publishBallonOr(club.getId(), current.id(), current.startsOn(), nextStart);
                 } else {
-                        var foreignWinners = new HashMap<Long, Long>();
-                        for (long division : foreignLeagues.foreignDivisions(club.getId(), current.id())) {
-                                var standings = foreignLeagues.simulate(
-                                                club.getId(), current.id(), division, current.startsOn().toEpochDay());
-                                foreignWinners.put(division, standings.getFirst().clubId());
+                        if (snapshots.find(club.getId(), current.id()).status().equals("HISTORICAL")) {
+                                simulateForeignEditions(club.getId(), current);
+                        } else {
+                                prepareInternationalAward(club.getId(), current);
                         }
-                        competitionJournal.publishInternationalBallonOr(
-                                        club.getId(), current.id(), current.startsOn(), nextStart, foreignWinners);
+                        competitionJournal.publishInternationalBallonOr(club.getId(), current.id(), current.startsOn(), nextStart);
                 }
 
                 long nextSeasonId = createSeason(
@@ -132,6 +135,35 @@ public class CareerSeasonService {
                 europeanPlay.advanceNeutral(ownerEmail, club.getId(), nextSeasonId);
 
                 return new InitializationResult(nextSeasonId, true);
+        }
+
+        @Transactional
+        public BallonOrSnapshotRepository.View prepareSeasonAward(String ownerEmail, long seasonId) {
+                var club = clubs.findByOwnerEmailForUpdate(ownerEmail).orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Club introuvable."));
+                var season = calendar.findSeasonForClub(club.getId(), seasonId).orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Saison introuvable pour ce club."));
+                if (!calendar.isSeasonCompleted(season.id())) {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT, "La saison n’est pas encore terminée.");
+                }
+                prepareInternationalAward(club.getId(), season);
+                return snapshots.find(club.getId(), season.id());
+        }
+
+        private void prepareInternationalAward(long club, CareerCalendarRepository.SeasonIdentity season) {
+                if (!snapshots.find(club, season.id()).status().equals("NOT_PREPARED")) return;
+                var foreignWinners = simulateForeignEditions(club, season);
+                awards.prepareInternationalBallonOr(club, season.id(), season.startsOn(),
+                        season.startsOn().plusYears(1), foreignWinners);
+        }
+
+        private java.util.Map<Long, Long> simulateForeignEditions(long club, CareerCalendarRepository.SeasonIdentity season) {
+                var foreignWinners = new HashMap<Long, Long>();
+                for (long division : foreignLeagues.foreignDivisions(club, season.id())) {
+                        var standings = foreignLeagues.simulate(club, season.id(), division, season.startsOn().toEpochDay());
+                        foreignWinners.put(division, standings.getFirst().clubId());
+                }
+                return foreignWinners;
         }
 
         OpponentSelection selectOpponents(String country, Random random) {

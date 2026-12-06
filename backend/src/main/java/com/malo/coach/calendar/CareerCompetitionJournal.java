@@ -3,7 +3,6 @@ package com.malo.coach.calendar;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 
 import com.malo.coach.calendar.CareerAwardService.Granted;
 import com.malo.coach.calendar.CareerMatchPerformanceRepository.Match;
@@ -27,15 +26,17 @@ class CareerCompetitionJournal {
     private final CareerSeasonReportRepository reports;
     private final CareerAwardService awards;
     private final CareerRivalTrendRepository trends;
+    private final BallonOrSnapshotRepository snapshots;
 
     CareerCompetitionJournal(ClubNewsRepository news, CareerCalendarRepository calendar,
             CareerSeasonReportRepository reports, CareerAwardService awards,
-            CareerRivalTrendRepository trends) {
+            CareerRivalTrendRepository trends, BallonOrSnapshotRepository snapshots) {
         this.news = news;
         this.calendar = calendar;
         this.reports = reports;
         this.awards = awards;
         this.trends = trends;
+        this.snapshots = snapshots;
     }
 
     void afterFixture(Match match, List<Performance> home, List<Performance> away) {
@@ -67,10 +68,12 @@ class CareerCompetitionJournal {
         awards.nextSeason(season, startsOn, nextStart).forEach(item -> publishAward(club, item));
     }
 
-    void publishInternationalBallonOr(long club, long season, LocalDate startsOn, LocalDate nextStart,
-            Map<Long, Long> foreignWinners) {
-        awards.internationalBallonOr(club, season, startsOn, nextStart, foreignWinners)
-                .ifPresent(item -> publishAward(club, item));
+    void publishInternationalBallonOr(long club, long season, LocalDate startsOn, LocalDate nextStart) {
+        var snapshot = snapshots.find(club, season).snapshot();
+        if (snapshot != null) {
+            publishAward(club, new Granted(season, "ALL", "ballon-or", startsOn, nextStart,
+                    snapshot.podium().stream().map(BallonOrSnapshotRepository.Place::asCandidate).toList()));
+        }
     }
 
     private void publishLeagueReview(Match match, LocalDate date) {
