@@ -3,6 +3,7 @@ import { Component, computed, input, signal } from '@angular/core';
 import {
     KNOCKOUT_ROUNDS,
     type ChampionsLeagueView,
+    type EuropaLeagueView,
 } from '../../core/calendar/champions-league';
 import { ClubLogo } from '../../shared/components/club-logo/club-logo';
 
@@ -13,7 +14,14 @@ import { ClubLogo } from '../../shared/components/club-logo/club-logo';
     styleUrl: './champions-league-panel.css',
 })
 export class ChampionsLeaguePanel {
-    readonly view = input.required<ChampionsLeagueView>();
+    readonly view = input.required<
+        ChampionsLeagueView | EuropaLeagueView
+    >();
+    protected readonly leagueView = computed(() => {
+        const view = this.view();
+
+        return 'table' in view ? view : null;
+    });
     readonly playerLogoId = input<string | null>(null);
     protected readonly tab = signal<'league' | 'knockout'>('league');
     protected readonly matchdays = computed(() => this.view().plan.matchdays
@@ -26,7 +34,33 @@ export class ChampionsLeaguePanel {
                 awayTeam: this.view().teams.find(team => team.id === match.away),
             })),
         })));
-    protected readonly playerStanding = computed(() => this.view().table.standings.find(row => row.playerControlled));
+    protected readonly playerStanding = computed(() =>
+        this.leagueView()?.table.standings.find(
+            row => row.playerControlled
+        )
+    );
+    protected readonly playerParticipates = computed(() => {
+        const league = this.leagueView();
+
+        return league
+            ? league.table.standings.some(
+                team => team.playerControlled
+            )
+            : this.view().teams.some(
+                team => team.playerControlled
+            );
+    });
+
+    protected readonly playerEliminated = computed(() =>
+        this.view().knockout?.ties.some(tie =>
+            tie.matches.some(match =>
+                match.home.playerControlled
+                || match.away.playerControlled
+            )
+            && tie.winner != null
+            && !tie.winner.playerControlled
+        ) ?? false
+    );
     protected readonly playerQualified = computed(() => this.view().knockout?.ties.some(tie =>
         tie.round === 'ROUND_OF_16' && tie.matches.some(match =>
             match.home.playerControlled || match.away.playerControlled)) ?? false);

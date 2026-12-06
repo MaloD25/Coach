@@ -47,6 +47,7 @@ describe('ClubCalendar', () => {
         getNationalCup: vi.fn<CareerCalendarApi['getNationalCup']>(),
         getFeatures: vi.fn<CareerCalendarApi['getFeatures']>(),
         getChampionsLeague: vi.fn<CareerCalendarApi['getChampionsLeague']>(),
+        getEuropaLeague: vi.fn<CareerCalendarApi['getEuropaLeague']>(),
     };
 
     afterEach(() => vi.restoreAllMocks());
@@ -70,6 +71,8 @@ describe('ClubCalendar', () => {
         }));
         api.getChampionsLeague.mockReset();
         api.getChampionsLeague.mockReturnValue(of(null));
+        api.getEuropaLeague.mockReset();
+        api.getEuropaLeague.mockReturnValue(of(null));
 
         await TestBed.configureTestingModule({
             imports: [ClubCalendar],
@@ -86,7 +89,8 @@ describe('ClubCalendar', () => {
         const fixture = TestBed.createComponent(ClubCalendar);
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain('Compétitions européennes indisponibles');
-        expect(api.getChampionsLeague).not.toHaveBeenCalled();
+        expect(api.getChampionsLeague).toHaveBeenCalledTimes(1);
+        expect(api.getEuropaLeague).toHaveBeenCalledTimes(1);
 
         api.getFeatures.mockReturnValue(of({
             championsLeagueEnabled: true,
@@ -96,7 +100,95 @@ describe('ClubCalendar', () => {
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain('Club non qualifié pour cette édition');
     });
+    it('affiche la Ligue Europa et ouvre directement son tableau éliminatoire', () => {
+        api.getSeasonOverview.mockReturnValue(
+            of(seasonWith(match))
+        );
 
+        api.getFeatures.mockReturnValue(of({
+            championsLeagueEnabled: true,
+            europaLeagueEnabled: true,
+        }));
+
+        api.getEuropaLeague.mockReturnValue(of({
+            plan: {
+                competitionId: 2,
+                participants: [],
+                matchdays: [{
+                    round: 7,
+                    phase: 'ROUND_OF_16',
+                    leg: 1,
+                    date: '2026-09-10',
+                }],
+            },
+
+            teams: [
+                {
+                    id: 1,
+                    name: 'Malo FC',
+                    playerControlled: true,
+                    clubLogoId: null,
+                },
+                {
+                    id: 2,
+                    name: 'Liverpool',
+                    playerControlled: false,
+                    clubLogoId: 40,
+                },
+            ],
+
+            results: [{
+                id: 20,
+                round: 7,
+                date: '2026-09-10',
+                slot: 1,
+                home: 1,
+                away: 2,
+                homeGoals: null,
+                awayGoals: null,
+                homeExtra: null,
+                awayExtra: null,
+                homePenalties: null,
+                awayPenalties: null,
+            }],
+
+            extraLeagueId: 135,
+            nextMatch: null,
+
+            knockout: {
+                ties: [],
+                champion: null,
+            },
+        }));
+
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const host: HTMLElement = fixture.nativeElement;
+
+        const panel = host.querySelector('.europe-panel');
+
+        expect(panel?.textContent).toContain('Ligue Europa');
+        expect(panel?.textContent).toContain('Liverpool');
+        expect(panel?.textContent).toContain('Huitièmes de finale');
+
+        const dialog = host.querySelector('dialog')!;
+
+        dialog.showModal = () =>
+            dialog.setAttribute('open', '');
+
+        host.querySelector<HTMLButtonElement>(
+            '.europe-panel button'
+        )!.click();
+
+        fixture.detectChanges();
+
+        expect(dialog.open).toBe(true);
+        expect(dialog.querySelector('.europe-bracket')).not.toBeNull();
+        expect(dialog.querySelector('.europe-tabs')).toBeNull();
+        expect(dialog.textContent).toContain('Huitièmes de finale');
+        expect(dialog.textContent).toContain('Demi-finales');
+    });
     it('affiche le prochain match européen au-delà du prochain match global', () => {
         api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
         api.getFeatures.mockReturnValue(of({
@@ -151,33 +243,91 @@ describe('ClubCalendar', () => {
         expect(dialog.textContent).toContain('2 – 0');
         expect(dialog.textContent).toContain('Ligue pilote');
     });
-    it('affiche la finale sur terrain neutre et simule le prochain match européen', () => {
-        const finale = {
-            ...match, competitionCode: 'CHAMPIONS_LEAGUE', competitionName: 'Ligue des champions', round: 13,
-        };
-        api.getFeatures.mockReturnValue(of({
-            championsLeagueEnabled: true,
-            europaLeagueEnabled: false
-        }));
-        api.getSeasonOverview.mockReturnValueOnce(of(seasonWith(finale))).mockReturnValue(of(seasonWith(null, true)));
-        api.getMatches.mockReturnValue(of([{ ...finale, homeGoals: null, awayGoals: null }]));
-        api.playMatch.mockReturnValue(of({
-            matchId: finale.matchId, round: 13, homeGoals: 1, awayGoals: 1, homePenalties: 5, awayPenalties: 4,
-        }));
-        const fixture = TestBed.createComponent(ClubCalendar);
-        fixture.detectChanges();
-        expect(fixture.nativeElement.textContent).toContain('Finale');
-        expect(fixture.nativeElement.textContent).toContain('Terrain neutre');
-        expect(fixture.nativeElement.querySelector('.calendar-match.is-europe .calendar-match-competition')).toBeTruthy();
-        const host: HTMLElement = fixture.nativeElement;
-        const simulate = Array.from(host.querySelectorAll<HTMLButtonElement>('button'))
-            .find(button => button.textContent?.includes('Simulation rapide'));
-        simulate?.click();
-        fixture.detectChanges();
-        expect(api.playMatch).toHaveBeenCalledWith(finale.matchId);
-        expect(fixture.nativeElement.textContent).toContain('5 – 4 t.a.b.');
-        expect(api.getChampionsLeague).toHaveBeenCalledTimes(2);
-    });
+    it.each([
+        {
+            competitionCode: 'CHAMPIONS_LEAGUE',
+            competitionName: 'Ligue des champions',
+        },
+        {
+            competitionCode: 'EUROPA_LEAGUE',
+            competitionName: 'Ligue Europa',
+        },
+    ])(
+        'affiche la finale sur terrain neutre et simule un match de $competitionName',
+        ({ competitionCode, competitionName }) => {
+
+            const finale = {
+                ...match,
+                competitionCode,
+                competitionName,
+                round: 13,
+            };
+
+            api.getFeatures.mockReturnValue(of({
+                championsLeagueEnabled:
+                    competitionCode === 'CHAMPIONS_LEAGUE',
+                europaLeagueEnabled:
+                    competitionCode === 'EUROPA_LEAGUE',
+            }));
+
+            api.getSeasonOverview
+                .mockReturnValueOnce(of(seasonWith(finale)))
+                .mockReturnValue(of(seasonWith(null, true)));
+
+            api.getMatches.mockReturnValue(of([{
+                ...finale,
+                homeGoals: null,
+                awayGoals: null,
+            }]));
+
+            api.playMatch.mockReturnValue(of({
+                matchId: finale.matchId,
+                round: 13,
+                homeGoals: 1,
+                awayGoals: 1,
+                homePenalties: 5,
+                awayPenalties: 4,
+            }));
+
+            const fixture = TestBed.createComponent(ClubCalendar);
+            fixture.detectChanges();
+
+            expect(fixture.nativeElement.textContent)
+                .toContain('Finale');
+
+            expect(fixture.nativeElement.textContent)
+                .toContain('Terrain neutre');
+
+            expect(fixture.nativeElement.querySelector(
+                '.calendar-match.is-europe .calendar-match-competition'
+            )).toBeTruthy();
+
+            const host: HTMLElement = fixture.nativeElement;
+
+            const simulate = Array.from(
+                host.querySelectorAll<HTMLButtonElement>('button')
+            ).find(button =>
+                button.textContent?.includes('Simulation rapide')
+            );
+
+            expect(simulate).toBeDefined();
+
+            simulate!.click();
+            fixture.detectChanges();
+
+            expect(api.playMatch)
+                .toHaveBeenCalledExactlyOnceWith(finale.matchId);
+
+            expect(fixture.nativeElement.textContent)
+                .toContain('5 – 4 t.a.b.');
+
+            expect(api.getChampionsLeague)
+                .toHaveBeenCalledTimes(2);
+
+            expect(api.getEuropaLeague)
+                .toHaveBeenCalledTimes(2);
+        }
+    );
 
     it('affiche le tableau de coupe dans une fenêtre et réutilise les références renvoyées', () => {
         api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));

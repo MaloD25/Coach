@@ -3,7 +3,8 @@ import type { CareerLeagueStanding } from './career-calendar-api';
 export const CHAMPIONS_LEAGUE = 'CHAMPIONS_LEAGUE';
 export const CHAMPIONS_LEAGUE_IMAGE = '/images/club-life/trophy-champions-league.webp';
 export const EUROPA_LEAGUE = 'EUROPA_LEAGUE';
-
+export const EUROPA_LEAGUE_IMAGE =
+    '/images/club-life/trophy-europa-league.webp';
 export const KNOCKOUT_ROUNDS = [
     { code: 'ROUND_OF_16', label: 'Huitièmes de finale', slots: 8, firstRound: 7 },
     { code: 'QUARTER_FINAL', label: 'Quarts de finale', slots: 4, firstRound: 9 },
