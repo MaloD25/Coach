@@ -2505,6 +2505,147 @@ class CareerCalendarSchemaTest {
                                 """, Long.class, seasonId, name, playerControlled);
         }
 
+        @Test
+        @WithMockUser(username = "competition-scorers@test.fr")
+        void aggregatesOfficialCompetitionScorersWithCoverageAndCareerIsolation() throws Exception {
+                long season = createSeason("competition-scorers");
+                long league = createCompetition(season);
+                long cup = calendar.insertCompetition(season, "NATIONAL_CUP", "Coupe");
+                long champions = calendar.insertCompetition(season, "CHAMPIONS_LEAGUE", "C1");
+                long extraLeague = jdbc.queryForObject("""
+                                INSERT INTO leagues (name, country, division_level)
+                                VALUES ('Championnat de test', 'Angleterre', 1) RETURNING id
+                                """, Long.class);
+                jdbc.update("""
+                                INSERT INTO career_competitions (season_id, code, name, extra_league_id)
+                                VALUES (?, 'EUROPA_LEAGUE', 'C3', ?)
+                                """, season, extraLeague);
+                long own = createTeam(season, "Coach FC", true);
+                long rival = createTeam(season, "Union Nord", false);
+                long player = players.saveAndFlush(new Player("Même nom", "BU", (short) 80)).getId();
+                long secondPlayer = players.saveAndFlush(new Player("Même nom", "BU", (short) 80)).getId();
+                long first = scorerFixture(season, league, 1, own, rival, 4, 1, true);
+                scorerPerformance(first, own, player, 90, 2);
+                scorerPerformance(first, own, secondPlayer, 90, 2);
+                scorerPerformance(first, rival, player, 90, 1);
+                scorerPerformance(first, own, secondPlayer + 10_000, 90, 0);
+                long second = scorerFixture(season, league, 2, own, rival, 1, 0, false);
+                scorerPerformance(second, own, player, 0, 1);
+                scorerFixture(season, league, 3, own, rival, 0, 0, null);
+                long future = scorerFixture(season, league, 4, own, rival, null, null, true);
+                scorerPerformance(future, own, player, 90, 9);
+                scorerFixture(season, cup, 1, own, rival, 0, 0, true);
+
+                long finalMatch = scorerFixture(season, champions, 13, own, rival, 2, 2, true);
+                jdbc.update("""
+                                UPDATE career_fixtures SET bracket_slot = 1, home_extra_goals = 1,
+                                    away_extra_goals = 1, home_penalties = 5, away_penalties = 4 WHERE id = ?
+                                """, finalMatch);
+                scorerPerformance(finalMatch, own, player, 120, 2);
+                scorerPerformance(finalMatch, rival, player, 120, 2);
+
+                long otherSeason = createSeason("competition-other");
+                long otherLeague = createCompetition(otherSeason);
+                long otherOwn = createTeam(otherSeason, "Autre club", true);
+                long otherRival = createTeam(otherSeason, "Adversaire", false);
+                long otherMatch = scorerFixture(otherSeason, otherLeague, 1, otherOwn, otherRival, 8, 0, true);
+                scorerPerformance(otherMatch, otherOwn, player, 90, 8);
+
+                String base = "/api/clubs/me/calendar";
+                mockMvc.perform(get(base + "/season/competitions/PILOT_LEAGUE/scorers"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.seasonId").value(season))
+                                .andExpect(jsonPath("$.playedMatches").value(3))
+                                .andExpect(jsonPath("$.fullyCoveredMatches").value(1))
+                                .andExpect(jsonPath("$.complete").value(false))
+                                .andExpect(jsonPath("$.scorers.length()").value(3))
+                                .andExpect(jsonPath("$.scorers[0].catalogPlayerId").value(player))
+                                .andExpect(jsonPath("$.scorers[0].goals").value(3))
+                                .andExpect(jsonPath("$.scorers[0].appearances").value(1))
+                                .andExpect(jsonPath("$.scorers[1].playerNumber").value(secondPlayer))
+                                .andExpect(jsonPath("$.scorers[2].playerNumber").value(player))
+                                .andExpect(jsonPath("$.scorers[2].teamId").value(rival));
+                mockMvc.perform(get(base + "/season/competitions/CHAMPIONS_LEAGUE/scorers"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.playedMatches").value(1))
+                                .andExpect(jsonPath("$.complete").value(true))
+                                .andExpect(jsonPath("$.scorers[0].goals").value(2))
+                                .andExpect(jsonPath("$.scorers[1].position").value(1));
+                mockMvc.perform(get(base + "/season/competitions/NATIONAL_CUP/scorers"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.playedMatches").value(1))
+                                .andExpect(jsonPath("$.complete").value(true))
+                                .andExpect(jsonPath("$.scorers").isEmpty());
+                mockMvc.perform(get(base + "/season/competitions/EUROPA_LEAGUE/scorers"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.playedMatches").value(0))
+                                .andExpect(jsonPath("$.scorers").isEmpty());
+                mockMvc.perform(get(base + "/season/competitions/OTHER/scorers"))
+                                .andExpect(status().isBadRequest());
+                mockMvc.perform(get(base + "/seasons/{season}/competitions/PILOT_LEAGUE/scorers", otherSeason))
+                                .andExpect(status().isNotFound());
+
+                long club = clubs.findByOwner_Email("competition-scorers@test.fr").orElseThrow().getId();
+                long laterSeason = calendar.insertSeason(club, SEASON_START.plusYears(1));
+                createCompetition(laterSeason);
+                mockMvc.perform(get(base + "/season/competitions/PILOT_LEAGUE/scorers"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.seasonId").value(laterSeason))
+                                .andExpect(jsonPath("$.scorers").isEmpty());
+                mockMvc.perform(get(base + "/seasons/{season}/competitions/CHAMPIONS_LEAGUE/scorers", laterSeason))
+                                .andExpect(status().isNotFound());
+                mockMvc.perform(get(base + "/seasons/{season}/competitions/CHAMPIONS_LEAGUE/scorers", season))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.scorers[0].goals").value(2));
+        }
+
+        @Test
+        @WithMockUser(username = "competition-limit@test.fr")
+        void returnsSportingRanksIncludingAllTiesAtTheCutoff() throws Exception {
+                long season = createSeason("competition-limit");
+                long league = createCompetition(season);
+                long own = createTeam(season, "Coach FC", true);
+                long rival = createTeam(season, "Union Nord", false);
+                for (int number = 1; number <= 23; number++) {
+                        int goals = number == 1 ? 4 : number <= 18 ? 3 : number <= 22 ? 2 : 1;
+                        long fixture = scorerFixture(season, league, number, rival, own, goals, 0, true);
+                        scorerPerformance(fixture, rival, number, 90, goals);
+                }
+                mockMvc.perform(get("/api/clubs/me/calendar/season/competitions/PILOT_LEAGUE/scorers"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.scorers.length()").value(22))
+                                .andExpect(jsonPath("$.scorers[0].position").value(1))
+                                .andExpect(jsonPath("$.scorers[1].position").value(2))
+                                .andExpect(jsonPath("$.scorers[17].position").value(2))
+                                .andExpect(jsonPath("$.scorers[18].position").value(19))
+                                .andExpect(jsonPath("$.scorers[18].playerNumber").value(19))
+                                .andExpect(jsonPath("$.scorers[21].position").value(19))
+                                .andExpect(jsonPath("$.scorers[21].playerNumber").value(22));
+        }
+
+        private long scorerFixture(long season, long competition, int round, long home, long away,
+                                   Integer homeGoals, Integer awayGoals, Boolean complete) {
+                long id = jdbc.queryForObject("""
+                                INSERT INTO career_fixtures
+                                    (season_id, competition_id, round_no, scheduled_on, home_team_id, away_team_id,
+                                     home_goals, away_goals)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+                                """, Long.class, season, competition, round, SEASON_START.plusDays(round),
+                                home, away, homeGoals, awayGoals);
+                if (complete != null) {
+                        jdbc.update("INSERT INTO career_match_coverage VALUES (?, 'QUICK', ?)", id, complete);
+                }
+                return id;
+        }
+
+        private void scorerPerformance(long fixture, long team, long number, int minutes, int goals) {
+                jdbc.update("""
+                                INSERT INTO career_match_performances
+                                    (fixture_id, team_id, player_number, player_name, position, minutes, goals)
+                                VALUES (?, ?, ?, 'Même nom', 'BU', ?, ?)
+                                """, fixture, team, number, minutes, goals);
+        }
+
         private void insertFixture(
                         long seasonId,
                         long competitionId,
@@ -5149,6 +5290,8 @@ class CareerCalendarSchemaTest {
                 mockMvc.perform(
                                 get("/api/clubs/me/history/scorers"))
 
+                                .andExpect(status().isForbidden());
+                mockMvc.perform(get("/api/clubs/me/calendar/season/competitions/PILOT_LEAGUE/scorers"))
                                 .andExpect(status().isForbidden());
         }
 

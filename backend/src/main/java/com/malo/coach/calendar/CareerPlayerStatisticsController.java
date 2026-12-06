@@ -21,6 +21,17 @@ public class CareerPlayerStatisticsController {
         this.statistics = statistics;
     }
 
+    @GetMapping("/season/competitions/{code}/scorers")
+    public CompetitionScorers currentCompetitionScorers(@PathVariable String code, Principal principal) {
+        return statistics.getCompetitionScorers(principal.getName(), null, code);
+    }
+
+    @GetMapping("/seasons/{seasonId}/competitions/{code}/scorers")
+    public CompetitionScorers historicalCompetitionScorers(
+            @PathVariable long seasonId, @PathVariable String code, Principal principal) {
+        return statistics.getCompetitionScorers(principal.getName(), seasonId, code);
+    }
+
     @GetMapping("/season/scorers")
     public List<CareerPlayerMatchStatsRepository.PlayerGoals>
             currentSeasonScorers(Principal principal) {
