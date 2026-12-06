@@ -10,6 +10,30 @@ import {
 
 import { Auth } from '../auth/auth';
 
+export type ScorersCompetitionCode = 'PILOT_LEAGUE' | 'NATIONAL_CUP' | 'CHAMPIONS_LEAGUE' | 'EUROPA_LEAGUE';
+
+export interface CompetitionScorers {
+    readonly seasonId: number;
+    readonly competitionCode: ScorersCompetitionCode;
+    readonly playedMatches: number;
+    readonly fullyCoveredMatches: number;
+    readonly complete: boolean;
+    readonly scorers: readonly CompetitionScorer[];
+}
+
+export interface CompetitionScorer {
+    readonly position: number;
+    readonly playerNumber: number;
+    readonly playerName: string;
+    readonly catalogPlayerId: number | null;
+    readonly teamId: number;
+    readonly teamName: string;
+    readonly goals: number;
+    readonly appearances: number;
+    readonly clubLogoId: number | null;
+    readonly customClubLogoId: string | null;
+}
+
 export interface CareerNextMatch {
     readonly matchId: number;
     readonly competitionCode: string;
@@ -178,6 +202,11 @@ export class CareerCalendarApi {
     private readonly auth = inject(Auth);
     private readonly currentClub = inject(CurrentClub);
     private readonly baseUrl = '/api/clubs/me/calendar';
+
+    getCompetitionScorers(code: ScorersCompetitionCode, seasonId?: number) {
+        const season = seasonId === undefined ? 'season' : `seasons/${seasonId}`;
+        return this.http.get<CompetitionScorers>(`${this.baseUrl}/${season}/competitions/${code}/scorers`);
+    }
 
     getSeasonOverview() {
         return this.http.get<CareerSeasonOverview | null>(`${this.baseUrl}/season`);
