@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.SplittableRandom;
 
 import com.malo.coach.calendar.CareerForeignLeagueRepository.Result;
@@ -72,6 +73,25 @@ class CareerForeignLeagueSimulator {
                 ^ Long.rotateLeft(season, 21) ^ Long.rotateLeft(league, 42);
         editions.insert(club, season, league, play(context.start(), participants, prepared, editionSeed));
         return findStandings(club, season, league);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, List<Long>> officialRankings(long club, long season, long domestic, Set<Long> divisions) {
+        var persisted = editions.findDivisions(club, season);
+        // Une saison clôturée avant l'introduction des éditions étrangères conserve le parcours historique.
+        if (persisted.isEmpty()) {
+            return Map.of();
+        }
+        var expected = new HashSet<>(divisions);
+        expected.remove(domestic);
+        if (!expected.equals(Set.copyOf(persisted)) || expected.size() != 4) {
+            throw new IllegalStateException("Les quatre éditions étrangères officielles de la saison sont requises.");
+        }
+        var rankings = new HashMap<Long, List<Long>>();
+        for (long division : persisted) {
+            rankings.put(division, findStandings(club, season, division).stream().map(Standing::clubId).toList());
+        }
+        return Map.copyOf(rankings);
     }
 
     @Transactional(readOnly = true)

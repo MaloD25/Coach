@@ -35,6 +35,7 @@ public class CareerSeasonService {
         private final CareerOpponentRosterService opponents;
         private final ChampionsLeagueCalendarService european;
         private final ChampionsLeaguePlayService europeanPlay;
+        private final CareerForeignLeagueSimulator foreignLeagues;
         private final LeagueScheduleGenerator generator = new LeagueScheduleGenerator();
 
         public CareerSeasonService(
@@ -42,7 +43,8 @@ public class CareerSeasonService {
                         CareerCalendarRepository calendar,
                         CareerCompetitionJournal competitionJournal,
                         RealClubRosterRepository realClubs, CareerOpponentRosterService opponents,
-                        ChampionsLeagueCalendarService european, ChampionsLeaguePlayService europeanPlay) {
+                        ChampionsLeagueCalendarService european, ChampionsLeaguePlayService europeanPlay,
+                        CareerForeignLeagueSimulator foreignLeagues) {
                 this.clubs = clubs;
                 this.calendar = calendar;
                 this.competitionJournal = competitionJournal;
@@ -50,6 +52,7 @@ public class CareerSeasonService {
                 this.opponents = opponents;
                 this.european = european;
                 this.europeanPlay = europeanPlay;
+                this.foreignLeagues = foreignLeagues;
         }
 
         @Transactional
@@ -106,6 +109,14 @@ public class CareerSeasonService {
                 var selection = previousOpponents.isEmpty() ? OpponentSelection.pilot()
                                 : new OpponentSelection(calendar.findLeagueName(current.id()), previousOpponents);
 
+                // Les anciennes ligues pilotes sans adversaires du catalogue restent nationales.
+                if (!previousOpponents.isEmpty()) {
+                        for (long division : foreignLeagues.foreignDivisions(club.getId(), current.id())) {
+                                foreignLeagues.simulate(club.getId(), current.id(), division, current.startsOn().toEpochDay());
+                        }
+                }
+                competitionJournal.publishBallonOr(club.getId(), current.id(), current.startsOn(), nextStart);
+
                 long nextSeasonId = createSeason(
                                 club.getId(),
                                 club.getName(),
@@ -113,7 +124,6 @@ public class CareerSeasonService {
                 european.startSeason(club, nextSeasonId, false);
                 europeanPlay.advanceNeutral(ownerEmail, club.getId(), nextSeasonId);
 
-                competitionJournal.publishBallonOr(club.getId(), current.id(), current.startsOn(), nextStart);
                 return new InitializationResult(nextSeasonId, true);
         }
 

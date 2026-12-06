@@ -97,6 +97,15 @@ class CareerForeignLeagueRepository {
                 """, Boolean.class, club, season, league));
     }
 
+    List<Long> findDivisions(long club, long season) {
+        return jdbc.queryForList("""
+                SELECT c.foreign_league_id FROM career_competitions c
+                JOIN career_seasons s ON s.id = c.season_id
+                WHERE s.club_id = ? AND s.id = ? AND c.foreign_league_id IS NOT NULL
+                ORDER BY c.foreign_league_id
+                """, Long.class, club, season);
+    }
+
     Season season(long club, long season, boolean lock) {
         return jdbc.queryForObject("""
                 SELECT s.starts_on, owner.country, owner.league_id

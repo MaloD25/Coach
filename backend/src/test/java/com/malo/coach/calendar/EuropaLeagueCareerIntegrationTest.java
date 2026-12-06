@@ -25,6 +25,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -59,6 +60,9 @@ class EuropaLeagueCareerIntegrationTest {
     @Autowired private LiveMatchSessionService live;
     @Autowired private ClubHistoryService history;
     @Autowired private MockMvc mvc;
+    @Autowired private CareerForeignLeagueSimulator foreign;
+    @Autowired private CareerForeignLeagueRepository foreignRepository;
+    @Autowired private ChampionsLeagueCalendarRepository european;
 
     @BeforeEach
     void catalog() {
@@ -154,10 +158,54 @@ class EuropaLeagueCareerIntegrationTest {
         assertEquals(completed, seasons.findEuropaLeague(EMAIL, season).orElseThrow());
         int position = seasons.findPilotLeagueStandings(EMAIL).stream().filter(CareerLeagueStanding::playerControlled)
                 .findFirst().orElseThrow().position();
+        var historical = european.findRankings(season);
+        assertTrue(foreignRepository.findDivisions(clubId, season).isEmpty());
+        var foreignDivisions = foreign.foreignDivisions(clubId, season);
+        var original = Map.<Long, List<CareerForeignLeagueRepository.StoredResult>>of();
+        if (forceElimination) {
+            for (long division : foreignDivisions) {
+                foreign.simulate(clubId, season, division, 17);
+            }
+            original = foreignDivisions.stream().collect(java.util.stream.Collectors.toMap(division -> division,
+                    division -> foreignRepository.findResults(clubId, season, division)));
+        }
+        long start = System.nanoTime();
         long following = seasons.startNextSeason(EMAIL).seasonId();
+        System.out.printf("PERF-02C transition avec C1/C3, 40 clubs étrangers, reprise=%s: %.1f ms%n",
+                forceElimination, (System.nanoTime() - start) / 1_000_000.0);
         assertEquals(position >= 5 && position <= 7, seasons.findEuropaLeague(EMAIL, following).orElseThrow()
                 .teams().stream().anyMatch(ChampionsLeaguePhaseService.Team::playerControlled));
         assertEquals(completed, seasons.findEuropaLeague(EMAIL, season).orElseThrow());
+        var champions = seasons.findChampionsLeague(EMAIL, following).orElseThrow();
+        var europa = seasons.findEuropaLeague(EMAIL, following).orElseThrow();
+        assertEquals(24, champions.plan().participants().size());
+        assertEquals(16, europa.plan().participants().size());
+        var championsTeams = champions.plan().participants().stream()
+                .map(ChampionsLeagueCalendarRepository.Participant::teamId).collect(java.util.stream.Collectors.toSet());
+        assertTrue(europa.plan().participants().stream().noneMatch(team -> championsTeams.contains(team.teamId())));
+        var official = european.findRankings(following);
+        var divisions = foreignRepository.findDivisions(clubId, season);
+        assertEquals(4, divisions.size());
+        assertTrue(foreignRepository.findDivisions(clubId, following).isEmpty());
+        assertEquals(historical, european.findRankings(season));
+        for (long division : divisions) {
+            var ranked = foreign.findStandings(clubId, season, division).stream()
+                    .map(ForeignLeagueTable.Standing::clubId).toList();
+            assertEquals(ranked, official.get(division));
+            assertEquals(Set.copyOf(ranked.subList(0, 5)), participantIds(champions.plan(), division));
+            int quota = division == europa.extraLeagueId() ? 4 : 3;
+            assertEquals(Set.copyOf(ranked.subList(5, 5 + quota)), participantIds(europa.plan(), division));
+            assertEquals(90, foreignRepository.findResults(clubId, season, division).size());
+            assertEquals(1980, foreignRepository.findPerformances(clubId, season, division).size());
+            if (forceElimination) {
+                assertEquals(original.get(division), foreignRepository.findResults(clubId, season, division));
+            }
+        }
+    }
+
+    private Set<Long> participantIds(ChampionsLeagueCalendarRepository.Plan plan, long division) {
+        return plan.participants().stream().filter(team -> team.leagueId() == division)
+                .map(ChampionsLeagueCalendarRepository.Participant::realClubId).collect(java.util.stream.Collectors.toSet());
     }
 
     @Test

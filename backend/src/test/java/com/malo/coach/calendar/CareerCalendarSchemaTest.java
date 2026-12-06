@@ -170,6 +170,149 @@ class CareerCalendarSchemaTest {
         private CareerForeignLeagueSimulator foreignSimulator;
 
         @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void closesARealCareerAtomicallyAndSerializesConcurrentRequests() throws Exception {
+                var transaction = new TransactionTemplate(transactions);
+                var divisions = transaction.execute(status -> {
+                        var ids = List.of(createForeignLeague("France"), createForeignLeague("Angleterre"),
+                                        createForeignLeague("Allemagne"), createForeignLeague("Espagne"),
+                                        createForeignLeague("Italie"));
+                        for (int division = 0; division < ids.size(); division++) {
+                                long league = ids.get(division);
+                                for (int club = 0; club < (division == 0 || division == 2 ? 18 : 20); club++) {
+                                        addSyntheticForeignRoster(league, club);
+                                }
+                        }
+                        return ids;
+                });
+                String email = "close-foreign-season@test.fr";
+                long club = transaction.execute(status -> {
+                        var user = users.saveAndFlush(new User("close-foreign-season", email, "hash"));
+                        return clubs.saveAndFlush(new Club(user, "Coach", "Stade", "Ville", "France")).getId();
+                });
+                try {
+                        long season = seasonService.initializePilotSeason(email).seasonId();
+                        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                                () -> seasonService.startNextSeason(email));
+                        assertTrue(foreignLeagues.findDivisions(club, season).isEmpty());
+
+                        transaction.executeWithoutResult(status -> {
+                                jdbc.update("UPDATE career_fixtures SET home_goals = 1, away_goals = 0 WHERE season_id = ?", season);
+                                long cup = findNationalCupId(season);
+                                var teams = jdbc.queryForList("""
+                                                SELECT id FROM career_teams WHERE season_id = ? ORDER BY id LIMIT 2
+                                                """, Long.class, season);
+                                calendar.insertNationalCupFixture(season, cup, 3, 1, SEASON_START.plusMonths(5),
+                                                teams.getFirst(), teams.getLast());
+                                jdbc.update("UPDATE career_fixtures SET home_goals = 1, away_goals = 0 WHERE competition_id = ? AND round_no = 3", cup);
+                                jdbc.update("""
+                                        INSERT INTO career_match_coverage (fixture_id, source, complete)
+                                        SELECT id, 'QUICK', TRUE FROM career_fixtures WHERE season_id = ?
+                                        """, season);
+                                jdbc.update("""
+                                        INSERT INTO career_match_performances
+                                            (fixture_id, team_id, player_number, player_name, position, minutes, goals)
+                                        SELECT f.id, t.id, 1, 'Joueur national', 'BU', 90,
+                                            CASE WHEN f.home_team_id = t.id THEN f.home_goals ELSE f.away_goals END
+                                        FROM career_fixtures f JOIN career_teams t ON t.season_id = f.season_id
+                                            AND t.player_controlled AND t.id IN (f.home_team_id, f.away_team_id)
+                                        WHERE f.season_id = ?
+                                        """, season);
+                        });
+                        assertTrue(calendar.isSeasonCompleted(season));
+
+                        jdbc.execute("ALTER TABLE career_competitions ADD CONSTRAINT test_reject_third_foreign "
+                                + "CHECK (season_id <> " + season + " OR foreign_league_id <> " + divisions.get(3) + ")");
+                        try {
+                                assertThrows(DataIntegrityViolationException.class, () -> seasonService.startNextSeason(email));
+                        } finally {
+                                jdbc.execute("ALTER TABLE career_competitions DROP CONSTRAINT test_reject_third_foreign");
+                        }
+                        assertTrue(foreignLeagues.findDivisions(club, season).isEmpty());
+                        assertEquals(season, calendar.findLatestSeason(club).orElseThrow().id());
+                        assertEquals(0, ballonOrCount(season));
+
+                        jdbc.execute("ALTER TABLE career_seasons ADD CONSTRAINT test_reject_next_season "
+                                + "CHECK (club_id <> " + club + " OR starts_on < DATE '2027-08-15')");
+                        try {
+                                assertThrows(DataIntegrityViolationException.class, () -> seasonService.startNextSeason(email));
+                        } finally {
+                                jdbc.execute("ALTER TABLE career_seasons DROP CONSTRAINT test_reject_next_season");
+                        }
+                        assertTrue(foreignLeagues.findDivisions(club, season).isEmpty());
+                        assertEquals(season, calendar.findLatestSeason(club).orElseThrow().id());
+                        assertEquals(0, ballonOrCount(season));
+
+                        var ready = new CyclicBarrier(2);
+                        Callable<Long> close = () -> {
+                                ready.await(10, TimeUnit.SECONDS);
+                                try {
+                                        return seasonService.startNextSeason(email).seasonId();
+                                } catch (org.springframework.web.server.ResponseStatusException ex) {
+                                        assertEquals(409, ex.getStatusCode().value());
+                                        return -1L;
+                                }
+                        };
+                        long start = System.nanoTime();
+                        long following;
+                        try (var executor = Executors.newFixedThreadPool(2)) {
+                                var first = executor.submit(close);
+                                var second = executor.submit(close);
+                                long firstId = first.get(90, TimeUnit.SECONDS);
+                                long secondId = second.get(90, TimeUnit.SECONDS);
+                                assertTrue((firstId == -1) != (secondId == -1));
+                                following = Math.max(firstId, secondId);
+                        }
+                        double elapsed = (System.nanoTime() - start) / 1_000_000.0;
+                        assertEquals(2L, jdbc.queryForObject("SELECT COUNT(*) FROM career_seasons WHERE club_id = ?", Long.class, club));
+                        assertEquals(divisions.subList(1, 5), foreignLeagues.findDivisions(club, season));
+                        assertTrue(foreignLeagues.findDivisions(club, following).isEmpty());
+                        long matches = jdbc.queryForObject("""
+                                SELECT COUNT(*) FROM career_fixtures WHERE season_id = ? AND foreign_fixture
+                                """, Long.class, season);
+                        long performances = jdbc.queryForObject("""
+                                SELECT COUNT(*) FROM career_match_performances p
+                                JOIN career_fixtures f ON f.id = p.fixture_id WHERE f.season_id = ? AND f.foreign_fixture
+                                """, Long.class, season);
+                        assertEquals(1446, matches);
+                        assertEquals(31812, performances);
+                        assertTrue(calendar.findFirstPlayerMatch(season).isEmpty());
+                        assertTrue(calendar.findFirstPlayerMatch(following).isPresent());
+                        assertEquals(1, ballonOrCount(season));
+                        assertEquals(1L, jdbc.queryForObject("""
+                                SELECT COUNT(*) FROM club_news WHERE club_id = ? AND event_key = ?
+                                """, Long.class, club, "season:" + season + ":ALL:ballon-or:" + SEASON_START));
+                        System.out.printf("PERF-02C transition avec commit et requête concurrente, Europe désactivée,"
+                                + " %d matchs, %d relevés: %.1f ms%n", matches, performances, elapsed);
+                } finally {
+                        transaction.executeWithoutResult(status -> {
+                                jdbc.update("""
+                                        DELETE FROM career_player_awards
+                                        WHERE season_id IN (SELECT id FROM career_seasons WHERE club_id = ?)
+                                        """, club);
+                                jdbc.update("""
+                                        DELETE FROM career_fixtures
+                                        WHERE season_id IN (SELECT id FROM career_seasons WHERE club_id = ?)
+                                        """, club);
+                                jdbc.update("DELETE FROM users WHERE id = (SELECT user_id FROM clubs WHERE id = ?)", club);
+                                for (long division : divisions) {
+                                        jdbc.update("""
+                                                DELETE FROM players WHERE real_club_id IN (SELECT id FROM real_clubs WHERE league_id = ?)
+                                                """, division);
+                                        jdbc.update("DELETE FROM real_clubs WHERE league_id = ?", division);
+                                        jdbc.update("DELETE FROM leagues WHERE id = ?", division);
+                                }
+                        });
+                }
+        }
+
+        private int ballonOrCount(long season) {
+                return jdbc.queryForObject("""
+                        SELECT COUNT(*) FROM career_player_awards WHERE season_id = ? AND distinction = 'ballon-or'
+                        """, Integer.class, season);
+        }
+
+        @Test
         void simulatesFourFullForeignLeaguesAndReusesTheirOfficialResults() {
                 long season = createSeason("foreign-full-simulation");
                 long club = ownerOf(season);
