@@ -166,7 +166,8 @@ class ChampionsLeagueCareerIntegrationTest {
                 """, String.class, EMAIL));
         mvc.perform(get("/api/clubs/me/calendar/features").with(user(EMAIL)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.championsLeagueEnabled").value(true));
+                .andExpect(jsonPath("$.championsLeagueEnabled").value(true))
+                .andExpect(jsonPath("$.europaLeagueEnabled").value(false));
         long seasonId = seasons.initializePilotSeason(EMAIL).seasonId();
         var initial = seasons.findChampionsLeague(EMAIL, seasonId).orElseThrow();
         assertEquals(24, initial.table().standings().size());

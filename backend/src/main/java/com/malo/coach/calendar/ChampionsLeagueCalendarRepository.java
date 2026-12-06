@@ -21,6 +21,12 @@ import java.util.Set;
 class ChampionsLeagueCalendarRepository {
     static final String CODE = "CHAMPIONS_LEAGUE";
 
+    static final String EUROPA = "EUROPA_LEAGUE";
+
+    static boolean isEuropean(String code) {
+        return CODE.equals(code) || EUROPA.equals(code);
+    }
+
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate named;
 
@@ -30,18 +36,32 @@ class ChampionsLeagueCalendarRepository {
     }
 
     Optional<Long> findCompetition(long seasonId) {
+        return findCompetition(seasonId, CODE);
+    }
+
+    Optional<Long> findCompetition(long seasonId, String code) {
         return jdbc.queryForList("""
                 SELECT id FROM career_competitions WHERE season_id = ? AND code = ?
-                """, Long.class, seasonId, CODE).stream().findFirst();
+                """, Long.class, seasonId, code).stream().findFirst();
     }
 
-    Optional<Long> findActiveCompetition(long seasonId) {
+    Optional<Long> findActiveCompetition(long seasonId, String code) {
         return jdbc.queryForList("""
                 SELECT id FROM career_competitions WHERE season_id = ? AND code = ? AND calendar_enabled
-                """, Long.class, seasonId, CODE).stream().findFirst();
+                """, Long.class, seasonId, code).stream().findFirst();
     }
 
-    boolean wonTitle(long seasonId, long teamId) {
+    boolean europa(long competitionId) {
+        return EUROPA.equals(jdbc.queryForObject("SELECT code FROM career_competitions WHERE id = ?",
+                String.class, competitionId));
+    }
+
+    Long extraLeague(long competitionId) {
+        return jdbc.queryForObject("SELECT extra_league_id FROM career_competitions WHERE id = ?",
+                Long.class, competitionId);
+    }
+
+    boolean wonTitle(long seasonId, long teamId, String code) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS (
                     SELECT 1 FROM career_fixtures f JOIN career_competitions c ON c.id = f.competition_id
@@ -51,12 +71,16 @@ class ChampionsLeagueCalendarRepository {
                                   (f.home_goals = f.away_goals AND f.home_penalties > f.away_penalties)
                                   THEN f.home_team_id ELSE f.away_team_id END
                 )
-                """, Boolean.class, CODE, seasonId, teamId));
+                """, Boolean.class, code, seasonId, teamId));
     }
 
     void activate(long seasonId) {
+        activate(seasonId, CODE);
+    }
+
+    void activate(long seasonId, String code) {
         jdbc.update("UPDATE career_competitions SET calendar_enabled = TRUE WHERE season_id = ? AND code = ?",
-                seasonId, CODE);
+                seasonId, code);
     }
 
     Map<Long, List<Long>> findRankings(long seasonId) {
@@ -177,10 +201,14 @@ class ChampionsLeagueCalendarRepository {
     }
 
     long insertCompetition(long seasonId) {
+        return insertCompetition(seasonId, CODE, "Ligue des champions", null);
+    }
+
+    long insertCompetition(long seasonId, String code, String name, Long extraLeagueId) {
         return jdbc.queryForObject("""
-                INSERT INTO career_competitions (season_id, code, name, calendar_enabled)
-                VALUES (?, ?, 'Ligue des champions', FALSE) RETURNING id
-                """, Long.class, seasonId, CODE);
+                INSERT INTO career_competitions (season_id, code, name, calendar_enabled, extra_league_id)
+                VALUES (?, ?, ?, FALSE, ?) RETURNING id
+                """, Long.class, seasonId, code, name, extraLeagueId);
     }
 
     void insertParticipants(long seasonId, long competitionId, List<Participant> participants) {

@@ -103,7 +103,7 @@ public class CareerMatchSimulationService {
                 .filter(next -> next.matchId() == matchId)
                 .orElseThrow(MatchNotPlayableException::new);
 
-        if (ChampionsLeagueCalendarRepository.CODE.equals(fixture.competitionCode())) {
+        if (ChampionsLeagueCalendarRepository.isEuropean(fixture.competitionCode())) {
             EuropeanMatchRules.Result result = null;
             if (live != null) {
                 var rules = european.rules(fixture.competitionId(), matchId);
@@ -127,6 +127,11 @@ public class CareerMatchSimulationService {
             economy.afterMatch(club, sporting);
             advanceNeutralCupRounds(ownerEmail, fixture.seasonId(), nextMatch.scheduledOn());
             european.advanceNeutral(ownerEmail, club.getId(), fixture.seasonId());
+            if (ChampionsLeagueCalendarRepository.EUROPA.equals(fixture.competitionCode())) {
+                var facts = live == null ? MatchEditorialFacts.NONE
+                        : LiveMatchNewsFacts.fromMatch(live.kickoff(), live.state());
+                news.publishMatchResult(ownerEmail, fixture.seasonId(), matchId, facts);
+            }
             return toResult(matchId, official);
         }
 
@@ -190,7 +195,7 @@ public class CareerMatchSimulationService {
                 atHome ? fixture.awayGoals() : fixture.homeGoals(),
                 atHome ? fixture.homePenalties() : fixture.awayPenalties(),
                 atHome ? fixture.awayPenalties() : fixture.homePenalties());
-        if (ChampionsLeagueCalendarRepository.CODE.equals(fixture.competitionCode()) && fixture.homePenalties() != null) {
+        if (ChampionsLeagueCalendarRepository.isEuropean(fixture.competitionCode()) && fixture.homePenalties() != null) {
             outcome = OfficialCareerResult.Outcome.fromScore(
                     atHome ? fixture.homePenalties() : fixture.awayPenalties(),
                     atHome ? fixture.awayPenalties() : fixture.homePenalties(), null, null);
@@ -201,7 +206,7 @@ public class CareerMatchSimulationService {
                             .filter(CareerLeagueStanding::playerControlled).isPresent();
             case "NATIONAL_CUP" -> fixture.round() == 3 && reports.findCupWinner(fixture.seasonId())
                     .filter(CareerSeasonReportRepository.CupWinner::playerControlled).isPresent();
-            case ChampionsLeagueCalendarRepository.CODE -> fixture.round() == 13
+            case ChampionsLeagueCalendarRepository.CODE, ChampionsLeagueCalendarRepository.EUROPA -> fixture.round() == 13
                     && outcome == OfficialCareerResult.Outcome.WIN;
             default -> false;
         };

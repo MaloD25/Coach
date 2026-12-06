@@ -61,9 +61,13 @@ class ChampionsLeaguePlayService {
     }
 
     void advanceNeutral(String email, long clubId, long seasonId) {
-        var active = store.findActiveCompetition(seasonId);
-        if (active.isEmpty()) return;
-        long competitionId = active.orElseThrow();
+        for (String code : List.of(ChampionsLeagueCalendarRepository.CODE, ChampionsLeagueCalendarRepository.EUROPA)) {
+            store.findActiveCompetition(seasonId, code)
+                    .ifPresent(id -> advanceNeutral(email, clubId, seasonId, id));
+        }
+    }
+
+    private void advanceNeutral(String email, long clubId, long seasonId, long competitionId) {
         var teams = indexTeams(competitionId);
         while (true) {
             var matches = store.matches(competitionId);
@@ -138,13 +142,40 @@ class ChampionsLeaguePlayService {
     }
 
     private void materialize(long seasonId, long competitionId) {
-        var view = view(competitionId);
-        view.knockout().ifPresent(bracket -> bracket.ties().forEach(tie -> tie.matches().forEach(match ->
+        var bracket = store.europa(competitionId) ? Optional.of(europaView(competitionId).knockout())
+                : view(competitionId).knockout();
+        bracket.ifPresent(tree -> tree.ties().forEach(tie -> tie.matches().forEach(match ->
                 store.insertKnockoutFixture(seasonId, competitionId, roundNumber(match.key()), match))));
     }
 
     Optional<View> find(long seasonId) {
-        return store.findActiveCompetition(seasonId).map(this::view);
+        return store.findActiveCompetition(seasonId, ChampionsLeagueCalendarRepository.CODE).map(this::view);
+    }
+
+    Optional<EuropaView> findEuropa(long seasonId) {
+        return store.findActiveCompetition(seasonId, ChampionsLeagueCalendarRepository.EUROPA).map(this::europaView);
+    }
+
+    static CareerLeagueStanding unseeded(Team team) {
+        return new CareerLeagueStanding(0, team.id(), team.name(), team.playerControlled(),
+                0, 0, 0, 0, 0, 0, 0, 0, team.clubLogoId());
+    }
+
+    private EuropaView europaView(long competitionId) {
+        var teams = store.teams(competitionId);
+        var standings = teams.stream().map(ChampionsLeaguePlayService::unseeded).toList();
+        var matches = store.matches(competitionId);
+        // Les allers des huitièmes sont le tirage officiel. Le retour et les tours suivants en découlent.
+        var opening = matches.stream().filter(f -> f.round() == 7)
+                .sorted(java.util.Comparator.comparingInt(PlayedFixture::slot))
+                .flatMap(f -> java.util.stream.Stream.of(standing(standings, f.home()), standing(standings, f.away())))
+                .toList();
+        var bracket = knockout.build(new ChampionsLeagueKnockout.Draw(opening), matches.stream()
+                .filter(PlayedFixture::played).map(f -> official(f, standings)).toList());
+        var player = teams.stream().filter(Team::playerControlled).findFirst();
+        var next = player.flatMap(team -> matches.stream().filter(f -> !f.played()
+                && (f.home() == team.id() || f.away() == team.id())).findFirst());
+        return new EuropaView(store.load(competitionId), store.extraLeague(competitionId), teams, matches, next, bracket);
     }
 
     private Map<Long, Team> indexTeams(long competitionId) {
@@ -187,11 +218,16 @@ class ChampionsLeaguePlayService {
         return 2 - round % 2;
     }
 
-    private static int roundNumber(MatchKey key) {
+    static int roundNumber(MatchKey key) {
         return 6 + 2 * key.round().ordinal() + key.leg();
     }
 
     record View(ChampionsLeagueCalendarRepository.Plan plan, List<Team> teams, List<PlayedFixture> results,
                 ChampionsLeaguePhaseService.Table table, Optional<ChampionsLeagueKnockout.Bracket> knockout) {
+    }
+
+    record EuropaView(ChampionsLeagueCalendarRepository.Plan plan, Long extraLeagueId, List<Team> teams,
+                      List<PlayedFixture> results, Optional<PlayedFixture> nextMatch,
+                      ChampionsLeagueKnockout.Bracket knockout) {
     }
 }
