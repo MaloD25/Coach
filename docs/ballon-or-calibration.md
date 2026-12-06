@@ -191,3 +191,72 @@ Retenir **A2-26-14-0,57** comme proposition d’intégration simple, avec une r�
 - Pour un polyvalent, proposer la famille majoritaire en minutes de poste assigné, avec ordre fixe **A, M, D, G** à égalité. Calculer l’ensemble des relevés avec cette famille principale. Le choix ne dépend ni du dernier match ni de la famille qui maximise le total. Un changement ponctuel a peu d’effet hors égalité, mais un changement soutenu peut franchir le seuil de majorité et doit être testé en PERF-05B.
 - Les confirmations de packs enregistrent un horodatage réel et des identifiants de recrues et partants (`V15`). Le roster courant n’historise pas toutes les périodes d’appartenance. L’horodatage réel n’est pas une date sportive de recrutement fiable à comparer aux rencontres de carrière. Retenir par défaut les minutes disponibles de l’équipe sur toute la saison, y compris les non-sélections. Le seuil des trophées garde le dénominateur de toute la compétition.
 - Une carrière internationale à couverture incomplète peut continuer sa transition sans nouveau lauréat international. Préserver les récompenses déjà persistées. Pour le pilote, conserver le calcul historique et faire distinguer ce périmètre lors de la présentation PERF-06. Les limites de la campagne subsistent pour les remplacements, les arrêts, la couverture réelle, la rotation et les profils de clubs. Valider ces conventions et la tolérance métier à la fréquence G/D avant de mettre en service la formule.
+
+## Dernier ajustement défenseurs/gardiens
+
+### Choix et protocole
+
+**Proposition finale : G+10_D6-0,58.** Augmenter uniquement l’échelle défensive des gardiens de **0,57 à 0,627**. Sur les 100 saisons de calibration, c’est le réglage qui préserve les paramètres des défenseurs tout en respectant les quatre fourchettes indicatives et la hiérarchie. Les 48 nouvelles saisons confirment la majorité des attaquants et la deuxième place des milieux. Elles donnent quatre victoires à chacun des deux postes défensifs. La hiérarchie défenseurs devant gardiens reste donc incertaine en confirmation. Les variantes plus sévères pour les gardiens sont présentées comme comparaisons, puisque la formule proposée a été figée avant ce lot.
+
+Les exports précédents conservaient les meilleurs candidats, insuffisants pour reclasser tous les joueurs. Le script régénère une seule fois les 100 saisons de calibration par exécution, avec les graines et l’index dans chaque lot d’origine (50301–50312, 50401–50460, 50501–50528). La référence reproduit exactement **62 / 24 / 4 / 10**. La confirmation utilise **50601–50648**. La campagne produit **235 986 matchs et 5 191 692 relevés sur 148 saisons**, dont 76 526 matchs sur le lot inédit. Toutes les variantes partagent les mêmes matchs. Les effectifs restent synthétiques et la simulation est inchangée.
+
+~~~powershell
+python -B scripts/awards/calibrate_final.py --defense-adjustment --output "$env:TEMP/coach-awards-defense"
+~~~
+
+La grille compare 45 réglages. L’échelle des gardiens prend les valeurs **0,57 / 0,5985 / 0,627 / 0,6555 / 0,684**. Le seuil offensif des défenseurs prend **6 / 5,5 / 5**, et leur échelle défensive **0,58 / 0,56 / 0,54**. On privilégie un changement réservé aux gardiens si les tests métier, la hiérarchie et les fourchettes sont satisfaits sur le lot de calibration. Le classement entre réglages admissibles utilise l’écart quadratique à la cible. La grille conjointe mesure l’effet de modifications des défenseurs si le levier gardien seul devient insuffisant. Les CSV et JSON donnent les paramètres et indicateurs de toutes les variantes.
+
+### Résultats
+
+| Variante | Échelle G | Seuil D | Échelle D | Calibration · A/M/D/G sur 100 | Confirmation · A/M/D/G sur 48 |
+|---|---:|---:|---:|---:|---:|
+| Référence | 0,57 | 6 | 0,58 | 62 / 24 / 4 / 10 | 33 / 7 / 4 / 4 |
+| G +5 % | 0,5985 | 6 | 0,58 | 63 / 24 / 7 / 6 | 33 / 7 / 4 / 4 |
+| **G +10 %** | **0,627** | **6** | **0,58** | **63 / 26 / 7 / 4** | **33 / 7 / 4 / 4** |
+| G +15 % | 0,6555 | 6 | 0,58 | 65 / 27 / 7 / 1 | 34 / 7 / 4 / 3 |
+| G +20 % | 0,684 | 6 | 0,58 | 65 / 27 / 7 / 1 | 34 / 7 / 5 / 2 |
+| G +10 %, D modéré | 0,627 | 5,5 | 0,56 | 62 / 25 / 9 / 4 | 32 / 7 / 5 / 4 |
+| G +10 %, D renforcé | 0,627 | 5 | 0,54 | 60 / 23 / 13 / 4 | 30 / 7 / 9 / 2 |
+
+Sur les 48 saisons indépendantes, le réglage proposé produit **68,75 / 14,58 / 8,33 / 8,33 %**. Les intervalles de Wilson à 95 % par poste sont **54,7–80,1 / 7,2–27,2 / 3,3–19,6 / 3,3–19,6 %**. Le cumul descriptif des lots, **96 / 33 / 11 / 8** (64,9 / 22,3 / 7,4 / 5,4 %), respecte la hiérarchie. Le cumul inclut la calibration et ne constitue pas une confirmation indépendante.
+
+| Poste, confirmation | Podiums | Top 5 cumulés | Individuel moyen / max | Au plafond |
+|---|---:|---:|---:|---:|
+| A | 70 | 103 | 20,78 / 55,00 | 40 |
+| M | 44 | 75 | 18,84 / 55,00 | 2 |
+| D | 24 | 51 | 17,41 / 53,42 | 0 |
+| G | 6 | 11 | 17,63 / 55,00 | 3 |
+
+Le vainqueur a remporté la C1 dans **34 cas sur 48**. Deux vainqueurs n’ont aucun trophée. Neutraliser le prestige change 21 lauréats, prendre les bonus bruts en change 7, supprimer les trophées en change 27 et employer la régularité linéaire en change 2. Ces contre-factuels gardent les mêmes performances.
+
+| Variante, confirmation | Podiums A/M/D/G | Top 5 A/M/D/G | Moyennes individuelles A/M/D/G | Maxima A/M/D/G | Plafonds A/M/D/G | C1 / sans titre |
+|---|---|---|---|---|---|---|
+| Référence | 70/43/24/7 | 102/70/47/21 | 20,78/18,84/17,41/17,82 | 55/55/53,42/55 | 40/2/0/4 | 34/2 |
+| G +5 % | 70/44/24/6 | 102/72/48/18 | 20,78/18,84/17,41/17,72 | 55/55/53,42/55 | 40/2/0/3 | 34/2 |
+| **G +10 %** | **70/44/24/6** | **103/75/51/11** | **20,78/18,84/17,41/17,63** | **55/55/53,42/55** | **40/2/0/3** | **34/2** |
+| G +15 % | 70/44/25/5 | 104/75/52/9 | 20,78/18,84/17,41/17,56 | 55/55/53,42/55 | 40/2/0/2 | 34/2 |
+| G +20 % | 70/44/25/5 | 104/75/52/9 | 20,78/18,84/17,41/17,49 | 55/55/53,42/55 | 40/2/0/2 | 34/2 |
+| G +10 %, D modéré | 68/41/30/5 | 99/69/62/10 | 20,78/18,84/17,97/17,63 | 55/55/54,23/55 | 40/2/0/3 | 34/2 |
+| G +10 %, D renforcé | 66/38/35/5 | 93/61/78/8 | 20,78/18,84/18,63/17,63 | 55/55/55/55 | 40/2/2/3 | 35/1 |
+
+### Top 5 moyen sur les 148 saisons
+
+| Rang | Score moyen | A | M | D | G |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 80,24 | 96 | 33 | 11 | 8 |
+| 2 | 76,40 | 64 | 51 | 24 | 9 |
+| 3 | 74,06 | 64 | 40 | 37 | 7 |
+| 4 | 72,13 | 62 | 42 | 37 | 7 |
+| 5 | 70,84 | 51 | 47 | 39 | 11 |
+
+### Contrat de calcul proposé
+
+Filtrer d’abord les saisons à couverture internationale complète et les candidats à **1 800 minutes et 20 apparitions** au minimum. Les paramètres sont donnés dans l’ordre **A/M/D/G**.
+
+- **Individuel 55.** Soit `clip(x)=min(1,max(0,x))`, `B=Σ(w × buts)`, et `U=Σ[w × (0,60 × (clean−0,30) + 0,40 × (1,35−encaissés)/2)] / max(18,n)`, où `n` compte les matchs d’au moins 60 minutes. Le clean sheet vaut 1 si l’équipe n’encaisse aucun but, 0 sinon. L’individuel vaut `O × clip(B/T) + (55−O) × clip(0,30 + U/S)`. Budgets offensifs `O=55/35/20/0`, seuils `T=26/14/6/—`, échelles `S=—/0,50/0,58/0,627`. Omettre le terme de budget nul. Pour un signal défensif positif, agrandir `S` réduit la progression et fait passer le seuil gardien du plafond de **0,399 à 0,4389**. Pour un signal négatif, la même variation rapproche le score du point neutre. Diminuer le seuil offensif D ou l’échelle défensive D rendrait au contraire les bonnes performances plus rémunératrices.
+- **Collectif 15.** `15 × clip(Σ(w × résultat) / max(1,3,75 × n))`, avec 3/1/0 et le même seuil de 60 minutes. Les coefficients `w` sont 1,00 / 0,80 / 1,30 / 1,75 pour championnat, coupe, C3 et C1. Les prolongations comptent au score officiel et une séance ne transforme pas un nul de la rencontre en victoire collective.
+- **Régularité 10.** `10 × clip(minutes jouées / (0,80 × minutes disponibles de l’équipe))`. Conserver l’équipe-saison entière au dénominateur tant que l’appartenance sportive des recrues n’est pas traçable.
+- **Trophées 20.** `min(20, Σ(bonus admissibles) × 20/14)`. Bonus 4/2/4/8 pour championnat, coupe, C3 et C1, avec au moins 30 % des minutes disponibles de l’équipe dans chaque compétition titrée.
+- **Classement.** Total non arrondi, puis minutes, apparitions, équipe et identité stable. La famille est celle du plus grand nombre de minutes au poste assigné, avec ordre A/M/D/G à égalité. Une saison internationale incomplète peut se terminer sans attribution et préserve ses récompenses historiques.
+
+Les tests contrôlés valident la victoire possible des quatre postes, la comparaison entre attaquant exceptionnel et gardien champion ordinaire, le prestige C1, l’éligibilité, les trophées et la couverture. Les limites identifiées dans PERF-05A-FINAL restent valables, notamment les onze fixes, l’absence d’arrêts mesurables uniformément et le signal défensif partagé au sein d’une équipe.

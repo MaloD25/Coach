@@ -18,6 +18,7 @@ from calibrate import (ATTACK, FAMILIES, ROOT, SEEDS, TITLES, WEIGHTS,
 VALIDATION = tuple(range(50401, 50461))
 CONFIRMATION = tuple(range(50501, 50529))
 CONFIRMED_CANDIDATE = 'A2-26-14-0.57'
+ADJUSTMENT_VALIDATION = tuple(range(50601, 50649))
 TARGET = dict(zip(FAMILIES, (.05, .10, .25, .60)))
 
 
@@ -192,13 +193,57 @@ def new_season(index, seed, bridge):
     return Season(seed, index % 5, ('C1', 'C3', 'NONE')[index % 3], bridge).run()
 
 
-def campaign(output, confirmation=False):
+def defense_variants():
+    settings = {'reference': variants()[CONFIRMED_CANDIDATE]}
+    for increase, attack, defense in product((0, 5, 10, 15, 20), (6, 5.5, 5), (.58, .56, .54)):
+        if (increase, attack, defense) == (0, 6, .58):
+            continue
+        scale = round(.57 * (1 + increase / 100), 4)
+        settings[f'G+{increase}_D{attack}-{defense}'] = Parameters(
+            (1, attack, 14, 26), (scale, defense, .50, .47))
+    return settings
+
+
+def select_defense(settings, metrics):
+    eligible = []
+    for key, params in settings.items():
+        try:
+            business_cases(params)
+        except AssertionError:
+            continue
+        eligible.append(key)
+
+    def distribution(key):
+        counts = metrics[key].positions[0]
+        return {family: counts[family] / metrics[key].seasons for family in FAMILIES}
+
+    def hierarchy(shares):
+        return shares['A'] > .5 and shares['A'] > shares['M'] > shares['D'] > shares['G'] > 0
+
+    def distance(key):
+        shares = distribution(key)
+        return (not hierarchy(shares), sum((shares[family] - TARGET[family]) ** 2 for family in FAMILIES), key)
+
+    # Retain a keeper-only adjustment if it satisfies both hierarchy and indicative ranges.
+    keeper_only = [key for key in eligible if settings[key].goals[1] == 6 and settings[key].defense[1] == .58]
+    for key in sorted(keeper_only, key=distance):
+        shares = distribution(key)
+        if hierarchy(shares) and .50 <= shares['A'] <= .70 and .20 <= shares['M'] <= .35 \
+                and .05 <= shares['D'] <= .15 and .01 <= shares['G'] <= .10:
+            return key
+    return min(eligible, key=distance)
+
+
+def campaign(output, confirmation=False, defense_adjustment=False):
     settings = variants()
     seeds_by_phase = {'calibration': SEEDS, 'validation': VALIDATION}
     if confirmation:
         settings = {key: settings[key] for key in ('A0', 'A2-22-14-0.57', CONFIRMED_CANDIDATE, 'A3-26-14-1.65')}
         seeds_by_phase = {'confirmation': CONFIRMATION}
         business_cases(settings[CONFIRMED_CANDIDATE])
+    if defense_adjustment:
+        settings = defense_variants()
+        seeds_by_phase = {'calibration': SEEDS + VALIDATION + CONFIRMATION, 'validation': ADJUSTMENT_VALIDATION}
     metrics = {split: defaultdict(Metrics) for split in seeds_by_phase}
     detail = []
     counts = Counter()
@@ -219,7 +264,9 @@ def campaign(output, confirmation=False):
 
             for phase, seeds in seeds_by_phase.items():
                 options = {}
-                if phase == 'validation':
+                if phase == 'validation' and defense_adjustment:
+                    selected = select_defense(settings, metrics['calibration'])
+                elif phase == 'validation':
                     eligible_settings = []
                     for key in settings:
                         if key.startswith(('A2', 'A3')):
@@ -242,7 +289,9 @@ def campaign(output, confirmation=False):
                         options[f'{selected}-{suffix}'] = option
                     print('Paramètres figés avant validation:', selected, settings[selected], flush=True)
                 for index, seed in enumerate(seeds):
-                    season = new_season(index, seed, bridge)
+                    original_index = next((batch.index(seed) for batch in (SEEDS, VALIDATION, CONFIRMATION)
+                                           if seed in batch), index) if defense_adjustment else index
+                    season = new_season(original_index, seed, bridge)
                     entries = prepare(season)
                     counts[phase] += sum(season.official.values())
                     for label, params in settings.items():
@@ -273,7 +322,9 @@ def campaign(output, confirmation=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--confirmation', action='store_true')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--confirmation', action='store_true')
+    modes.add_argument('--defense-adjustment', action='store_true')
     args = parser.parse_args()
     controlled()
-    campaign(args.output, args.confirmation)
+    campaign(args.output, args.confirmation, args.defense_adjustment)
