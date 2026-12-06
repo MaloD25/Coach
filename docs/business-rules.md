@@ -122,7 +122,10 @@ La [référence historique embarquée](../backend/src/main/resources/catalog/eur
 
 - Une édition étrangère est rattachée à la saison sportive dont elle conserve les résultats, au club propriétaire de cette saison et à la division du catalogue. Les rencontres aller et retour ont des équipes domicile et extérieur inversées.
 - Les performances réutilisent les identifiants des joueurs des snapshots adverses. Les relevés conservent le club représenté et le nom enregistré au moment du match. Les arrêts peuvent être absents.
-- Ces rencontres sont hors du calendrier jouable et des récompenses actuellement calculées. La persistance est disponible pour le futur simulateur. Les qualifications européennes continuent à lire les références enregistrées selon le mécanisme existant.
+- Ces rencontres sont hors du calendrier jouable et des récompenses actuellement calculées. Les qualifications européennes continuent à lire les références enregistrées selon le mécanisme existant.
+- Le moteur de simulation peut traiter séparément chacune des quatre premières divisions étrangères. Il réutilise les snapshots adverses et les règles d’éligibilité des qualifications. Un snapshot éligible inutilisable interrompt la simulation de la division. Les équipes jouent en aller-retour, avec une exemption par journée si leur nombre est impair. Les dates techniques commencent au premier jour de la saison et avancent d’un jour par journée de championnat.
+- Une composition est calculée par équipe. Le simulateur rapide applique les forces et l’avantage domicile habituels, puis répartit les buts entre les onze titulaires. Chaque titulaire compte 90 minutes et les arrêts restent indisponibles. Le classement est reconstruit à partir des scores officiels avec 3 points pour une victoire et 1 pour un nul. En cas d’égalité, l’ordre est fixé par la différence de buts, les buts marqués, le nom du club puis son identifiant catalogue.
+- Une édition complète enregistrée est réutilisée lors d’une nouvelle demande. Une édition incomplète ou incohérente produit une erreur. Le moteur reste indépendant de la clôture de saison et des qualifications suivantes.
 
 ## Ligue Europa
 

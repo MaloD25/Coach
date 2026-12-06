@@ -63,17 +63,7 @@ class ChampionsLeagueRankings {
             throw new IllegalArgumentException("Un classement concerne un championnat hors du tirage.");
         }
         var catalog = clubs.findByLeague_IdIn(leagueIds);
-        var clubIds = catalog.stream().map(RealClub::getId).toList();
-        var squads = calendar.existingSnapshots(careerClubId, clubIds);
-        var missing = clubIds.stream().filter(id -> !squads.containsKey(id)).toList();
-        Map<Long, List<SnapshotPlayer>> eligible = new HashMap<>(squads);
-        for (var roster : rosters.findByClubIds(missing)) {
-            if (roster.canFieldEleven()) {
-                eligible.put(roster.clubId(), roster.players().stream().map(player -> new SnapshotPlayer(
-                        player.catalogPlayerId(), player.catalogPlayerId(), player.name(), player.naturalPosition(),
-                        player.overallRating())).toList());
-            }
-        }
+        var eligible = eligibleRosters(careerClubId, catalog);
         var candidates = catalog.stream().filter(club -> eligible.containsKey(club.getId()))
                 .collect(Collectors.groupingBy(club -> club.getLeague().getId()));
         if (useInitialReference) {
@@ -108,6 +98,25 @@ class ChampionsLeagueRankings {
         return rankings;
     }
 
+    List<Long> eligibleClubIds(long careerClubId, long leagueId) {
+        return eligibleRosters(careerClubId, clubs.findByLeague_IdIn(Set.of(leagueId))).keySet().stream().sorted().toList();
+    }
+
+    private Map<Long, List<SnapshotPlayer>> eligibleRosters(long careerClubId, List<RealClub> catalog) {
+        var clubIds = catalog.stream().map(RealClub::getId).toList();
+        var squads = calendar.existingSnapshots(careerClubId, clubIds);
+        var missing = clubIds.stream().filter(id -> !squads.containsKey(id)).toList();
+        Map<Long, List<SnapshotPlayer>> eligible = new HashMap<>(squads);
+        for (var roster : rosters.findByClubIds(missing)) {
+            if (roster.canFieldEleven()) {
+                eligible.put(roster.clubId(), roster.players().stream().map(player -> new SnapshotPlayer(
+                        player.catalogPlayerId(), player.catalogPlayerId(), player.name(), player.naturalPosition(),
+                        player.overallRating())).toList());
+            }
+        }
+        return eligible;
+    }
+
     private List<League> validateLeagues(String domesticCountry, long domesticLeagueId, Set<Long> leagueIds) {
         var selected = leagues.findAllById(leagueIds);
         var domesticAliases = CareerSeasonService.catalogCountries(domesticCountry);
@@ -132,41 +141,18 @@ class ChampionsLeagueRankings {
     }
 
     private List<Long> provisional(List<RealClub> clubs, Map<Long, List<SnapshotPlayer>> squads, RandomGenerator random) {
-        // L'identifiant ne sert qu'à stabiliser l'ordre des tirages et le dernier départage.
-        var rows = clubs.stream().sorted(Comparator.comparingLong(RealClub::getId))
-                .map(club -> new Row(club, lineups.select(squads.get(club.getId())).effectiveStrength())).toList();
-        for (var home : rows) {
-            for (var away : rows) {
+        var ordered = clubs.stream().sorted(Comparator.comparingLong(RealClub::getId)).toList();
+        var table = new ForeignLeagueTable(ordered.stream()
+                .map(club -> new ForeignLeagueTable.Club(club.getId(), club.getName())).toList());
+        var strengths = ordered.stream().collect(Collectors.toMap(RealClub::getId,
+                club -> lineups.select(squads.get(club.getId())).effectiveStrength()));
+        for (var home : ordered) {
+            for (var away : ordered) {
                 if (home == away) continue;
-                var score = simulator.simulate(home.strength, away.strength, random);
-                home.record(score.homeGoals(), score.awayGoals());
-                away.record(score.awayGoals(), score.homeGoals());
+                var score = simulator.simulate(strengths.get(home.getId()), strengths.get(away.getId()), random);
+                table.record(home.getId(), away.getId(), score.homeGoals(), score.awayGoals());
             }
         }
-        return rows.stream().sorted(Comparator.comparingInt((Row row) -> row.points).reversed()
-                        .thenComparing(Comparator.comparingInt((Row row) -> row.goalsFor - row.goalsAgainst).reversed())
-                        .thenComparing(Comparator.comparingInt((Row row) -> row.goalsFor).reversed())
-                        .thenComparing(row -> row.club.getName())
-                        .thenComparingLong(row -> row.club.getId()))
-                .map(row -> row.club.getId()).toList();
-    }
-
-    private static final class Row {
-        private final RealClub club;
-        private final double strength;
-        private int points;
-        private int goalsFor;
-        private int goalsAgainst;
-
-        private Row(RealClub club, double strength) {
-            this.club = club;
-            this.strength = strength;
-        }
-
-        private void record(int scored, int conceded) {
-            goalsFor += scored;
-            goalsAgainst += conceded;
-            points += scored > conceded ? 3 : scored == conceded ? 1 : 0;
-        }
+        return table.standings().stream().map(ForeignLeagueTable.Standing::clubId).toList();
     }
 }

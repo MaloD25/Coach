@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.malo.coach.calendar.CareerMatchPerformanceRepository.Performance;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -96,6 +97,49 @@ class CareerForeignLeagueRepository {
                 """, Boolean.class, club, season, league));
     }
 
+    Season season(long club, long season, boolean lock) {
+        return jdbc.queryForObject("""
+                SELECT s.starts_on, owner.country, owner.league_id
+                FROM career_seasons s JOIN clubs owner ON owner.id = s.club_id
+                WHERE s.club_id = ? AND s.id = ?
+                """ + (lock ? " FOR UPDATE OF owner" : ""), (row, index) -> new Season(
+                        row.getObject(1, LocalDate.class), row.getString(2), row.getObject(3, Long.class)), club, season);
+    }
+
+    Map<Long, ForeignLeagueTable.Club> findParticipants(long club, long season, long league) {
+        return jdbc.query("""
+                SELECT t.id, t.real_club_id, t.name FROM career_seasons s
+                JOIN career_competitions c ON c.season_id = s.id
+                JOIN career_competition_participants p ON p.competition_id = c.id
+                JOIN career_teams t ON t.id = p.team_id
+                WHERE s.club_id = ? AND s.id = ? AND c.foreign_league_id = ?
+                """, rows -> {
+            var participants = new HashMap<Long, ForeignLeagueTable.Club>();
+            while (rows.next()) {
+                participants.put(rows.getLong(1), new ForeignLeagueTable.Club(rows.getLong(2), rows.getString(3)));
+            }
+            return participants;
+        }, club, season, league);
+    }
+
+    boolean hasCompletePerformances(long club, long season, long league) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT NOT EXISTS (
+                    SELECT f.id FROM career_seasons s
+                    JOIN career_competitions c ON c.season_id = s.id
+                    JOIN career_fixtures f ON f.competition_id = c.id
+                    LEFT JOIN career_match_performances p ON p.fixture_id = f.id
+                    WHERE s.club_id = ? AND s.id = ? AND c.foreign_league_id = ?
+                    GROUP BY f.id
+                    HAVING COUNT(*) FILTER (WHERE p.team_id = f.home_team_id) <> 11
+                        OR COUNT(*) FILTER (WHERE p.team_id = f.away_team_id) <> 11
+                        OR SUM(p.goals) FILTER (WHERE p.team_id = f.home_team_id) <> f.home_goals
+                        OR SUM(p.goals) FILTER (WHERE p.team_id = f.away_team_id) <> f.away_goals
+                        OR NOT BOOL_AND(p.minutes = 90 AND p.saves IS NULL)
+                )
+                """, Boolean.class, club, season, league));
+    }
+
     List<StoredResult> findResults(long club, long season, long league) {
         return jdbc.query("""
                 SELECT f.id, f.round_no, f.scheduled_on, f.home_team_id, f.away_team_id,
@@ -136,6 +180,9 @@ class CareerForeignLeagueRepository {
     }
 
     record StoredPerformance(long fixture, long team, Performance player) {
+    }
+
+    record Season(LocalDate start, String country, Long league) {
     }
 
     private record Pair(long home, long away) {

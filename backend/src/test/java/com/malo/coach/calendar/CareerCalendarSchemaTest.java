@@ -34,6 +34,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.UnexpectedRollbackException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -164,6 +165,157 @@ class CareerCalendarSchemaTest {
 
         @Autowired
         private CareerForeignLeagueRepository foreignLeagues;
+
+        @Autowired
+        private CareerForeignLeagueSimulator foreignSimulator;
+
+        @Test
+        void simulatesFourFullForeignLeaguesAndReusesTheirOfficialResults() {
+                long season = createSeason("foreign-full-simulation");
+                long club = ownerOf(season);
+                long domestic = createForeignLeague("France");
+                long england = createForeignLeague("Angleterre");
+                long germany = createForeignLeague("Allemagne");
+                long spain = createForeignLeague("Espagne");
+                long italy = createForeignLeague("Italie");
+                var leagues = List.of(england, germany, spain, italy);
+                for (long league : leagues) {
+                        int size = league == germany ? 18 : 20;
+                        for (int index = 0; index < size; index++) {
+                                addSyntheticForeignRoster(league, index);
+                        }
+                }
+
+                assertEquals(leagues, foreignSimulator.foreignDivisions(club, season));
+                assertThrows(IllegalArgumentException.class, () -> foreignSimulator.simulate(club, season, domestic, 42));
+                long simulationNanos = 0;
+                long replayNanos = 0;
+                long reconstructionNanos = 0;
+                int fixtures = 0;
+                int performances = 0;
+                for (long league : leagues) {
+                        long started = System.nanoTime();
+                        var standings = foreignSimulator.simulate(club, season, league, 42);
+                        long simulation = System.nanoTime() - started;
+                        simulationNanos += simulation;
+                        started = System.nanoTime();
+                        assertEquals(standings, foreignSimulator.findStandings(club, season, league));
+                        reconstructionNanos += System.nanoTime() - started;
+                        started = System.nanoTime();
+                        assertEquals(standings, foreignSimulator.simulate(club, season, league, 99));
+                        replayNanos += System.nanoTime() - started;
+
+                        var results = foreignLeagues.findResults(club, season, league);
+                        var stats = foreignLeagues.findPerformances(club, season, league);
+                        int size = league == germany ? 18 : 20;
+                        assertEquals(size * (size - 1), results.size());
+                        assertEquals(size, standings.size());
+                        assertTrue(standings.stream().allMatch(row -> row.played() == 2 * (size - 1)));
+                        assertEquals(results.size() * 22, stats.size());
+                        int goals = standings.stream().mapToInt(ForeignLeagueTable.Standing::goalsFor).sum();
+                        int wins = standings.stream().mapToInt(ForeignLeagueTable.Standing::wins).sum();
+                        assertEquals(goals, standings.stream().mapToInt(ForeignLeagueTable.Standing::goalsAgainst).sum());
+                        assertEquals(goals, stats.stream().mapToInt(row -> row.player().goals()).sum());
+                        assertEquals(wins, standings.stream().mapToInt(ForeignLeagueTable.Standing::losses).sum());
+                        assertEquals(3 * wins + 2 * (results.size() - wins),
+                                standings.stream().mapToInt(ForeignLeagueTable.Standing::points).sum());
+                        fixtures += results.size();
+                        performances += stats.size();
+                        System.out.printf("PERF-02B %d clubs, %d matches, simulation %.1f ms%n",
+                                size, results.size(), simulation / 1_000_000.0);
+                }
+                assertEquals(1446, fixtures);
+                assertEquals(31812, performances);
+                assertTrue(calendar.findFirstPlayerMatch(season).isEmpty());
+                assertEquals(4L, jdbc.queryForObject("""
+                                SELECT COUNT(*) FROM career_competitions
+                                WHERE season_id = ? AND foreign_league_id IS NOT NULL
+                                """, Long.class, season));
+                System.out.printf("PERF-02B %d matches, %d performances, simulation %.1f ms,"
+                                + " reconstruction %.1f ms, replay %.1f ms%n",
+                        fixtures, performances, simulationNanos / 1_000_000.0,
+                        reconstructionNanos / 1_000_000.0, replayNanos / 1_000_000.0);
+
+                // A failed integrity check must surface when retrieving or retrying an existing edition.
+                var damaged = foreignLeagues.findPerformances(club, season, england).getFirst();
+                jdbc.update("""
+                                DELETE FROM career_match_performances WHERE fixture_id = ? AND team_id = ? AND player_number = ?
+                                """, damaged.fixture(), damaged.team(), damaged.player().number());
+                assertThrows(IllegalStateException.class, () -> foreignSimulator.simulate(club, season, england, 42));
+        }
+
+        private long addSyntheticForeignRoster(long league, int index) {
+                long real = jdbc.queryForObject("""
+                                INSERT INTO real_clubs (name, league_id) VALUES (?, ?) RETURNING id
+                                """, Long.class, "Club " + index, league);
+                jdbc.update("""
+                                INSERT INTO players (name, position, overall_rating, real_club_id)
+                                SELECT 'Joueur ' || seq, CASE WHEN seq IN (1, 12) THEN 'G' ELSE 'BU' END,
+                                    68 + MOD(seq + ?, 18), ?
+                                FROM GENERATE_SERIES(1, 25) seq
+                                """, index, real);
+                return real;
+        }
+
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void rollsBackPreparedTeamsWhenAnEligibleSnapshotCannotFieldAnEleven() {
+                var transaction = new TransactionTemplate(transactions);
+                long[] ids = transaction.execute(status -> {
+                        long season = createSeason("foreign-bad-snapshot");
+                        long club = ownerOf(season);
+                        long france = createForeignLeague("France");
+                        long england = createForeignLeague("Angleterre");
+                        long germany = createForeignLeague("Allemagne");
+                        long spain = createForeignLeague("Espagne");
+                        long italy = createForeignLeague("Italie");
+                        long valid = addSyntheticForeignRoster(england, 1);
+                        long invalid = addSyntheticForeignRoster(england, 2);
+                        jdbc.update("INSERT INTO career_opponent_rosters VALUES (?, ?, 'Snapshot incomplet')", club, invalid);
+                        jdbc.update("""
+                                        INSERT INTO career_opponent_players
+                                            (career_club_id, real_club_id, catalog_player_id, player_name, natural_position, overall_rating)
+                                        SELECT ?, ?, id, name, position, overall_rating FROM players
+                                        WHERE real_club_id = ? AND position <> 'G' ORDER BY id LIMIT 1
+                                        """, club, invalid, invalid);
+                        return new long[]{season, club, england, valid, france, germany, spain, italy};
+                });
+                try {
+                        var failure = assertThrows(IllegalStateException.class,
+                                () -> foreignSimulator.simulate(ids[1], ids[0], ids[2], 42));
+                        assertTrue(failure.getMessage().contains("Snapshot inutilisable"));
+                        assertFalse(foreignLeagues.exists(ids[1], ids[0], ids[2]));
+                        assertEquals(0L, jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM career_teams WHERE season_id = ?", Long.class, ids[0]));
+                        assertEquals(0L, jdbc.queryForObject("""
+                                        SELECT COUNT(*) FROM career_opponent_rosters WHERE career_club_id = ? AND real_club_id = ?
+                                        """, Long.class, ids[1], ids[3]));
+
+                        assertThrows(UnexpectedRollbackException.class, () -> transaction.executeWithoutResult(status -> {
+                                long player = jdbc.queryForObject("""
+                                                SELECT MIN(id) FROM players WHERE real_club_id = ?
+                                                """, Long.class, ids[3]);
+                                var home = foreignSide(ids[0], ids[2], player, "Domicile", 0);
+                                var away = foreignSide(ids[0], ids[2], player, "Extérieur", 0);
+                                var duplicate = new CareerForeignLeagueRepository.Side(away.team(), 0,
+                                                List.of(away.players().getFirst(), away.players().getFirst()));
+                                // The competition and fixture have been inserted when the performance key fails.
+                                assertThrows(DataIntegrityViolationException.class, () -> foreignLeagues.insert(
+                                                ids[1], ids[0], ids[2], List.of(new CareerForeignLeagueRepository.Result(
+                                                                1, SEASON_START, home, duplicate))));
+                        }));
+                        assertFalse(foreignLeagues.exists(ids[1], ids[0], ids[2]));
+                        assertTrue(foreignLeagues.findResults(ids[1], ids[0], ids[2]).isEmpty());
+                } finally {
+                        jdbc.update("DELETE FROM users WHERE id = (SELECT user_id FROM clubs WHERE id = ?)", ids[1]);
+                        jdbc.update("""
+                                        DELETE FROM players WHERE real_club_id IN (SELECT id FROM real_clubs WHERE league_id = ?)
+                                        """, ids[2]);
+                        jdbc.update("DELETE FROM real_clubs WHERE league_id = ?", ids[2]);
+                        jdbc.update("DELETE FROM leagues WHERE id IN (?, ?, ?, ?, ?)",
+                                ids[2], ids[4], ids[5], ids[6], ids[7]);
+                }
+        }
 
         @Test
         @Transactional(propagation = Propagation.NOT_SUPPORTED)
