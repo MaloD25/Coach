@@ -320,6 +320,12 @@
             {{ primary ? 'Classement du championnat' : 'Championnat' }}
         </h2>
 
+        <button #leagueTrigger type="button" class="competition-open"
+            [class.competition-open--detail]="primary" aria-haspopup="dialog"
+            aria-label="Ouvrir les détails du championnat"
+            (click)="openCompetition('league', competitionDialog, leagueTrigger)"><span
+                aria-hidden="true">↗</span></button>
+
         @let standings = standingsState();
 
         @switch (standings.kind) {
@@ -373,17 +379,18 @@
         }
         }
         }
-        <button #leagueTrigger type="button" class="competition-open"
-            [class.competition-open--detail]="primary" aria-haspopup="dialog"
-            aria-label="Ouvrir les détails du championnat"
-            (click)="openCompetition('league', competitionDialog, leagueTrigger)"><span
-                aria-hidden="true">↗</span></button>
     </section>
 </ng-template>
 
 <ng-template #cupPanel let-primary="primary">
     <section class="calendar-panel competition-panel cup-panel" [class]="cupTheme" aria-labelledby="cup-title">
         <h2 id="cup-title" class="calendar-panel-heading">Coupe nationale</h2>
+
+        <button #cupTrigger type="button" class="competition-open"
+            [class.competition-open--detail]="primary" aria-haspopup="dialog"
+            aria-label="Ouvrir le tableau de la coupe nationale"
+            (click)="openCompetition('cup', competitionDialog, cupTrigger)"><span
+                aria-hidden="true">↗</span></button>
         @if (primary) {
         <div class="competition-detail">
             <ng-container [ngTemplateOutlet]="cupDetails" />
@@ -399,11 +406,6 @@
             }
         </div>
         }
-        <button #cupTrigger type="button" class="competition-open"
-            [class.competition-open--detail]="primary" aria-haspopup="dialog"
-            aria-label="Ouvrir le tableau de la coupe nationale"
-            (click)="openCompetition('cup', competitionDialog, cupTrigger)"><span
-                aria-hidden="true">↗</span></button>
     </section>
 </ng-template>
 
@@ -416,6 +418,17 @@
             }
             {{ primary ? europeName() : 'Europe' }}
         </h2>
+
+        @if (europeState().kind === 'ready') {
+        <button #europeTrigger type="button" class="competition-open"
+            [class.competition-open--detail]="primary" aria-haspopup="dialog"
+            [attr.aria-label]="'Ouvrir les détails de la compétition : ' + europeName()"
+            (click)="openCompetition('europe', competitionDialog, europeTrigger)">
+
+            <span aria-hidden="true">↗</span>
+
+        </button>
+        }
 
         @if (primary && europeState().kind === 'ready') {
         <div class="competition-detail" tabindex="0" role="region" [attr.aria-label]="europeName()">
@@ -445,16 +458,6 @@
 
         </div>
 
-        }
-        @if (europeState().kind === 'ready') {
-        <button #europeTrigger type="button" class="competition-open"
-            [class.competition-open--detail]="primary" aria-haspopup="dialog"
-            [attr.aria-label]="'Ouvrir les détails de la compétition : ' + europeName()"
-            (click)="openCompetition('europe', competitionDialog, europeTrigger)">
-
-            <span aria-hidden="true">↗</span>
-
-        </button>
         }
 
     </section>

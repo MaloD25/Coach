@@ -205,7 +205,9 @@ describe('ClubCalendar', () => {
         expect(panel?.textContent).toContain('Huitièmes de finale');
         if (primary) {
             expect(panel?.closest('.competition-primary')).not.toBeNull();
-            expect(panel?.querySelector('.europe-bracket')).not.toBeNull();
+            const trigger = panel!.querySelector('.competition-open')!;
+            const bracket = panel!.querySelector('.europe-bracket[tabindex="0"]')!;
+            expect(trigger.compareDocumentPosition(bracket) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         } else {
             expect(panel?.textContent).toContain('Liverpool');
             expect(panel?.querySelector('.europe-bracket')).toBeNull();
@@ -228,6 +230,17 @@ describe('ClubCalendar', () => {
         expect(dialog.querySelector('.europe-tabs')).toBeNull();
         expect(dialog.textContent).toContain('Huitièmes de finale');
         expect(dialog.textContent).toContain('Demi-finales');
+    });
+
+    it('place l’ouverture du championnat avant le bouton de réessai du classement', () => {
+        api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
+        api.getStandings.mockReturnValue(throwError(() => new Error('Classement indisponible')));
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const host: HTMLElement = fixture.nativeElement;
+        const buttons = host.querySelectorAll('.competition-primary .standings-panel button');
+        expect([...buttons].map(button => button.classList.contains('competition-open'))).toEqual([true, false]);
     });
     it('affiche le prochain match européen au-delà du prochain match global', () => {
         api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
@@ -461,6 +474,10 @@ describe('ClubCalendar', () => {
         const page: HTMLElement = fixture.nativeElement;
         expect(!!page.querySelector('.competition-primary .cup-bracket')).toBe(primary);
         const trigger = page.querySelector<HTMLButtonElement>('.cup-panel .competition-open')!;
+        if (primary) {
+            const preview = page.querySelector('.competition-primary .cup-bracket[tabindex="0"]')!;
+            expect(trigger.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        }
         trigger.click();
         fixture.detectChanges();
 
