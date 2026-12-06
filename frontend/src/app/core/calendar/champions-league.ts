@@ -2,6 +2,7 @@ import type { CareerLeagueStanding } from './career-calendar-api';
 
 export const CHAMPIONS_LEAGUE = 'CHAMPIONS_LEAGUE';
 export const CHAMPIONS_LEAGUE_IMAGE = '/images/club-life/trophy-champions-league.webp';
+export const EUROPA_LEAGUE = 'EUROPA_LEAGUE';
 
 export const KNOCKOUT_ROUNDS = [
     { code: 'ROUND_OF_16', label: 'Huitièmes de finale', slots: 8, firstRound: 7 },
@@ -69,8 +70,24 @@ export interface ChampionsLeagueView {
         readonly ties: readonly EuropeanTie[];
         readonly champion: CareerLeagueStanding | null;
     } | null;
-}
 
+}
+export interface EuropaLeagueView extends Pick<
+    ChampionsLeagueView,
+    'plan' | 'teams' | 'results'
+> {
+    readonly extraLeagueId: number | null;
+    readonly nextMatch: EuropeanFixture | null;
+    readonly knockout: NonNullable<
+        ChampionsLeagueView['knockout']
+    >;
+}
+export function isEuropeanCompetition(
+    competitionCode: string
+): boolean {
+    return competitionCode === CHAMPIONS_LEAGUE
+        || competitionCode === EUROPA_LEAGUE;
+}
 export function europeanRoundLabel(round: number): string | null {
     const stage = KNOCKOUT_ROUNDS.find(item => round >= item.firstRound
         && round < item.firstRound + (item.code === 'FINAL' ? 1 : 2));
@@ -79,9 +96,24 @@ export function europeanRoundLabel(round: number): string | null {
         : `${stage.label} · ${round === stage.firstRound ? 'Aller' : 'Retour'}`;
 }
 
-export function europeanTieFor(view: ChampionsLeagueView, matchId: number): EuropeanTie | undefined {
-    const fixture = view.results.find(match => match.id === matchId);
-    if (!fixture || fixture.slot == null) return undefined;
-    const round = view.plan.matchdays.find(day => day.round === fixture.round)?.phase;
-    return view.knockout?.ties.find(tie => tie.round === round && tie.slot === fixture.slot);
+export function europeanTieFor(
+    view: ChampionsLeagueView | EuropaLeagueView,
+    matchId: number
+): EuropeanTie | undefined {
+    const fixture = view.results.find(
+        match => match.id === matchId
+    );
+
+    if (!fixture || fixture.slot == null) {
+        return undefined;
+    }
+
+    const round = view.plan.matchdays.find(
+        day => day.round === fixture.round
+    )?.phase;
+
+    return view.knockout?.ties.find(
+        tie => tie.round === round
+            && tie.slot === fixture.slot
+    );
 }
