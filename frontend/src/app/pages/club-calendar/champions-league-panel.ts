@@ -10,6 +10,7 @@ import { ClubLogo } from '../../shared/components/club-logo/club-logo';
 @Component({
     selector: 'app-champions-league-panel',
     imports: [ClubLogo, DatePipe],
+    host: { '[class.competition-preview]': 'previewTab() !== null' },
     templateUrl: './champions-league-panel.html',
     styleUrl: './champions-league-panel.css',
 })
@@ -23,7 +24,9 @@ export class ChampionsLeaguePanel {
         return 'table' in view ? view : null;
     });
     readonly playerLogoId = input<string | null>(null);
+    readonly previewTab = input<'league' | 'knockout' | null>(null);
     protected readonly tab = signal<'league' | 'knockout'>('league');
+    protected readonly visibleTab = computed(() => this.previewTab() ?? this.tab());
     protected readonly matchdays = computed(() => this.view().plan.matchdays
         .filter(day => day.phase === 'LEAGUE')
         .map(day => ({

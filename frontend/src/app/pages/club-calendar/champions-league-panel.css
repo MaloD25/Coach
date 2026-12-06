@@ -1,4 +1,14 @@
 :host { display: block; }
+:host(.competition-preview) {
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+    min-block-size: 0;
+}
+:host(.competition-preview) :is(.europe-bracket, .europe-table-scroll) {
+    min-block-size: 0;
+    overflow: auto;
+}
 .europe-fixture { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
 .europe-status { margin-block: .4rem; }
 .europe-tabs { display: flex; gap: .5rem; margin-block: .75rem; }

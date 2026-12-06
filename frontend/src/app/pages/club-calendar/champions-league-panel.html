@@ -26,11 +26,13 @@
     </p>
 }
 @if (leagueView(); as league) {
+@if (!previewTab()) {
 <nav class="europe-tabs" aria-label="Phases de la Ligue des champions">
     <button type="button" [attr.aria-pressed]="tab() === 'league'" (click)="tab.set('league')">Phase de ligue</button>
     <button type="button" [attr.aria-pressed]="tab() === 'knockout'" (click)="tab.set('knockout')">Phase finale</button>
 </nav>
-@if (tab() === 'league') {
+}
+@if (visibleTab() === 'league') {
 <p class="europe-status">{{ league.table.complete ? 'Les 16 premiers sont qualifiés.' : 'Places 1 à 16 · Qualification
     après la dernière journée.' }}</p>
 <div class="europe-table-scroll" tabindex="0" role="region" aria-label="Classement de la phase de ligue">
@@ -64,6 +66,7 @@
         </tbody>
     </table>
 </div>
+@if (!previewTab()) {
 @for (day of matchdays(); track day.round) {
 <h3>Journée {{ day.round }} · {{ day.date | date:'dd/MM/yyyy' }}</h3>
 @for (match of day.matches; track match.id) {
@@ -80,8 +83,9 @@
 }
 }
 }
+}
 
-@if (!leagueView() || tab() === 'knockout') {
+@if (!leagueView() || visibleTab() === 'knockout') {
 <div class="europe-bracket" tabindex="0" role="region" aria-label="Tableau éliminatoire">
     @for (stage of stages(); track stage.code) {
     <section class="europe-round">

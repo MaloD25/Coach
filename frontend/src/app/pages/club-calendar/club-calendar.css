@@ -494,9 +494,22 @@
     block-size: auto;
 }
 
+.competition-primary {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    min-inline-size: 0;
+    min-block-size: clamp(12rem, 31dvh, 19rem);
+    contain: size;
+}
+
+.competition-primary > .calendar-panel {
+    min-block-size: 0;
+}
+
 .competition-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: clamp(9.5rem, 19dvh, 11rem);
     gap: clamp(6px, .85vw, 13px);
 }
 
@@ -505,8 +518,26 @@
     flex-direction: column;
 }
 
-.competition-panel .calendar-panel-heading {
+.competition-panel .calendar-panel-heading,
+.competition-grid .standings-panel .calendar-panel-heading {
     font-size: clamp(.78rem, min(1.45vw, 2.8dvh), 1.3rem);
+}
+
+.competition-grid .standings-panel .calendar-panel-heading::before,
+.competition-grid .standings-panel .calendar-panel-heading::after {
+    content: none;
+}
+
+.competition-grid .standings-table :is(th, td) {
+    padding: 3px;
+}
+
+.competition-grid .standings-table thead th:last-child {
+    inline-size: 1.75rem;
+}
+
+.competition-grid .standings-club-logo {
+    inline-size: 1.1rem;
 }
 
 .competition-card-body {
@@ -853,7 +884,8 @@
     }
 
     .has-season .calendar-sidebar {
-        grid-template-rows: minmax(0, 1fr) auto auto;
+        grid-template-rows: auto auto auto;
+        align-content: start;
     }
 
     .month-panel {
@@ -984,8 +1016,25 @@
 }
 .competition-open span { position: absolute; inset-inline-end: 8px; inset-block-end: 4px; }
 .competition-open:hover, .competition-open:focus-visible { box-shadow: inset 0 0 0 2px #427851; }
+.competition-primary .calendar-panel-heading { padding-inline: 32px; }
+.competition-open--detail {
+    inset: 4px 4px auto auto;
+    inline-size: 32px;
+    block-size: 32px;
+}
+.competition-detail {
+    flex: 1;
+    min-block-size: 0;
+    min-inline-size: 0;
+    overflow: auto;
+}
+.competition-detail > .competition-rounds {
+    max-block-size: 100%;
+    overflow: auto;
+}
 .standings-retry { position: relative; z-index: 1; }
 .competition-card-body { padding-bottom: 15px; }
+.competition-grid .competition-card-body { min-block-size: 0; }
 .preview-team, .competition-fixture { display: flex; align-items: center; gap: .35rem; min-inline-size: 0; }
 .preview-team span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preview-team app-club-logo, .competition-fixture app-club-logo { inline-size: 1.1rem; flex: none; }

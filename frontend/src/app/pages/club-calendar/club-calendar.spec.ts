@@ -84,6 +84,30 @@ describe('ClubCalendar', () => {
         }).compileComponents();
     });
 
+    it.each([
+        ['PILOT_LEAGUE', ['standings-panel', 'cup-panel', 'europe-panel']],
+        ['NATIONAL_CUP', ['cup-panel', 'standings-panel', 'europe-panel']],
+        ['CHAMPIONS_LEAGUE', ['europe-panel', 'standings-panel', 'cup-panel']],
+        ['EUROPA_LEAGUE', ['europe-panel', 'standings-panel', 'cup-panel']],
+        ['UNKNOWN', ['standings-panel', 'cup-panel', 'europe-panel']],
+        [null, ['standings-panel', 'cup-panel', 'europe-panel']],
+    ] as const)('place les panneaux dans l’ordre du prochain match %s', (code, order) => {
+        api.getSeasonOverview.mockReturnValue(of(seasonWith(code ? { ...match, competitionCode: code } : null)));
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+
+        const page: HTMLElement = fixture.nativeElement;
+        const primary = page.querySelector('.competition-primary > .calendar-panel');
+        const secondary = [...page.querySelectorAll('.competition-grid > .calendar-panel')];
+        expect(primary?.classList.contains(order[0])).toBe(true);
+        expect(secondary).toHaveLength(2);
+        expect(secondary[0].classList.contains(order[1])).toBe(true);
+        expect(secondary[1].classList.contains(order[2])).toBe(true);
+        expect(page.querySelector('.calendar-sidebar')?.lastElementChild?.classList.contains('next-match-panel'))
+            .toBe(true);
+        expect(!!page.querySelector('.next-match-panel .play-match-button')).toBe(code !== null);
+    });
+
     it('distingue la C1 désactivée d’une saison sans compétition européenne', () => {
         api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
         const fixture = TestBed.createComponent(ClubCalendar);
@@ -100,9 +124,9 @@ describe('ClubCalendar', () => {
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain('Club non qualifié pour cette édition');
     });
-    it('affiche la Ligue Europa et ouvre directement son tableau éliminatoire', () => {
+    it.each([false, true])('affiche la Ligue Europa et ouvre son tableau (panneau principal : %s)', primary => {
         api.getSeasonOverview.mockReturnValue(
-            of(seasonWith(match))
+            of(seasonWith(primary ? { ...match, competitionCode: 'EUROPA_LEAGUE', round: 7 } : match))
         );
 
         api.getFeatures.mockReturnValue(of({
@@ -169,8 +193,14 @@ describe('ClubCalendar', () => {
         const panel = host.querySelector('.europe-panel');
 
         expect(panel?.textContent).toContain('Ligue Europa');
-        expect(panel?.textContent).toContain('Liverpool');
         expect(panel?.textContent).toContain('Huitièmes de finale');
+        if (primary) {
+            expect(panel?.closest('.competition-primary')).not.toBeNull();
+            expect(panel?.querySelector('.europe-bracket')).not.toBeNull();
+        } else {
+            expect(panel?.textContent).toContain('Liverpool');
+            expect(panel?.querySelector('.europe-bracket')).toBeNull();
+        }
 
         const dialog = host.querySelector('dialog')!;
 
@@ -223,6 +253,24 @@ describe('ClubCalendar', () => {
         fixture.detectChanges();
         expect(dialog.textContent).toContain('AS Europe');
         expect(dialog.open).toBe(true);
+
+        dialog.removeAttribute('open');
+        dialog.dispatchEvent(new Event('close'));
+        const europeanMatch = { ...match, matchId: 9, competitionCode: 'CHAMPIONS_LEAGUE', round: 1 };
+        api.getSeasonOverview.mockReturnValue(of(seasonWith(europeanMatch)));
+        fixture.componentInstance.loadNextMatch();
+        fixture.detectChanges();
+
+        const primary = host.querySelector('.competition-primary')!;
+        expect(primary.querySelector('table[aria-label="Classement européen"]')).not.toBeNull();
+        expect(primary.querySelector('.europe-bracket')).toBeNull();
+        expect(primary.querySelector('.europe-tabs')).toBeNull();
+
+        api.getSeasonOverview.mockReturnValue(of(seasonWith({ ...europeanMatch, round: 7 })));
+        fixture.componentInstance.loadNextMatch();
+        fixture.detectChanges();
+        expect(host.querySelector('.competition-primary .europe-bracket')).not.toBeNull();
+        expect(host.querySelector('.competition-primary table')).toBeNull();
     });
 
     it('charge toutes les journées du championnat uniquement à l’ouverture', () => {
@@ -329,8 +377,9 @@ describe('ClubCalendar', () => {
         }
     );
 
-    it('affiche le tableau de coupe dans une fenêtre et réutilise les références renvoyées', () => {
-        api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
+    it.each([false, true])('ouvre le tableau de coupe et restaure le focus (panneau principal : %s)', primary => {
+        api.getSeasonOverview.mockReturnValue(of(seasonWith(
+            primary ? { ...match, competitionCode: 'NATIONAL_CUP' } : match)));
         const cup = { ...match, competitionCode: 'NATIONAL_CUP', homeGoals: null, awayGoals: null };
         api.getNationalCup.mockReturnValue(of([
             { ...cup, matchId: 6, awayClubLogoId: 541 },
@@ -348,8 +397,10 @@ describe('ClubCalendar', () => {
 
         const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
         dialog.showModal = () => dialog.setAttribute('open', '');
-        expect(fixture.nativeElement.querySelector('.cup-bracket')).toBeNull();
-        fixture.nativeElement.querySelector('.cup-panel button').click();
+        const page: HTMLElement = fixture.nativeElement;
+        expect(!!page.querySelector('.competition-primary .cup-bracket')).toBe(primary);
+        const trigger = page.querySelector<HTMLButtonElement>('.cup-panel .competition-open')!;
+        trigger.click();
         fixture.detectChanges();
 
         const bracket: HTMLElement = dialog.querySelector('.cup-bracket')!;
@@ -362,6 +413,12 @@ describe('ClubCalendar', () => {
             .toEqual(['/images/club-generic.svg', '/images/club-generic.svg']);
         expect(bracket.textContent).toContain('Participants à déterminer');
         expect(api.getNationalCup).toHaveBeenCalledTimes(1);
+        const focus = vi.spyOn(trigger, 'focus');
+        dialog.removeAttribute('open');
+        dialog.dispatchEvent(new Event('close'));
+        fixture.detectChanges();
+        expect(focus).toHaveBeenCalledOnce();
+        expect(dialog.querySelector('.cup-bracket')).toBeNull();
     });
 
     it('attend le clic pour créer la saison et ignore un double clic', () => {
@@ -461,6 +518,8 @@ describe('ClubCalendar', () => {
 
         const scheduledMatch: CareerCalendarMatch = {
             ...match,
+            matchId: 2,
+            competitionCode: 'NATIONAL_CUP',
             homeGoals: null,
             awayGoals: null,
         };
@@ -485,6 +544,7 @@ describe('ClubCalendar', () => {
 
         expect(matchButton.getAttribute('aria-expanded')).toBe('true');
         expect(page.querySelector('.match-popover-fixture')).not.toBeNull();
+        expect(page.querySelector('.competition-primary .standings-panel')).not.toBeNull();
 
         page.querySelector<HTMLButtonElement>('.month-next')!.click();
         fixture.detectChanges();
@@ -493,6 +553,7 @@ describe('ClubCalendar', () => {
         expect(page.querySelector('#month-title')?.textContent).toContain('septembre 2026');
         expect(page.querySelector('.calendar-match')).toBeNull();
         expect(page.querySelector('.match-popover-fixture')).toBeNull();
+        expect(page.querySelector('.competition-primary .standings-panel')).not.toBeNull();
         expect(page.querySelector('.ticket-teams')?.textContent).toContain('Union Nord');
         expect(page.querySelector('#next-match-date')?.getAttribute('datetime')).toBe('2026-08-15');
         expect(api.getSeasonOverview).toHaveBeenCalledTimes(1);
