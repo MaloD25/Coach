@@ -1,17 +1,38 @@
 :host {
   display: block;
   min-height: 100dvh;
-  color: #1e392b;
-  background: #e8d6af;
+  color: var(--ink);
+  background: var(--page-backdrop, #e8d6af);
   font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
   --ink: #1e392b;
   --ink-soft: #4f604a;
   --green: #23543d;
-  --green-dark: #153e2d;
+  --command: var(--competition-accent);
   --rule: #a38c6490;
-  --paper: #f9edcf;
-  --coach-navbar-background: #f8f2e6;
+  --paper: #fcf0d7d9;
+  --coach-navbar-background: var(--competition-cell, #f8f2e6);
   --coach-navbar-club-logo-size: 58px;
+}
+
+:host(:is(.competition-neutral, .competition-c1, .competition-c3)) {
+  --ink: var(--competition-ink);
+  --paper: var(--competition-panel);
+}
+
+:host(.competition-neutral) { --page-backdrop: var(--competition-surface); }
+
+:host(.competition-cup) {
+  --score-tint: var(--competition-panel);
+  --rule: var(--competition-border);
+}
+
+:host(:is(.competition-c1, .competition-c3)) {
+  --ink-soft: var(--competition-accent);
+  --rule: var(--competition-border);
+  --page-backdrop: radial-gradient(ellipse at top, var(--competition-panel), var(--competition-surface) 75%);
+  --panel-tint: var(--competition-panel);
+  --success-ink: #b6dfc2;
+  --outgoing-ink: #f3c6a9;
 }
 
 .match-page {
@@ -20,10 +41,10 @@
   box-sizing: border-box;
   min-height: calc(100dvh - 112px);
   padding: clamp(18px, 2.3vw, 35px) clamp(20px, 3.5vw, 60px) 28px;
-  border-bottom: 1px solid #b49b6d65;
-  background:
+  border-bottom: 1px solid var(--rule);
+  background: var(--page-backdrop,
     linear-gradient(rgb(248 235 209 / 32%), rgb(248 235 209 / 42%)),
-    url('/images/match-live-bg.png') center / cover no-repeat #f8ebd1;
+    url('/images/match-live-bg.png') center / cover no-repeat #f8ebd1);
 }
 
 .match-page :where(h1, h2, h3, p, ol) {
@@ -63,31 +84,24 @@
 }
 
 .button--paper {
-  border-color: #a18e69;
+  border-color: var(--rule);
   color: var(--ink);
-  background: #fcf0d7d9;
+  background: var(--paper);
 }
 
-.button--paper:hover {
-  background: #fff6e3;
+:is(.button--solid, .speed-button[aria-pressed='true']) {
+  border-color: var(--command);
+  color: var(--competition-on-accent);
+  background: var(--command);
 }
 
-.button--solid,
-.speed-button[aria-pressed='true'] {
-  border-color: var(--green);
-  color: #fff4dc;
-  background: var(--green);
-}
-
-.button--solid:hover,
-.speed-button[aria-pressed='true']:hover {
-  border-color: var(--green-dark);
-  background: var(--green-dark);
-}
+.button:not(:disabled):hover { filter: brightness(1.12); }
+.button:disabled { opacity: .6; cursor: default; }
 
 .button:focus-visible,
-.replacement-panel select:focus-visible {
-  outline: 2px solid #173e2b;
+.replacement-panel select:focus-visible,
+.opponent-dialog-close:focus-visible {
+  outline: 2px solid var(--command);
   outline-offset: 3px;
 }
 
@@ -98,7 +112,8 @@
   gap: clamp(12px, 2vw, 34px);
   padding: 14px clamp(0px, 1.2vw, 20px);
   border-block: 1px solid var(--rule);
-  background: linear-gradient(90deg, transparent, #fff4d747 50%, transparent);
+  background: var(--competition-header, linear-gradient(90deg, transparent, var(--score-tint, #fff4d747), transparent));
+  box-shadow: inset 0 2px var(--competition-marker, transparent);
 }
 
 
@@ -183,9 +198,8 @@
 
 .club-logo {
   display: block;
-  width: clamp(33px, 4vw, 58px);
-  aspect-ratio: .84;
-  object-fit: contain;
+  width: clamp(40px, 5.7vw, 82px);
+  aspect-ratio: 1;
   flex: none;
 }
 
@@ -213,10 +227,6 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: -.065em;
   line-height: 1;
-}
-
-.score-numbers span {
-  color: #426250;
 }
 
 .broadcast-meta {
@@ -274,7 +284,7 @@
 
 .control-bar--finished .final-status {
   grid-column: 2;
-  color: var(--green);
+  color: var(--success-ink, var(--green));
   text-align: center;
 }
 
@@ -288,7 +298,7 @@
   grid-template-areas: 'home feed away';
   gap: clamp(17px, 3vw, 53px);
   padding-block: clamp(19px, 2.5vw, 35px) 6px;
-  border-bottom: 1px dashed #a58b5d85;
+  border-bottom: 1px dashed var(--rule);
 }
 
 .match-center {
@@ -325,6 +335,11 @@
   line-height: 1.09;
 }
 
+:is(.match-feed, .highlight-stage) {
+  background: var(--panel-tint);
+  border-radius: 6px;
+}
+
 .feed-label {
   flex-shrink: 0;
   color: var(--ink-soft);
@@ -354,7 +369,7 @@
   gap: 2px 14px;
   min-height: 44px;
   padding: 10px 4px 10px 0;
-  border-bottom: 1px solid #a58e6540;
+  border-bottom: 1px solid var(--rule);
 }
 
 .feed-item::before {
@@ -362,7 +377,7 @@
   z-index: 0;
   inset-block: 0;
   inset-inline-start: 34px;
-  border-inline-start: 1px dashed #a48e63a0;
+  border-inline-start: 1px dashed var(--rule);
   content: '';
 }
 
@@ -394,7 +409,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #947b51;
+  background: var(--rule);
   content: '';
 }
 
@@ -438,7 +453,6 @@
 }
 
 .feed-empty-mark {
-  color: #8b6d43;
   letter-spacing: .13em;
 }
 
@@ -473,7 +487,7 @@
   max-width: 300px;
   height: 80%;
   max-height: 310px;
-  border: 1px dashed #9b7e4975;
+  border: 1px dashed var(--rule);
   border-radius: 50%;
   background: radial-gradient(ellipse at center, var(--stage-glow), transparent 69%);
   pointer-events: none;
@@ -490,13 +504,15 @@
 
 .crest-orbit {
   display: grid;
-  width: clamp(60px, 8vw, 106px);
+  width: clamp(70px, 9vw, 132px);
   aspect-ratio: 1;
   place-items: center;
-  border: 1px solid #a88d6177;
+  border: 1px solid var(--rule);
   border-radius: 50%;
-  box-shadow: 0 0 0 7px #f9ebd277, inset 0 0 0 5px #f9ebd281;
+  box-shadow: 0 0 0 7px var(--paper), inset 0 0 0 5px var(--paper);
 }
+
+.crest-orbit .club-logo { width: 80%; aspect-ratio: .84; }
 
 .highlight {
   position: relative;
@@ -578,14 +594,16 @@
 }
 
 .swap-card--out .swap-label {
-  color: #75482f;
+  color: var(--outgoing-ink, #75482f);
 }
 
 .swap-card--in .swap-label {
-  color: #28553a;
+  color: var(--success-ink, #28553a);
 }
 
 .substitutions {
+  display: flex;
+  justify-content: flex-end;
   margin-block: 13px 7px;
 }
 
@@ -596,7 +614,7 @@
   padding: 13px;
   border: 1px solid var(--rule);
   border-radius: 8px;
-  background: #faf0d8e9;
+  background: var(--paper);
 }
 
 .replacement-panel h3 {
@@ -630,15 +648,15 @@
   width: 100%;
   min-height: 38px;
   padding-inline: 6px;
-  border: 1px solid #a18e69;
+  border: 1px solid var(--rule);
   border-radius: 6px;
   color: var(--ink);
-  background: #fff7e4;
+  background: var(--competition-surface);
   font: inherit;
 }
 
 .replacement-panel .replacement-confirmation {
-  color: var(--green-dark);
+  color: var(--success-ink, #153e2d);
   font-weight: 750;
 }
 
@@ -652,6 +670,8 @@
   padding: clamp(11px, 2vw, 25px);
   border: 1px solid #a78b54;
   border-radius: 9px;
+  color: #1e392b;
+  --ink-soft: #4f604a;
   background: radial-gradient(ellipse at 90% 50%, #e5c67b94, transparent 65%), #fff2d6bb;
 }
 
@@ -674,7 +694,7 @@
 }
 
 .award-card {
-  width: min(100%, 130px);
+  width: min(100%, 150px);
   justify-self: center;
   filter: drop-shadow(2px 6px 6px #6950205c);
   animation: award-card-in .65s ease-out both;
@@ -687,7 +707,7 @@
   gap: 14px;
   padding: 17px;
   border-block: 1px solid var(--rule);
-  background: #fff5e0aa;
+  background: var(--paper);
 }
 
 .sr-only {
@@ -954,7 +974,7 @@
   }
 
   :host(.match-live) .highlight-card {
-    width: min(72%, 170px, max(55px, calc((100cqh - 50px) * .52)));
+    width: min(84%, 205px, max(57px, calc((100cqh - 46px) * .53)));
   }
 
   :host(.match-live) .swap-cards {
@@ -978,6 +998,7 @@
 
 .fixture-title {
   margin-top: 4px;
+  color: var(--command);
   font-size: clamp(1.25rem, 1.95vw, 2rem);
   font-style: italic;
   font-weight: 900;
@@ -985,45 +1006,9 @@
   line-height: 1.06;
 }
 
-.score-team .club-logo {
-  width: clamp(40px, 5.7vw, 82px);
-  aspect-ratio: 1;
-}
-
-.crest-orbit {
-  width: clamp(70px, 9vw, 132px);
-}
-
-.crest-orbit .club-logo {
-  width: 80%;
-}
-
-.award-card {
-  width: min(100%, 150px);
-}
-
-@media (min-width: 900px) and (min-height: 540px) {
-  :host(.match-live) .highlight-card {
-    width: min(84%, 205px, max(57px, calc((100cqh - 46px) * .53)));
-  }
-}
-
-
-
-
-.match-page::before,
-.match-page::after {
-  display: none;
-}
-
-.substitutions {
-  display: flex;
-  justify-content: flex-end;
-}
-
 .replacement-drawer {
   padding: 0.25rem 1rem 1.5rem;
-  background: #e7d7b4 url('/images/match-replacements-bg.png') center / cover no-repeat;
+  background: var(--page-backdrop, #e7d7b4 url('/images/match-replacements-bg.png') center / cover no-repeat);
 }
 
 .replacement-drawer>.replacement-panel {
@@ -1043,10 +1028,10 @@
   margin: auto;
   padding: 0;
   overflow-y: auto;
-  border: 1px solid #bea77a;
+  border: 1px solid var(--rule);
   border-radius: 18px;
-  color: #173c2b;
-  background: #f7efdc;
+  color: var(--ink);
+  background: var(--competition-surface);
   box-shadow: 0 25px 90px #071d17a6;
 }
 
@@ -1069,7 +1054,7 @@
 
 .opponent-eyebrow {
   margin: 0 0 5px;
-  color: #647261;
+  color: var(--ink-soft);
   font-size: 0.7rem;
   font-weight: 850;
   letter-spacing: 0.16em;
@@ -1083,7 +1068,7 @@
 
 .opponent-description {
   margin: 5px 0 0;
-  color: #637362;
+  color: var(--ink-soft);
   font-size: 0.85rem;
 }
 
@@ -1091,10 +1076,10 @@
   width: 40px;
   height: 40px;
   flex-shrink: 0;
-  border: 1px solid #c5b18c;
+  border: 1px solid var(--rule);
   border-radius: 10px;
-  background: #fff7e7;
-  color: #173c2b;
+  background: var(--paper);
+  color: var(--ink);
   font-size: 1.65rem;
   cursor: pointer;
 }
@@ -1191,20 +1176,14 @@
   gap: 12px;
   margin-top: 16px;
   padding: 12px 16px;
-  border: 1px solid #cfbd9d;
+  border: 1px solid var(--rule);
   border-radius: 10px;
   font-weight: 750;
 }
 
 .opponent-dialog-footer strong {
   font-size: 1.6rem;
-  color: #135a3c;
-}
-
-.opponent-dialog-close:focus-visible,
-.opponent-button:focus-visible {
-  outline: 3px solid #168a58;
-  outline-offset: 3px;
+  color: var(--success-ink, #135a3c);
 }
 
 @media (max-width: 600px) {
@@ -1233,31 +1212,24 @@
 
 /* Narration radio : plus discrète que les temps forts */
 
-.feed-item[data-kind='radio'] {
-  background: transparent;
-}
-
 .feed-item[data-kind='radio'] .event-text {
-  color: #45574c;
+  color: var(--ink-soft);
   font-size: 0.9rem;
   font-weight: 450;
 }
 
 .feed-item[data-kind='radio'] .event-kind {
-  color: #52705c;
   font-weight: 750;
 }
 
 /* Réactions du commentateur après un but */
 
 .feed-item[data-kind='reaction'] .event-text {
-  color: #315f49;
   font-weight: 650;
 }
 
-.feed-item[data-kind='reaction'] .event-kind {
-  color: #315f49;
-  font-weight: 800;
+.feed-item[data-kind='reaction'] :is(.event-text, .event-kind) {
+  color: var(--success-ink, #315f49);
 }
 
 [data-kind='yellow-card'] {
