@@ -26,6 +26,7 @@ export class ClubJournal {
   readonly error = input('');
   readonly retryRequested = output<void>();
   readonly archivesRequested = output<HTMLButtonElement>();
+  readonly awardRequested = output<{ article: ClubNewsArticle; trigger: HTMLButtonElement }>();
 
   private readonly injector = inject(Injector);
   private readonly selectedId = signal<string | null>(null);

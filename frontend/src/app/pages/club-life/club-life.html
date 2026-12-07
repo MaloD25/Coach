@@ -61,7 +61,8 @@
                 [customLogoId]="currentClub.logoId"
                 [loading]="journalLoading() && journalArticles().length === 0"
                 [error]="journalArticles().length === 0 ? journalError() : ''"
-                (retryRequested)="loadNewsPage()" (archivesRequested)="openArchives($event)" />
+                (retryRequested)="loadNewsPage()" (archivesRequested)="openArchives($event)"
+                (awardRequested)="openArchives($event.trigger, $event.article)" />
 
             <!-- STADE ET SUPPORTERS -->
 
@@ -117,7 +118,7 @@
 
                 @if (activeDialog() === 'archives') {
                 <app-club-journal-archives [articles]="journalArticles()" [hasMore]="journalHasMore()"
-                    [customLogoId]="club()?.logoId"
+                    [customLogoId]="club()?.logoId" [initialArticle]="initialArchiveArticle()"
                     [loading]="journalLoading()" [error]="journalError()" (loadMore)="loadNewsPage()" />
                 }
 

@@ -23,6 +23,15 @@ class ChampionsLeagueCalendarRepository {
 
     static final String EUROPA = "EUROPA_LEAGUE";
 
+    static final String FINAL_WINNER_SQL = """
+            CASE WHEN f.home_goals > f.away_goals OR
+                      (f.home_goals = f.away_goals AND f.home_penalties > f.away_penalties)
+                 THEN f.home_team_id
+                 WHEN f.away_goals > f.home_goals OR
+                      (f.home_goals = f.away_goals AND f.away_penalties > f.home_penalties)
+                 THEN f.away_team_id END
+            """;
+
     static boolean isEuropean(String code) {
         return CODE.equals(code) || EUROPA.equals(code);
     }
@@ -67,11 +76,8 @@ class ChampionsLeagueCalendarRepository {
                     SELECT 1 FROM career_fixtures f JOIN career_competitions c ON c.id = f.competition_id
                     WHERE c.code = ? AND c.calendar_enabled AND f.season_id = ? AND f.round_no = 13
                       AND f.bracket_slot = 1 AND f.home_goals IS NOT NULL
-                      AND ? = CASE WHEN f.home_goals > f.away_goals OR
-                                  (f.home_goals = f.away_goals AND f.home_penalties > f.away_penalties)
-                                  THEN f.home_team_id ELSE f.away_team_id END
-                )
-                """, Boolean.class, code, seasonId, teamId));
+                      AND ? =
+                """ + FINAL_WINNER_SQL + ")", Boolean.class, code, seasonId, teamId));
     }
 
     void activate(long seasonId) {
@@ -164,7 +170,7 @@ class ChampionsLeagueCalendarRepository {
                        EXISTS (SELECT 1 FROM career_seasons n WHERE n.club_id = s.club_id
                                AND n.starts_on > s.starts_on) AS superseded,
                        EXISTS (SELECT 1 FROM career_fixtures f WHERE f.season_id = s.id
-                               AND f.home_goals IS NOT NULL) AS played
+                               AND NOT f.foreign_fixture AND f.home_goals IS NOT NULL) AS played
                 FROM career_seasons s JOIN clubs c ON c.id = s.club_id
                 JOIN career_teams player ON player.season_id = s.id AND player.player_controlled
                 WHERE s.id = ?
@@ -175,7 +181,7 @@ class ChampionsLeagueCalendarRepository {
 
     Set<LocalDate> occupiedDates(long seasonId) {
         return Set.copyOf(jdbc.queryForList("""
-                SELECT scheduled_on FROM career_fixtures WHERE season_id = ?
+                SELECT scheduled_on FROM career_fixtures WHERE season_id = ? AND NOT foreign_fixture
                 UNION
                 SELECT d.scheduled_on FROM career_competition_matchdays d
                 JOIN career_competitions c ON c.id = d.competition_id WHERE c.season_id = ?

@@ -2,19 +2,24 @@
 
 <article class="card" [attr.data-tier]="card.cardTier">
     <header class="card-header">
-        <span>{{ card.cardTier }}</span>
+        <span>{{ card.cardTier ?? 'Coach' }}</span>
 
         <svg class="pitch-corner" viewBox="0 0 72 68" aria-hidden="true" focusable="false">
             <path d="M4 0V68 M4 29A39 39 0 0 1 43 68" />
         </svg>
     </header>
 
+    @if (card.overallRating !== null) {
     <p class="card-rating">
         <span class="sr-only">Note générale </span>
         {{ card.overallRating }}
     </p>
+    } @else {
+    <span aria-hidden="true"></span>
+    }
 
     <p class="card-position">{{ card.position }}</p>
-    <app-club-logo class="card-club-logo" [clubLogoId]="card.clubLogoId" />
+    <app-club-logo class="card-club-logo" [clubLogoId]="card.clubLogoId"
+        [customLogoId]="card.customClubLogoId" />
     <p class="card-name">{{ card.name }}</p>
 </article>

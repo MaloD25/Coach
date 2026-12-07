@@ -5,6 +5,7 @@ import java.security.Principal;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -13,11 +14,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class CareerSeasonReportController {
 
     private final CareerSeasonReportService reports;
+    private final CareerSeasonService seasons;
 
     public CareerSeasonReportController(
-            CareerSeasonReportService reports) {
+            CareerSeasonReportService reports, CareerSeasonService seasons) {
 
         this.reports = reports;
+        this.seasons = seasons;
     }
 
     @GetMapping("/season/report")
@@ -36,5 +39,10 @@ public class CareerSeasonReportController {
         return reports.getReport(
                 principal.getName(),
                 seasonId);
+    }
+
+    @PostMapping("/seasons/{seasonId}/report/ballon-or")
+    public BallonOrCompetitionPaths.View prepareBallonOr(@PathVariable long seasonId, Principal principal) {
+        return seasons.prepareSeasonAward(principal.getName(), seasonId);
     }
 }

@@ -288,6 +288,15 @@ class CareerOpponentRosterIntegrationTest {
                 """, Integer.class, id));
 
         if (country.equals("Italie")) {
+            // Les jeux de données des tests de snapshots ne font pas partie de cette sélection.
+            jdbc.update("UPDATE leagues SET division_level = 2 WHERE id <> ? AND division_level = 1", league);
+            for (String foreign : List.of("France", "Angleterre", "Allemagne", "Espagne")) {
+                long division = jdbc.queryForObject("""
+                        INSERT INTO leagues (name, country, division_level) VALUES (?, ?, 1) RETURNING id
+                        """, Long.class, foreign, foreign);
+                insertPlayableClub(division, foreign + " A");
+                insertPlayableClub(division, foreign + " B");
+            }
             jdbc.update("""
                     INSERT INTO club_players (club_id, player_id)
                     SELECT ?, id FROM players WHERE real_club_id = ?
@@ -310,7 +319,7 @@ class CareerOpponentRosterIntegrationTest {
             jdbc.update("UPDATE career_fixtures SET home_goals=1, away_goals=0 WHERE competition_id=? AND round_no=3", cup);
             long next = seasons.startNextSeason("activation@example.test").seasonId();
             assertEquals(new HashSet<>(selected), new HashSet<>(calendar.findRealOpponentIds(next)));
-            assertEquals(77, jdbc.queryForObject("SELECT count(*) FROM career_opponent_players WHERE career_club_id=?", Integer.class, career));
+            assertEquals(165, jdbc.queryForObject("SELECT count(*) FROM career_opponent_players WHERE career_club_id=?", Integer.class, career));
         }
     }
 

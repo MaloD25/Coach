@@ -48,11 +48,13 @@ describe('ClubCalendar', () => {
         getFeatures: vi.fn<CareerCalendarApi['getFeatures']>(),
         getChampionsLeague: vi.fn<CareerCalendarApi['getChampionsLeague']>(),
         getEuropaLeague: vi.fn<CareerCalendarApi['getEuropaLeague']>(),
+        getCompetitionScorers: vi.fn<CareerCalendarApi['getCompetitionScorers']>(),
     };
 
     afterEach(() => vi.restoreAllMocks());
 
     beforeEach(async () => {
+        api.getCompetitionScorers.mockReset();
         api.getSeasonOverview.mockReset();
         api.getMatches.mockReset();
         api.getMatches.mockReturnValue(of([]));
@@ -232,6 +234,28 @@ describe('ClubCalendar', () => {
         expect(dialog.querySelector('.europe-tabs')).toBeNull();
         expect(dialog.textContent).toContain('Huitièmes de finale');
         expect(dialog.textContent).toContain('Demi-finales');
+        expect(api.getCompetitionScorers).not.toHaveBeenCalled();
+        const request = new Subject<import('../../core/calendar/career-calendar-api').CompetitionScorers>();
+        api.getCompetitionScorers.mockReturnValue(request);
+        const [details, scorers] = dialog.querySelectorAll<HTMLButtonElement>('.views button');
+        expect(details.textContent?.trim()).toBe('Tableau');
+        expect(scorers.textContent?.trim()).toBe('Buteurs');
+        scorers.click();
+        fixture.detectChanges();
+        expect(api.getCompetitionScorers).toHaveBeenCalledExactlyOnceWith('EUROPA_LEAGUE');
+        expect(dialog.querySelector('#competition-details')?.hasAttribute('hidden')).toBe(true);
+        details.click();
+        scorers.click();
+        expect(api.getCompetitionScorers).toHaveBeenCalledTimes(1);
+        dialog.removeAttribute('open');
+        dialog.dispatchEvent(new Event('close'));
+        fixture.detectChanges();
+        expect(request.observed).toBe(false);
+        panel!.querySelector<HTMLButtonElement>('.competition-open')!.click();
+        fixture.detectChanges();
+        expect(dialog.querySelector('#competition-details')?.hasAttribute('hidden')).toBe(false);
+        dialog.querySelector<HTMLButtonElement>('.views button:last-child')!.click();
+        expect(api.getCompetitionScorers).toHaveBeenCalledTimes(2);
     });
 
     it('place l’ouverture du championnat avant le bouton de réessai du classement', () => {
@@ -295,6 +319,7 @@ describe('ClubCalendar', () => {
             fixture.detectChanges();
             expect(dialog.open).toBe(true);
             expect(dialogHost.className).toBe(theme);
+            expect(dialog.querySelector('.views button:last-child')?.textContent?.trim()).toBe('Buteurs');
             dialog.removeAttribute('open');
             dialog.dispatchEvent(new Event('close'));
         }

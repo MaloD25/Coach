@@ -482,6 +482,9 @@
         : activeCompetition() === 'cup'
             ? 'Coupe nationale'
             : europeName()">
+    @for (code of dialogCompetitionCodes(); track code) {
+    <app-competition-scorers-panel [code]="code"
+        [detailsLabel]="code === 'PILOT_LEAGUE' || code === championsLeague ? 'Classement' : 'Tableau'">
     @switch (activeCompetition()) {
     @case ('league') {
     @let standings = standingsState();
@@ -552,5 +555,7 @@
     @case ('europe') {
     <ng-container [ngTemplateOutlet]="europeDetails" [ngTemplateOutletContext]="{ previewTab: null }" />
     }
+    }
+    </app-competition-scorers-panel>
     }
 </app-competition-dialog>

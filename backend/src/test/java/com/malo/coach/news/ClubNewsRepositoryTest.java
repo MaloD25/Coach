@@ -150,6 +150,45 @@ class ClubNewsRepositoryTest {
     }
 
     @Test
+    void attachesHistoricalAwardOnlyToItsPublishedArticleAndCareer() throws Exception {
+        long owner = createClub("award-owner");
+        long other = createClub("award-other");
+        long season = jdbc.queryForObject("INSERT INTO career_seasons (club_id, starts_on) VALUES (?, ?) RETURNING id",
+                Long.class, owner, DATE);
+        jdbc.update("INSERT INTO career_seasons (club_id, starts_on) VALUES (?, ?)", owner, DATE.plusYears(1));
+        long team = jdbc.queryForObject("""
+                INSERT INTO career_teams (season_id, name) VALUES (?, 'Équipe historique') RETURNING id
+                """, Long.class, season);
+        jdbc.update("""
+                INSERT INTO career_player_awards (season_id, scope, distinction, period_start, awarded_on,
+                    winner_team_id, winner_player_number, winner_name, winner_team, winner_position,
+                    appearances, goals, clean_sheets, points)
+                VALUES (?, 'ALL', 'ballon-or', ?, ?, ?, 9, 'Joueur historique', 'Équipe historique', 'BU', 12, 4, 0, 130)
+                """, season, DATE, DATE.plusYears(1), team);
+
+        String key = "season:" + season + ":ALL:ballon-or:";
+        news.insert(owner, new ClubNewsRepository.NewArticle(key + DATE.plusDays(1), DATE.plusYears(2),
+                ClubNewsRepository.Category.AWARD, "Clé différente", "Article indépendant.", null));
+        news.insert(owner, new ClubNewsRepository.NewArticle(key + DATE, DATE.plusYears(1),
+                ClubNewsRepository.Category.AWARD, "Distinction historique", "Texte d’origine.", null));
+        news.insert(other, new ClubNewsRepository.NewArticle(key + DATE, DATE.plusYears(1),
+                ClubNewsRepository.Category.AWARD, "Article de l’autre club", "Son propre article.", null));
+
+        String path = "/api/clubs/me/news";
+        mockMvc.perform(get(path).with(user("award-owner@test.fr")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].ballonOr").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$[1].description").value("Texte d’origine."))
+                .andExpect(jsonPath("$[1].ballonOr.seasonId").value((int) season))
+                .andExpect(jsonPath("$[1].ballonOr.startsOn").value(DATE.toString()))
+                .andExpect(jsonPath("$[1].ballonOr.historicalWinner.points").value(130))
+                .andExpect(jsonPath("$[1].ballonOr.snapshot").doesNotExist());
+        mockMvc.perform(get(path).with(user("award-other@test.fr")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].ballonOr").doesNotHaveJsonPath());
+    }
+
+    @Test
     void prioritizesTrophiesRecordsAndAwardsOnTheSameDateAcrossPages() {
         long club = createClub("news-priority");
         for (var category : List.of(ClubNewsRepository.Category.MATCH, ClubNewsRepository.Category.RECORD,

@@ -11,15 +11,22 @@ final class LeagueScheduleGenerator {
             throw new IllegalArgumentException("La ligue doit avoir un nombre pair d'équipes.");
         }
 
-        if (teamIds.stream().anyMatch(id -> id == null || id <= 0)
+        return generateWithByes(teamIds);
+    }
+
+    List<Fixture> generateWithByes(List<Long> teamIds) {
+        if (teamIds == null || teamIds.size() < 2 || teamIds.stream().anyMatch(id -> id == null || id <= 0)
                 || new HashSet<>(teamIds).size() != teamIds.size()) {
             throw new IllegalArgumentException(
                     "Les identifiants des équipes doivent être positifs et distincts.");
         }
 
-        int teamCount = teamIds.size();
-        int roundsPerLeg = teamCount - 1;
         List<Long> wheel = new ArrayList<>(teamIds);
+        if (wheel.size() % 2 != 0) {
+            wheel.add(0L);
+        }
+        int teamCount = wheel.size();
+        int roundsPerLeg = teamCount - 1;
         List<Fixture> firstLeg = new ArrayList<>();
 
         for (int round = 0; round < roundsPerLeg; round++) {
@@ -28,6 +35,7 @@ final class LeagueScheduleGenerator {
             for (int pair = 0; pair < teamCount / 2; pair++) {
                 long left = wheel.get(pair);
                 long right = wheel.get(teamCount - 1 - pair);
+                if (left == 0 || right == 0) continue;
 
                 long home = swapHomeAndAway ? right : left;
                 long away = swapHomeAndAway ? left : right;

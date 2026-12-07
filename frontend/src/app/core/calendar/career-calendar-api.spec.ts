@@ -13,6 +13,7 @@ import {
     type CareerPlayerGoals,
 } from './career-calendar-api';
 import { CurrentClub } from '../club/current-club';
+import type { BallonOrView } from './ballon-or';
 
 describe('CareerCalendarApi', () => {
     const baseUrl = '/api/clubs/me/calendar';
@@ -155,6 +156,22 @@ describe('CareerCalendarApi', () => {
             seasonId: 42,
             startsOn: '2026-08-15',
         });
+    });
+
+    it('prépare le CSRF avant de demander le résultat officiel du Ballon d’Or pour la saison choisie', () => {
+        const url = `${baseUrl}/seasons/42/report/ballon-or`;
+        const response: BallonOrView = {
+            status: 'NO_ELIGIBLE_CANDIDATE', snapshot: null, historicalWinner: null,
+        };
+        let result: BallonOrView | undefined;
+        api.prepareBallonOr(42).subscribe(value => { result = value; });
+
+        httpMock.expectNone({ method: 'POST', url });
+        httpMock.expectOne({ method: 'GET', url: '/api/auth/csrf' }).flush(null);
+        const request = httpMock.expectOne({ method: 'POST', url });
+        expect(request.request.body).toEqual({});
+        request.flush(response);
+        expect(result).toEqual(response);
     });
 
     it('prépare le CSRF avant de commencer la saison suivante', () => {

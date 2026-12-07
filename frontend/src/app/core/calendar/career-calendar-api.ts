@@ -9,6 +9,31 @@ import {
 } from './champions-league'; import { CurrentClub } from '../club/current-club';
 
 import { Auth } from '../auth/auth';
+import type { BallonOrView } from './ballon-or';
+
+export type ScorersCompetitionCode = 'PILOT_LEAGUE' | 'NATIONAL_CUP' | 'CHAMPIONS_LEAGUE' | 'EUROPA_LEAGUE';
+
+export interface CompetitionScorers {
+    readonly seasonId: number;
+    readonly competitionCode: ScorersCompetitionCode;
+    readonly playedMatches: number;
+    readonly fullyCoveredMatches: number;
+    readonly complete: boolean;
+    readonly scorers: readonly CompetitionScorer[];
+}
+
+export interface CompetitionScorer {
+    readonly position: number;
+    readonly playerNumber: number;
+    readonly playerName: string;
+    readonly catalogPlayerId: number | null;
+    readonly teamId: number;
+    readonly teamName: string;
+    readonly goals: number;
+    readonly appearances: number;
+    readonly clubLogoId: number | null;
+    readonly customClubLogoId: string | null;
+}
 
 export interface CareerNextMatch {
     readonly matchId: number;
@@ -82,6 +107,7 @@ export interface CareerSeasonCupReport {
 }
 
 export interface CareerSeasonReport {
+    readonly ballonOr?: BallonOrView;
     readonly seasonId: number;
     readonly startsOn: string;
     readonly clubName: string;
@@ -179,6 +205,11 @@ export class CareerCalendarApi {
     private readonly currentClub = inject(CurrentClub);
     private readonly baseUrl = '/api/clubs/me/calendar';
 
+    getCompetitionScorers(code: ScorersCompetitionCode, seasonId?: number) {
+        const season = seasonId === undefined ? 'season' : `seasons/${seasonId}`;
+        return this.http.get<CompetitionScorers>(`${this.baseUrl}/${season}/competitions/${code}/scorers`);
+    }
+
     getSeasonOverview() {
         return this.http.get<CareerSeasonOverview | null>(`${this.baseUrl}/season`);
     }
@@ -255,6 +286,15 @@ export class CareerCalendarApi {
     getSeasonReport(seasonId: number) {
         return this.http.get<CareerSeasonReport>(
             `${this.baseUrl}/seasons/${seasonId}/report`,
+        );
+    }
+
+    prepareBallonOr(seasonId: number) {
+        return this.auth.initializeCsrf().pipe(
+            switchMap(() => this.http.post<BallonOrView>(
+                `${this.baseUrl}/seasons/${seasonId}/report/ballon-or`,
+                {},
+            )),
         );
     }
 

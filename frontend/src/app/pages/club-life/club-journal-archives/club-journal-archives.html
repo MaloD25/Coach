@@ -7,7 +7,7 @@
       <ul class="archives-list">
         @for (article of edition.articles; track article.id) {
           <li>
-            <button #articleTrigger type="button" class="archives-row"
+            <button #articleTrigger type="button" class="archives-row" [attr.data-article-id]="article.id"
               (click)="openArticle(article, articleTrigger)">
               <span class="archives-row-copy">
                 <time class="archives-reader-date"
@@ -50,6 +50,10 @@
       <h3 #detailHeading id="archives-article-title" tabindex="-1">{{ article.title }}</h3>
     </header>
     <p class="archives-description">{{ article.description }}</p>
+
+    @if (article.ballonOr; as award) {
+      <app-club-journal-ballon-or [award]="award" />
+    }
 
     @if (article.score; as score) {
       <p class="archives-score">

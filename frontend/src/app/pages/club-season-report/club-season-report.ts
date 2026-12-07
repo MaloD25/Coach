@@ -40,6 +40,7 @@ import {
 import {
     PrivateNavbar,
 } from '../../shared/components/private-navbar/private-navbar';
+import { BallonOrCeremony } from './ballon-or-ceremony';
 
 type ReportState =
     | 'loading'
@@ -70,6 +71,7 @@ type EuropeanReportState =
     selector: 'app-club-season-report',
 
     imports: [
+        BallonOrCeremony,
         ClubLogo,
         PrivateNavbar,
         RouterLink,
@@ -96,6 +98,7 @@ export class ClubSeasonReport implements OnInit {
     protected readonly club = signal<ClubResponse | null>(null);
 
     readonly startingNextSeason = signal(false);
+    protected readonly preparingBallonOr = signal(false);
     readonly nextSeasonError = signal('');
 
     readonly state = signal<ReportState>('loading');
@@ -461,6 +464,7 @@ export class ClubSeasonReport implements OnInit {
         if (
             this.state() !== 'ready'
             || this.startingNextSeason()
+            || this.preparingBallonOr()
         ) {
 
             return;

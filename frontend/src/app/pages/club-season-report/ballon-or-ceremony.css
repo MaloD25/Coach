@@ -1,0 +1,142 @@
+:host {
+    display: block;
+    margin-block: 24px;
+}
+
+.ceremony {
+    --gold: #f0cd83;
+    --muted: #d7cebe;
+    padding: clamp(16px, 4vw, 42px);
+    border: 1px solid #73603d;
+    border-radius: 24px;
+    background: radial-gradient(ellipse at 50% 0, #3b3224, transparent 65%), #1a1918;
+    color: #fff8eb;
+    overflow-wrap: anywhere;
+}
+
+.ceremony-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+h2, h3, h4, p, dl, dd { margin: 0; }
+h2, h3 { font-family: Georgia, serif; }
+h2 { font-size: clamp(2.2rem, 5vw, 4rem); }
+
+.season {
+    color: var(--gold);
+    font-size: .82rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+
+.ceremony-note { margin-top: 12px; color: var(--muted); }
+
+.ceremony-action {
+    min-height: 44px;
+    padding: 8px 18px;
+    border: 1px solid var(--gold);
+    border-radius: 8px;
+    background: #e8c178;
+    color: #241a0e;
+    font: inherit;
+    font-weight: 750;
+    cursor: pointer;
+}
+
+.ceremony-action[aria-disabled='true'] { opacity: .8; cursor: wait; }
+button:focus-visible { outline: 2px solid #fff8eb; outline-offset: 4px; }
+
+.podium {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(6px, 3vw, 32px);
+    max-width: 680px;
+    margin: 32px auto;
+    padding: 0;
+    list-style: none;
+    text-align: center;
+}
+
+.podium-compact { grid-template-columns: repeat(auto-fit, minmax(0, 200px)); justify-content: center; }
+.podium li { min-width: 0; padding-block-start: 20px; color: #e1e3e7; }
+.podium [data-rank='1'] { padding-block-start: 0; color: var(--gold); }
+.podium [data-rank='3'] { color: #e4ad85; }
+.placement, .club-name { display: block; margin-block: 8px; }
+.club-name { color: var(--muted); font-size: clamp(.75rem, 2vw, .95rem); }
+
+.podium-card { position: relative; }
+.podium-select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+}
+.podium-select[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--gold); }
+
+.card-back {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 4 / 7;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    box-sizing: border-box;
+    background: repeating-linear-gradient(130deg, #ffffff08 0 1px, transparent 1px 5px), #25211c;
+    font: clamp(1.6rem, 6vw, 4rem) Georgia, serif;
+}
+
+.reveal-animated { animation: reveal .45s ease-out both; }
+[data-rank='1'] .reveal { border-radius: 8px; box-shadow: 0 0 32px #e9b64d55; }
+[data-rank='1'] .reveal-animated { animation-duration: .7s; }
+@keyframes reveal {
+    from { opacity: 0; transform: perspective(570px) rotateY(-42deg); }
+    to { opacity: 1; transform: perspective(570px) rotateY(0); }
+}
+
+.winner { padding-top: 22px; border-top: 1px solid #73603d; }
+.winner h3 { margin-block: 5px; font-size: clamp(1.55rem, 4vw, 2.8rem); }
+.winner h4 { margin-block: 16px 6px; }
+
+.stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-block: 18px;
+}
+
+.stats div { flex: 1 1 105px; padding: 10px; border-radius: 6px; background: #ffffff0c; }
+.stats dt { color: var(--muted); font-size: .85rem; }
+.stats dd { color: var(--gold); font-size: 1.3rem; font-weight: 700; }
+
+.breakdown, .competition-paths { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0; padding: 0; list-style: none; }
+.competition-paths dt { color: var(--muted); }
+.competition-paths dd { color: var(--gold); font-weight: 700; }
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@media (max-width: 540px) {
+    .podium { margin-block: 18px; }
+    .podium-compact { grid-template-columns: repeat(auto-fit, minmax(0, min(42%, 150px))); }
+    .ceremony-action { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .reveal-animated { animation: none; }
+}

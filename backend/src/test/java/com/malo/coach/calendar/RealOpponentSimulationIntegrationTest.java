@@ -329,6 +329,20 @@ class RealOpponentSimulationIntegrationTest {
                     AND category = 'AWARD'
                 """, fixture.club(), "season:" + fixture.season() + ":PILOT_LEAGUE:%",
                 "season:" + fixture.season() + ":ALL:%"));
+
+        jdbc.update("DELETE FROM club_lineup_slots WHERE club_id = ? AND player_id = ?",
+                fixture.club(), fixture.sharedCatalogId());
+        assertEquals(1, jdbc.update("DELETE FROM club_players WHERE club_id = ? AND player_id = ?",
+                fixture.club(), fixture.sharedCatalogId()));
+        var scorers = performances.findScorers(fixture.club(), fixture.season(), "PILOT_LEAGUE")
+                .orElseThrow().scorers();
+        assertEquals(List.of(fixture.opponentTeam(), fixture.ownTeam()),
+                scorers.stream().map(CompetitionScorers.Entry::teamId).toList());
+        assertEquals(List.of(rivalNumber, fixture.sharedCatalogId()),
+                scorers.stream().map(CompetitionScorers.Entry::playerNumber).toList());
+        assertEquals(List.of(fixture.sharedCatalogId(), fixture.sharedCatalogId()),
+                scorers.stream().map(CompetitionScorers.Entry::catalogPlayerId).toList());
+        assertEquals(List.of(5L, 2L), scorers.stream().map(CompetitionScorers.Entry::goals).toList());
     }
 
     private List<Map<String, Object>> seasonAwards(long season) {

@@ -1,0 +1,105 @@
+<section class="award-clipping" aria-label="Résultat du Ballon d’Or">
+  <p class="award-edition">
+    @switch (award().scope) {
+      @case ('INTERNATIONAL') { Ballon d’Or international }
+      @case ('PILOT') { Distinction de la carrière pilote }
+      @case ('HISTORICAL') { Récompense historique }
+    }
+    · Saison {{ season() }}
+  </p>
+
+  @if (winner(); as player) {
+    <div class="award-winner">
+      @if (winnerCard(); as card) {
+        <app-player-card class="award-player-card" [player]="card" />
+      }
+
+      <div>
+        <h4>{{ player.name }}</h4>
+        <p>{{ player.team }} · Poste {{ player.position }}</p>
+        <dl class="award-stats">
+          @if (player.family === 'ATTACK' || player.family === 'MIDFIELD' || player.family === 'DEFENSE') {
+            <div><dt>Buts</dt><dd>{{ player.goals }}</dd></div>
+          }
+          @if (player.family === 'KEEPER' || player.family === 'DEFENSE') {
+            <div><dt>Matchs sans encaisser</dt><dd>{{ player.cleanSheets }}</dd></div>
+          }
+          <div><dt>Matchs disputés</dt><dd>{{ player.appearances }}</dd></div>
+          <div><dt>Minutes jouées</dt><dd>{{ formatNumber(player.minutes) }}</dd></div>
+          <div><dt>Score officiel</dt><dd>{{ formatNumber(player.score.total) }} / 100</dd></div>
+        </dl>
+
+        @if (player.family === 'ATTACK' || player.family === 'MIDFIELD') {
+          @if (competitions().length) {
+            <ul class="award-competitions" aria-label="Buts par compétition">
+              @for (line of competitions(); track line.competitionId) {
+                <li>{{ line.name }} · {{ line.goals }} {{ line.goals === 1 ? 'but' : 'buts' }}</li>
+              }
+            </ul>
+          }
+        }
+
+        <h5>Trophées pris en compte</h5>
+        @if (player.trophies.length) {
+          <ul class="award-trophies">
+            @for (trophy of player.trophies; track trophy) {
+              <li>
+                @if (trophies[trophy].image; as image) {
+                  <img [src]="'/images/club-life/' + image" alt="" width="24" height="24">
+                }
+                {{ trophies[trophy].name }}
+              </li>
+            }
+          </ul>
+        } @else {
+          <p>Aucun trophée pris en compte.</p>
+        }
+      </div>
+    </div>
+
+    <details class="award-details">
+      <summary>Voir le podium officiel</summary>
+      <ol class="award-podium">
+        @for (place of podium(); track place.rank) {
+          <li [value]="place.rank">
+            <div class="podium-entry">
+              <span class="podium-identity">
+                <strong>{{ place.name }}</strong>
+                <span>{{ place.team }} · {{ place.position }}</span>
+              </span>
+              @if (place.card?.clubLogoId || place.card?.customClubLogoId) {
+                <app-club-logo [clubLogoId]="place.card?.clubLogoId" [customLogoId]="place.card?.customClubLogoId" />
+              }
+            </div>
+            <span class="podium-score">{{ formatNumber(place.score.total) }} / 100</span>
+          </li>
+        }
+      </ol>
+    </details>
+
+    <details class="award-details">
+      <summary>Détail du score du lauréat</summary>
+      <dl class="award-stats">
+        <div><dt>Individuel</dt><dd>{{ formatNumber(player.score.individual) }} / 55</dd></div>
+        <div><dt>Collectif</dt><dd>{{ formatNumber(player.score.collective) }} / 15</dd></div>
+        <div><dt>Régularité</dt><dd>{{ formatNumber(player.score.regularity) }} / 10</dd></div>
+        <div><dt>Trophées</dt><dd>{{ formatNumber(player.score.trophies) }} / 20</dd></div>
+      </dl>
+    </details>
+  } @else if (award().historicalWinner; as player) {
+    <h4>{{ player.name }}</h4>
+    <p>{{ player.team }} · Poste {{ player.position }}</p>
+    <dl class="award-stats">
+      <div><dt>Matchs disputés</dt><dd>{{ player.appearances }}</dd></div>
+      @if (player.position !== 'G') {
+        <div><dt>Buts</dt><dd>{{ player.goals }}</dd></div>
+      }
+      @if (['G', 'DC', 'DG', 'DD'].includes(player.position)) {
+        <div><dt>Matchs sans encaisser</dt><dd>{{ player.cleanSheets }}</dd></div>
+      }
+      <div><dt>Indice historique</dt><dd>{{ formatNumber(player.points) }}</dd></div>
+    </dl>
+  } @else {
+    <p>Les détails de cette récompense sont indisponibles.</p>
+  }
+</section>

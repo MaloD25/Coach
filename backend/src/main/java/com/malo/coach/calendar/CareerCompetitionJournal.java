@@ -26,15 +26,17 @@ class CareerCompetitionJournal {
     private final CareerSeasonReportRepository reports;
     private final CareerAwardService awards;
     private final CareerRivalTrendRepository trends;
+    private final BallonOrSnapshotRepository snapshots;
 
     CareerCompetitionJournal(ClubNewsRepository news, CareerCalendarRepository calendar,
             CareerSeasonReportRepository reports, CareerAwardService awards,
-            CareerRivalTrendRepository trends) {
+            CareerRivalTrendRepository trends, BallonOrSnapshotRepository snapshots) {
         this.news = news;
         this.calendar = calendar;
         this.reports = reports;
         this.awards = awards;
         this.trends = trends;
+        this.snapshots = snapshots;
     }
 
     void afterFixture(Match match, List<Performance> home, List<Performance> away) {
@@ -64,6 +66,14 @@ class CareerCompetitionJournal {
 
     void publishBallonOr(long club, long season, LocalDate startsOn, LocalDate nextStart) {
         awards.nextSeason(season, startsOn, nextStart).forEach(item -> publishAward(club, item));
+    }
+
+    void publishInternationalBallonOr(long club, long season, LocalDate startsOn, LocalDate nextStart) {
+        var snapshot = snapshots.find(club, season).snapshot();
+        if (snapshot != null) {
+            publishAward(club, new Granted(season, "ALL", "ballon-or", startsOn, nextStart,
+                    List.of(snapshot.podium().getFirst().asCandidate())), List.of());
+        }
     }
 
     private void publishLeagueReview(Match match, LocalDate date) {
@@ -96,16 +106,20 @@ class CareerCompetitionJournal {
     }
 
     private void publishAward(long club, Granted award) {
-        var winner = award.winner();
-        var figures = new CompetitionAwardWriter.Winner(winner.number(), winner.name(), winner.team(),
-                winner.position(), winner.appearances(), winner.goals(), winner.cleanSheets(), winner.saves(),
-                winner.cupAppearances(), winner.cupGoals());
         var podium = new java.util.ArrayList<String>();
         if (award.type().equals("ballon-or")) {
             for (var player : award.ranking()) {
                 podium.add((podium.size() + 1) + ". " + player.name() + " (" + player.team() + ")");
             }
         }
+        publishAward(club, award, podium);
+    }
+
+    private void publishAward(long club, Granted award, List<String> podium) {
+        var winner = award.winner();
+        var figures = new CompetitionAwardWriter.Winner(winner.number(), winner.name(), winner.team(),
+                winner.position(), winner.appearances(), winner.goals(), winner.cleanSheets(), winner.saves(),
+                winner.cupAppearances(), winner.cupGoals());
         news.insert(club, CompetitionAwardWriter.write("season:" + award.season() + ":" + award.scope() + ":"
                 + award.type() + ":" + award.period(), award.type(), award.period(), award.date(), figures, podium));
     }

@@ -35,6 +35,8 @@ import { competitionTheme } from '../../core/calendar/competition-theme';
 import { ClubApi, type ClubResponse } from '../../core/club/club-api';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
 import { CompetitionDialog } from '../../shared/components/competition-dialog/competition-dialog';
+import { CompetitionScorersPanel } from './competition-scorers-panel';
+import type { ScorersCompetitionCode } from '../../core/calendar/career-calendar-api';
 import { CompetitionBracket, type BracketRound, type BracketTie } from '../../shared/components/competition-bracket/competition-bracket';
 import { ChampionsLeaguePanel } from './champions-league-panel';
 
@@ -88,7 +90,7 @@ const CUP_ROUNDS = [
 @Component({
     selector: 'app-club-calendar',
     imports: [ClubLogo, DatePipe, NgTemplateOutlet, PrivateNavbar, RouterLink, ChampionsLeaguePanel,
-        CompetitionDialog, CompetitionBracket],
+        CompetitionDialog, CompetitionBracket, CompetitionScorersPanel],
     templateUrl: './club-calendar.html',
     styleUrl: './club-calendar.css',
 })
@@ -161,6 +163,17 @@ export class ClubCalendar implements OnInit {
             : null;
     });
     protected readonly activeCompetition = signal<CompetitionPanel | null>(null);
+    protected readonly dialogCompetitionCodes = computed<readonly ScorersCompetitionCode[]>(() => {
+        switch (this.activeCompetition()) {
+            case 'league': return ['PILOT_LEAGUE'];
+            case 'cup': return ['NATIONAL_CUP'];
+            case 'europe': {
+                const europe = this.europeState();
+                return europe.kind === 'ready' ? [europe.competitionCode] : [];
+            }
+            default: return [];
+        }
+    });
     protected readonly europeTheme = computed(() => {
         const state = this.europeState();
         return competitionTheme(state.kind === 'ready' ? state.competitionCode : null);

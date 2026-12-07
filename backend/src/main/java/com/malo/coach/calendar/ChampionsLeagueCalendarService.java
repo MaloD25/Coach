@@ -30,12 +30,13 @@ class ChampionsLeagueCalendarService {
     private final ChampionsLeagueCalendarRepository european;
     private final ChampionsLeagueRankings rankings;
     private final ChampionsLeagueDrawService draws;
+    private final CareerForeignLeagueSimulator foreignLeagues;
     private final boolean enabled;
     private final boolean europaEnabled;
 
     ChampionsLeagueCalendarService(CareerCalendarRepository calendar, CareerOpponentRosterRepository rosterStore,
             CareerOpponentRosterService opponents, ChampionsLeagueCalendarRepository european,
-            ChampionsLeagueRankings rankings, ChampionsLeagueDrawService draws,
+            ChampionsLeagueRankings rankings, ChampionsLeagueDrawService draws, CareerForeignLeagueSimulator foreignLeagues,
             @Value("${coach.champions-league.enabled:${COACH_CHAMPIONS_LEAGUE_ENABLED:true}}") boolean enabled,
             @Value("${coach.europa-league.enabled:${COACH_EUROPA_LEAGUE_ENABLED:true}}") boolean europaEnabled) {
         this.calendar = calendar;
@@ -44,6 +45,7 @@ class ChampionsLeagueCalendarService {
         this.european = european;
         this.rankings = rankings;
         this.draws = draws;
+        this.foreignLeagues = foreignLeagues;
         this.enabled = enabled;
         this.europaEnabled = europaEnabled;
     }
@@ -180,8 +182,13 @@ class ChampionsLeagueCalendarService {
         var stored = european.findRankings(seasonId);
         if (!stored.isEmpty())
             return stored;
-        var source = season.previousId() == null ? supplied
-                : Map.of(domestic, calendar.findRankedRealLeagueClubs(season.previousId()));
+        var source = supplied;
+        if (season.previousId() != null) {
+            long previous = season.previousId();
+            var official = new HashMap<>(foreignLeagues.officialRankings(clubId, previous, domestic, leagues));
+            official.put(domestic, calendar.findRankedRealLeagueClubs(previous));
+            source = official;
+        }
         var reference = rankings.resolve(clubId, season.country(), domestic, leagues, source,
                 season.previousId() == null && supplied.isEmpty(), random);
         european.insertRankings(seasonId, reference);

@@ -49,6 +49,13 @@
             </span>
         </header>
 
+        @if (summary.ballonOr; as award) {
+            @for (seasonId of [summary.seasonId]; track seasonId) {
+                <app-ballon-or-ceremony [award]="award" [seasonId]="seasonId" [season]="seasonLabel()"
+                    [transitioning]="startingNextSeason()" (preparingChange)="preparingBallonOr.set($event)" />
+            }
+        }
+
         <div class="report-grid">
 
             <section class="report-panel" aria-labelledby="league-title">
@@ -252,8 +259,8 @@
             }
 
             <p class="report-scorers-note">
-                Statistiques partielles : seuls les buts attribués
-                lors des matchs en direct sont comptabilisés.
+                Le classement inclut les buts enregistrés en direct et en simulation rapide.
+                Certaines anciennes rencontres peuvent manquer de relevés.
             </p>
 
         </section>
@@ -268,7 +275,7 @@
             </p>
             }
 
-            <button type="button" class="report-action start-next-season" [disabled]="startingNextSeason()"
+            <button type="button" class="report-action start-next-season" [disabled]="startingNextSeason() || preparingBallonOr()"
                 (click)="startNextSeason()">
                 @if (startingNextSeason()) {
                 Préparation de la saison suivante…

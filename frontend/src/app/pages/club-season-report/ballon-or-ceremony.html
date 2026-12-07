@@ -1,0 +1,139 @@
+<section class="ceremony" aria-labelledby="ballon-or-title">
+    <header class="ceremony-header">
+        <div>
+            <p class="season">Saison {{ season() }}</p>
+            <h2 id="ballon-or-title">Ballon d’Or</h2>
+        </div>
+        @if (canOpen()) {
+            <button type="button" class="ceremony-action" [attr.aria-expanded]="open()"
+                aria-controls="ballon-or-result"
+                [attr.aria-disabled]="preparing() || transitioning() ? 'true' : null"
+                (click)="activate()">
+                @if (preparing()) {
+                    Préparation de la cérémonie
+                } @else if (error()) {
+                    Réessayer
+                } @else if (open()) {
+                    {{ complete() ? 'Refermer le résultat' : 'Passer l’animation' }}
+                } @else {
+                    {{ complete() ? 'Revoir le résultat' : 'Révélation du Ballon d’Or' }}
+                }
+            </button>
+        }
+    </header>
+
+    @if (preparing()) {
+        <p class="ceremony-note" role="status">Les résultats de la saison sont en cours de calcul…</p>
+    } @else if (error()) {
+        <p class="ceremony-note" role="alert">Impossible de récupérer le résultat. Tu peux réessayer ou poursuivre ta carrière.</p>
+    } @else if (!open()) {
+        <p class="ceremony-note">
+            @switch (view().status) {
+                @case ('INSUFFICIENT_COVERAGE') {
+                    Les données de cette saison ne suffisent pas pour attribuer le Ballon d’Or international.
+                }
+                @case ('NO_ELIGIBLE_CANDIDATE') {
+                    Aucun joueur n’est éligible au Ballon d’Or cette saison.
+                }
+                @case ('PILOT') {
+                    Cette saison relève du championnat pilote. Le podium international n’est pas disponible.
+                }
+                @case ('HISTORICAL_UNAVAILABLE') {
+                    Aucune récompense n’a été conservée pour cette saison.
+                }
+                @default {
+                    @if (complete()) { Le résultat officiel est disponible. }
+                    @else if (canOpen()) { Découvre qui a marqué cette saison. }
+                    @else { Le résultat de cette saison est indisponible. }
+                }
+            }
+        </p>
+    }
+
+    <span class="sr-only" aria-live="polite" aria-atomic="true">{{ announcement() }}</span>
+    <div id="ballon-or-result" [hidden]="!open()">
+        @if (open()) {
+            @if (podium().length) {
+                <ol class="podium" [class.podium-compact]="podium().length < 3" aria-label="Podium du Ballon d’Or">
+                    @for (place of podium(); track place.rank) {
+                        <li [attr.data-rank]="place.rank" [value]="place.rank">
+                            <strong class="placement">{{ rankLabels[place.rank - 1] }}</strong>
+                            @if (revealed(place)) {
+                                <div class="podium-card">
+                                    <app-player-card class="award-player-card reveal"
+                                        [class.reveal-animated]="animateReveals()" [player]="playerCard(place)" />
+                                    @if (complete()) {
+                                        <button type="button" class="podium-select" aria-controls="ballon-or-player"
+                                            [attr.aria-label]="rankLabels[place.rank - 1] + ' : ' + place.name"
+                                            [attr.aria-pressed]="place.rank === selectedRank()"
+                                            (click)="selectPlayer(place)"></button>
+                                    }
+                                </div>
+                                <span class="club-name">{{ place.team }}</span>
+                            } @else {
+                                <div class="card-back" aria-label="Carte masquée"><span aria-hidden="true">{{ place.rank }}</span></div>
+                            }
+                        </li>
+                    }
+                </ol>
+            }
+
+            @if (complete()) {
+                @if (selectedPlayer(); as player) {
+                    <section class="winner" id="ballon-or-player">
+                        <p class="season">
+                            {{ player.rank === 1 ? 'Ballon d’Or' : player.rank + 'e du Ballon d’Or' }} · {{ season() }}
+                        </p>
+                        <h3>{{ player.name }}</h3>
+                        <p>{{ player.team }} · {{ player.position }}</p>
+                        <dl class="stats">
+                            @if (player.family === 'KEEPER' || player.family === 'DEFENSE') {
+                                <div><dt>Matchs sans encaisser</dt><dd>{{ player.cleanSheets }}</dd></div>
+                            }
+                            @if (player.family !== 'KEEPER') {
+                                <div><dt>Buts</dt><dd>{{ player.goals }}</dd></div>
+                            }
+                            <div><dt>Matchs</dt><dd>{{ player.appearances }}</dd></div>
+                            <div><dt>Minutes</dt><dd>{{ formatNumber(player.minutes) }}</dd></div>
+                            <div><dt>Score final</dt><dd>{{ formatNumber(player.score.total) }} / 100</dd></div>
+                        </dl>
+                        @if (player.family === 'ATTACK' || player.family === 'MIDFIELD') {
+                            @if (goalBreakdown(player); as lines) {
+                                @if (lines.length) {
+                                    <ul class="breakdown" aria-label="Buts par compétition">
+                                        @for (line of lines; track line.competitionId) {
+                                            <li>{{ line.competition?.name }} · {{ line.goals }} {{ line.goals === 1 ? 'but' : 'buts' }}</li>
+                                        }
+                                    </ul>
+                                }
+                            }
+                        }
+                        <h4>Parcours dans les compétitions</h4>
+                        @let paths = view().clubPaths?.[player.teamId] ?? [];
+                        @if (paths.length) {
+                            <dl class="competition-paths">
+                                @for (path of paths; track path.code) {
+                                    <div><dt>{{ path.name }}</dt><dd>{{ pathLabel(path) }}</dd></div>
+                                }
+                            </dl>
+                        } @else {
+                            <p>Aucun parcours officiel disponible pour cette saison.</p>
+                        }
+                    </section>
+                } @else if (view().historicalWinner; as player) {
+                    <section class="winner">
+                        <p class="season">Récompense historique</p>
+                        <h3>{{ player.name }}</h3>
+                        <p>{{ player.team }} · {{ player.position }}</p>
+                        <dl class="stats">
+                            <div><dt>Indice historique</dt><dd>{{ formatNumber(player.points) }}</dd></div>
+                            <div><dt>Matchs</dt><dd>{{ player.appearances }}</dd></div>
+                            <div><dt>Buts</dt><dd>{{ player.goals }}</dd></div>
+                            <div><dt>Matchs sans encaisser</dt><dd>{{ player.cleanSheets }}</dd></div>
+                        </dl>
+                    </section>
+                }
+            }
+        }
+    </div>
+</section>

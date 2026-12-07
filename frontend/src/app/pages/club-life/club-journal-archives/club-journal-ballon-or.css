@@ -1,0 +1,67 @@
+.award-clipping {
+  margin-block-start: 20px;
+  padding: clamp(12px, 3vw, 22px);
+  border: 1px solid #aa8555;
+  border-block-start: 3px double #956930;
+  background: #f5ebd7;
+  color: #2e2317;
+  overflow-wrap: anywhere;
+}
+
+.award-edition {
+  margin: 0 0 12px;
+  color: #735022;
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+.award-winner {
+  display: grid;
+  grid-template-columns: minmax(0, 110px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(10px, 3vw, 20px);
+}
+
+h4, h5, p, dd { margin: 0; }
+h4 { font-size: clamp(1.05rem, 3vw, 1.45rem); }
+h5 { margin-block: 12px 4px; font-size: .95rem; }
+
+.award-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-block: 12px;
+}
+
+.award-stats div { flex: 1 1 105px; }
+.award-stats dt { font-size: .88rem; }
+.award-stats dd { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.award-trophies, .award-competitions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+  font-size: .9rem;
+}
+
+.award-trophies li { display: flex; align-items: center; gap: 4px; }
+.award-trophies img { object-fit: contain; }
+
+.award-details { margin-block-start: 12px; border-block-start: 1px solid #aa8555; }
+.award-details summary { padding-block: 9px; color: #543714; font-weight: 700; cursor: pointer; }
+.award-details summary:focus-visible { outline: 2px solid #543714; outline-offset: 3px; }
+.award-podium { margin: 0; padding-inline-start: 1.5rem; }
+.award-podium li { padding-block: 8px; }
+.award-podium li + li { border-block-start: 1px solid #c9ab7f; }
+.award-podium li::marker { color: #735022; font-weight: 700; }
+.podium-entry { display: flex; align-items: flex-start; gap: 8px; }
+.podium-identity { display: grid; min-width: 0; }
+.podium-score { display: block; font-size: .9rem; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 480px) {
+  .award-winner { grid-template-columns: minmax(0, 1fr); }
+  app-player-card { max-width: 104px; }
+}

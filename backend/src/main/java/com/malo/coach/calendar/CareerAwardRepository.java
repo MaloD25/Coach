@@ -10,7 +10,7 @@ import org.springframework.stereotype.Repository;
 class CareerAwardRepository {
     private static final String FIXTURES = """
             FROM career_fixtures f
-            WHERE f.season_id = ? AND (CAST(? AS bigint) IS NULL OR f.competition_id = ?)
+            WHERE f.season_id = ? AND NOT f.foreign_fixture AND (CAST(? AS bigint) IS NULL OR f.competition_id = ?)
               AND f.scheduled_on >= ? AND f.scheduled_on < ?
             """;
 
@@ -89,16 +89,27 @@ class CareerAwardRepository {
                 scorersOnly, scorersOnly);
     }
 
+    boolean hasBallonOr(long season) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM career_player_awards WHERE season_id = ? AND distinction = 'ballon-or')
+                """, Boolean.class, season));
+    }
+
     boolean insert(long season, String scope, String distinction, LocalDate period, LocalDate date, Candidate winner) {
+        return insert(season, scope, distinction, period, date, winner, null);
+    }
+
+    boolean insert(long season, String scope, String distinction, LocalDate period, LocalDate date, Candidate winner,
+            String snapshot) {
         return jdbc.update("""
                 INSERT INTO career_player_awards (
                     season_id, scope, distinction, period_start, awarded_on, winner_team_id, winner_player_number,
-                    winner_name, winner_team, winner_position, appearances, goals, clean_sheets, points)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    winner_name, winner_team, winner_position, appearances, goals, clean_sheets, points, ballon_or_snapshot)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb))
                 ON CONFLICT DO NOTHING
                 """, season, scope, distinction, period, date, winner.teamId(), winner.number(), winner.name(),
                 winner.team(), winner.position(), winner.appearances(), winner.goals(), winner.cleanSheets(),
-                winner.points()) == 1;
+                winner.points(), snapshot) == 1;
     }
 
     record Period(LocalDate lastDate, boolean closed, boolean covered) {

@@ -133,7 +133,7 @@ function inDisplayOrder(score: BracketScore, sourceHomeId: number, firstTeamId: 
 
 function matchScore(match: EuropeanFixture | undefined): BracketScore | null {
     if (match?.homeGoals == null || match.awayGoals == null) return null;
-    return [match.homeGoals + (match.homeExtra ?? 0), match.awayGoals + (match.awayExtra ?? 0)];
+    return [match.homeGoals, match.awayGoals];
 }
 
 function bracketTeam(team: CareerLeagueStanding): BracketTeam {
