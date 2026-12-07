@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.IntFunction;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -706,6 +707,20 @@ public class CareerCalendarRepository {
       long competitionId,
       LocalDate firstMatchDay,
       List<LeagueScheduleGenerator.Fixture> fixtures) {
+    insertFixtures(seasonId, competitionId, fixtures, round -> firstMatchDay.plusWeeks(round - 1L));
+  }
+
+  void insertFixtures(long seasonId, long competitionId, List<LocalDate> roundDates,
+      List<LeagueScheduleGenerator.Fixture> fixtures) {
+    var dates = List.copyOf(roundDates);
+    if (fixtures.stream().anyMatch(fixture -> fixture.round() < 1 || fixture.round() > dates.size())) {
+      throw new IllegalArgumentException("Une journée du championnat n'a pas de créneau réservé.");
+    }
+    insertFixtures(seasonId, competitionId, fixtures, round -> dates.get(round - 1));
+  }
+
+  private void insertFixtures(long seasonId, long competitionId, List<LeagueScheduleGenerator.Fixture> fixtures,
+      IntFunction<LocalDate> dateForRound) {
     jdbc.batchUpdate("""
         INSERT INTO career_fixtures
             (season_id, competition_id, round_no, scheduled_on, home_team_id, away_team_id)
@@ -714,7 +729,7 @@ public class CareerCalendarRepository {
       statement.setLong(1, seasonId);
       statement.setLong(2, competitionId);
       statement.setInt(3, fixture.round());
-      statement.setObject(4, firstMatchDay.plusWeeks(fixture.round() - 1L));
+      statement.setObject(4, dateForRound.apply(fixture.round()));
       statement.setLong(5, fixture.homeTeamId());
       statement.setLong(6, fixture.awayTeamId());
     });

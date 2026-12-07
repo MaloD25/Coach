@@ -274,17 +274,26 @@ class FullSeasonParticipantsIntegrationTest {
     }
 
     private ValidationLeague createValidationLeague(String country, String scenario) {
+        return createValidationLeague(country, scenario, null);
+    }
+
+    private ValidationLeague createValidationLeague(String country, String scenario, SeasonCalendarPlan plan) {
         var selection = fullSeasonParticipants.select(country);
         String email = "coach-" + country + "-" + scenario + "@example.test";
         var user = users.saveAndFlush(new User("Coach " + country + " " + scenario, email, "hash"));
         long club = clubs.saveAndFlush(new Club(user, "Coach validation", "Stade", "Ville", country)).getId();
-        var firstDate = LocalDate.of(2026, 8, 15);
+        var firstDate = plan == null ? LocalDate.of(2026, 8, 15) : plan.startsOn();
         long season = calendar.insertSeason(club, firstDate);
         long competition = calendar.insertCompetition(season, "PILOT_LEAGUE", "Ligue de validation");
         var teams = new ArrayList<Long>();
         teams.add(calendar.insertTeam(season, "Coach validation", true));
         teams.addAll(snapshots.createTeams(season, selection.domesticOpponents()));
-        calendar.insertFixtures(season, competition, firstDate, new LeagueScheduleGenerator().generate(teams));
+        var fixtures = new LeagueScheduleGenerator().generate(teams);
+        if (plan == null) {
+            calendar.insertFixtures(season, competition, firstDate, fixtures);
+        } else {
+            calendar.insertFixtures(season, competition, plan.dates(SeasonCalendarPlan.Competition.LEAGUE), fixtures);
+        }
         calendar.insertTeam(season, "Équipe hors championnat", false);
         jdbc.update("""
                 INSERT INTO club_players (club_id, player_id)
@@ -551,6 +560,55 @@ class FullSeasonParticipantsIntegrationTest {
                     GROUP BY f.id, side.team_id, side.goals
                 ) checked WHERE goals <> individual
                 """, Integer.class, cup, round));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"France,18,306", "Angleterre,20,380"})
+    @Transactional
+    void persistsLeagueAndFullCupDatesWithoutChangingTheHistoricalCalendar(String country, int teams, int matches) {
+        String historicalEmail = "coach-historical-calendar@example.test";
+        var historicalUser = users.saveAndFlush(new User("Coach historique", historicalEmail, "hash"));
+        clubs.saveAndFlush(new Club(historicalUser, "Coach historique", "Stade", "Ville", country));
+        long historicalSeason = seasons.initializePilotSeason(historicalEmail).seasonId();
+        var historicalLeague = calendar.findLeagueMatches(historicalSeason);
+        var historicalCup = calendar.findNationalCupMatches(historicalSeason);
+        assertEquals(56, historicalLeague.size());
+        assertEquals(4, historicalCup.size());
+
+        var plan = new SeasonCalendarPlanner().plan(2026, teams);
+        var league = createValidationLeague(country, "calendar-plan", plan);
+        var leagueDates = plan.dates(SeasonCalendarPlan.Competition.LEAGUE);
+        var fixtures = calendar.findLeagueMatches(league.season());
+        assertEquals(matches, fixtures.size());
+        for (var fixture : fixtures) {
+            assertEquals(leagueDates.get(fixture.round() - 1), fixture.scheduledOn());
+        }
+
+        // Le club utilisateur, dont l'identifiant d'équipe est le premier, est exempté.
+        var ranking = calendar.findLeagueParticipantIds(league.season(), league.competition()).stream().sorted().toList();
+        var cupDates = plan.dates(SeasonCalendarPlan.Competition.NATIONAL_CUP);
+        long cup = cupRounds.initializeFullCup(league.email(), league.season(), ranking, cupDates, new Random(42));
+        assertEquals(cupDates, readReservedCupDates(cup));
+        var preliminary = calendar.findNationalCupRound(league.season(), cup, 1);
+        assertEquals(teams - 16, preliminary.size());
+        assertTrue(preliminary.stream().allMatch(fixture -> fixture.scheduledOn().equals(cupDates.getFirst())));
+        assertTrue(calendar.findNationalCupRound(league.season(), cup, 2).isEmpty());
+
+        stubCupScores(1, 0);
+        cupRounds.playRound(league.email(), cup, 1);
+        var roundOf16 = calendar.findNationalCupRound(league.season(), cup, 2);
+        assertEquals(8, roundOf16.size());
+        assertTrue(roundOf16.stream().allMatch(fixture -> fixture.scheduledOn().equals(cupDates.get(1))));
+        assertEquals(cupDates, readReservedCupDates(cup));
+        assertEquals(fixtures, calendar.findLeagueMatches(league.season()));
+        assertEquals(historicalLeague, calendar.findLeagueMatches(historicalSeason));
+        assertEquals(historicalCup, calendar.findNationalCupMatches(historicalSeason));
+    }
+
+    private List<LocalDate> readReservedCupDates(long cup) {
+        return jdbc.query("""
+                SELECT scheduled_on FROM career_national_cup_dates WHERE competition_id = ? ORDER BY round_no
+                """, (row, index) -> row.getObject("scheduled_on", LocalDate.class), cup);
     }
 
     private record FullDivision(String country, String source, String sourceId, String replacementId, int teamCount) {
