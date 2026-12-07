@@ -5,6 +5,7 @@ import com.malo.coach.auth.UserRepository;
 import com.malo.coach.club.ClubService;
 import com.malo.coach.club.CreateClubRequest;
 import com.malo.coach.club.EuropeanChoice;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -15,6 +16,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Container;
@@ -26,8 +28,11 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.random.RandomGenerator;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -66,6 +71,8 @@ class EuropaLeagueCareerIntegrationTest {
     @Autowired private CareerCalendarRepository calendar;
     @Autowired private CareerSeasonReportRepository seasonReports;
     @Autowired private InternationalBallonOrRepository international;
+    @Autowired private EntityManager entityManager;
+    @MockitoSpyBean private MatchScoreSimulator simulator;
 
     @BeforeEach
     void catalog() {
@@ -88,8 +95,8 @@ class EuropaLeagueCareerIntegrationTest {
                 for (String position : List.of("G", "DG", "DC", "DC", "DD", "MDC", "MC", "MOC", "AG", "AD", "BU")) {
                     jdbc.update("""
                             INSERT INTO players (name, position, overall_rating, real_club_id)
-                            VALUES (?, ?, 75, ?)
-                            """, country + " " + position, position, clubId);
+                            VALUES (?, ?, ?, ?)
+                            """, country + " " + position, position, country.equals("France") ? 65 : 75, clubId);
                 }
             }
         });
@@ -99,6 +106,10 @@ class EuropaLeagueCareerIntegrationTest {
     @ValueSource(booleans = {false, true})
     void playsAnEntireEditionWithLiveAndQuickMatchesAndRetainsTheChampion(boolean forceElimination) throws Exception {
         long season = initialize(EMAIL, EuropeanChoice.EUROPA_LEAGUE);
+        long clubId = jdbc.queryForObject("SELECT club_id FROM career_seasons WHERE id = ?", Long.class, season);
+        if (!forceElimination) {
+            guaranteeForeignFinalists(clubId);
+        }
         assertTrue(seasons.findChampionsLeague(EMAIL, season).isEmpty());
         var initial = seasons.findEuropaLeague(EMAIL, season).orElseThrow();
         assertEquals(16, initial.plan().participants().size());
@@ -153,7 +164,6 @@ class EuropaLeagueCareerIntegrationTest {
         assertTrue(finalTie.matches().getFirst().neutralVenue());
         var champion = completed.knockout().champion().orElseThrow();
         assertEquals(finalTie.winner().orElseThrow(), champion);
-        long clubId = jdbc.queryForObject("SELECT club_id FROM career_seasons WHERE id = ?", Long.class, season);
         assertEquals(playedEuropa, jdbc.queryForObject("""
                 SELECT count(*) FROM club_supporter_events e
                 JOIN career_fixtures f ON f.id = e.fixture_id WHERE f.competition_id = ?
@@ -233,10 +243,38 @@ class EuropaLeagueCareerIntegrationTest {
                     (sort - read) / 1e6, (System.nanoTime() - sort) / 1e6);
             ranking.stream().limit(5).forEach(entry -> System.out.println("PERF-05C " + entry));
             assertTrue(entries.stream().anyMatch(entry -> entry.appearances() > 18));
-            assertTrue(entries.stream().anyMatch(entry -> entry.teamId() == champion.teamId()
-                    && entry.trophies().contains(InternationalBallonOr.Competition.EUROPA)));
+            assertEuropaBonus(entries, champion.teamId(), completed.plan().competitionId());
             assertFinalShootout(season, clubId, completed.plan().competitionId(), leagueWinner, cupWinner, winners);
         }
+    }
+
+    private void guaranteeForeignFinalists(long clubId) {
+        // The user and the French opponents share the weaker squad strength.
+        // There are foreign teams in both halves of the draw. Only the user's first leg uses the live engine.
+        jdbc.update("DELETE FROM club_players WHERE club_id = ?", clubId);
+        jdbc.update("""
+                INSERT INTO club_players (club_id, player_id)
+                SELECT ?, p.id FROM players p
+                WHERE p.real_club_id = (
+                    SELECT MIN(c.id) FROM real_clubs c JOIN leagues l ON l.id = c.league_id
+                    WHERE l.country = 'France'
+                )
+                """, clubId);
+        entityManager.clear();
+        doAnswer(call -> {
+            double home = call.getArgument(0);
+            double away = call.getArgument(1);
+            return home >= away ? new MatchScoreSimulator.Score(1, 0) : new MatchScoreSimulator.Score(0, 1);
+        }).when(simulator).simulate(anyDouble(), anyDouble(), any(RandomGenerator.class), anyBoolean(), anyInt());
+    }
+
+    private static void assertEuropaBonus(List<InternationalBallonOr.Entry> candidates, long team, long competition) {
+        var players = candidates.stream().filter(entry -> entry.teamId() == team).toList();
+        assertFalse(players.isEmpty(), "L'équipe finaliste étrangère doit fournir des candidats éligibles");
+        assertTrue(players.stream().anyMatch(entry -> entry.minutes() >= 1800 && entry.appearances() >= 20
+                && entry.byCompetition().stream().anyMatch(stats -> stats.competitionId() == competition
+                    && stats.appearances() == 7 && stats.minutes() >= 7 * 90)
+                && entry.trophies().contains(InternationalBallonOr.Competition.EUROPA)));
     }
 
     private void assertFinalShootout(long season, long club, long competition, long leagueWinner, long cupWinner,
@@ -257,8 +295,10 @@ class EuropaLeagueCareerIntegrationTest {
                 ) THEN 1 ELSE 0 END WHERE p.fixture_id = ?
                 """, fixture);
         var candidates = international.candidates(club, season, leagueWinner, cupWinner, winners).orElseThrow();
-        assertTrue(candidates.stream().anyMatch(entry -> entry.teamId() == away
-                && entry.trophies().contains(InternationalBallonOr.Competition.EUROPA)));
+        assertEuropaBonus(candidates, away, competition);
+        assertTrue(candidates.stream().anyMatch(entry -> entry.teamId() == home
+                && entry.byCompetition().stream().anyMatch(stats -> stats.competitionId() == competition
+                    && stats.appearances() == 7)));
         assertFalse(candidates.stream().anyMatch(entry -> entry.teamId() == home
                 && entry.trophies().contains(InternationalBallonOr.Competition.EUROPA)));
         jdbc.update("UPDATE career_fixtures SET home_penalties=NULL, away_penalties=NULL WHERE id = ?", fixture);

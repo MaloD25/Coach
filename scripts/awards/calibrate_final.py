@@ -1,7 +1,5 @@
 """Offline validation of positional thresholds, with a fixed held-out sample."""
 import argparse
-import csv
-import json
 import math
 import os
 import statistics
@@ -9,9 +7,9 @@ import subprocess
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from itertools import product
-from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from campaign_output import campaign_name, write_results
 from calibrate import (ATTACK, FAMILIES, ROOT, SEEDS, TITLES, WEIGHTS,
                        Season, Stats, cap, controlled, covered, eligibility, podium_row, profile, trophies)
 
@@ -234,7 +232,8 @@ def select_defense(settings, metrics):
     return min(eligible, key=distance)
 
 
-def campaign(output, confirmation=False, defense_adjustment=False):
+def campaign(name, confirmation=False, defense_adjustment=False):
+    name = campaign_name(name)
     settings = variants()
     seeds_by_phase = {'calibration': SEEDS, 'validation': VALIDATION}
     if confirmation:
@@ -303,7 +302,6 @@ def campaign(output, confirmation=False, defense_adjustment=False):
             bridge.stdin.close()
             if bridge.wait() != 0:
                 raise RuntimeError('Le moteur Java a échoué')
-    output.mkdir(parents=True, exist_ok=True)
     data = {phase: {label: item.report() for label, item in values.items()} for phase, values in metrics.items()}
     matches = [row for row in detail if row['sample'] == phase and row['rank'] == 1]
     baseline = {row['seed']: row['player'] for row in matches if row['formula'] == selected}
@@ -312,19 +310,20 @@ def campaign(output, confirmation=False, defense_adjustment=False):
             baseline[row['seed']] != row['player'] for row in matches if row['formula'] == label)
     result = dict(selected=selected, parameters={key: vars(value) for key, value in settings.items()},
                   seeds=seeds_by_phase, fixtures=counts, **data)
-    (output / 'metrics.json').write_text(json.dumps(result, indent=2, sort_keys=True), encoding='utf-8')
-    with (output / 'top5.csv').open('w', encoding='utf-8', newline='') as file:
-        writer = csv.DictWriter(file, fieldnames=detail[0])
-        writer.writeheader()
-        writer.writerows(detail)
+    print(f'Résultats : {write_results(name, result, detail, final=True)}')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--campaign', type=campaign_name)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--self-test', action='store_true')
     modes.add_argument('--confirmation', action='store_true')
     modes.add_argument('--defense-adjustment', action='store_true')
     args = parser.parse_args()
     controlled()
-    campaign(args.output, args.confirmation, args.defense_adjustment)
+    if args.self_test:
+        business_cases(variants()[CONFIRMED_CANDIDATE])
+    else:
+        campaign(args.campaign or parser.error('--campaign est obligatoire pour la campagne'),
+                 args.confirmation, args.defense_adjustment)

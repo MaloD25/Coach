@@ -1,5 +1,4 @@
 import argparse
-import csv
 import json
 import os
 import random
@@ -9,6 +8,8 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+from campaign_output import campaign_name, write_results
 
 ROOT = Path(__file__).resolve().parents[2]
 DIVISIONS = ('France', 'Angleterre', 'Espagne', 'Allemagne', 'Italie')
@@ -393,7 +394,8 @@ def summary(rows, pods):
                 category_min_mean_max=categories)
 
 
-def run(output):
+def run(name):
+    name = campaign_name(name)
     print(controlled())
     cases = {'ref-local': ('ref-local', {}), 'ref-international': ('ref-international', {}),
              'A': ('A', {}), 'B': ('B', {}), 'C': ('C', {}),
@@ -407,7 +409,6 @@ def run(output):
     playing_time = defaultdict(list)
     defensive_comparisons = []
     no_cup = Counter()
-    output.mkdir(parents=True, exist_ok=True)
     classes = ROOT / 'backend/target/classes'
     java = ROOT / 'scripts/awards/AwardCalibrationMatch.java'
     with TemporaryDirectory() as temp:
@@ -454,24 +455,20 @@ def run(output):
                                                           for (_, ranking), (_, base) in zip(rows, reference_rows))
         aggregates[label]['mean_top10_overlap_vs_base'] = statistics.mean(
             len(set(keys(ranking)[:10]) & set(keys(base)[:10])) for (_, ranking), (_, base) in zip(rows, reference_rows))
-    with (output / 'podiums.csv').open('w', encoding='utf-8', newline='') as file:
-        writer = csv.DictWriter(file, fieldnames=list(details[0]))
-        writer.writeheader()
-        writer.writerows(details)
     metrics = dict(exclusions=exclusions, means_playing_time={key: statistics.mean(values) for key, values in playing_time.items()},
                    eligible_without_domestic_cup=no_cup, seasons=len(SEEDS), formulas=aggregates,
                    correlation_clean_sheet_rate_and_weighted_points=statistics.correlation(
                        *zip(*defensive_comparisons)),
                    fixtures=sum(sum(season.official.values()) for season, _ in results['C']))
-    (output / 'metrics.json').write_text(json.dumps(metrics, ensure_ascii=False, indent=2), encoding='utf-8')
+    print(f'Résultats : {write_results(name, metrics, details)}')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Campagne hors ligne de calibration du Ballon d’Or')
-    parser.add_argument('--output', type=Path)
+    parser.add_argument('--campaign', type=campaign_name)
     parser.add_argument('--self-test', action='store_true')
     args = parser.parse_args()
     if args.self_test:
         print(controlled())
     else:
-        run(args.output or parser.error('--output est obligatoire pour la campagne'))
+        run(args.campaign or parser.error('--campaign est obligatoire pour la campagne'))

@@ -51,8 +51,10 @@ Push-Location backend
 .\mvnw.cmd verify
 Pop-Location
 python -B scripts/awards/calibrate.py --self-test
-python -B scripts/awards/calibrate.py --output "$env:TEMP/coach-perf05a"
+python -B scripts/awards/calibrate.py --campaign coach-perf05a
 ~~~
+
+Le nom de campagne contient de 1 à 64 caractères ASCII. Il commence par une lettre ou un chiffre et peut ensuite contenir des lettres, des chiffres, des tirets et des underscores. Chaque exécution crée un nouveau répertoire privé dans le dossier temporaire du système et affiche le chemin des résultats.
 
 Cette commande compile la passerelle dans un répertoire temporaire, charge les classes Java de Coach compilées et génère `metrics.json` et `podiums.csv`. Le CSV conserve les composantes et, par compétition, les apparitions, minutes, buts et clean sheets dans cet ordre. Chaque formule lit les mêmes relevés d’une saison. La campagne utilise un seul tirage Java par match.
 
@@ -122,8 +124,8 @@ Vainqueurs par division, ordre France / Angleterre / Espagne / Allemagne / Itali
 La nouvelle campagne couvre **100 saisons synthétiques, 159 460 matchs et 3 508 120 relevés**. Les données sportives et les limites sont celles du protocole précédent. Les 12 saisons historiques (50301–50312) ont été reproduites une fois par exécution de la campagne principale. Les 60 graines 50401–50460 constituent le premier lot indépendant. Le réglage choisi uniquement sur les 12 premières saisons, **A2-22-14-0,57**, a échoué à généraliser. Après lecture des 60 résultats, **A2-26-14-0,57** a été retenu pour confirmation en raison de sa proximité à la cible et de sa simplicité. Les paramètres ont été figés avant les 28 graines inédites 50501–50528. La confirmation est donc le seul lot indépendant du choix final de ce réglage. Les 88 saisons présentées ensemble restent descriptives.
 
 ~~~powershell
-python -B scripts/awards/calibrate_final.py --output "$env:TEMP/coach-perf05a-final"
-python -B scripts/awards/calibrate_final.py --confirmation --output "$env:TEMP/coach-perf05a-confirmation"
+python -B scripts/awards/calibrate_final.py --campaign coach-perf05a-final
+python -B scripts/awards/calibrate_final.py --confirmation --campaign coach-perf05a-confirmation
 ~~~
 
 Chaque exécution produit des top 5 détaillés en CSV et des indicateurs par lot et variante en JSON. La campagne principale compare 35 réglages sur les mêmes relevés. Le choix initial minimise la somme des écarts quadratiques à 60/25/10/5 parmi les réglages qui passent les cas métier. Les courbes linéaires sont prioritaires à égalité. La confirmation compare les réglages préannoncés et des contre-factuels. Les expériences restent hors CI.
@@ -201,7 +203,7 @@ Retenir **A2-26-14-0,57** comme proposition d’intégration simple, avec une r�
 Les exports précédents conservaient les meilleurs candidats, insuffisants pour reclasser tous les joueurs. Le script régénère une seule fois les 100 saisons de calibration par exécution, avec les graines et l’index dans chaque lot d’origine (50301–50312, 50401–50460, 50501–50528). La référence reproduit exactement **62 / 24 / 4 / 10**. La confirmation utilise **50601–50648**. La campagne produit **235 986 matchs et 5 191 692 relevés sur 148 saisons**, dont 76 526 matchs sur le lot inédit. Toutes les variantes partagent les mêmes matchs. Les effectifs restent synthétiques et la simulation est inchangée.
 
 ~~~powershell
-python -B scripts/awards/calibrate_final.py --defense-adjustment --output "$env:TEMP/coach-awards-defense"
+python -B scripts/awards/calibrate_final.py --defense-adjustment --campaign coach-awards-defense
 ~~~
 
 La grille compare 45 réglages. L’échelle des gardiens prend les valeurs **0,57 / 0,5985 / 0,627 / 0,6555 / 0,684**. Le seuil offensif des défenseurs prend **6 / 5,5 / 5**, et leur échelle défensive **0,58 / 0,56 / 0,54**. On privilégie un changement réservé aux gardiens si les tests métier, la hiérarchie et les fourchettes sont satisfaits sur le lot de calibration. Le classement entre réglages admissibles utilise l’écart quadratique à la cible. La grille conjointe mesure l’effet de modifications des défenseurs si le levier gardien seul devient insuffisant. Les CSV et JSON donnent les paramètres et indicateurs de toutes les variantes.
