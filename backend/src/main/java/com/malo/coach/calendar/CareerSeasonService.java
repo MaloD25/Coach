@@ -39,6 +39,7 @@ public class CareerSeasonService {
         private final CareerForeignLeagueSimulator foreignLeagues;
         private final CareerAwardService awards;
         private final BallonOrSnapshotRepository snapshots;
+        private final BallonOrCompetitionPaths competitionPaths;
         private final LeagueScheduleGenerator generator = new LeagueScheduleGenerator();
 
         public CareerSeasonService(
@@ -48,7 +49,7 @@ public class CareerSeasonService {
                         RealClubRosterRepository realClubs, CareerOpponentRosterService opponents,
                         ChampionsLeagueCalendarService european, ChampionsLeaguePlayService europeanPlay,
                         CareerForeignLeagueSimulator foreignLeagues, CareerAwardService awards,
-                        BallonOrSnapshotRepository snapshots) {
+                        BallonOrSnapshotRepository snapshots, BallonOrCompetitionPaths competitionPaths) {
                 this.clubs = clubs;
                 this.calendar = calendar;
                 this.competitionJournal = competitionJournal;
@@ -59,6 +60,7 @@ public class CareerSeasonService {
                 this.foreignLeagues = foreignLeagues;
                 this.awards = awards;
                 this.snapshots = snapshots;
+                this.competitionPaths = competitionPaths;
         }
 
         @Transactional
@@ -138,7 +140,7 @@ public class CareerSeasonService {
         }
 
         @Transactional
-        public BallonOrSnapshotRepository.View prepareSeasonAward(String ownerEmail, long seasonId) {
+        public BallonOrCompetitionPaths.View prepareSeasonAward(String ownerEmail, long seasonId) {
                 var club = clubs.findByOwnerEmailForUpdate(ownerEmail).orElseThrow(() ->
                         new ResponseStatusException(HttpStatus.NOT_FOUND, "Club introuvable."));
                 var season = calendar.findSeasonForClub(club.getId(), seasonId).orElseThrow(() ->
@@ -147,7 +149,7 @@ public class CareerSeasonService {
                         throw new ResponseStatusException(HttpStatus.CONFLICT, "La saison n’est pas encore terminée.");
                 }
                 prepareInternationalAward(club.getId(), season);
-                return snapshots.find(club.getId(), season.id());
+                return competitionPaths.read(club.getId(), season.id(), snapshots.find(club.getId(), season.id()));
         }
 
         private void prepareInternationalAward(long club, CareerCalendarRepository.SeasonIdentity season) {

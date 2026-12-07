@@ -25,6 +25,14 @@ export interface BallonOrView {
         readonly goals: number;
         readonly cleanSheets: number;
     } | null;
+    readonly clubPaths?: Readonly<Record<number, readonly BallonOrClubPath[]>>;
+}
+
+export interface BallonOrClubPath {
+    readonly code: string;
+    readonly name: string;
+    readonly position: number | null;
+    readonly finish: 'LEAGUE_PHASE' | 'ROUND_OF_16' | 'QUARTER_FINAL' | 'SEMI_FINAL' | 'FINALIST' | 'WINNER' | null;
 }
 
 export interface PublishedBallonOr {

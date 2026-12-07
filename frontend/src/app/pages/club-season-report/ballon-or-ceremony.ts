@@ -1,13 +1,21 @@
 import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, finalize, map, of, switchMap } from 'rxjs';
-import type { BallonOrPlace, BallonOrView } from '../../core/calendar/ballon-or';
-import { ballonOrCard, BALLON_OR_TROPHIES, formatBallonOrNumber } from '../../core/calendar/ballon-or-presentation';
+import type { BallonOrClubPath, BallonOrPlace, BallonOrView } from '../../core/calendar/ballon-or';
+import { ballonOrCard, formatBallonOrNumber } from '../../core/calendar/ballon-or-presentation';
 import { CareerCalendarApi } from '../../core/calendar/career-calendar-api';
 import { PlayerCard } from '../../shared/components/player-card/player-card';
 
 const REVEAL_DELAYS = [1700, 3900, 6700];
 const RANK_LABELS = ['Lauréat', '2e place', '3e place'];
+const FINISH_LABELS: Record<NonNullable<BallonOrClubPath['finish']>, string> = {
+    LEAGUE_PHASE: 'Éliminé en phase de ligue',
+    ROUND_OF_16: 'Huitième de finale',
+    QUARTER_FINAL: 'Quart de finale',
+    SEMI_FINAL: 'Demi-finale',
+    FINALIST: 'Finaliste',
+    WINNER: 'Vainqueur',
+};
 
 @Component({
     selector: 'app-ballon-or-ceremony',
@@ -34,12 +42,13 @@ export class BallonOrCeremony {
     protected readonly open = signal(false);
     protected readonly animateReveals = signal(false);
     protected readonly announcement = signal('');
+    protected readonly selectedRank = signal(1);
     protected readonly complete = computed(() => this.lastRevealedRank() === 1);
     protected readonly podium = computed(() => {
         const places = this.view().snapshot?.podium ?? [];
         return [2, 1, 3].flatMap(rank => places.filter(place => place.rank === rank));
     });
-    protected readonly winner = computed(() => this.podium().find(place => place.rank === 1));
+    protected readonly selectedPlayer = computed(() => this.podium().find(place => place.rank === this.selectedRank()));
     protected readonly canOpen = computed(() =>
         this.view().status === 'NOT_PREPARED'
         || this.podium().length > 0
@@ -47,7 +56,6 @@ export class BallonOrCeremony {
     );
     protected readonly rankLabels = RANK_LABELS;
     protected readonly formatNumber = formatBallonOrNumber;
-    protected readonly trophies = BALLON_OR_TROPHIES;
     protected readonly playerCard = ballonOrCard;
 
     constructor() {
@@ -74,6 +82,18 @@ export class BallonOrCeremony {
 
     protected revealed(place: BallonOrPlace): boolean {
         return place.rank >= this.lastRevealedRank();
+    }
+
+    protected selectPlayer(place: BallonOrPlace): void {
+        if (!this.complete() || this.selectedRank() === place.rank) return;
+        this.selectedRank.set(place.rank);
+        this.announcement.set(`${RANK_LABELS[place.rank - 1]} : ${place.name}`);
+    }
+
+    protected pathLabel(path: BallonOrClubPath): string {
+        if (path.position === 1) return '1er — Champion';
+        if (path.position !== null) return `${path.position}e`;
+        return path.finish ? FINISH_LABELS[path.finish] : 'Résultat indisponible';
     }
 
     protected goalBreakdown(place: BallonOrPlace) {
@@ -116,6 +136,7 @@ export class BallonOrCeremony {
     }
 
     private beginCeremony(): void {
+        this.selectedRank.set(1);
         this.open.set(true);
         if (this.complete()) return;
 
@@ -138,7 +159,7 @@ export class BallonOrCeremony {
         this.clearTimers();
         this.animateReveals.set(false);
         this.lastRevealedRank.set(1);
-        const name = this.winner()?.name ?? this.view().historicalWinner?.name;
+        const name = this.selectedPlayer()?.name ?? this.view().historicalWinner?.name;
         if (name) this.announcement.set(`Ballon d’Or : ${name}`);
     }
 

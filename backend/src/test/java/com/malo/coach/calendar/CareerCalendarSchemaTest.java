@@ -286,18 +286,36 @@ class CareerCalendarSchemaTest {
                                 .andExpect(status().isOk()).andExpect(jsonPath("$.ballonOr.status").value("NOT_PREPARED"));
                         mockMvc.perform(post(preparationPath).with(user("external@test.fr")).with(csrf()))
                                 .andExpect(status().isNotFound());
-                        mockMvc.perform(post(preparationPath).with(user(email)).with(csrf()))
+                        var preparedAward = json.readTree(mockMvc.perform(post(preparationPath).with(user(email)).with(csrf()))
                                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("AVAILABLE"))
                                 .andExpect(jsonPath("$.snapshot.formulaVersion").value("A2-G0.627"))
                                 .andExpect(jsonPath("$.snapshot.podium.length()").value(3))
                                 .andExpect(jsonPath("$.snapshot.podium[2].rank").value(3))
-                                .andExpect(jsonPath("$.snapshot.podium[0].byCompetition[0].minutes").isNumber());
+                                .andExpect(jsonPath("$.snapshot.podium[0].byCompetition[0].minutes").isNumber())
+                                .andReturn().getResponse().getContentAsString());
+                        for (var candidate : preparedAward.get("snapshot").get("podium")) {
+                                String team = Long.toString(candidate.get("teamId").asLong());
+                                long realClub = candidate.get("card").get("realClubId").asLong();
+                                var path = preparedAward.get("clubPaths").get(team).get(0);
+                                long division = Long.parseLong(path.get("code").asString().split(":")[1]);
+                                int position = foreignSimulator.findStandings(club, season, division).stream()
+                                        .filter(row -> row.clubId() == realClub).findFirst().orElseThrow().position();
+                                assertEquals(position, path.get("position").asInt());
+                                assertEquals(1, preparedAward.get("clubPaths").get(team).size());
+                        }
+                        mockMvc.perform(get(reportPath).with(user("external@test.fr")))
+                                .andExpect(status().isNotFound());
                         String prepared = mockMvc.perform(get(reportPath).with(user(email)))
                                 .andExpect(status().isOk()).andExpect(jsonPath("$.ballonOr.status").value("AVAILABLE"))
                                 .andExpect(jsonPath("$.clubLeague").exists())
                                 .andReturn().getResponse().getContentAsString();
                         assertEquals(prepared, mockMvc.perform(get(reportPath).with(user(email)))
                                 .andReturn().getResponse().getContentAsString());
+                        assertEquals(preparedAward, json.readTree(prepared).get("ballonOr"));
+                        assertEquals(preparedAward.get("snapshot"), json.readTree(jdbc.queryForObject("""
+                                SELECT ballon_or_snapshot::text FROM career_player_awards
+                                WHERE season_id = ? AND distinction = 'ballon-or'
+                                """, String.class, season)));
                         String newsPath = "/api/clubs/me/news";
                         mockMvc.perform(get(newsPath).with(user(email)))
                                 .andExpect(jsonPath("$[?(@.ballonOr)].ballonOr").isEmpty());
@@ -364,6 +382,7 @@ class CareerCalendarSchemaTest {
                         assertEquals(season, publishedAward.get("seasonId").asLong());
                         assertEquals(SEASON_START.toString(), publishedAward.get("startsOn").asString());
                         assertEquals(json.readTree(prepared).get("ballonOr").get("snapshot"), publishedAward.get("snapshot"));
+                        assertFalse(publishedAward.has("clubPaths"));
                         assertEquals(matches, jdbc.queryForObject("""
                                 SELECT COUNT(*) FROM career_fixtures WHERE season_id = ? AND foreign_fixture
                                 """, Long.class, season));

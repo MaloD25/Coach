@@ -42,7 +42,7 @@ public class CareerSeasonReportController {
     }
 
     @PostMapping("/seasons/{seasonId}/report/ballon-or")
-    public BallonOrSnapshotRepository.View prepareBallonOr(@PathVariable long seasonId, Principal principal) {
+    public BallonOrCompetitionPaths.View prepareBallonOr(@PathVariable long seasonId, Principal principal) {
         return seasons.prepareSeasonAward(principal.getName(), seasonId);
     }
 }

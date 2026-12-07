@@ -769,6 +769,9 @@ describe('ClubSeasonReport', () => {
 
         expect(rows[1].textContent)
             .toContain('3');
+
+        expect(page.querySelector('.report-scorers-note')?.textContent)
+            .toContain('buts enregistrés en direct et en simulation rapide');
     });
 
 });

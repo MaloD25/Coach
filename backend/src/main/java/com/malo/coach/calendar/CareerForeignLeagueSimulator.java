@@ -96,6 +96,14 @@ class CareerForeignLeagueSimulator {
 
     @Transactional(readOnly = true)
     public List<Standing> findStandings(long club, long season, long league) {
+        var standings = findCompleteScoreStandings(club, season, league);
+        if (standings.isEmpty() || !editions.hasCompletePerformances(club, season, league)) {
+            throw incomplete(league);
+        }
+        return standings;
+    }
+
+    List<Standing> findCompleteScoreStandings(long club, long season, long league) {
         var participants = editions.findParticipants(club, season, league);
         var results = editions.findResults(club, season, league);
         var table = new ForeignLeagueTable(List.copyOf(participants.values()));
@@ -106,13 +114,12 @@ class CareerForeignLeagueSimulator {
             if (home == null || away == null || home.equals(away)
                     || !match.complete() || !"FOREIGN".equals(match.source())
                     || !pairs.add(new Pair(match.home(), match.away()))) {
-                throw incomplete(league);
+                return List.of();
             }
             table.record(home.id(), away.id(), match.homeGoals(), match.awayGoals());
         }
-        if (participants.size() < 2 || pairs.size() != participants.size() * (participants.size() - 1)
-                || !editions.hasCompletePerformances(club, season, league)) {
-            throw incomplete(league);
+        if (participants.size() < 2 || pairs.size() != participants.size() * (participants.size() - 1)) {
+            return List.of();
         }
         return table.standings();
     }

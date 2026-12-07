@@ -35,6 +35,14 @@ describe('BallonOrCeremony', () => {
     const available = (...podium: BallonOrPlace[]): BallonOrView => ({
         status: 'AVAILABLE', historicalWinner: null,
         snapshot: { schemaVersion: 1, scope: 'INTERNATIONAL', formulaVersion: 'A2-G0.627', podium },
+        clubPaths: {
+            1: [
+                { code: 'PILOT_LEAGUE', name: 'Ligue nationale', position: 2, finish: null },
+                { code: 'NATIONAL_CUP', name: 'Coupe nationale', position: null, finish: 'QUARTER_FINAL' },
+                { code: 'CHAMPIONS_LEAGUE', name: 'Ligue des champions', position: null, finish: 'WINNER' },
+            ],
+            2: [{ code: 'FOREIGN_LEAGUE:1', name: 'Bundesliga', position: 1, finish: null }],
+        },
     });
     const prepareBallonOr = vi.fn<CareerCalendarApi['prepareBallonOr']>();
     const getSeasonReport = vi.fn();
@@ -83,6 +91,7 @@ describe('BallonOrCeremony', () => {
         expect([...page.querySelectorAll('.podium li')].map(li => li.getAttribute('data-rank')))
             .toEqual(['2', '1', '3']);
         expect(page.querySelectorAll('.card-back')).toHaveLength(3);
+        expect(page.querySelectorAll('.podium-select')).toHaveLength(0);
         [first, second, third].forEach(player => expect(page.textContent).not.toContain(player.name));
         advance(1700);
         expect(page.textContent).toContain(third.name);
@@ -90,14 +99,55 @@ describe('BallonOrCeremony', () => {
         advance(2200);
         expect(page.textContent).toContain(second.name);
         expect(page.textContent).not.toContain(winnerName);
+        expect(page.querySelectorAll('.podium-select')).toHaveLength(0);
         advance(2800);
         expect(page.querySelector('h3')?.textContent).toBe(winnerName);
         expect(page.querySelector('.stats')?.textContent).toContain('70 / 100');
         expect(page.textContent).toContain('Ligue nationale · 12 buts');
         expect(page.textContent).toContain('Ligue des champions · 4 buts');
         expect(page.textContent).not.toContain('Ligue Europa');
-        expect(page.querySelectorAll('.trophies li')).toHaveLength(1);
+        expect(page.querySelector('.competition-paths')?.textContent).toContain('Ligue nationale2e');
+        expect(page.querySelector('.competition-paths')?.textContent).toContain('Coupe nationaleQuart de finale');
+        expect(page.querySelector('.competition-paths')?.textContent).toContain('Ligue des championsVainqueur');
+        expect(page.querySelector('.winner details')).toBeNull();
+        expect(page.textContent).not.toContain('Trophées pris en compte');
         expect(prepareBallonOr).not.toHaveBeenCalled();
+    });
+
+    it('sélectionne chaque carte et affiche les statistiques et parcours de son club sans requête', () => {
+        vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+        render(available({ ...first, trophies: [] }, { ...second, family: 'KEEPER', position: 'G', cleanSheets: 14 },
+            { ...third, family: 'DEFENSE', goals: 3 }));
+        click();
+        const button = (rank: number) => page.querySelector<HTMLButtonElement>(`[data-rank="${rank}"] .podium-select`)!;
+        const select = (rank: number) => {
+            button(rank).click();
+            fixture.detectChanges();
+            expect(button(rank).getAttribute('aria-pressed')).toBe('true');
+            expect(page.querySelectorAll('.podium-select[aria-pressed="true"]')).toHaveLength(1);
+        };
+        expect(button(1).getAttribute('aria-pressed')).toBe('true');
+        expect(page.querySelector('.competition-paths')?.textContent).toContain('Vainqueur');
+        select(2);
+        expect(button(2).getAttribute('aria-label')).toContain(second.name);
+        expect(page.querySelector('#ballon-or-player h3')?.textContent).toBe(second.name);
+        expect(page.querySelector('#ballon-or-player .season')?.textContent).toContain('2e du Ballon d’Or');
+        expect(page.querySelector('.stats')?.textContent).toContain('Matchs sans encaisser14');
+        expect(page.querySelector('.competition-paths')?.textContent).toContain('Bundesliga1er — Champion');
+        expect(page.querySelector('.competition-paths')?.textContent).not.toContain('Coupe');
+        select(3);
+        expect(page.querySelector('#ballon-or-player h3')?.textContent).toBe(third.name);
+        expect(page.querySelector('#ballon-or-player .season')?.textContent).toContain('3e du Ballon d’Or');
+        expect(page.querySelector('.stats')?.textContent).toContain('Buts3');
+        expect(page.textContent).toContain('Aucun parcours officiel disponible');
+        select(1);
+        expect(page.querySelector('#ballon-or-player h3')?.textContent).toBe(winnerName);
+        select(2);
+        click();
+        click();
+        expect(button(1).getAttribute('aria-pressed')).toBe('true');
+        expect(prepareBallonOr).not.toHaveBeenCalled();
+        expect(getSeasonReport).not.toHaveBeenCalled();
     });
 
     it('attend une seule préparation officielle et passe l’animation sur demande', () => {
@@ -162,7 +212,7 @@ describe('BallonOrCeremony', () => {
         expect(page.querySelectorAll('app-player-card')).toHaveLength(2);
         expect(page.querySelector('.reveal-animated')).toBeNull();
         expect(page.textContent).toContain('Matchs sans encaisser');
-        expect(page.textContent).toContain('Aucun trophée pris en compte');
+        expect(page.querySelectorAll('.podium-select')).toHaveLength(2);
         expect(page.querySelector('.winner')?.textContent).not.toMatch(/Buts|Arrêts/);
         expect(vi.getTimerCount()).toBe(0);
     });

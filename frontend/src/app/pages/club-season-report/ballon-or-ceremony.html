@@ -59,8 +59,16 @@
                         <li [attr.data-rank]="place.rank" [value]="place.rank">
                             <strong class="placement">{{ rankLabels[place.rank - 1] }}</strong>
                             @if (revealed(place)) {
-                                <app-player-card class="award-player-card reveal"
-                                    [class.reveal-animated]="animateReveals()" [player]="playerCard(place)" />
+                                <div class="podium-card">
+                                    <app-player-card class="award-player-card reveal"
+                                        [class.reveal-animated]="animateReveals()" [player]="playerCard(place)" />
+                                    @if (complete()) {
+                                        <button type="button" class="podium-select" aria-controls="ballon-or-player"
+                                            [attr.aria-label]="rankLabels[place.rank - 1] + ' : ' + place.name"
+                                            [attr.aria-pressed]="place.rank === selectedRank()"
+                                            (click)="selectPlayer(place)"></button>
+                                    }
+                                </div>
                                 <span class="club-name">{{ place.team }}</span>
                             } @else {
                                 <div class="card-back" aria-label="Carte masquée"><span aria-hidden="true">{{ place.rank }}</span></div>
@@ -71,9 +79,11 @@
             }
 
             @if (complete()) {
-                @if (winner(); as player) {
-                    <section class="winner">
-                        <p class="season">Ballon d’Or · {{ season() }}</p>
+                @if (selectedPlayer(); as player) {
+                    <section class="winner" id="ballon-or-player">
+                        <p class="season">
+                            {{ player.rank === 1 ? 'Ballon d’Or' : player.rank + 'e du Ballon d’Or' }} · {{ season() }}
+                        </p>
                         <h3>{{ player.name }}</h3>
                         <p>{{ player.team }} · {{ player.position }}</p>
                         <dl class="stats">
@@ -98,30 +108,17 @@
                                 }
                             }
                         }
-                        <h4>Trophées pris en compte</h4>
-                        @if (player.trophies.length) {
-                            <ul class="trophies">
-                                @for (trophy of player.trophies; track trophy) {
-                                    <li>
-                                        @if (trophies[trophy].image; as image) {
-                                            <img [src]="'/images/club-life/' + image" alt="" width="32" height="32">
-                                        }
-                                        {{ trophies[trophy].name }}
-                                    </li>
+                        <h4>Parcours dans les compétitions</h4>
+                        @let paths = view().clubPaths?.[player.teamId] ?? [];
+                        @if (paths.length) {
+                            <dl class="competition-paths">
+                                @for (path of paths; track path.code) {
+                                    <div><dt>{{ path.name }}</dt><dd>{{ pathLabel(path) }}</dd></div>
                                 }
-                            </ul>
-                        } @else {
-                            <p>Aucun trophée pris en compte.</p>
-                        }
-                        <details>
-                            <summary>Détail du score</summary>
-                            <dl class="breakdown">
-                                <div><dt>Performances individuelles</dt><dd>{{ formatNumber(player.score.individual) }} / 55</dd></div>
-                                <div><dt>Performances collectives</dt><dd>{{ formatNumber(player.score.collective) }} / 15</dd></div>
-                                <div><dt>Régularité</dt><dd>{{ formatNumber(player.score.regularity) }} / 10</dd></div>
-                                <div><dt>Trophées</dt><dd>{{ formatNumber(player.score.trophies) }} / 20</dd></div>
                             </dl>
-                        </details>
+                        } @else {
+                            <p>Aucun parcours officiel disponible pour cette saison.</p>
+                        }
                     </section>
                 } @else if (view().historicalWinner; as player) {
                     <section class="winner">

@@ -101,7 +101,7 @@ describe('ChampionsLeaguePanel', () => {
         expect(slot.querySelector('.is-winner .clipped-name')?.textContent).toBe('Club 1');
     });
 
-    it('distingue une finale C3 non jouée, les buts en prolongation et le 0-0 avec tirs au but', () => {
+    it('affiche le score officiel d’une finale C3 à 90 ou 120 minutes, avec ou sans tirs au but', () => {
         const home = standings[0];
         const away = standings[1];
         const final: EuropeanTie = {
@@ -126,13 +126,17 @@ describe('ChampionsLeaguePanel', () => {
         expect(scores()).toEqual(['–', '–']);
         expect(slot.querySelector('.is-winner')).toBeNull();
 
+        update(score(13, home.teamId, away.teamId, 2, 1), home);
+        expect(scores()).toEqual(['2', '1']);
+
         const result = score(13, home.teamId, away.teamId, 0, 0);
-        update({ ...result, homeExtra: 1, awayExtra: 0 }, home);
+        update({ ...result, homeGoals: 1, homeExtra: 1, awayExtra: 0 }, home);
         expect(scores()).toEqual(['1', '0']);
         expect(slot.querySelector('.is-winner .winner-marker + .sr-only')?.textContent).toBe('Vainqueur');
 
-        update({ ...result, homeExtra: 0, awayExtra: 0, homePenalties: 4, awayPenalties: 5 }, away);
-        expect(scores()).toEqual(['0', '0']);
+        update({ ...result, homeGoals: 1, awayGoals: 1, homeExtra: 1, awayExtra: 1,
+            homePenalties: 4, awayPenalties: 5 }, away);
+        expect(scores()).toEqual(['1', '1']);
         expect(slot.querySelector('.tie-note')?.textContent?.trim()).toBe('TAB 4–5');
         expect(slot.querySelector('.is-winner .clipped-name')?.textContent).toBe('Club 2');
         expect(panel.querySelector('.europe-status')?.textContent).toContain('Vainqueur : Club 2');

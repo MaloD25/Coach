@@ -4,6 +4,7 @@ package com.malo.coach.calendar;
 import com.malo.coach.catalog.organization.ClubLogoReference;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -77,6 +78,33 @@ public class CareerSeasonReportRepository {
                 Integer.class,
                 seasonId);
     }
+
+    List<TeamCupRound> findOfficialCupRounds(long seasonId) {
+        return jdbc.query("""
+                SELECT side.team_id, MAX(f.round_no) AS last_round
+                FROM career_fixtures f
+                JOIN career_competitions c ON c.id = f.competition_id AND c.season_id = f.season_id
+                CROSS JOIN LATERAL (VALUES (f.home_team_id), (f.away_team_id)) side(team_id)
+                WHERE f.season_id = ? AND c.code = 'NATIONAL_CUP'
+                    AND f.home_goals IS NOT NULL AND f.away_goals IS NOT NULL
+                GROUP BY side.team_id
+                """, (row, index) -> new TeamCupRound(row.getLong(1), row.getInt(2)), seasonId);
+    }
+
+    List<ForeignLeagueTeam> findForeignLeagueTeams(long seasonId) {
+        return jdbc.query("""
+                SELECT t.id, t.real_club_id, c.foreign_league_id, c.code, c.name
+                FROM career_competitions c
+                JOIN career_competition_participants p ON p.competition_id = c.id AND p.season_id = c.season_id
+                JOIN career_teams t ON t.id = p.team_id AND t.season_id = c.season_id
+                WHERE c.season_id = ? AND c.foreign_league_id IS NOT NULL AND t.real_club_id IS NOT NULL
+                """, (row, index) -> new ForeignLeagueTeam(row.getLong(1), row.getLong(2),
+                        row.getLong(3), row.getString(4), row.getString(5)), seasonId);
+    }
+
+    record TeamCupRound(long teamId, int round) {}
+
+    record ForeignLeagueTeam(long teamId, long realClubId, long leagueId, String code, String name) {}
 
     public record CupWinner(
             long teamId,

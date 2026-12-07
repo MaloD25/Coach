@@ -49,7 +49,7 @@ h2 { font-size: clamp(2.2rem, 5vw, 4rem); }
 }
 
 .ceremony-action[aria-disabled='true'] { opacity: .8; cursor: wait; }
-:is(button, summary):focus-visible { outline: 2px solid #fff8eb; outline-offset: 4px; }
+button:focus-visible { outline: 2px solid #fff8eb; outline-offset: 4px; }
 
 .podium {
     display: grid;
@@ -69,6 +69,19 @@ h2 { font-size: clamp(2.2rem, 5vw, 4rem); }
 .podium [data-rank='3'] { color: #e4ad85; }
 .placement, .club-name { display: block; margin-block: 8px; }
 .club-name { color: var(--muted); font-size: clamp(.75rem, 2vw, .95rem); }
+
+.podium-card { position: relative; }
+.podium-select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+}
+.podium-select[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--gold); }
 
 .card-back {
     display: grid;
@@ -105,12 +118,9 @@ h2 { font-size: clamp(2.2rem, 5vw, 4rem); }
 .stats dt { color: var(--muted); font-size: .85rem; }
 .stats dd { color: var(--gold); font-size: 1.3rem; font-weight: 700; }
 
-.trophies, .breakdown { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0; padding: 0; list-style: none; }
-.trophies li { display: flex; align-items: center; gap: 8px; }
-.trophies img { object-fit: contain; }
-details { margin-top: 14px; }
-summary { width: fit-content; padding-block: 11px; color: var(--gold); cursor: pointer; }
-.breakdown dd { color: var(--gold); }
+.breakdown, .competition-paths { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0; padding: 0; list-style: none; }
+.competition-paths dt { color: var(--muted); }
+.competition-paths dd { color: var(--gold); font-weight: 700; }
 
 .sr-only {
     position: absolute;
