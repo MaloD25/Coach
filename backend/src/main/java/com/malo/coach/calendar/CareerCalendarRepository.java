@@ -323,6 +323,16 @@ public class CareerCalendarRepository {
         """, Long.class, seasonId, competitionId, round);
   }
 
+  List<Long> findLeagueParticipantIds(long seasonId, long competitionId) {
+    return jdbc.queryForList("""
+        SELECT home_team_id AS team_id FROM career_fixtures
+        WHERE season_id = ? AND competition_id = ? AND cup_slot IS NULL
+        UNION
+        SELECT away_team_id AS team_id FROM career_fixtures
+        WHERE season_id = ? AND competition_id = ? AND cup_slot IS NULL
+        """, Long.class, seasonId, competitionId, seasonId, competitionId);
+  }
+
   record RoundMatch(
       long fixtureId,
       String homeTeam,
@@ -332,7 +342,8 @@ public class CareerCalendarRepository {
       long homeTeamId,
       long awayTeamId,
       boolean homeRealOpponent,
-      boolean awayRealOpponent) {
+      boolean awayRealOpponent,
+      boolean official) {
   }
 
   List<RoundMatch> findRoundMatches(
@@ -348,7 +359,8 @@ public class CareerCalendarRepository {
             home.player_controlled AS home_player,
             away.player_controlled AS away_player,
             home.id AS home_id, away.id AS away_id,
-            home.real_club_id IS NOT NULL AS home_real, away.real_club_id IS NOT NULL AS away_real
+            home.real_club_id IS NOT NULL AS home_real, away.real_club_id IS NOT NULL AS away_real,
+            f.home_goals IS NOT NULL OR f.away_goals IS NOT NULL AS official
         FROM career_fixtures f
         JOIN career_teams home
           ON home.id = f.home_team_id
@@ -369,7 +381,7 @@ public class CareerCalendarRepository {
             row.getBoolean("home_player"),
             row.getBoolean("away_player"),
             row.getLong("home_id"), row.getLong("away_id"),
-            row.getBoolean("home_real"), row.getBoolean("away_real")),
+            row.getBoolean("home_real"), row.getBoolean("away_real"), row.getBoolean("official")),
         seasonId,
         competitionId,
         round);
