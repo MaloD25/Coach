@@ -2,6 +2,20 @@ import { TestBed } from '@angular/core/testing';
 import { PlayerCard, type CardTier } from './player-card';
 
 describe('PlayerCard', () => {
+  it('affiche le blason historique sans inventer une note ni un niveau manquants', () => {
+    const fixture = TestBed.createComponent(PlayerCard);
+    fixture.componentRef.setInput('player', {
+      name: 'Joueur historique', position: 'G', overallRating: null, cardTier: null,
+      customClubLogoId: 'lion',
+    });
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('.card-rating')).toBeNull();
+    expect(page.querySelector('.card')?.hasAttribute('data-tier')).toBe(false);
+    expect(page.querySelector('.card-club-logo img')?.getAttribute('src'))
+      .toBe('/images/club-creation/logos/logo-01-lion.png');
+  });
+
   const tiers: CardTier[] = ['TKT', 'ROOKIE', 'TITULAIRE', 'STAR', 'GOAT'];
 
   it.each(tiers)('affiche le logo du club réel pour %s sans changer le contenu de la carte', cardTier => {

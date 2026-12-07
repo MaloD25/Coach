@@ -49,6 +49,13 @@
             </span>
         </header>
 
+        @if (summary.ballonOr; as award) {
+            @for (seasonId of [summary.seasonId]; track seasonId) {
+                <app-ballon-or-ceremony [award]="award" [seasonId]="seasonId" [season]="seasonLabel()"
+                    [transitioning]="startingNextSeason()" (preparingChange)="preparingBallonOr.set($event)" />
+            }
+        }
+
         <div class="report-grid">
 
             <section class="report-panel" aria-labelledby="league-title">
@@ -268,7 +275,7 @@
             </p>
             }
 
-            <button type="button" class="report-action start-next-season" [disabled]="startingNextSeason()"
+            <button type="button" class="report-action start-next-season" [disabled]="startingNextSeason() || preparingBallonOr()"
                 (click)="startNextSeason()">
                 @if (startingNextSeason()) {
                 Préparation de la saison suivante…

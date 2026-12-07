@@ -11,6 +11,12 @@ export interface PlayerCardData {
   readonly clubLogoId?: number | null;
 }
 
+export interface HistoricalPlayerCardData extends Omit<PlayerCardData, 'overallRating' | 'cardTier'> {
+  readonly overallRating: number | null;
+  readonly cardTier: CardTier | null;
+  readonly customClubLogoId?: string | null;
+}
+
 @Component({
   selector: 'app-player-card',
   imports: [ClubLogo],
@@ -18,5 +24,5 @@ export interface PlayerCardData {
   styleUrl: './player-card.css',
 })
 export class PlayerCard {
-  readonly player = input.required<PlayerCardData>();
+  readonly player = input.required<HistoricalPlayerCardData>();
 }

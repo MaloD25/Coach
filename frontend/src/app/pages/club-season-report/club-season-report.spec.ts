@@ -16,6 +16,7 @@ import {
 } from '../../core/calendar/career-calendar-api';
 
 import { ClubApi } from '../../core/club/club-api';
+import type { BallonOrView } from '../../core/calendar/ballon-or';
 import { ClubSeasonReport } from './club-season-report';
 
 describe('ClubSeasonReport', () => {
@@ -52,6 +53,8 @@ describe('ClubSeasonReport', () => {
 
         startNextSeason:
             vi.fn<CareerCalendarApi['startNextSeason']>(),
+        prepareBallonOr:
+            vi.fn<CareerCalendarApi['prepareBallonOr']>(),
 
         getSeasonScorers:
             vi.fn<CareerCalendarApi['getSeasonScorers']>(),
@@ -68,6 +71,7 @@ describe('ClubSeasonReport', () => {
         api.getCurrentSeasonReport.mockReset();
 
         api.startNextSeason.mockReset();
+        api.prepareBallonOr.mockReset();
 
         api.getSeasonScorers.mockReset();
         api.getSeasonScorers.mockReturnValue(of([]));
@@ -545,6 +549,34 @@ describe('ClubSeasonReport', () => {
     // =====================================
     // DÉMARRAGE DE LA SAISON SUIVANTE
     // =====================================
+
+    it('conserve le bilan et empêche le passage de saison pendant la préparation du Ballon d’Or', () => {
+        const preparation = new Subject<BallonOrView>();
+        api.prepareBallonOr.mockReturnValue(preparation);
+        api.startNextSeason.mockReturnValue(new Subject<CareerSeasonInitialization>());
+        api.getCurrentSeasonReport.mockReturnValue(of({
+            ...report,
+            ballonOr: { status: 'NOT_PREPARED', snapshot: null, historicalWinner: null },
+        }));
+        const fixture = renderReport();
+        const page = fixture.nativeElement as HTMLElement;
+        const next = page.querySelector<HTMLButtonElement>('.start-next-season')!;
+        expect(page.textContent).toContain('Coach FC');
+        expect(page.textContent).toContain('Union Nord');
+        expect(next.disabled).toBe(false);
+        page.querySelector<HTMLButtonElement>('.ceremony-action')!.click();
+        fixture.componentInstance.startNextSeason();
+        fixture.detectChanges();
+        expect(next.disabled).toBe(true);
+        expect(api.startNextSeason).not.toHaveBeenCalled();
+
+        preparation.next({ status: 'NO_ELIGIBLE_CANDIDATE', snapshot: null, historicalWinner: null });
+        preparation.complete();
+        fixture.detectChanges();
+        expect(next.disabled).toBe(false);
+        next.click();
+        expect(api.startNextSeason).toHaveBeenCalledTimes(1);
+    });
 
     it('ne démarre la saison suivante qu’une seule fois', async () => {
 

@@ -1,0 +1,217 @@
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { of, Subject, throwError } from 'rxjs';
+import { vi } from 'vitest';
+import type { BallonOrPlace, BallonOrStatus, BallonOrView } from '../../core/calendar/ballon-or';
+import { CareerCalendarApi } from '../../core/calendar/career-calendar-api';
+import { BallonOrCeremony } from './ballon-or-ceremony';
+
+describe('BallonOrCeremony', () => {
+    const winnerName = 'Alexandre de la Côte Atlantique-Montagne Internationale';
+    const place = (rank: number, name: string): BallonOrPlace => ({
+        rank, name, teamId: rank, playerNumber: 10, team: 'Union Internationale de la Côte Atlantique',
+        position: 'BU', family: 'ATTACK',
+        card: rank === 1 ? {
+            overallRating: 91, cardTier: 'GOAT', clubLogoId: 541,
+            customClubLogoId: null, catalogPlayerId: 10, realClubId: 1,
+        } : null,
+        appearances: 36, minutes: 2980, goals: 16, cleanSheets: 8, cupGoals: 0, cupAppearances: 0,
+        saves: null, trophies: ['CHAMPIONS'],
+        score: { individual: 41, collective: 12, regularity: 9, trophies: 8, total: 70 },
+        byCompetition: [
+            { competitionId: 1, competition: { code: 'PILOT_LEAGUE', name: 'Ligue nationale', foreignLeagueId: null },
+                appearances: 27, minutes: 2200, goals: 12, cleanSheets: 6 },
+            { competitionId: 2, competition: { code: 'CHAMPIONS_LEAGUE', name: 'Ligue des champions', foreignLeagueId: null },
+                appearances: 9, minutes: 780, goals: 4, cleanSheets: 2 },
+            { competitionId: 3, competition: { code: 'EUROPA_LEAGUE', name: 'Ligue Europa', foreignLeagueId: null },
+                appearances: 0, minutes: 0, goals: 0, cleanSheets: 0 },
+        ],
+    });
+    const first = place(1, winnerName);
+    const second = place(2, 'Deuxième Joueur');
+    const third = place(3, 'Troisième Joueur');
+    const unavailable = (status: BallonOrStatus): BallonOrView => ({
+        status, snapshot: null, historicalWinner: null,
+    });
+    const available = (...podium: BallonOrPlace[]): BallonOrView => ({
+        status: 'AVAILABLE', historicalWinner: null,
+        snapshot: { schemaVersion: 1, scope: 'INTERNATIONAL', formulaVersion: 'A2-G0.627', podium },
+    });
+    const prepareBallonOr = vi.fn<CareerCalendarApi['prepareBallonOr']>();
+    const getSeasonReport = vi.fn();
+    let fixture: ComponentFixture<BallonOrCeremony>;
+    let page: HTMLElement;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
+        prepareBallonOr.mockReset();
+        getSeasonReport.mockReset();
+        TestBed.configureTestingModule({
+            imports: [BallonOrCeremony],
+            providers: [{ provide: CareerCalendarApi, useValue: { prepareBallonOr, getSeasonReport } }],
+        });
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+
+    function render(award: BallonOrView) {
+        fixture = TestBed.createComponent(BallonOrCeremony);
+        fixture.componentRef.setInput('award', award);
+        fixture.componentRef.setInput('seasonId', 42);
+        fixture.componentRef.setInput('season', '2026/27');
+        fixture.detectChanges();
+        page = fixture.nativeElement;
+    }
+
+    function click() {
+        page.querySelector<HTMLButtonElement>('.ceremony-action')!.click();
+        fixture.detectChanges();
+    }
+
+    function advance(ms: number) {
+        vi.advanceTimersByTime(ms);
+        fixture.detectChanges();
+    }
+
+    it('réutilise le snapshot et révèle le podium de la troisième à la première place', () => {
+        render(available(first, second, third));
+        expect(page.textContent).not.toContain(winnerName);
+        click();
+        expect([...page.querySelectorAll('.podium li')].map(li => li.getAttribute('data-rank')))
+            .toEqual(['2', '1', '3']);
+        expect(page.querySelectorAll('.card-back')).toHaveLength(3);
+        [first, second, third].forEach(player => expect(page.textContent).not.toContain(player.name));
+        advance(1700);
+        expect(page.textContent).toContain(third.name);
+        expect(page.textContent).not.toContain(second.name);
+        advance(2200);
+        expect(page.textContent).toContain(second.name);
+        expect(page.textContent).not.toContain(winnerName);
+        advance(2800);
+        expect(page.querySelector('h3')?.textContent).toBe(winnerName);
+        expect(page.querySelector('.stats')?.textContent).toContain('70 / 100');
+        expect(page.textContent).toContain('Ligue nationale · 12 buts');
+        expect(page.textContent).toContain('Ligue des champions · 4 buts');
+        expect(page.textContent).not.toContain('Ligue Europa');
+        expect(page.querySelectorAll('.trophies li')).toHaveLength(1);
+        expect(prepareBallonOr).not.toHaveBeenCalled();
+    });
+
+    it('attend une seule préparation officielle et passe l’animation sur demande', () => {
+        const response = new Subject<BallonOrView>();
+        prepareBallonOr.mockReturnValue(response);
+        render(unavailable('NOT_PREPARED'));
+        expect(prepareBallonOr).not.toHaveBeenCalled();
+        click();
+        click();
+        expect(prepareBallonOr).toHaveBeenCalledExactlyOnceWith(42);
+        expect(page.querySelector('[role="status"]')?.textContent).toContain('calcul');
+        expect(page.querySelector('.podium')).toBeNull();
+        response.next(available(first, second, third));
+        response.complete();
+        fixture.detectChanges();
+        click();
+        expect(page.querySelectorAll('app-player-card')).toHaveLength(3);
+        expect(page.querySelector('.reveal-animated')).toBeNull();
+        expect(page.querySelector('.card-rating')?.textContent).toContain('91');
+        expect(page.querySelector('.card-club-logo img[src="/api/club-logos/541.png"]')).not.toBeNull();
+        expect(page.querySelector('[data-rank="2"] .card-rating')).toBeNull();
+        expect(vi.getTimerCount()).toBe(0);
+        click();
+        expect(page.textContent).not.toContain(winnerName);
+        click();
+        expect(page.querySelector('h3')?.textContent).toBe(winnerName);
+        expect(prepareBallonOr).toHaveBeenCalledTimes(1);
+    });
+
+    it('relit le résultat officiel avant de répéter une commande dont la réponse a échoué', () => {
+        prepareBallonOr.mockReturnValue(throwError(() => new Error('offline')));
+        getSeasonReport
+            .mockReturnValueOnce(throwError(() => new Error('offline')))
+            .mockReturnValueOnce(of({ ballonOr: available(first) }));
+        render(unavailable('NOT_PREPARED'));
+        click();
+        expect(page.querySelector('[role="alert"]')?.textContent).toContain('Impossible');
+        click();
+        expect(getSeasonReport.mock.calls).toEqual([[42], [42]]);
+        expect(prepareBallonOr).toHaveBeenCalledTimes(1);
+        expect(page.querySelectorAll('.card-back')).toHaveLength(1);
+    });
+
+    it('relance la commande si la relecture confirme que le résultat reste à préparer', () => {
+        const unprepared = unavailable('NOT_PREPARED');
+        prepareBallonOr
+            .mockReturnValueOnce(throwError(() => new Error('offline')))
+            .mockReturnValueOnce(of(unavailable('INSUFFICIENT_COVERAGE')));
+        getSeasonReport.mockReturnValue(of({ ballonOr: unprepared }));
+        render(unprepared);
+        click();
+        click();
+        expect(prepareBallonOr).toHaveBeenCalledTimes(2);
+        expect(page.textContent).toContain('ne suffisent pas');
+        expect(page.querySelector('button')).toBeNull();
+    });
+
+    it('révèle immédiatement un podium incomplet en mode mouvement réduit', () => {
+        vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+        render(available({ ...first, family: 'KEEPER', position: 'G', trophies: [] }, second));
+        click();
+        expect(page.querySelectorAll('app-player-card')).toHaveLength(2);
+        expect(page.querySelector('.reveal-animated')).toBeNull();
+        expect(page.textContent).toContain('Matchs sans encaisser');
+        expect(page.textContent).toContain('Aucun trophée pris en compte');
+        expect(page.querySelector('.winner')?.textContent).not.toMatch(/Buts|Arrêts/);
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it.each([
+        ['NO_ELIGIBLE_CANDIDATE', 'Aucun joueur'],
+        ['INSUFFICIENT_COVERAGE', 'ne suffisent pas'],
+        ['PILOT', 'championnat pilote'],
+        ['HISTORICAL_UNAVAILABLE', 'Aucune récompense'],
+    ] as const)('explique le statut %s sans créer de podium', (status, message) => {
+        render(unavailable(status));
+        expect(page.textContent).toContain(message);
+        expect(page.querySelector('button, .podium')).toBeNull();
+        expect(prepareBallonOr).not.toHaveBeenCalled();
+    });
+
+    it('présente seulement les données conservées pour une récompense historique', () => {
+        render({
+            ...unavailable('HISTORICAL'),
+            historicalWinner: { teamId: 1, playerNumber: 8, name: 'Joueur historique', team: 'Coach FC',
+                position: 'MC', points: 133, appearances: 28, goals: 7, cleanSheets: 0 },
+        });
+        expect(page.textContent).not.toContain('Joueur historique');
+        click();
+        expect(page.querySelector('h3')?.textContent).toBe('Joueur historique');
+        expect(page.textContent).toContain('Indice historique133');
+        expect(page.textContent).not.toContain('/ 100');
+        expect(page.querySelector('.podium')).toBeNull();
+    });
+
+    it('se désabonne de la préparation lors de la navigation et ignore une réponse tardive', () => {
+        const response = new Subject<BallonOrView>();
+        prepareBallonOr.mockReturnValue(response);
+        render(unavailable('NOT_PREPARED'));
+        click();
+        expect(response.observed).toBe(true);
+        fixture.destroy();
+        expect(response.observed).toBe(false);
+        render(available(second, first));
+        response.next(available(first, second, third));
+        expect(page.querySelector('.podium')).toBeNull();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('annule les révélations programmées à la destruction', () => {
+        render(available(first, second, third));
+        click();
+        expect(vi.getTimerCount()).toBe(3);
+        fixture.destroy();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+});

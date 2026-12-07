@@ -112,6 +112,16 @@
   overflow-wrap: anywhere;
 }
 
+:host(.award-player-card) .card {
+  aspect-ratio: auto;
+  min-block-size: 175cqi;
+  grid-template-rows: auto minmax(min-content, 1fr) auto auto;
+}
+
+:host(.award-player-card) .card-name {
+  font-size: clamp(12px, 8cqi, 21px);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

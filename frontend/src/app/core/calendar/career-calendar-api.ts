@@ -9,6 +9,7 @@ import {
 } from './champions-league'; import { CurrentClub } from '../club/current-club';
 
 import { Auth } from '../auth/auth';
+import type { BallonOrView } from './ballon-or';
 
 export type ScorersCompetitionCode = 'PILOT_LEAGUE' | 'NATIONAL_CUP' | 'CHAMPIONS_LEAGUE' | 'EUROPA_LEAGUE';
 
@@ -106,6 +107,7 @@ export interface CareerSeasonCupReport {
 }
 
 export interface CareerSeasonReport {
+    readonly ballonOr?: BallonOrView;
     readonly seasonId: number;
     readonly startsOn: string;
     readonly clubName: string;
@@ -284,6 +286,15 @@ export class CareerCalendarApi {
     getSeasonReport(seasonId: number) {
         return this.http.get<CareerSeasonReport>(
             `${this.baseUrl}/seasons/${seasonId}/report`,
+        );
+    }
+
+    prepareBallonOr(seasonId: number) {
+        return this.auth.initializeCsrf().pipe(
+            switchMap(() => this.http.post<BallonOrView>(
+                `${this.baseUrl}/seasons/${seasonId}/report/ballon-or`,
+                {},
+            )),
         );
     }
 
