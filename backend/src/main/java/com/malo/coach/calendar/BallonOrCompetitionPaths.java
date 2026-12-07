@@ -46,14 +46,17 @@ class BallonOrCompetitionPaths {
         addForeignLeagues(club, season, paths);
 
         cupWinner.ifPresent(winner -> {
+            int teams = reports.findCupTeamCount(season);
+            var format = NationalCupFormat.forTeams(teams);
             for (var team : reports.findOfficialCupRounds(season)) {
-                var finish = switch (team.round()) {
-                    case 1 -> Finish.QUARTER_FINAL;
-                    case 2 -> Finish.SEMI_FINAL;
-                    case 3 -> winner.teamId() == team.teamId() ? Finish.WINNER : Finish.FINALIST;
-                    default -> null;
+                var finish = switch (format.phase(team.round())) {
+                    case PRELIMINARY -> Finish.PRELIMINARY;
+                    case ROUND_OF_16 -> Finish.ROUND_OF_16;
+                    case QUARTER_FINAL -> Finish.QUARTER_FINAL;
+                    case SEMI_FINAL -> Finish.SEMI_FINAL;
+                    case FINAL -> winner.teamId() == team.teamId() ? Finish.WINNER : Finish.FINALIST;
                 };
-                if (finish != null) add(paths, team.teamId(), new Path("NATIONAL_CUP", "Coupe nationale", null, finish));
+                add(paths, team.teamId(), new Path("NATIONAL_CUP", "Coupe nationale", null, finish));
             }
         });
 
@@ -114,7 +117,7 @@ class BallonOrCompetitionPaths {
         return new View(award.status(), award.snapshot(), award.historicalWinner(), paths);
     }
 
-    enum Finish { LEAGUE_PHASE, ROUND_OF_16, QUARTER_FINAL, SEMI_FINAL, FINALIST, WINNER }
+    enum Finish { LEAGUE_PHASE, PRELIMINARY, ROUND_OF_16, QUARTER_FINAL, SEMI_FINAL, FINALIST, WINNER }
 
     record Path(String code, String name, Integer position, Finish finish) {}
 

@@ -1,12 +1,13 @@
 package com.malo.coach.calendar;
 
+import com.malo.coach.calendar.MatchScoreSimulator.Score;
+
 import com.malo.coach.calendar.ChampionsLeagueCalendarRepository.PlayedFixture;
 import com.malo.coach.calendar.ChampionsLeagueKnockout.Match;
 import com.malo.coach.calendar.ChampionsLeagueKnockout.MatchKey;
 import com.malo.coach.calendar.ChampionsLeagueKnockout.OfficialResult;
 import com.malo.coach.calendar.ChampionsLeagueKnockout.Round;
 import com.malo.coach.calendar.ChampionsLeaguePhaseService.Team;
-import com.malo.coach.calendar.MatchScoreSimulator.Score;
 import com.malo.coach.calendar.NationalCupMatchResolver.PenaltyScore;
 import com.malo.coach.club.ClubTeamStrengthService;
 import org.springframework.stereotype.Service;
@@ -121,15 +122,7 @@ class ChampionsLeaguePlayService {
             double home = strength(email, fixture.home(), lineups);
             double away = strength(email, fixture.away(), lineups);
             var rules = rules(fixture, matches);
-            Score regulation = simulator.simulate(home, away, random, rules.neutral(), 90);
-            Score extra = null;
-            if (rules.tied(regulation)) {
-                var firstPeriod = simulator.simulate(home, away, random, rules.neutral(), EuropeanMatchRules.EXTRA_TIME_PERIOD);
-                var secondPeriod = simulator.simulate(home, away, random, rules.neutral(), EuropeanMatchRules.EXTRA_TIME_PERIOD);
-                extra = new Score(firstPeriod.homeGoals() + secondPeriod.homeGoals(),
-                        firstPeriod.awayGoals() + secondPeriod.awayGoals());
-            }
-            store.saveScore(fixture.id(), rules.finish(regulation, extra, random));
+            store.saveScore(fixture.id(), rules.simulate(simulator, home, away, random));
             quick.add(fixture.id());
         }
         if (!quick.isEmpty()) performances.recordQuickRound(email, quick, false, lineups);

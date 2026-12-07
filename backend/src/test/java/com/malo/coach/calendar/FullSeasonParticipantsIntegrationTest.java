@@ -17,6 +17,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import tools.jackson.databind.ObjectMapper;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -26,6 +28,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.SplittableRandom;
+import java.util.stream.IntStream;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -34,6 +40,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 
 @SpringBootTest(properties = {"coach.catalog.import.enabled=false", "coach.catalog.organizations-import.enabled=false",
         "coach.champions-league.enabled=false", "coach.europa-league.enabled=false"})
@@ -63,6 +73,10 @@ class FullSeasonParticipantsIntegrationTest {
     @Autowired private CareerMatchSimulationService simulation;
     @Autowired private LiveMatchSessionService live;
     @Autowired private TransactionTemplate transactions;
+    @Autowired private NationalCupRoundService cupRounds;
+    @Autowired private CareerSeasonReportRepository reports;
+    @Autowired private ObjectMapper json;
+    @MockitoSpyBean private MatchScoreSimulator simulator;
 
     private static final List<FullDivision> DIVISIONS = List.of(
                 new FullDivision("France", "api-football", "61", "1298", 18),
@@ -358,6 +372,185 @@ class FullSeasonParticipantsIntegrationTest {
     }
 
     private record RoundPerformance(int goals, int appearances, int individualGoals, int minMinutes) {
+    }
+
+    @ParameterizedTest
+    @CsvSource({"France,18,false,0", "Angleterre,20,true,2", "France,18,false,1"})
+    @Transactional
+    void playsTheFullCupOnReservedDates(String country, int teams, boolean exempt, int eliminationRound) {
+        var league = createValidationLeague(country, "full-cup-" + eliminationRound);
+        var cup = initializeCup(league, exempt);
+        var format = NationalCupFormat.forTeams(teams);
+        assertFalse(calendar.isSeasonCompleted(league.season()));
+        assertTrue(reports.findCupWinner(league.season()).isEmpty());
+
+        for (int round = 1; round <= format.rounds(); round++) {
+            var fixtures = calendar.findNationalCupRound(league.season(), cup, round);
+            assertEquals(format.matches(round), fixtures.size());
+            var reservedDate = cupDates().get(round - 1);
+            assertTrue(fixtures.stream().allMatch(f -> f.scheduledOn().equals(reservedDate)));
+            var player = fixtures.stream().filter(f -> f.homePlayerControlled() || f.awayPlayerControlled()).findFirst();
+            assertEquals((!exempt || round > 1) && (eliminationRound == 0 || round <= eliminationRound),
+                    player.isPresent());
+            if (player.isPresent()) {
+                var match = player.orElseThrow();
+                boolean atHome = match.homePlayerControlled();
+                if (round == format.rounds()) {
+                    playDirectFinalWithExtraGoal(league, match);
+                } else {
+                    boolean homeWins = atHome != (round == eliminationRound);
+                    stubCupScores(homeWins ? 1 : 0, homeWins ? 0 : 1);
+                    var result = simulation.playMatch(league.email(), match.id());
+                    assertEquals(result, simulation.playMatch(league.email(), match.id()));
+                }
+            } else {
+                // Une égalité après les deux périodes impose la séance pour toutes les affiches neutres.
+                stubCupScores(0, 0);
+                cupRounds.playRound(league.email(), cup, round);
+                assertEquals(format.matches(round), jdbc.queryForObject("""
+                        SELECT COUNT(*) FROM career_fixtures WHERE competition_id = ? AND round_no = ?
+                          AND home_extra_goals = 0 AND away_extra_goals = 0 AND home_penalties <> away_penalties
+                        """, Integer.class, cup, round));
+            }
+            cupRounds.playRound(league.email(), cup, round);
+            assertCupPerformances(cup, round, format.matches(round));
+            if (round < format.rounds()) assertTrue(reports.findCupWinner(league.season()).isEmpty());
+        }
+
+        assertEquals(teams - 1, jdbc.queryForObject("SELECT COUNT(*) FROM career_fixtures WHERE competition_id = ?",
+                Integer.class, cup));
+        assertEquals(eliminationRound == 0, reports.findCupWinner(league.season()).orElseThrow().playerControlled());
+        assertTrue(calendar.isSeasonCompleted(league.season()));
+        assertEquals(eliminationRound == 0 ? 1 : 0, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM club_supporter_events WHERE trophy_competition_id = ?
+                """, Integer.class, cup));
+        assertEquals(eliminationRound == 0 ? 1 : 0, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM club_economy_transactions WHERE source_id = ? AND source_type = 'COMPETITION_TITLE'
+                """, Integer.class, cup));
+    }
+
+    @Test
+    void rollsBackAndReplaysConcurrentNeutralCupCommands() throws Exception {
+        var league = transactions.execute(status -> createValidationLeague("France", "cup-concurrency"));
+        var other = transactions.execute(status -> createValidationLeague("Angleterre", "cup-other"));
+        long cup = initializeCup(league, true);
+        stubCupScores(1, 0);
+        assertThrows(IllegalArgumentException.class, () -> cupRounds.playRound(other.email(), cup, 1));
+
+        jdbc.execute("""
+                ALTER TABLE career_fixtures ADD CONSTRAINT test_cup_next_round_failure
+                CHECK (competition_id <> %d OR round_no <> 2)
+                """.formatted(cup));
+        try {
+            assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                    () -> cupRounds.playRound(league.email(), cup, 1));
+            assertEquals(0, jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM career_fixtures WHERE competition_id = ? AND home_goals IS NOT NULL
+                    """, Integer.class, cup));
+            assertEquals(0, jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM career_match_coverage c JOIN career_fixtures f ON f.id = c.fixture_id
+                    WHERE f.competition_id = ?
+                    """, Integer.class, cup));
+        } finally {
+            jdbc.execute("ALTER TABLE career_fixtures DROP CONSTRAINT test_cup_next_round_failure");
+        }
+
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var first = workers.submit(() -> playNeutralTogether(league, cup, ready, start));
+            var second = workers.submit(() -> playNeutralTogether(league, cup, ready, start));
+            try {
+                assertTrue(ready.await(10, TimeUnit.SECONDS));
+            } finally {
+                start.countDown();
+            }
+            first.get(30, TimeUnit.SECONDS);
+            second.get(30, TimeUnit.SECONDS);
+        }
+        assertCupPerformances(cup, 1, 2);
+        assertEquals(8, calendar.findNationalCupRound(league.season(), cup, 2).size());
+        assertThrows(IllegalStateException.class, () -> cupRounds.playRound(league.email(), cup, 2));
+    }
+
+    private Void playNeutralTogether(ValidationLeague league, long cup, CountDownLatch ready, CountDownLatch start)
+            throws InterruptedException {
+        ready.countDown();
+        if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Départ concurrent indisponible.");
+        cupRounds.playRound(league.email(), cup, 1);
+        return null;
+    }
+
+    private long initializeCup(ValidationLeague league, boolean exempt) {
+        jdbc.update("UPDATE career_fixtures SET home_goals = 0, away_goals = 0 WHERE competition_id = ?", league.competition());
+        var ids = calendar.findLeagueParticipantIds(league.season(), league.competition()).stream().sorted().toList();
+        return cupRounds.initializeFullCup(league.email(), league.season(), exempt ? ids : ids.reversed(),
+                cupDates(), new Random(42));
+    }
+
+    private static List<LocalDate> cupDates() {
+        return IntStream.range(0, 5).mapToObj(index -> LocalDate.of(2026, 8, 19).plusWeeks(3L * index)).toList();
+    }
+
+    private void stubCupScores(int home, int away) {
+        doReturn(new MatchScoreSimulator.Score(home, away)).when(simulator)
+                .simulate(anyDouble(), anyDouble(), any(), eq(false), eq(90));
+        doReturn(new MatchScoreSimulator.Score(0, 0)).when(simulator)
+                .simulate(anyDouble(), anyDouble(), any(), eq(false), eq(15));
+    }
+
+    private void playDirectFinalWithExtraGoal(ValidationLeague league, CareerCalendarRepository.CupFixture fixture) {
+        var kickoff = live.start(league.email(), fixture.id());
+        int end = kickoff.endMinute();
+        storeLiveState(fixture.id(), kickoff, end - 1, end, List.of());
+        var regulation = live.advance(league.email(), fixture.id(), end);
+        assertFalse(regulation.finished());
+        assertEquals(end + 30, regulation.endMinute());
+        var side = fixture.homePlayerControlled() ? LiveMatchEngine.Side.HOME : LiveMatchEngine.Side.AWAY;
+        var scorer = LiveMatchSessionService.toLineup(fixture.homePlayerControlled() ? kickoff.home() : kickoff.away())
+                .starters().getFirst();
+        var goal = new LiveMatchEngine.Event(end + 10, side, LiveMatchEngine.EventType.GOAL, scorer.id(), null);
+        storeLiveState(fixture.id(), kickoff, end + 29, end + 30, List.of(goal));
+        assertTrue(live.advance(league.email(), fixture.id(), end + 30).finished());
+        var result = live.finish(league.email(), fixture.id());
+        assertEquals(result, live.finish(league.email(), fixture.id()));
+        assertEquals(1, result.homeGoals() + result.awayGoals());
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT home_extra_goals + away_extra_goals FROM career_fixtures WHERE id = ?
+                """, Integer.class, fixture.id()));
+    }
+
+    private void storeLiveState(long fixture, LiveMatchSessionService.Kickoff kickoff, int minute, int end,
+            List<LiveMatchEngine.Event> events) {
+        long seed = 0;
+        long step = 0x9E3779B97F4A7C15L;
+        while (true) {
+            double roll = new SplittableRandom(seed ^ (step * (minute + 1))).nextDouble();
+            if (roll > 0.6 && roll < 0.7) break;
+            seed++;
+        }
+        var state = new LiveMatchEngine.State(minute, LiveMatchSessionService.toLineup(kickoff.home()),
+                LiveMatchSessionService.toLineup(kickoff.away()), events, end);
+        jdbc.update("UPDATE career_live_match_sessions SET progress = CAST(? AS jsonb) WHERE fixture_id = ?",
+                json.writeValueAsString(Map.of("seed", seed, "state", state)), fixture);
+    }
+
+    private void assertCupPerformances(long cup, int round, int matches) {
+        assertEquals(matches, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM career_match_coverage c JOIN career_fixtures f ON f.id = c.fixture_id
+                WHERE f.competition_id = ? AND f.round_no = ? AND c.complete
+                """, Integer.class, cup, round));
+        assertEquals(0, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM (
+                    SELECT f.id, side.goals, COALESCE(SUM(p.goals), 0) AS individual
+                    FROM career_fixtures f
+                    CROSS JOIN LATERAL (VALUES (f.home_team_id, f.home_goals), (f.away_team_id, f.away_goals))
+                         AS side(team_id, goals)
+                    LEFT JOIN career_match_performances p ON p.fixture_id = f.id AND p.team_id = side.team_id
+                    WHERE f.competition_id = ? AND f.round_no = ?
+                    GROUP BY f.id, side.team_id, side.goals
+                ) checked WHERE goals <> individual
+                """, Integer.class, cup, round));
     }
 
     private record FullDivision(String country, String source, String sourceId, String replacementId, int teamCount) {

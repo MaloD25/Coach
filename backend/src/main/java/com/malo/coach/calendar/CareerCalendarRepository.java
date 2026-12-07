@@ -18,6 +18,7 @@ public class CareerCalendarRepository {
       SELECT f.id AS match_id,
              c.code AS competition_code,
              c.name AS competition_name,
+             f.full_cup_team_count IS NOT NULL AS full_cup,
              f.round_no,
              f.scheduled_on,
              home.name AS home_team,
@@ -59,7 +60,7 @@ public class CareerCalendarRepository {
       row.getObject("away_penalties", Integer.class),
       ClubLogoReference.from(row.getString("home_source"), row.getString("home_source_id")),
       ClubLogoReference.from(row.getString("away_source"), row.getString("away_source_id")),
-      row.getBoolean("player_at_away"));
+      row.getBoolean("player_at_away"), row.getBoolean("full_cup"));
 
   private final JdbcTemplate jdbc;
 
@@ -127,7 +128,8 @@ public class CareerCalendarRepository {
           SELECT 1 FROM career_fixtures f
           JOIN career_competitions c ON c.id = f.competition_id AND c.season_id = f.season_id
           WHERE f.season_id = season.id AND c.code = 'NATIONAL_CUP'
-            AND f.round_no = 3 AND f.cup_slot = 1
+            AND f.round_no = (""" + NationalCupFormat.FINAL_ROUND_SQL + """
+             ) AND f.cup_slot = 1
             AND f.home_goals IS NOT NULL AND f.away_goals IS NOT NULL
       )
       AND NOT EXISTS (
@@ -265,7 +267,8 @@ public class CareerCalendarRepository {
       long careerClubId,
       long opponentTeamId,
       boolean realOpponent,
-      Long opponentClubLogoId) {
+      Long opponentClubLogoId,
+      boolean fullNationalCup) {
   }
 
   Optional<PlayableFixture> findPlayablePlayerFixture(long clubId, long matchId) {
@@ -273,6 +276,7 @@ public class CareerCalendarRepository {
         SELECT f.season_id, f.competition_id, c.code AS competition_code,
                f.round_no, f.home_team_id = player.id AS player_at_home,
                opponent.name AS opponent_name, f.home_goals, f.away_goals,
+               f.full_cup_team_count IS NOT NULL AS full_cup,
                f.home_penalties, f.away_penalties, s.club_id, opponent.id AS opponent_id,
                opponent.real_club_id IS NOT NULL AS real_opponent,
                real.source AS opponent_source, real.source_club_id AS opponent_source_id
@@ -308,7 +312,8 @@ public class CareerCalendarRepository {
         row.getObject("home_penalties", Integer.class),
         row.getObject("away_penalties", Integer.class),
         row.getLong("club_id"), row.getLong("opponent_id"), row.getBoolean("real_opponent"),
-        ClubLogoReference.from(row.getString("opponent_source"), row.getString("opponent_source_id"))),
+        ClubLogoReference.from(row.getString("opponent_source"), row.getString("opponent_source_id")),
+        row.getBoolean("full_cup")),
         clubId, matchId)
         .stream()
         .findFirst();
@@ -398,15 +403,7 @@ public class CareerCalendarRepository {
         """, homeGoals, awayGoals, fixtureId);
   }
 
-  int saveNationalCupScore(long fixtureId, NationalCupMatchResolver.Result result) {
-    var shootout = result.shootout();
-    Integer homePenalties = shootout == null ? null : shootout.homeScored();
-    Integer awayPenalties = shootout == null ? null : shootout.awayScored();
-
-    return jdbc.update("""
-        UPDATE career_fixtures AS f
-        SET home_goals = ?, away_goals = ?,
-            home_penalties = ?, away_penalties = ?
+  private static final String UNPLAYED_CUP_FIXTURE = """
         FROM career_competitions AS c
         WHERE f.id = ?
           AND c.id = f.competition_id
@@ -415,8 +412,27 @@ public class CareerCalendarRepository {
           AND f.cup_slot IS NOT NULL
           AND f.home_goals IS NULL
           AND f.away_goals IS NULL
-        """, result.homeGoals(), result.awayGoals(),
-        homePenalties, awayPenalties, fixtureId);
+        """;
+
+  int saveNationalCupScore(long fixtureId, NationalCupMatchResolver.Result result) {
+    var shootout = result.shootout();
+    return jdbc.update("""
+        UPDATE career_fixtures AS f
+        SET home_goals = ?, away_goals = ?, home_penalties = ?, away_penalties = ?
+        """ + UNPLAYED_CUP_FIXTURE, result.homeGoals(), result.awayGoals(),
+        shootout == null ? null : shootout.homeScored(), shootout == null ? null : shootout.awayScored(), fixtureId);
+  }
+
+  int saveNationalCupScore(long fixtureId, EuropeanMatchRules.Result result) {
+    var shootout = result.shootout();
+    var extra = result.extraTime();
+    return jdbc.update("""
+        UPDATE career_fixtures AS f
+        SET home_goals = ?, away_goals = ?, home_penalties = ?, away_penalties = ?,
+            home_extra_goals = ?, away_extra_goals = ?
+        """ + UNPLAYED_CUP_FIXTURE + " AND f.full_cup_team_count IS NOT NULL", result.homeGoals(), result.awayGoals(),
+        shootout == null ? null : shootout.homeScored(), shootout == null ? null : shootout.awayScored(),
+        extra == null ? null : extra.homeGoals(), extra == null ? null : extra.awayGoals(), fixtureId);
   }
 
   record CupFixture(
@@ -525,6 +541,7 @@ public class CareerCalendarRepository {
           ON away.id = f.away_team_id AND away.season_id = f.season_id
         WHERE f.season_id = ?
           AND c.code = 'NATIONAL_CUP'
+          AND c.national_cup_team_count IS NULL
           AND f.cup_slot IS NOT NULL
         GROUP BY f.competition_id, f.round_no
         HAVING BOOL_OR(f.home_goals IS NULL)

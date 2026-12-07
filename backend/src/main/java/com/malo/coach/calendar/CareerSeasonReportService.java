@@ -100,11 +100,13 @@ public class CareerSeasonReportService {
         boolean wonCup =
                 cupWinner.teamId() == clubStanding.teamId();
 
-        String cupResult = switch (lastCupRound) {
-            case 3 -> wonCup ? "VAINQUEUR" : "FINALISTE";
-            case 2 -> "DEMI_FINALISTE";
-            case 1 -> "QUART_DE_FINALISTE";
-            default -> "NON_QUALIFIE";
+        var cupFormat = NationalCupFormat.forTeams(reports.findCupTeamCount(seasonId));
+        String cupResult = lastCupRound == 0 ? "NON_QUALIFIE" : switch (cupFormat.phase(lastCupRound)) {
+            case PRELIMINARY -> "TOUR_PRELIMINAIRE";
+            case ROUND_OF_16 -> "HUITIEME_DE_FINALISTE";
+            case QUARTER_FINAL -> "QUART_DE_FINALISTE";
+            case SEMI_FINAL -> "DEMI_FINALISTE";
+            case FINAL -> wonCup ? "VAINQUEUR" : "FINALISTE";
         };
 
         // Palmarès du club.

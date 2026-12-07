@@ -17,7 +17,6 @@ import org.springframework.stereotype.Component;
 class ClubCompetitionNews {
 
     private static final String CUP = "NATIONAL_CUP";
-    private static final int FINAL = 3;
 
     private final ClubHistoryService history;
     private final CareerSeasonReportRepository reports;
@@ -31,7 +30,7 @@ class ClubCompetitionNews {
     }
 
     boolean isCupFinal(CareerMatch match) {
-        return CUP.equals(match.competitionCode()) && match.round() == FINAL;
+        return match.isNationalCupFinal();
     }
 
     String matchDetail(CareerMatch match, boolean scorerAlreadyMentioned) {
@@ -54,7 +53,7 @@ class ClubCompetitionNews {
         if (!won) {
             return " Le club est éliminé de la coupe nationale.";
         }
-        return (match.round() == FINAL - 1 ? " Le club se qualifie pour la finale de la coupe nationale."
+        return (match.isNationalCupSemiFinal() ? " Le club se qualifie pour la finale de la coupe nationale."
                 : " Le club accède au tour suivant de la coupe nationale.") + decisiveScorer;
     }
 

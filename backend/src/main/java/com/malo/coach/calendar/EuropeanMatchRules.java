@@ -25,6 +25,28 @@ record EuropeanMatchRules(boolean neutral, boolean decisive, int previousHome, i
                 && event.side() == side && event.minute() <= regulationEnd).count();
     }
 
+    Result resolveLive(State state, int regulationEnd, Random random) {
+        var regulation = regulation(state, regulationEnd);
+        if (tied(regulation) && state.endMinute() != regulationEnd + EXTRA_TIME_MINUTES) {
+            throw new CareerMatchSimulationService.MatchNotPlayableException("Les prolongations ne sont pas terminées.");
+        }
+        Score extra = state.endMinute() > regulationEnd
+                ? new Score(state.homeGoals() - regulation.homeGoals(), state.awayGoals() - regulation.awayGoals())
+                : null;
+        return finish(regulation, extra, random);
+    }
+
+    Result simulate(MatchScoreSimulator simulator, double home, double away, Random random) {
+        var regulation = simulator.simulate(home, away, random, neutral, 90);
+        Score extra = null;
+        if (tied(regulation)) {
+            var first = simulator.simulate(home, away, random, neutral, EXTRA_TIME_PERIOD);
+            var second = simulator.simulate(home, away, random, neutral, EXTRA_TIME_PERIOD);
+            extra = new Score(first.homeGoals() + second.homeGoals(), first.awayGoals() + second.awayGoals());
+        }
+        return finish(regulation, extra, random);
+    }
+
     Result finish(Score regulation, Score extraTime, Random random) {
         if (tied(regulation) != (extraTime != null)) {
             throw new IllegalStateException("Le score des prolongations ne correspond pas au cumul réglementaire.");

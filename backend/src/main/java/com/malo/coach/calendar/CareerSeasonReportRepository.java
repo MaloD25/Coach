@@ -32,7 +32,8 @@ public class CareerSeasonReportRepository {
                 THEN f.away_team_id
             END
             LEFT JOIN real_clubs real ON real.id = winner.real_club_id
-            WHERE c.code = 'NATIONAL_CUP' AND f.round_no = 3 AND f.cup_slot = 1
+            WHERE c.code = 'NATIONAL_CUP' AND f.round_no = (""" + NationalCupFormat.FINAL_ROUND_SQL + """
+            ) AND f.cup_slot = 1
             """;
 
     public Optional<CupWinner> findCupWinner(long seasonId) {
@@ -77,6 +78,13 @@ public class CareerSeasonReportRepository {
                 """,
                 Integer.class,
                 seasonId);
+    }
+
+    int findCupTeamCount(long seasonId) {
+        return jdbc.queryForObject("""
+                SELECT COALESCE(MAX(national_cup_team_count), 8) FROM career_competitions
+                WHERE season_id = ? AND code = 'NATIONAL_CUP'
+                """, Integer.class, seasonId);
     }
 
     List<TeamCupRound> findOfficialCupRounds(long seasonId) {

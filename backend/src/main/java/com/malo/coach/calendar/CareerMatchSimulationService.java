@@ -106,15 +106,7 @@ public class CareerMatchSimulationService {
             EuropeanMatchRules.Result result = null;
             if (live != null) {
                 var rules = european.rules(fixture.competitionId(), matchId);
-                int regulationEnd = live.kickoff().endMinute();
-                var regulation = rules.regulation(live.state(), regulationEnd);
-                if (rules.tied(regulation) && live.state().endMinute() != regulationEnd + EuropeanMatchRules.EXTRA_TIME_MINUTES) {
-                    throw new MatchNotPlayableException("Les prolongations ne sont pas terminées.");
-                }
-                var extra = live.state().endMinute() > regulationEnd ? new MatchScoreSimulator.Score(
-                        liveScore.homeGoals() - regulation.homeGoals(),
-                        liveScore.awayGoals() - regulation.awayGoals()) : null;
-                result = rules.finish(regulation, extra, ThreadLocalRandom.current());
+                result = rules.resolveLive(live.state(), live.kickoff().endMinute(), ThreadLocalRandom.current());
             }
             var opponentRating = european.playPlayerRound(ownerEmail, club.getId(), fixture.seasonId(), fixture.competitionId(),
                     fixture.round(), matchId, result);
@@ -136,7 +128,11 @@ public class CareerMatchSimulationService {
 
         Comparison comparison = switch (fixture.competitionCode()) {
             case "PILOT_LEAGUE" -> playLeagueRound(ownerEmail, matchId, fixture, liveScore);
-            case "NATIONAL_CUP" -> cupRounds.playRound(ownerEmail, fixture.competitionId(), fixture.round(), liveScore);
+            case "NATIONAL_CUP" -> cupRounds.playRound(ownerEmail, fixture.competitionId(), fixture.round(), matchId,
+                    liveScore, fixture.fullNationalCup() && live != null
+                            ? NationalCupFormat.SINGLE_MATCH.resolveLive(live.state(), live.kickoff().endMinute(),
+                                    ThreadLocalRandom.current())
+                            : null);
             default -> throw new IllegalStateException("Compétition non prise en charge.");
         };
 
@@ -203,7 +199,7 @@ public class CareerMatchSimulationService {
             case "PILOT_LEAGUE" -> calendar.isCompetitionCompleted(fixture.competitionId())
                     && calendar.findPilotLeagueStandings(fixture.seasonId()).stream().findFirst()
                             .filter(CareerLeagueStanding::playerControlled).isPresent();
-            case "NATIONAL_CUP" -> fixture.round() == 3 && reports.findCupWinner(fixture.seasonId())
+            case "NATIONAL_CUP" -> fixture.round() == NationalCupFormat.finalRound(fixture.fullNationalCup()) && reports.findCupWinner(fixture.seasonId())
                     .filter(CareerSeasonReportRepository.CupWinner::playerControlled).isPresent();
             case ChampionsLeagueCalendarRepository.CODE, ChampionsLeagueCalendarRepository.EUROPA -> fixture.round() == 13
                     && outcome == OfficialCareerResult.Outcome.WIN;
