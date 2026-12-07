@@ -1,7 +1,10 @@
 package com.malo.coach.news;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonRawValue;
 import com.malo.coach.catalog.organization.ClubLogoReference;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -103,11 +106,27 @@ public class ClubNewsRepository {
                     CASE WHEN home.player_controlled THEN true
                          WHEN away.player_controlled THEN false END AS player_at_home,
                     home_club.source AS home_source, home_club.source_club_id AS home_source_id,
-                    away_club.source AS away_source, away_club.source_club_id AS away_source_id
+                    away_club.source AS away_source, away_club.source_club_id AS away_source_id,
+                    award_season.id AS award_season_id, award_season.starts_on AS award_starts_on,
+                    award.ballon_or_snapshot::text AS award_snapshot,
+                    award.winner_name, award.winner_team, award.winner_position,
+                    award.appearances, award.goals, award.clean_sheets, award.points,
+                    CASE
+                        WHEN award.season_id IS NULL THEN NULL
+                        WHEN award.ballon_or_snapshot IS NOT NULL THEN 'INTERNATIONAL'
+                        WHEN EXISTS (
+                            SELECT 1 FROM career_fixtures f
+                            JOIN career_competitions c ON c.id = f.competition_id
+                            JOIN career_teams t ON t.season_id = f.season_id AND t.id IN (f.home_team_id, f.away_team_id)
+                            WHERE f.season_id = award.season_id AND c.code = 'PILOT_LEAGUE' AND t.real_club_id IS NOT NULL
+                        ) THEN 'HISTORICAL'
+                        ELSE 'PILOT'
+                    END AS award_scope
 
                 FROM club_news news
                 LEFT JOIN LATERAL (
-                    SELECT substring(news.event_key FROM '^match:([1-9][0-9]{0,18})(:|$)') AS fixture_key
+                    SELECT substring(news.event_key FROM '^match:([1-9][0-9]{0,18})(:|$)') AS fixture_key,
+                        substring(news.event_key FROM '^season:([1-9][0-9]{0,18}):ALL:ballon-or:') AS award_season_key
                 ) key ON true
                 LEFT JOIN career_fixtures fixture ON fixture.id = CASE
                     WHEN pg_input_is_valid(key.fixture_key, 'bigint') THEN key.fixture_key::bigint
@@ -117,6 +136,14 @@ public class ClubNewsRepository {
                 LEFT JOIN career_teams away ON away.id = fixture.away_team_id AND away.season_id = season.id
                 LEFT JOIN real_clubs home_club ON home_club.id = home.real_club_id
                 LEFT JOIN real_clubs away_club ON away_club.id = away.real_club_id
+                LEFT JOIN career_seasons award_season ON award_season.club_id = news.club_id
+                    AND award_season.id = CASE WHEN pg_input_is_valid(key.award_season_key, 'bigint')
+                        THEN key.award_season_key::bigint END
+                LEFT JOIN career_player_awards award ON news.category = 'AWARD'
+                    AND award.season_id = award_season.id AND award.scope = 'ALL'
+                    AND award.distinction = 'ballon-or' AND award.period_start = award_season.starts_on
+                    AND news.event_key = 'season:' || award_season.id || ':ALL:ballon-or:' || to_char(award.period_start, 'YYYY-MM-DD')
+                    AND news.article_date = award.awarded_on
 
                 WHERE news.club_id = ?
 
@@ -154,11 +181,24 @@ public class ClubNewsRepository {
                             score,
                             ClubLogoReference.from(row.getString("home_source"), row.getString("home_source_id")),
                             ClubLogoReference.from(row.getString("away_source"), row.getString("away_source_id")),
-                            row.getObject("player_at_home", Boolean.class));
+                            row.getObject("player_at_home", Boolean.class),
+                            readBallonOr(row));
                 },
                 clubId,
                 limit,
                 offset);
+    }
+
+    private static BallonOrArticle readBallonOr(ResultSet row) throws SQLException {
+        var scope = row.getString("award_scope");
+        if (scope == null) return null;
+
+        var snapshot = row.getString("award_snapshot");
+        var winner = snapshot == null ? new HistoricalBallonOrWinner(
+                row.getString("winner_name"), row.getString("winner_team"), row.getString("winner_position"),
+                row.getInt("appearances"), row.getInt("goals"), row.getInt("clean_sheets"), row.getLong("points")) : null;
+        return new BallonOrArticle(row.getLong("award_season_id"),
+                row.getObject("award_starts_on", LocalDate.class), scope, snapshot, winner);
     }
 
     public enum Category {
@@ -198,6 +238,17 @@ public class ClubNewsRepository {
             Score score,
             Long homeClubLogoId,
             Long awayClubLogoId,
-            Boolean playerAtHome) {
+            Boolean playerAtHome,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            BallonOrArticle ballonOr) {
+    }
+
+    public record BallonOrArticle(long seasonId, LocalDate startsOn, String scope,
+            // JSONB is already validated and is the same document the season report reads.
+            @JsonRawValue String snapshot, HistoricalBallonOrWinner historicalWinner) {
+    }
+
+    public record HistoricalBallonOrWinner(String name, String team, String position, int appearances,
+            int goals, int cleanSheets, long points) {
     }
 }

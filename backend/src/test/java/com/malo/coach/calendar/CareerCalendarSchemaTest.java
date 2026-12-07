@@ -56,6 +56,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -297,6 +298,9 @@ class CareerCalendarSchemaTest {
                                 .andReturn().getResponse().getContentAsString();
                         assertEquals(prepared, mockMvc.perform(get(reportPath).with(user(email)))
                                 .andReturn().getResponse().getContentAsString());
+                        String newsPath = "/api/clubs/me/news";
+                        mockMvc.perform(get(newsPath).with(user(email)))
+                                .andExpect(jsonPath("$[?(@.ballonOr)].ballonOr").isEmpty());
                         assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM club_news WHERE club_id = ? AND event_key = ?",
                                 Long.class, club, awardKey));
                         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
@@ -352,6 +356,17 @@ class CareerCalendarSchemaTest {
                         assertEquals(1L, jdbc.queryForObject("""
                                 SELECT COUNT(*) FROM club_news WHERE club_id = ? AND event_key = ?
                                 """, Long.class, club, "season:" + season + ":ALL:ballon-or:" + SEASON_START));
+                        var publishedNews = json.readTree(mockMvc.perform(get(newsPath).with(user(email)))
+                                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+                        var publishedAwards = publishedNews.valueStream().filter(article -> article.has("ballonOr")).toList();
+                        assertEquals(1, publishedAwards.size());
+                        var publishedAward = publishedAwards.getFirst().get("ballonOr");
+                        assertEquals(season, publishedAward.get("seasonId").asLong());
+                        assertEquals(SEASON_START.toString(), publishedAward.get("startsOn").asString());
+                        assertEquals(json.readTree(prepared).get("ballonOr").get("snapshot"), publishedAward.get("snapshot"));
+                        assertEquals(matches, jdbc.queryForObject("""
+                                SELECT COUNT(*) FROM career_fixtures WHERE season_id = ? AND foreign_fixture
+                                """, Long.class, season));
                         var winners = new java.util.HashMap<Long, Long>();
                         for (long division : divisions.subList(1, 5)) {
                                 winners.put(division, foreignSimulator.findStandings(club, season, division).getFirst().clubId());
@@ -375,7 +390,9 @@ class CareerCalendarSchemaTest {
                         String description = jdbc.queryForObject("""
                                 SELECT description FROM club_news WHERE club_id = ? AND event_key = ?
                                 """, String.class, club, "season:" + season + ":ALL:ballon-or:" + SEASON_START);
-                        assertTrue(description.contains("3. " + podium.getLast().entry().name()));
+                        assertTrue(description.contains(podium.getFirst().entry().name()));
+                        assertEquals(podium.getLast().entry().name(),
+                                publishedAward.get("snapshot").get("podium").get(2).get("name").asString());
                         assertTrue(internationalBallonOr.candidates(club, following, leagueWinner, cupWinner, winners).isEmpty());
                         assertTrue(internationalBallonOr.candidates(-1, season, leagueWinner, cupWinner, winners).isEmpty());
                         long domesticFixture = jdbc.queryForObject("""
@@ -5230,6 +5247,10 @@ class CareerCalendarSchemaTest {
                 assertEquals(nextStart, ballon.date());
                 assertTrue(ballon.title().contains("Ballon d’Or de Coach"));
                 assertTrue(ballon.description().contains("Podium"));
+                assertEquals("PILOT", ballon.ballonOr().scope());
+                assertNull(ballon.ballonOr().snapshot());
+                assertEquals("Défenseur adverse", ballon.ballonOr().historicalWinner().name());
+                assertEquals(68, ballon.ballonOr().historicalWinner().points());
                 jdbc.update("""
                                 UPDATE career_match_performances SET goals = 20
                                 WHERE team_id = ? AND player_number = 1

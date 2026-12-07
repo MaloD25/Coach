@@ -141,6 +141,7 @@ export class ClubLife implements OnInit {
     });
 
     readonly journalArticles = signal<readonly ClubNewsArticle[]>([]);
+    protected readonly initialArchiveArticle = signal<ClubNewsArticle | null>(null);
     readonly journalLoading = signal(false);
     readonly journalError = signal('');
     readonly journalHasMore = signal(true);
@@ -259,13 +260,14 @@ export class ClubLife implements OnInit {
             });
     }
 
-    openArchives(trigger: HTMLButtonElement): void {
+    openArchives(trigger: HTMLButtonElement, article: ClubNewsArticle | null = null): void {
         const dialog = this.historyDialog().nativeElement;
         if (dialog.open) {
             return;
         }
 
         this.archivesTrigger = trigger;
+        this.initialArchiveArticle.set(article);
         this.activeDialog.set('archives');
         dialog.showModal();
         dialog.querySelector<HTMLButtonElement>('.history-dialog-close')?.focus();
@@ -340,6 +342,7 @@ export class ClubLife implements OnInit {
             this.scorersRequest?.unsubscribe();
             this.archivesTrigger?.focus();
             this.archivesTrigger = undefined;
+            this.initialArchiveArticle.set(null);
 
             this.activeDialog.set(null);
             this.selectedTrophy.set(null);

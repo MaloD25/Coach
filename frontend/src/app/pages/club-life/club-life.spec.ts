@@ -717,6 +717,39 @@ describe('ClubLife', () => {
         expect(clubApiMock.getMyNews).toHaveBeenCalledTimes(1);
     });
 
+    it('ouvre le Ballon d’Or publié dans le lecteur et rend le focus à son bouton', async () => {
+        const award: ClubNewsArticle = {
+            id: '39', date: '2030-08-17', category: 'AWARD', title: 'Ballon d’Or de Coach',
+            description: 'Le jury récompense un gardien.',
+            ballonOr: {
+                seasonId: 7, startsOn: '2029-08-15', scope: 'PILOT', snapshot: null,
+                historicalWinner: { name: 'Gardien officiel', team: 'Union Nord', position: 'G',
+                    appearances: 11, goals: 0, cleanSheets: 5, points: 62 },
+            },
+        };
+        clubApiMock.getMyNews.mockReturnValue(of([award, ...fixtureNews]));
+        const dialog = prepareDialog();
+        const trigger = (fixture.nativeElement as HTMLElement)
+            .querySelector<HTMLButtonElement>('.journal-award-action')!;
+        trigger.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(dialog.open).toBe(true);
+        expect(document.activeElement).toBe(dialog.querySelector('#archives-article-title'));
+        expect(dialog.querySelector('app-club-journal-ballon-or')?.textContent).toContain('Saison 2029/2030');
+        expect(dialog.querySelector('app-club-journal-ballon-or')?.textContent).toContain('Gardien officiel');
+        dialog.querySelector<HTMLButtonElement>('.archives-detail .archives-action')!.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(document.activeElement).toBe(dialog.querySelector('[data-article-id="39"]'));
+
+        dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(trigger);
+        expect(clubApiMock.getMyNews).toHaveBeenCalledTimes(1);
+    });
+
     it('charge les pages à la demande, réessaie au même offset et déduplique sans décaler l’offset', () => {
         const page1 = Array.from({ length: 20 }, (_, i) => ({
             ...fixtureNews[0], id: String(i), title: 'Article ' + i,

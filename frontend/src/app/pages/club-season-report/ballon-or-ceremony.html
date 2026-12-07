@@ -60,14 +60,7 @@
                             <strong class="placement">{{ rankLabels[place.rank - 1] }}</strong>
                             @if (revealed(place)) {
                                 <app-player-card class="award-player-card reveal"
-                                    [class.reveal-animated]="animateReveals()" [player]="{
-                                    name: place.name,
-                                    position: place.position,
-                                    clubLogoId: place.card?.clubLogoId,
-                                    customClubLogoId: place.card?.customClubLogoId,
-                                    overallRating: place.card?.overallRating ?? null,
-                                    cardTier: place.card?.cardTier ?? null
-                                }" />
+                                    [class.reveal-animated]="animateReveals()" [player]="playerCard(place)" />
                                 <span class="club-name">{{ place.team }}</span>
                             } @else {
                                 <div class="card-back" aria-label="Carte masquée"><span aria-hidden="true">{{ place.rank }}</span></div>

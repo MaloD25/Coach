@@ -27,6 +27,14 @@ export interface BallonOrView {
     } | null;
 }
 
+export interface PublishedBallonOr {
+    readonly seasonId: number;
+    readonly startsOn: string;
+    readonly scope: 'INTERNATIONAL' | 'HISTORICAL' | 'PILOT';
+    readonly snapshot: BallonOrView['snapshot'];
+    readonly historicalWinner: Omit<NonNullable<BallonOrView['historicalWinner']>, 'teamId' | 'playerNumber'> | null;
+}
+
 export interface BallonOrPlace {
     readonly rank: number;
     readonly teamId: number;

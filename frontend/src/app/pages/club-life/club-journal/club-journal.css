@@ -41,6 +41,20 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
+.journal-main.journal-award {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.journal-action.journal-award-action {
+  justify-self: start;
+  max-inline-size: 100%;
+  min-height: 32px;
+  border-color: #89602b;
+  color: #633d11;
+  font-size: clamp(.65rem, 1cqw, .88rem);
+  overflow-wrap: anywhere;
+}
+
 .journal-copy {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);

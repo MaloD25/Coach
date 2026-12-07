@@ -1,13 +1,13 @@
 import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, finalize, map, of, switchMap } from 'rxjs';
-import type { BallonOrPlace, BallonOrTrophy, BallonOrView } from '../../core/calendar/ballon-or';
+import type { BallonOrPlace, BallonOrView } from '../../core/calendar/ballon-or';
+import { ballonOrCard, BALLON_OR_TROPHIES, formatBallonOrNumber } from '../../core/calendar/ballon-or-presentation';
 import { CareerCalendarApi } from '../../core/calendar/career-calendar-api';
 import { PlayerCard } from '../../shared/components/player-card/player-card';
 
 const REVEAL_DELAYS = [1700, 3900, 6700];
 const RANK_LABELS = ['Lauréat', '2e place', '3e place'];
-const DISPLAY_NUMBER = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
 
 @Component({
     selector: 'app-ballon-or-ceremony',
@@ -46,13 +46,9 @@ export class BallonOrCeremony {
         || this.view().historicalWinner !== null,
     );
     protected readonly rankLabels = RANK_LABELS;
-    protected readonly formatNumber = (value: number) => DISPLAY_NUMBER.format(value);
-    protected readonly trophies: Record<BallonOrTrophy, { name: string; image?: string }> = {
-        LEAGUE: { name: 'Championnat' },
-        CUP: { name: 'Coupe nationale', image: 'trophy-national-cup.webp' },
-        EUROPA: { name: 'Ligue Europa', image: 'trophy-europa-league.webp' },
-        CHAMPIONS: { name: 'Ligue des champions', image: 'trophy-champions-league.webp' },
-    };
+    protected readonly formatNumber = formatBallonOrNumber;
+    protected readonly trophies = BALLON_OR_TROPHIES;
+    protected readonly playerCard = ballonOrCard;
 
     constructor() {
         this.destroyRef.onDestroy(() => this.clearTimers());

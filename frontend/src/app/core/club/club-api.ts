@@ -4,6 +4,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { defer, Observable } from 'rxjs';
 import { catchError, shareReplay, switchMap, tap, throwError } from 'rxjs';
 import { Auth } from '../auth/auth';
+import type { PublishedBallonOr } from '../calendar/ballon-or';
 import { CurrentClub } from './current-club';
 import type { ClubStadium, StadiumDefinition, StadiumLevel } from './stadium-catalog';
 import type { ClubKitCollection, KitOffer, StoredKitPalette } from './club-kits';
@@ -103,6 +104,7 @@ export interface ClubNewsArticle {
   readonly homeClubLogoId?: number | null;
   readonly awayClubLogoId?: number | null;
   readonly playerAtHome?: boolean | null;
+  readonly ballonOr?: PublishedBallonOr;
 }
 
 export interface LineupSlot {
