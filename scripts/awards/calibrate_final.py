@@ -191,10 +191,15 @@ def new_season(index, seed, bridge):
     return Season(seed, index % 5, ('C1', 'C3', 'NONE')[index % 3], bridge).run()
 
 
+def keeps_defender_thresholds(goals: float, defense: float) -> bool:
+    return (math.isclose(goals, 6, rel_tol=0.0, abs_tol=1e-9)
+            and math.isclose(defense, .58, rel_tol=0.0, abs_tol=1e-9))
+
+
 def defense_variants():
     settings = {'reference': variants()[CONFIRMED_CANDIDATE]}
     for increase, attack, defense in product((0, 5, 10, 15, 20), (6, 5.5, 5), (.58, .56, .54)):
-        if (increase, attack, defense) == (0, 6, .58):
+        if increase == 0 and keeps_defender_thresholds(attack, defense):
             continue
         scale = round(.57 * (1 + increase / 100), 4)
         settings[f'G+{increase}_D{attack}-{defense}'] = Parameters(
@@ -223,7 +228,10 @@ def select_defense(settings, metrics):
         return (not hierarchy(shares), sum((shares[family] - TARGET[family]) ** 2 for family in FAMILIES), key)
 
     # Retain a keeper-only adjustment if it satisfies both hierarchy and indicative ranges.
-    keeper_only = [key for key in eligible if settings[key].goals[1] == 6 and settings[key].defense[1] == .58]
+    keeper_only = [
+        key for key in eligible
+        if keeps_defender_thresholds(settings[key].goals[1], settings[key].defense[1])
+    ]
     for key in sorted(keeper_only, key=distance):
         shares = distribution(key)
         if hierarchy(shares) and .50 <= shares['A'] <= .70 and .20 <= shares['M'] <= .35 \

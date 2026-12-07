@@ -24,7 +24,7 @@ Le projet constitue également un support d'apprentissage du développement logi
 
 Le projet utilise principalement :
 
-- Backend : Java 21 et Spring Boot.
+- Backend : Java 25 et Spring Boot.
 - Frontend : Angular et TypeScript.
 - Base de données : PostgreSQL.
 - Migrations : Flyway.
@@ -130,7 +130,8 @@ Respecter les conventions Angular et TypeScript existantes.
 - Éviter la duplication des types et des mécanismes.
 - Ne pas reproduire inutilement les règles métier du backend.
 - Gérer les états de chargement, d'erreur et d'absence de données.
-- Prévoir des interactions accessibles.
+- Préférer les éléments HTML natifs. Préserver la navigation au clavier, le défilement au clavier et la visibilité, l’ordre et la restitution du focus.
+- Utiliser ARIA pour donner une information sémantique utile aux technologies d’assistance. Toute correction d’analyse statique doit préserver l’accessibilité.
 - Respecter l'identité graphique existante de Coach.
 - Ne pas modifier une interface validée sans demande explicite.
 - Préserver les dimensions et le comportement des autres sections de la page.
@@ -141,10 +142,14 @@ Pour les modifications visuelles importantes, vérifier si possible le rendu ré
 
 ## 10. Sécurité
 
-- Ne jamais ajouter de secret, mot de passe, token ou clé API dans le repository.
+- Intégrer la sécurité dès la conception, y compris dans les scripts expérimentaux, les outils internes et les scripts d’administration.
+- Traiter toute entrée externe comme non fiable. Valider les paramètres des API, des scripts et des commandes CLI.
+- Vérifier les chemins et les destinations d’écriture. Utiliser des requêtes SQL paramétrées.
+- Appliquer le moindre privilège et vérifier les dépendances introduites.
+- Ne jamais exposer de secret, mot de passe, token ou clé API dans les sources, les journaux ou les rapports.
 - Respecter les mécanismes d'authentification et d'autorisation existants.
 - Ne pas se fier uniquement aux contrôles frontend pour protéger une opération.
-- Vérifier côté backend l'appartenance des ressources au club ou à l'utilisateur authentifié.
+- Vérifier systématiquement les autorisations côté backend, y compris l’appartenance des ressources au club ou à l’utilisateur authentifié.
 - Ne pas désactiver les protections de sécurité pour faire passer un test.
 - Ne pas utiliser de données ou de services de production sans autorisation.
 - Ne pas exécuter de contenu externe non fiable sans vérification.
@@ -155,6 +160,8 @@ Toute évolution significative du comportement doit être accompagnée de tests 
 
 Privilégier les tests ciblés pendant le développement.
 
+Construire des tests déterministes et contrôler les sources d’aléatoire lorsque les préconditions en dépendent. Examiner les différences pertinentes entre Windows et Linux et diagnostiquer les tests instables, même lorsqu’un rejeu réussit.
+
 Selon la mission, couvrir :
 
 - Les comportements attendus.
@@ -163,7 +170,7 @@ Selon la mission, couvrir :
 - Les régressions.
 - L'isolation des utilisateurs.
 - L'intégrité des données.
-- La concurrence et les transactions.
+- La concurrence, les transactions et l’idempotence.
 - La compatibilité des anciennes données.
 
 Ne jamais supprimer ou affaiblir un test uniquement pour obtenir une suite verte.
@@ -191,6 +198,37 @@ Exécuter les vérifications pertinentes après les dernières modifications de 
 Une modification exclusivement documentaire ne nécessite pas systématiquement l'exécution de toutes les suites applicatives.
 
 Signaler les tests non exécutés et leurs raisons.
+
+### Qualité du code et analyse statique
+
+- Prendre en compte la sécurité, la fiabilité et la maintenabilité dès la conception. Préférer des implémentations simples, lisibles et testables.
+- Respecter le Quality Gate SonarQube actif et examiner les alertes que le nouveau code peut introduire.
+- Justifier chaque faux positif par son contexte et des preuves vérifiables. Conserver les règles et les exigences du Quality Gate. Tout contournement pour faire passer une PR est proscrit.
+- Rapporter les résultats réellement observés. Déclarer une analyse distante réussie exige un résultat distant vérifié.
+
+### Définition du travail terminé
+
+Adapter les vérifications au périmètre du ticket et confirmer les points suivants.
+
+1. Les critères fonctionnels sont satisfaits.
+2. L’architecture et les conventions du projet sont respectées.
+3. Les règles métier sont préservées.
+4. Le code est lisible et maintenable.
+5. Les risques de sécurité ont été examinés.
+6. Les cas limites importants sont testés.
+7. Les tests ciblés passent.
+8. Les suites de tests pertinentes passent.
+9. Le build réussit.
+10. Les migrations sont compatibles lorsqu’elles sont concernées.
+11. Les risques de régression sont examinés.
+12. L’accessibilité est vérifiée lorsqu’elle est concernée.
+13. Les exigences d’analyse statique sont prises en compte.
+14. La documentation est à jour.
+15. Le diff Git est contrôlé.
+16. Tous les nouveaux fichiers sont explicitement identifiés.
+17. Les limites et les vérifications non réalisées sont signalées.
+
+La recommandation de fusion exige la validation distante des contrôles GitHub Actions requis et du Quality Gate SonarQube. Seul le responsable du projet peut prendre une décision exceptionnelle et la justifier explicitement.
 
 ## 12. Revue de code
 

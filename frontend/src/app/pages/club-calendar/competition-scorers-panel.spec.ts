@@ -53,7 +53,11 @@ describe('CompetitionScorersPanel', () => {
         });
         fixture.detectChanges();
         expect(page.textContent).toContain('6 matchs sur 8');
-        const rows = page.querySelectorAll('tbody tr');
+        const scrollRegion = page.querySelector<HTMLElement>('.scorers-scroll')!;
+        expect(scrollRegion.getAttribute('tabindex')).toBe('0');
+        expect(scrollRegion.getAttribute('role')).toBe('region');
+        expect(scrollRegion.getAttribute('aria-label')).toBe('Classement des buteurs');
+        const rows = scrollRegion.querySelectorAll('tbody tr');
         expect(rows).toHaveLength(22);
         expect(rows[21].querySelector('td')?.textContent).toBe('1');
         expect(rows[0].textContent).toMatch(/Alex Martin.*Union Nord.*4.*5/s);
