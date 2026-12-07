@@ -4,6 +4,7 @@ import com.malo.coach.club.EuropeanChoice;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -20,6 +21,7 @@ final class EuropeanQualification {
         Allocation {
             championsLeague = List.copyOf(championsLeague);
             europaLeague = List.copyOf(europaLeague);
+            requireExclusive(championsLeague, europaLeague);
         }
     }
 
@@ -63,6 +65,38 @@ final class EuropeanQualification {
             select(participants, league, rankings.get(league), 0, championsClubQuota(league, domestic, includePlayer));
         }
         return participants;
+    }
+
+    static void requireExclusive(List<Participant> champions, List<Participant> europa) {
+        var identities = new HashSet<Long>();
+        // Un seul identifiant réel nul représente le club utilisateur.
+        if (java.util.stream.Stream.concat(champions.stream(), europa.stream())
+                .anyMatch(participant -> !identities.add(participant.realClubId()))) {
+            throw new IllegalStateException("Les inscriptions européennes se chevauchent ou contiennent des doublons.");
+        }
+    }
+
+    static Map<Long, List<Long>> eligibleRankings(FullSeasonParticipants.Selection selection,
+            Map<Long, List<Long>> reference) {
+        var eligible = selection.eligibleRealClubIdsByLeague();
+        if (!eligible.keySet().equals(reference.keySet())) {
+            throw new IllegalArgumentException("La référence européenne doit couvrir les cinq divisions inscrites.");
+        }
+        validate(selection.domesticLeagueId(), reference);
+
+        var divisionsByClub = new LinkedHashMap<Long, Long>();
+        eligible.forEach((division, ids) -> ids.forEach(id -> divisionsByClub.put(id, division)));
+        divisionsByClub.put(selection.replacedRealClubId(), selection.domesticLeagueId());
+        var result = new LinkedHashMap<Long, List<Long>>();
+        reference.forEach((division, ids) -> {
+            if (ids.stream().anyMatch(id -> divisionsByClub.containsKey(id)
+                    && !division.equals(divisionsByClub.get(id)))) {
+                throw new IllegalArgumentException("Un club classé appartient à une autre division.");
+            }
+            var allowed = new HashSet<>(eligible.get(division));
+            result.put(division, ids.stream().filter(allowed::contains).toList());
+        });
+        return Map.copyOf(result);
     }
 
     private static int championsClubQuota(long league, long domestic, boolean includePlayer) {

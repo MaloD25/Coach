@@ -43,6 +43,21 @@ class NationalCupPlanRepository {
                 """, Long.class, season, season);
     }
 
+    List<LocalDate> datesForSeason(long season, int teamCount) {
+        return jdbc.queryForList("""
+                SELECT d.scheduled_on
+                FROM career_national_cup_dates d JOIN career_competitions c ON c.id = d.competition_id
+                WHERE c.season_id = ? AND d.team_count = ? ORDER BY d.round_no
+                """, LocalDate.class, season, teamCount);
+    }
+
+    boolean hasFullCup(long season) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM career_competitions WHERE season_id = ?
+                    AND code = 'NATIONAL_CUP' AND national_cup_team_count IS NOT NULL)
+                """, Boolean.class, season));
+    }
+
     int teamCount(long competition) {
         return jdbc.queryForObject("""
                 SELECT COALESCE(national_cup_team_count, 8) FROM career_competitions WHERE id = ?
