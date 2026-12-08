@@ -414,7 +414,7 @@ class FullSeasonParticipantsIntegrationTest {
                 }
             } else {
                 // Une égalité après les deux périodes impose la séance pour toutes les affiches neutres.
-                stubCupScores(0, 0);
+                stubCupScores(0, 0, round == format.rounds());
                 cupRounds.playRound(league.email(), cup, round);
                 assertEquals(format.matches(round), jdbc.queryForObject("""
                         SELECT COUNT(*) FROM career_fixtures WHERE competition_id = ? AND round_no = ?
@@ -502,10 +502,14 @@ class FullSeasonParticipantsIntegrationTest {
     }
 
     private void stubCupScores(int home, int away) {
+        stubCupScores(home, away, false);
+    }
+
+    private void stubCupScores(int home, int away, boolean neutralVenue) {
         doReturn(new MatchScoreSimulator.Score(home, away)).when(simulator)
-                .simulate(anyDouble(), anyDouble(), any(), eq(false), eq(90));
+                .simulate(anyDouble(), anyDouble(), any(), eq(neutralVenue), eq(90));
         doReturn(new MatchScoreSimulator.Score(0, 0)).when(simulator)
-                .simulate(anyDouble(), anyDouble(), any(), eq(false), eq(15));
+                .simulate(anyDouble(), anyDouble(), any(), eq(neutralVenue), eq(15));
     }
 
     private void playDirectFinalWithExtraGoal(ValidationLeague league, CareerCalendarRepository.CupFixture fixture) {

@@ -154,7 +154,7 @@ public class NationalCupRoundService {
                 comparison = new Comparison(away.original(), home.original());
             }
             if (format.full()) {
-                winners.add(settleFull(fixture, NationalCupFormat.SINGLE_MATCH.simulate(
+                winners.add(settleFull(fixture, NationalCupFormat.fullMatchRules(round).simulate(
                         simulator, home.effective(), away.effective(), random)));
             } else {
                 var score = simulator.simulate(home.effective(), away.effective(), random);

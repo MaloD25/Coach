@@ -110,7 +110,7 @@ public class LiveMatchSessionService {
                 var fixture = requireUnplayedFixture(ownerEmail, matchId);
                 var rules = ChampionsLeagueCalendarRepository.isEuropean(fixture.competitionCode())
                                 ? european.rules(fixture.competitionId(), matchId)
-                                : fixture.fullNationalCup() ? NationalCupFormat.SINGLE_MATCH : null;
+                                : fixture.fullNationalCup() ? NationalCupFormat.fullMatchRules(fixture.round()) : null;
                 int maxMinute = MAX_MATCH_END + (rules != null && rules.decisive() ? EuropeanMatchRules.EXTRA_TIME_MINUTES : 0);
                 if (targetMinute < 1 || targetMinute > maxMinute) {
                         throw new InvalidTargetMinuteException();

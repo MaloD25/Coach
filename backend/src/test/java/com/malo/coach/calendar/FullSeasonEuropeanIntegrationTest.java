@@ -12,12 +12,15 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
@@ -42,10 +45,21 @@ import static com.malo.coach.calendar.SeasonCalendarPlan.Competition.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verify;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {"coach.catalog.import.enabled=false", "coach.catalog.organizations-import.enabled=false",
-        "coach.champions-league.enabled=true", "coach.europa-league.enabled=true"})
+        "coach.champions-league.enabled=true", "coach.europa-league.enabled=true",
+        "coach.calendar.full-season-adoption=true"})
+@AutoConfigureMockMvc
 @Testcontainers
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class FullSeasonEuropeanIntegrationTest {
     @Container static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
 
@@ -73,6 +87,7 @@ class FullSeasonEuropeanIntegrationTest {
     @Autowired private CareerMatchSimulationService simulation;
     @Autowired private LiveMatchSessionService live;
     @Autowired private ObjectMapper json;
+    @Autowired private MockMvc api;
     @MockitoSpyBean private MatchScoreSimulator simulator;
 
     @BeforeAll
@@ -117,9 +132,9 @@ class FullSeasonEuropeanIntegrationTest {
     @CsvSource({"France,18,CHAMPIONS_LEAGUE,true", "Angleterre,20,EUROPA_LEAGUE,false",
             "France,18,NONE,false", "Angleterre,20,CHAMPIONS_LEAGUE,false"})
     @Transactional
-    void playsBothEditionsOnTheReservedDates(String country, int teams, EuropeanChoice choice, boolean finalist) {
-        var fixture = createSeason(country, teams, choice, finalist ? "finaliste" : choice.name());
-        european.prepareFullSeason(fixture.email(), fixture.season(), fixture.plan(), new Random(42));
+    void playsBothEditionsOnTheReservedDates(String country, int teams, EuropeanChoice choice, boolean finalist)
+            throws Exception {
+        var fixture = createViaApi(country, teams, choice, finalist ? "finaliste" : choice.name());
         long c1 = store.findActiveCompetition(fixture.season(), ChampionsLeagueCalendarRepository.CODE).orElseThrow();
         long c3 = store.findActiveCompetition(fixture.season(), ChampionsLeagueCalendarRepository.EUROPA).orElseThrow();
         var c1Initial = store.load(c1);
@@ -145,7 +160,7 @@ class FullSeasonEuropeanIntegrationTest {
         assertTrue(seasons.findEuropaLeague(fixture.email(), fixture.season()).isPresent());
         assertEquals(unplayed, officialCount(fixture.season()));
         assertFalse(calendar.isSeasonCompleted(fixture.season()));
-        runSeason(fixture, choice, finalist);
+        runSeason(fixture, choice, finalist, choice != EuropeanChoice.CHAMPIONS_LEAGUE);
 
         var resultsC1 = store.matches(c1);
         var resultsC3 = store.matches(c3);
@@ -163,39 +178,269 @@ class FullSeasonEuropeanIntegrationTest {
         assertEquals(SportingSeasonProgressService.State.FINISHED, progress.advance(fixture.email(), fixture.season()).state());
         assertEquals(resultsC1, store.matches(c1));
         assertEquals(resultsC3, store.matches(c3));
-        assertEquals(finalist ? 1 : 0, jdbc.queryForObject("""
+        boolean nationalFinalist = choice != EuropeanChoice.CHAMPIONS_LEAGUE;
+        assertEquals(finalist || nationalFinalist ? 1 : 0, jdbc.queryForObject("""
                 SELECT COUNT(*) FROM club_economy_transactions WHERE club_id = ? AND source_type = 'COMPETITION_TITLE'
                 """, Integer.class, fixture.club()));
+        if (choice == EuropeanChoice.NONE || choice == EuropeanChoice.EUROPA_LEAGUE) {
+            long next = transitionViaApi(fixture);
+            assertEquals(calendar.findSeasonForClub(fixture.club(), fixture.season()).orElseThrow().format(),
+                    calendar.findSeasonForClub(fixture.club(), next).orElseThrow().format());
+            assertEquals(fixture.plan().startsOn().getYear() + 1,
+                    calendar.findSeasonForClub(fixture.club(), next).orElseThrow().startsOn().getYear());
+            assertEquals(calendar.findRealOpponentIds(fixture.season()), calendar.findRealOpponentIds(next));
+            assertEquals(resultsC1, store.matches(c1));
+            assertEquals(resultsC3, store.matches(c3));
+        }
     }
 
-    private void runSeason(Fixture fixture, EuropeanChoice choice, boolean finalist) {
+    @ParameterizedTest
+    @CsvSource({"Allemagne,18", "Italie,20", "Espagne,20"})
+    @Transactional
+    void createsTheOtherCompleteLeaguesThroughTheApi(String country, int teams) throws Exception {
+        var fixture = createViaApi(country, teams, EuropeanChoice.NONE, "creation");
+        assertEquals(teams * (teams - 1), calendar.findLeagueMatches(fixture.season()).size());
+        assertEquals(teams - 16, calendar.findNationalCupMatches(fixture.season()).size());
+        assertTrue(calendar.findNationalCupMatches(fixture.season()).stream()
+                .anyMatch(match -> match.playerAtHome() || match.playerAtAway()));
+        assertEquals(0, officialCount(fixture.season()));
+    }
+
+    private Fixture createViaApi(String country, int teams, EuropeanChoice choice, String scenario) throws Exception {
+        var selection = participants.select(country);
+        String email = "coach-api-" + country + "-" + scenario + "@example.test";
+        long owner = createClub(country, choice, scenario, email, selection.domesticOpponents().getFirst());
+        String endpoint = "/api/clubs/me/calendar/season";
+        long started = System.nanoTime();
+        var creation = api.perform(post(endpoint).with(user(email)).with(csrf())).andReturn();
+        assertEquals(201, creation.getResponse().getStatus(), () -> {
+            var failure = creation.getResolvedException();
+            return failure == null ? creation.getResponse().getErrorMessage()
+                    : failure + " (" + failure.getCause() + ")";
+        });
+        System.out.printf("SEASON-07B création API (transaction de test ouverte) : %.1f ms%n",
+                (System.nanoTime() - started) / 1_000_000.0);
+        var season = calendar.findLatestSeason(owner).orElseThrow();
+        var plan = new SeasonCalendarPlanner().plan(2026, teams);
+        assertEquals(SportingSeasonFormat.forPlan(plan), season.format());
+        assertEquals(plan.startsOn(), season.startsOn());
+        assertEquals(selection.domesticOpponents(), calendar.findRealOpponentIds(season.id()));
+        api.perform(post(endpoint).with(user(email)).with(csrf())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.seasonId").value(season.id()));
+        long league = jdbc.queryForObject("SELECT id FROM career_competitions WHERE season_id = ? AND code = 'PILOT_LEAGUE'",
+                Long.class, season.id());
+        long player = calendar.findPilotLeagueStandings(season.id()).stream()
+                .filter(CareerLeagueStanding::playerControlled).findFirst().orElseThrow().teamId();
+        return new Fixture(email, owner, season.id(), league, player, selection.replacedRealClubId(), plan);
+    }
+
+    private long createClub(String country, EuropeanChoice choice, String scenario, String email, long roster) {
+        var user = users.saveAndFlush(new User("Coach " + country + " " + scenario, email, "hash"));
+        long owner = clubs.saveAndFlush(new Club(user, "Coach Europe", "Stade", "Ville", country)).getId();
+        jdbc.update("UPDATE clubs SET european_choice = ? WHERE id = ?", choice.name(), owner);
+        jdbc.update("INSERT INTO club_players (club_id, player_id) SELECT ?, id FROM players WHERE real_club_id = ?",
+                owner, roster);
+        entities.clear();
+        return owner;
+    }
+
+    private long transitionViaApi(Fixture fixture) throws Exception {
+        String endpoint = "/api/clubs/me/calendar/season/next";
+        long started = System.nanoTime();
+        api.perform(post(endpoint).with(user(fixture.email())).with(csrf())).andExpect(status().isCreated());
+        System.out.printf("SEASON-07B transition API (transaction de test ouverte) : %.1f ms%n",
+                (System.nanoTime() - started) / 1_000_000.0);
+        api.perform(post(endpoint).with(user(fixture.email())).with(csrf())).andExpect(status().isConflict());
+        return calendar.findLatestSeason(fixture.club()).orElseThrow().id();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1,true,CHAMPIONS_LEAGUE", "5,true,EUROPA_LEAGUE", "8,false,NONE"})
+    @Transactional
+    void adoptsTheCompleteFormatUsingUnfilteredLegacyRights(int place, boolean real, EuropeanChoice expected)
+            throws Exception {
+        var selection = participants.select("France");
+        var fixture = seedLegacySeason("coach-transition-" + place + "@example.test", place, real);
+        long season = fixture.season();
+        var oldMatches = calendar.findLeagueMatches(season);
+        assertTrue(calendar.isSeasonCompleted(season));
+        assertEquals(place, calendar.findPilotLeagueStandings(season).stream()
+                .filter(CareerLeagueStanding::playerControlled).findFirst().orElseThrow().position());
+        long next = transitionViaApi(fixture);
+        assertEquals(SportingSeasonFormat.FULL_18, calendar.findLatestSeason(fixture.club()).orElseThrow().format());
+        assertEquals(oldMatches, calendar.findLeagueMatches(season));
+        assertTrue(calendar.findNationalCupMatches(season).isEmpty());
+        assertFalse(calendar.findRealOpponentIds(next).contains(selection.replacedRealClubId()));
+        for (var code : List.of(ChampionsLeagueCalendarRepository.CODE, ChampionsLeagueCalendarRepository.EUROPA)) {
+            var edition = store.load(store.findActiveCompetition(next, code).orElseThrow());
+            assertFalse(edition.participants().stream().anyMatch(team -> Long.valueOf(selection.replacedRealClubId())
+                    .equals(team.realClubId())));
+            assertEquals(expected.name().equals(code), edition.participants().stream()
+                    .anyMatch(team -> team.realClubId() == null));
+        }
+        if (!real) {
+            var completePlan = new SeasonCalendarPlanner().plan(2027, 18);
+            long player = calendar.findPilotLeagueStandings(next).stream()
+                    .filter(CareerLeagueStanding::playerControlled).findFirst().orElseThrow().teamId();
+            var adopted = new Fixture(fixture.email(), fixture.club(), next, 0, player, fixture.removed(), completePlan);
+            runSeason(adopted, expected, false, false);
+            assertEquals(0, foreignMatchCount(adopted));
+            transitionViaApi(adopted);
+            assertEquals(SportingSeasonFormat.FULL_18, calendar.findLatestSeason(fixture.club()).orElseThrow().format());
+            assertTrue(foreignMatchCount(adopted) > 0);
+        }
+    }
+
+    private Fixture seedLegacySeason(String email, int place, boolean real) {
+        var selection = participants.select("France");
+        long owner = createClub("France", EuropeanChoice.NONE, email.substring(0, email.indexOf('@')), email,
+                selection.domesticOpponents().getFirst());
+        var plan = new SeasonCalendarPlanner().plan(2026, 18);
+        long season = calendar.insertSeason(owner, plan.startsOn());
+        long league = calendar.insertCompetition(season, "PILOT_LEAGUE", "Championnat historique");
+        long player = calendar.insertTeam(season, "Coach Europe", true);
+        var table = new ArrayList<Long>();
+        if (real) {
+            var oldOpponents = new ArrayList<>(selection.domesticOpponents().subList(0, 6));
+            oldOpponents.addFirst(selection.replacedRealClubId());
+            table.addAll(snapshots.createTeams(season, oldOpponents));
+        } else {
+            PilotOpponentCatalog.names().forEach(name -> table.add(calendar.insertTeam(season, name, false)));
+        }
+        table.add(place - 1, player);
+        calendar.insertFixtures(season, league, plan.startsOn(), new LeagueScheduleGenerator().generate(table));
+        for (var fixture : new LeagueScheduleGenerator().generate(table)) {
+            boolean homeWins = table.indexOf(fixture.homeTeamId()) < table.indexOf(fixture.awayTeamId());
+            jdbc.update("""
+                    UPDATE career_fixtures SET home_goals = ?, away_goals = ?
+                    WHERE competition_id = ? AND home_team_id = ? AND away_team_id = ?
+                    """, homeWins ? 2 : 0, homeWins ? 0 : 2, league, fixture.homeTeamId(), fixture.awayTeamId());
+        }
+        return new Fixture(email, owner, season, league, player, selection.replacedRealClubId(), plan);
+    }
+
+    @Test
+    void serializesActualApiCreationAndTransition() throws Exception {
+        String email = "coach-concurrence-api@example.test";
+        long owner = transactions.execute(status -> createClub("France", EuropeanChoice.NONE, "concurrence", email,
+                participants.select("France").domesticOpponents().getFirst()));
+        assertEquals(List.of(200, 201), concurrentPosts(email, "/api/clubs/me/calendar/season"));
+        assertEquals(1, countSeasons(owner));
+
+        var legacy = transactions.execute(status -> seedLegacySeason("coach-double-transition@example.test", 8, false));
+        assertEquals(List.of(201, 409), concurrentPosts(legacy.email(), "/api/clubs/me/calendar/season/next"));
+        assertEquals(2, countSeasons(legacy.club()));
+    }
+
+    private int countSeasons(long owner) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM career_seasons WHERE club_id = ?", Integer.class, owner);
+    }
+
+    private List<Integer> concurrentPosts(String email, String endpoint) throws Exception {
+        var start = new CountDownLatch(1);
+        try (var threads = Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<Integer> command = () -> {
+                if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Départ concurrent indisponible.");
+                return api.perform(post(endpoint).with(user(email)).with(csrf())).andReturn().getResponse().getStatus();
+            };
+            var first = threads.submit(command);
+            var second = threads.submit(command);
+            start.countDown();
+            return Stream.of(first.get(60, TimeUnit.SECONDS), second.get(60, TimeUnit.SECONDS)).sorted().toList();
+        }
+    }
+
+    @Test
+    @Transactional
+    void rejectsProgressWithoutOwnershipOrCsrfAndRejectsAnInvalidCatalogue() throws Exception {
+        var fixture = createViaApi("France", 18, EuropeanChoice.NONE, "securite");
+        String endpoint = "/api/clubs/me/calendar/seasons/" + fixture.season() + "/progress";
+        api.perform(get(endpoint)).andExpect(status().isForbidden());
+        api.perform(get(endpoint).with(user("autre@example.test"))).andExpect(status().isNotFound());
+        api.perform(post(endpoint).with(user(fixture.email())).param("competitionId", "1").param("round", "1"))
+                .andExpect(status().isForbidden());
+        api.perform(post(endpoint).with(user(fixture.email())).with(csrf())
+                .param("competitionId", "1").param("round", "0")).andExpect(status().isBadRequest());
+        assertEquals(0, officialCount(fixture.season()));
+
+        var selection = participants.select("France");
+        String email = "coach-invalid-catalogue@example.test";
+        long owner = createClub("France", EuropeanChoice.NONE, "catalogue invalide", email,
+                selection.domesticOpponents().getFirst());
+        jdbc.update("UPDATE real_clubs SET source_club_id = 'reference-invalid' WHERE id = ?",
+                selection.replacedRealClubId());
+        api.perform(post("/api/clubs/me/calendar/season").with(user(email)).with(csrf()))
+                .andExpect(status().isConflict());
+        assertTrue(calendar.findLatestSeason(owner).isEmpty());
+    }
+
+    @Test
+    @Transactional
+    void preservesAPilotCareerWhenItsCompleteReferenceIsUnavailable() throws Exception {
+        var legacy = seedLegacySeason("coach-pilote-sans-reference@example.test", 1, false);
+        var oldMatches = calendar.findLeagueMatches(legacy.season());
+        jdbc.update("UPDATE real_clubs SET source_club_id = 'reference-invalid' WHERE id = ?", legacy.removed());
+        long next = transitionViaApi(legacy);
+        assertEquals(SportingSeasonFormat.LEGACY, calendar.findLatestSeason(legacy.club()).orElseThrow().format());
+        assertEquals(56, calendar.findLeagueMatches(next).size());
+        assertEquals(oldMatches, calendar.findLeagueMatches(legacy.season()));
+        assertTrue(calendar.findNationalCupMatches(legacy.season()).isEmpty());
+    }
+
+    private void runSeason(Fixture fixture, EuropeanChoice choice, boolean finalist, boolean prepareAward) throws Exception {
         LocalDate previous = fixture.plan().startsOn();
         LocalDate lastPlayer = previous;
         for (int step = 0; step < 65; step++) {
-            var next = progress.advance(fixture.email(), fixture.season());
+            String endpoint = "/api/clubs/me/calendar/seasons/" + fixture.season() + "/progress";
+            var boundary = progress.boundary(fixture.email(), fixture.season());
+            api.perform(get(endpoint).with(user(fixture.email()))).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.state").value(boundary.state().name()));
+            if (boundary.state() == SportingSeasonProgressService.State.NEUTRAL_ROUND_READY) {
+                assertFalse(boundary.date().isBefore(previous));
+                var command = post(endpoint).with(user(fixture.email())).with(csrf())
+                        .param("competitionId", boundary.competitionId().toString()).param("round", boundary.round().toString());
+                api.perform(command).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.state").value("NEUTRAL_ROUND_PLAYED"));
+                if (!calendar.isSeasonCompleted(fixture.season())) {
+                    api.perform(command).andExpect(status().isConflict());
+                }
+                previous = boundary.date();
+                continue;
+            }
+            var next = new SportingSeasonProgressService.Progress(boundary.state(), boundary.date(), boundary.matchId());
             if (next.state() == SportingSeasonProgressService.State.FINISHED) {
                 if (!finalist) assertTrue(lastPlayer.isBefore(previous));
                 assertTrue(calendar.isSeasonCompleted(fixture.season()));
                 assertNotNull(reports.getReport(fixture.email(), fixture.season()));
-                if (choice != EuropeanChoice.CHAMPIONS_LEAGUE) verifyDeferredForeignLeagues(fixture);
+                if (prepareAward) verifyDeferredForeignLeagues(fixture);
                 return;
             }
             assertFalse(next.date().isBefore(previous));
             previous = next.date();
-            if (next.state() == SportingSeasonProgressService.State.NEUTRAL_ROUND_PLAYED) continue;
             var match = calendar.findFirstPlayerMatch(fixture.season()).orElseThrow();
             assertEquals(match.matchId(), next.matchId().longValue());
             lastPlayer = next.date();
-            if (ChampionsLeagueCalendarRepository.isEuropean(match.competitionCode()) && match.round() == 13) {
+            if ((ChampionsLeagueCalendarRepository.isEuropean(match.competitionCode()) && match.round() == 13)
+                    || (match.isNationalCupFinal() && choice == EuropeanChoice.EUROPA_LEAGUE)) {
                 playFinalLive(fixture, match);
                 continue;
             }
-            boolean wins = match.competitionCode().equals(ChampionsLeagueCalendarRepository.CODE)
-                    && (finalist || match.round() <= 6);
+            boolean wins = (match.competitionCode().equals(ChampionsLeagueCalendarRepository.CODE)
+                    && (finalist || match.round() <= 6))
+                    || (match.competitionCode().equals("NATIONAL_CUP") && choice != EuropeanChoice.CHAMPIONS_LEAGUE);
             boolean homeWins = match.playerAtHome() == wins;
             var score = new MatchScoreSimulator.Score(homeWins ? 2 : 0, homeWins ? 0 : 2);
             doReturn(score).when(simulator).simulate(anyDouble(), anyDouble(), any());
             doReturn(score).when(simulator).simulate(anyDouble(), anyDouble(), any(), eq(false), eq(90));
+            if (match.isNationalCupFinal()) {
+                doReturn(score).when(simulator).simulate(anyDouble(), anyDouble(), any(), eq(true), eq(90));
+                clearInvocations(simulator);
+            }
+            api.perform(post("/api/clubs/me/calendar/matches/{matchId}/play", match.matchId())
+                    .with(user(fixture.email())).with(csrf())).andExpect(status().isOk());
+            if (match.isNationalCupFinal()) {
+                verify(simulator).simulate(anyDouble(), anyDouble(), any(), eq(true), eq(90));
+            }
             var result = simulation.playMatch(fixture.email(), match.matchId());
             assertEquals(result, simulation.playMatch(fixture.email(), match.matchId()));
             if (next.date().isBefore(LocalDate.of(2027, 5, 26))) assertFalse(calendar.isSeasonCompleted(fixture.season()));
@@ -241,16 +486,23 @@ class FullSeasonEuropeanIntegrationTest {
                 Integer.class, fixture.season());
     }
 
-    private void playFinalLive(Fixture fixture, CareerMatch match) {
+    private void playFinalLive(Fixture fixture, CareerMatch match) throws Exception {
+        String endpoint = "/api/clubs/me/calendar/matches/" + match.matchId() + "/live";
+        api.perform(post(endpoint).with(user(fixture.email())).with(csrf())).andExpect(status().isOk());
         var kickoff = live.start(fixture.email(), match.matchId());
         int end = kickoff.endMinute();
         storeLiveState(match.matchId(), kickoff, end - 1, end, List.of());
-        assertEquals(end + 30, live.advance(fixture.email(), match.matchId(), end).endMinute());
+        api.perform(post(endpoint + "/advance").with(user(fixture.email())).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("targetMinute", end))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.endMinute").value(end + 30));
         var lineup = LiveMatchSessionService.toLineup(match.playerAtHome() ? kickoff.home() : kickoff.away());
         var goal = new LiveMatchEngine.Event(end + 10, match.playerAtHome() ? LiveMatchEngine.Side.HOME
                 : LiveMatchEngine.Side.AWAY, LiveMatchEngine.EventType.GOAL, lineup.starters().getFirst().id(), null);
         storeLiveState(match.matchId(), kickoff, end + 29, end + 30, List.of(goal));
-        assertTrue(live.advance(fixture.email(), match.matchId(), end + 30).finished());
+        api.perform(post(endpoint + "/advance").with(user(fixture.email())).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("targetMinute", end + 30))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.finished").value(true));
+        api.perform(post(endpoint + "/finish").with(user(fixture.email())).with(csrf())).andExpect(status().isOk());
         var result = live.finish(fixture.email(), match.matchId());
         assertEquals(result, live.finish(fixture.email(), match.matchId()));
         assertEquals(1, result.homeGoals() + result.awayGoals());

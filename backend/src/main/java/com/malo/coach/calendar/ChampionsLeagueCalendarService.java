@@ -8,6 +8,7 @@ import com.malo.coach.club.ClubRepository;
 import com.malo.coach.club.EuropeanChoice;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
@@ -95,6 +96,13 @@ class ChampionsLeagueCalendarService {
     void prepareFullSeason(String ownerEmail, long seasonId, SeasonCalendarPlan plan, RandomGenerator random) {
         var club = clubs.findByOwnerEmailForUpdate(ownerEmail)
                 .orElseThrow(() -> new IllegalArgumentException("Club introuvable."));
+        var selection = fullParticipants.select(club.getCountry());
+        prepareFullSeason(club, seasonId, plan, selection, null, random);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    void prepareFullSeason(Club club, long seasonId, SeasonCalendarPlan plan,
+            FullSeasonParticipants.Selection selection, Map<Long, List<Long>> historical, RandomGenerator random) {
         var owned = calendar.findSeasonForClub(club.getId(), seasonId)
                 .orElseThrow(() -> new IllegalArgumentException("Saison introuvable pour ce club."));
         new SeasonCalendarValidator().validate(plan);
@@ -110,10 +118,9 @@ class ChampionsLeagueCalendarService {
             throw new IllegalStateException("La planification européenne exige une saison courante encore non jouée.");
         }
         if (!enabled && !europaEnabled) return;
-        var selection = fullParticipants.select(club.getCountry());
         validateDomesticCalendar(seasonId, plan, selection);
         long domestic = selection.domesticLeagueId();
-        var reference = fullReference(club.getId(), season, selection, random);
+        var reference = fullReference(club.getId(), season, selection, historical, random);
         var choice = Optional.ofNullable(club.getEuropeanChoice()).orElse(EuropeanChoice.NONE);
         var allocation = season.previousId() == null
                 ? EuropeanQualification.firstSeason(domestic, reference, choice, random)
@@ -175,27 +182,45 @@ class ChampionsLeagueCalendarService {
     }
 
     private Map<Long, List<Long>> fullReference(long clubId, ChampionsLeagueCalendarRepository.Season season,
-            FullSeasonParticipants.Selection selection, RandomGenerator random) {
+            FullSeasonParticipants.Selection selection, Map<Long, List<Long>> historical, RandomGenerator random) {
         long domestic = selection.domesticLeagueId();
         var divisions = selection.eligibleRealClubIdsByLeague().keySet();
         if (season.previousId() == null) {
-            return EuropeanQualification.eligibleRankings(selection,
-                    rankings.resolve(clubId, season.country(), domestic, divisions, Map.of(), true, random));
+            return historical == null ? historicalReference(clubId, season.country(), selection, random) : historical;
         }
 
         long previous = season.previousId();
-        if (calendar.findSeasonForClub(clubId, previous).filter(owned -> owned.format().full()).isEmpty()
-                || !calendar.isSeasonCompleted(previous)) {
-            throw new IllegalStateException("La référence doit provenir d'une saison complète terminée.");
+        var previousSeason = calendar.findSeasonForClub(clubId, previous).orElseThrow();
+        if (!calendar.isSeasonCompleted(previous)) {
+            throw new IllegalStateException("La référence doit provenir d'une saison terminée.");
         }
         var official = new HashMap<>(foreignLeagues.officialRankings(clubId, previous, domestic, divisions));
         official.put(domestic, calendar.findRankedRealLeagueClubs(previous));
+        if (!previousSeason.format().full()) {
+            var fallback = historical == null ? historicalReference(clubId, season.country(), selection, random) : historical;
+            return divisions.stream().collect(java.util.stream.Collectors.toUnmodifiableMap(
+                    division -> division, division -> orderedEligible(
+                            official.getOrDefault(division, List.of()), fallback.get(division),
+                            selection.eligibleRealClubIdsByLeague().get(division))));
+        }
         var eligible = EuropeanQualification.eligibleRankings(selection, official);
-        if (official.entrySet().stream().anyMatch(entry ->
+        if (eligible.entrySet().stream().anyMatch(entry ->
                 entry.getValue().size() != selection.eligibleRealClubIdsByLeague().get(entry.getKey()).size())) {
             throw new IllegalStateException("Les classements officiels de la saison complète sont incomplets.");
         }
         return eligible;
+    }
+
+    Map<Long, List<Long>> historicalReference(long clubId, String country, FullSeasonParticipants.Selection selection,
+            RandomGenerator random) {
+        return EuropeanQualification.eligibleRankings(selection, rankings.resolve(clubId, country,
+                selection.domesticLeagueId(), selection.eligibleRealClubIdsByLeague().keySet(), Map.of(), true, random));
+    }
+
+    private static List<Long> orderedEligible(List<Long> official, List<Long> historical, List<Long> eligible) {
+        var allowed = Set.copyOf(eligible);
+        return java.util.stream.Stream.concat(official.stream(), historical.stream())
+                .filter(allowed::contains).distinct().toList();
     }
 
     // Appelé dans la transaction de création de saison, sous le verrou du club.

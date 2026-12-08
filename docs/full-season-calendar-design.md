@@ -271,4 +271,31 @@ Les traces Surefire de SEASON-06 montrent le thread principal dans les hooks d'a
 
 ### Raccordement suivant
 
-SEASON-07B décidera quand créer les saisons complètes, traitera les droits hérités d'une saison réduite et raccordera les commandes utilisateur à la frontière sportive. La commande de progression et la persistance des dates sont disponibles pour les fixtures isolées. La transition d'une saison complète ne peut pas tomber par défaut sur la création historique. Aucun parcours public ne crée une saison complète dans ce ticket.
+SEASON-07A a livré la commande de progression et la persistance des dates pour les fixtures isolées. SEASON-07B raccorde ces composants aux commandes publiques.
+
+## 16. SEASON-07B — Adoption et saisons successives
+
+La propriété serveur `coach.calendar.full-season-adoption` vaut `false` par défaut. L’équipe peut l’activer dans un environnement isolé avec `COACH_CALENDAR_FULL_SEASON_ADOPTION=true`. Elle autorise l’adoption au moment de la première création ou à la fin d’une saison historique. Une carrière complète continue dans son format enregistré même après désactivation. L’activation générale attend le raccordement des interfaces dans SEASON-08.
+
+Sous le verrou du club, la création sélectionne les participants via `FullSeasonParticipants`, réutilise les snapshots de la carrière, valide le plan d’août à mai puis écrit le championnat, la coupe et les éditions européennes dans une même transaction. Une erreur de sélection ou de génération renvoie un conflit. La transition conserve la saison précédente, prépare ou relit le Ballon d’Or et publie le journal selon le règlement de la saison terminée. Les saisons historiques qui précèdent la coupe peuvent se terminer après leurs 56 matchs de ligue officiels si leurs éventuelles éditions européennes sont terminées.
+
+Pour les exemptions, la première saison reprend l’ordre historique des clubs éligibles, ajoute les clubs absents par identifiant catalogue croissant et place l’utilisateur en dernier. Après une saison historique, les participants conservés, utilisateur compris, passent en premier dans l’ordre officiel, puis la même référence complète la liste. Une saison complète reprend l’ordre officiel intégral. La coupe exempte les 14 premiers à 18 clubs et les 12 premiers à 20 clubs. Ces références servent à attribuer les exemptions.
+
+Les droits européens de l’utilisateur proviennent de son choix initial ou du rang officiel précédent avant filtrage. Le classement européen des clubs réels privilégie les résultats officiels disponibles. Après une saison réduite, la référence historique fournit les clubs complémentaires. Le club remplacé est filtré avant de répartir les places. Après une saison complète, les résultats officiels des quatre ligues étrangères et de la ligue nationale fournissent la référence. Une ancienne ligue fictive emploie la référence historique pour les inscrits réels tout en conservant le rang officiel de l’utilisateur. En cas de pays non reconnu, de catalogue incompatible ou de référence indispensable insuffisante, elle poursuit le parcours historique.
+
+Les finales nationales complètes utilisent le même terrain neutre que les finales européennes pour le calcul des scores en rapide, en direct et entre adversaires. La désignation des équipes et les barèmes existants demeurent applicables. Une égalité après 90 minutes déclenche les prolongations, puis une séance de tirs au but si nécessaire.
+
+### Contrats backend pour SEASON-08
+
+Toutes les routes ci-dessous sont relatives à `/api/clubs/me/calendar`. Elles utilisent l’identité authentifiée et les POST exigent la protection CSRF existante.
+
+| Route | Contrat |
+|---|---|
+| `POST /season` | `201` avec `seasonId` et `created=true`. Une carrière déjà initialisée reçoit `200` et le même identifiant courant. |
+| `GET /season` | Le bilan d’état expose également `seasonId` et `sportingFormat`. |
+| `GET /next-match` | Pour une saison complète, renvoie le match jouable ou `204` pendant un tour neutre ou après la clôture. |
+| `GET /seasons/{seasonId}/progress` | Retourne `state`, `date`, `matchId`, `competitionId` et `round`. Les états sont `NEUTRAL_ROUND_READY`, `PLAYER_MATCH_READY` et `FINISHED`. |
+| `POST /seasons/{seasonId}/progress?competitionId=…&round=…` | Règle au plus le tour neutre indiqué par le GET. Retourne `NEUTRAL_ROUND_PLAYED`, `PLAYER_MATCH_READY` ou `FINISHED`. Un tour dépassé pendant une saison en cours reçoit `409`. Le rejeu ne règle jamais un autre tour. |
+| `POST /season/next` | `201` si la saison est terminée et le calendrier suivant est créé. `409` si la saison courante reste inachevée ou si le calendrier complet est indisponible. |
+
+La progression cible uniquement la saison complète courante. Une saison hors périmètre du club renvoie `404`. Une compétition ou un tour non positif renvoie `400`. Le frontend pourra relire la progression après chaque commande, lancer le rapide ou le direct à l’état `PLAYER_MATCH_READY`, puis ouvrir le bilan à l’état `FINISHED`. Le rapport et sa commande de préparation du Ballon d’Or gardent leurs routes.

@@ -11,7 +11,13 @@ enum NationalCupFormat {
 
     // Alias c = compétition nationale. Les éditions historiques n'ont pas de marqueur.
     static final String FINAL_ROUND_SQL = "CASE WHEN c.national_cup_team_count IS NULL THEN 3 ELSE 5 END";
-    static final EuropeanMatchRules SINGLE_MATCH = new EuropeanMatchRules(false, true, 0, 0);
+    private static final EuropeanMatchRules SINGLE_MATCH = new EuropeanMatchRules(false, true, 0, 0);
+
+    private static final EuropeanMatchRules NEUTRAL_FINAL = new EuropeanMatchRules(true, true, 0, 0);
+
+    static EuropeanMatchRules fullMatchRules(int round) {
+        return round == finalRound(true) ? NEUTRAL_FINAL : SINGLE_MATCH;
+    }
 
     private final int teams;
     private final List<Phase> phases;

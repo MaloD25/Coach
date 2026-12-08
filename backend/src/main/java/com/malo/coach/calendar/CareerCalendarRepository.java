@@ -128,14 +128,23 @@ public class CareerCalendarRepository {
           WHERE f.season_id = season.id AND c.calendar_enabled
             AND (f.home_goals IS NULL OR f.away_goals IS NULL)
       )
-      AND EXISTS (
+      AND (EXISTS (
           SELECT 1 FROM career_fixtures f
           JOIN career_competitions c ON c.id = f.competition_id AND c.season_id = f.season_id
           WHERE f.season_id = season.id AND c.code = 'NATIONAL_CUP'
             AND f.round_no = (""" + NationalCupFormat.FINAL_ROUND_SQL + """
              ) AND f.cup_slot = 1
             AND f.home_goals IS NOT NULL AND f.away_goals IS NOT NULL
-      )
+      ) OR (season.sporting_format = 'LEGACY'
+          AND NOT EXISTS (
+              SELECT 1 FROM career_competitions c WHERE c.season_id = season.id AND c.code = 'NATIONAL_CUP'
+          )
+          AND 56 = (
+              SELECT COUNT(*) FROM career_competitions c
+              JOIN career_fixtures f ON f.competition_id = c.id
+              WHERE c.season_id = season.id AND c.code = 'PILOT_LEAGUE' AND c.calendar_enabled
+          )
+      ))
       AND NOT EXISTS (
           SELECT 1 FROM career_competitions c
           WHERE c.season_id = season.id AND c.code IN ('CHAMPIONS_LEAGUE', 'EUROPA_LEAGUE') AND c.calendar_enabled
@@ -688,6 +697,15 @@ public class CareerCalendarRepository {
         """, Long.class, clubId, startsOn, format.name());
   }
 
+  List<Long> findRankedLeagueIdentities(long seasonId) {
+    return jdbc.queryForList(leagueStandingsSql("season.id = ?") + """
+        SELECT CASE WHEN player_controlled THEN 0 ELSE real_club_id END
+        FROM standings
+        WHERE player_controlled OR real_club_id IS NOT NULL
+        ORDER BY rank_no
+        """, Long.class, seasonId);
+  }
+
   List<Long> findRankedRealLeagueClubs(long seasonId) {
     return jdbc.queryForList(leagueStandingsSql("season.id = ?") + """
         SELECT real_club_id
@@ -706,6 +724,10 @@ public class CareerCalendarRepository {
         )
         ORDER BY t.id
         """, Long.class, seasonId);
+  }
+
+  String catalogLeagueName(long leagueId) {
+    return jdbc.queryForObject("SELECT name FROM leagues WHERE id = ?", String.class, leagueId);
   }
 
   String findLeagueName(long seasonId) {

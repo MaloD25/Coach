@@ -16,9 +16,11 @@ import java.time.DayOfWeek;
 import java.time.temporal.TemporalAdjusters;
 
 import com.malo.coach.club.ClubRepository;
+import com.malo.coach.club.Club;
 import com.malo.coach.catalog.organization.RealClubRosterRepository;
 import com.malo.coach.catalog.organization.RealClubRosterRepository.EligibleClub;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +42,9 @@ public class CareerSeasonService {
         private final CareerAwardService awards;
         private final BallonOrSnapshotRepository snapshots;
         private final BallonOrCompetitionPaths competitionPaths;
+        private final FullSeasonCreationService fullSeasons;
+        private final SportingSeasonProgressService progression;
+        private final boolean fullSeasonAdoption;
         private final LeagueScheduleGenerator generator = new LeagueScheduleGenerator();
 
         public CareerSeasonService(
@@ -49,7 +54,10 @@ public class CareerSeasonService {
                         RealClubRosterRepository realClubs, CareerOpponentRosterService opponents,
                         ChampionsLeagueCalendarService european, ChampionsLeaguePlayService europeanPlay,
                         CareerForeignLeagueSimulator foreignLeagues, CareerAwardService awards,
-                        BallonOrSnapshotRepository snapshots, BallonOrCompetitionPaths competitionPaths) {
+                        BallonOrSnapshotRepository snapshots, BallonOrCompetitionPaths competitionPaths,
+                        FullSeasonCreationService fullSeasons, SportingSeasonProgressService progression,
+                        @Value("${coach.calendar.full-season-adoption:${COACH_CALENDAR_FULL_SEASON_ADOPTION:false}}")
+                        boolean fullSeasonAdoption) {
                 this.clubs = clubs;
                 this.calendar = calendar;
                 this.competitionJournal = competitionJournal;
@@ -61,6 +69,9 @@ public class CareerSeasonService {
                 this.awards = awards;
                 this.snapshots = snapshots;
                 this.competitionPaths = competitionPaths;
+                this.fullSeasons = fullSeasons;
+                this.progression = progression;
+                this.fullSeasonAdoption = fullSeasonAdoption;
         }
 
         @Transactional
@@ -79,6 +90,11 @@ public class CareerSeasonService {
                         return new InitializationResult(
                                         existing.get().id(),
                                         false);
+                }
+
+                if (fullSeasonAdoption) {
+                        var preparation = prepareFullSeason(club, null, false).orElseThrow();
+                        return createFullSeason(ownerEmail, club, preparation);
                 }
 
                 long seasonId = createSeason(
@@ -112,15 +128,13 @@ public class CareerSeasonService {
                                         "La saison actuelle n'est pas encore terminée.");
                 }
 
-                if (current.format().full()) {
-                        throw new ResponseStatusException(HttpStatus.CONFLICT,
-                                        "La transition des saisons complètes n’est pas encore disponible.");
-                }
-
-                LocalDate nextStart = current.startsOn().plusYears(1);
                 var previousOpponents = calendar.findRealOpponentIds(current.id());
-                var selection = previousOpponents.isEmpty() ? OpponentSelection.pilot()
-                                : new OpponentSelection(calendar.findLeagueName(current.id()), previousOpponents);
+                boolean fictitious = !current.format().full() && previousOpponents.isEmpty();
+                var preparation = current.format().full() || fullSeasonAdoption
+                                ? prepareFullSeason(club, current, fictitious)
+                                : Optional.<FullSeasonCreationService.Preparation>empty();
+                LocalDate nextStart = preparation.map(prepared -> prepared.plan().startsOn())
+                                .orElseGet(() -> current.startsOn().plusYears(1));
 
                 // Les anciennes ligues pilotes sans adversaires du catalogue restent nationales.
                 if (previousOpponents.isEmpty()) {
@@ -134,6 +148,12 @@ public class CareerSeasonService {
                         competitionJournal.publishInternationalBallonOr(club.getId(), current.id(), current.startsOn(), nextStart);
                 }
 
+                if (preparation.isPresent()) {
+                        return createFullSeason(ownerEmail, club, preparation.orElseThrow());
+                }
+
+                var selection = fictitious ? OpponentSelection.pilot()
+                                : new OpponentSelection(calendar.findLeagueName(current.id()), previousOpponents);
                 long nextSeasonId = createSeason(
                                 club.getId(),
                                 club.getName(),
@@ -142,6 +162,28 @@ public class CareerSeasonService {
                 europeanPlay.advanceNeutral(ownerEmail, club.getId(), nextSeasonId);
 
                 return new InitializationResult(nextSeasonId, true);
+        }
+
+        private Optional<FullSeasonCreationService.Preparation> prepareFullSeason(
+                        Club club, CareerCalendarRepository.SeasonIdentity previous,
+                        boolean allowHistoricalContinuation) {
+                try {
+                        return Optional.of(fullSeasons.prepare(club, previous, allowHistoricalContinuation));
+                } catch (IllegalArgumentException | IllegalStateException exception) {
+                        if (allowHistoricalContinuation) return Optional.empty();
+                        throw new ResponseStatusException(HttpStatus.CONFLICT,
+                                        "Le catalogue ou les références empêchent la création de la saison complète.", exception);
+                }
+        }
+
+        private InitializationResult createFullSeason(String ownerEmail, Club club,
+                        FullSeasonCreationService.Preparation preparation) {
+                try {
+                        return new InitializationResult(fullSeasons.create(ownerEmail, club, preparation), true);
+                } catch (IllegalArgumentException | IllegalStateException exception) {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT,
+                                        "Impossible de générer un calendrier complet cohérent.", exception);
+                }
         }
 
         @Transactional
@@ -281,8 +323,7 @@ public class CareerSeasonService {
 
         @Transactional(readOnly = true)
         public Optional<CareerMatch> findNextMatch(String ownerEmail) {
-                return findCurrentSeason(ownerEmail)
-                                .flatMap(season -> calendar.findFirstPlayerMatch(season.id()));
+                return findCurrentSeason(ownerEmail).flatMap(progression::nextPlayerMatch);
         }
 
         boolean championsLeagueEnabled() {
@@ -349,8 +390,9 @@ public class CareerSeasonService {
         public Optional<SeasonOverview> findPilotSeason(String ownerEmail) {
                 return findCurrentSeason(ownerEmail)
                                 .map(season -> new SeasonOverview(
+                                                season.id(), season.format().name(),
                                                 season.startsOn(),
-                                                calendar.findFirstPlayerMatch(season.id())
+                                                progression.nextPlayerMatch(season)
                                                                 .orElse(null),
                                                 calendar.isSeasonCompleted(season.id())));
         }
@@ -369,6 +411,8 @@ public class CareerSeasonService {
         }
 
         public record SeasonOverview(
+                        long seasonId,
+                        String sportingFormat,
                         LocalDate startsOn,
                         CareerMatch nextMatch,
                         boolean completed) {

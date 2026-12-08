@@ -135,7 +135,7 @@ public class CareerMatchSimulationService {
             case "PILOT_LEAGUE" -> playLeagueRound(ownerEmail, matchId, fixture, liveScore);
             case "NATIONAL_CUP" -> cupRounds.playRound(ownerEmail, fixture.competitionId(), fixture.round(), matchId,
                     liveScore, fixture.fullNationalCup() && live != null
-                            ? NationalCupFormat.SINGLE_MATCH.resolveLive(live.state(), live.kickoff().endMinute(),
+                            ? NationalCupFormat.fullMatchRules(fixture.round()).resolveLive(live.state(), live.kickoff().endMinute(),
                                     ThreadLocalRandom.current())
                             : null);
             default -> throw new IllegalStateException("Compétition non prise en charge.");

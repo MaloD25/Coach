@@ -87,7 +87,9 @@ Références — [Initialisation et passage de saison](../backend/src/main/java/
 
 ## Championnat
 
-- Les huit équipes se rencontrent à domicile et à l’extérieur sur 14 journées de quatre matchs. Le calendrier place la première journée au premier samedi à partir du début de saison, puis prévoit une journée par semaine.
+- Dans le format historique, les huit équipes se rencontrent à domicile et à l’extérieur sur 14 journées de quatre matchs. Le calendrier place la première journée au premier samedi à partir du début de saison, puis prévoit une journée par semaine.
+- Le format complet, disponible sur activation serveur pour les environnements de validation, enregistre 18 ou 20 équipes et 34 ou 38 journées. Le règlement d’une saison dépend du format enregistré à sa création. Une saison complète se termine après la dernière finale des compétitions inscrites, y compris les finales entre adversaires.
+- La coupe complète attribue les exemptions selon une référence de sélection et joue sa finale sur terrain neutre. En cas d’égalité, la finale se poursuit en prolongations puis, si nécessaire, aux tirs au but. Les détails d’adoption, de référence et de qualification figurent dans `docs/full-season-calendar-design.md`.
 - Tous les clubs figurent au classement dès le départ. Une victoire vaut trois points, un nul un point, une défaite zéro. Le départage utilise successivement la différence de buts, les buts marqués, le nom de l’équipe, puis son identifiant. Seuls les résultats enregistrés alimentent le classement.
 - La validation rapide ou en direct du match du club enregistre le résultat des quatre rencontres de la journée. En direct, seuls les trois autres scores sont simulés rapidement.
 

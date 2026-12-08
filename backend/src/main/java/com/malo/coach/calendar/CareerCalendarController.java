@@ -21,10 +21,24 @@ import org.springframework.web.bind.annotation.PathVariable;
 public class CareerCalendarController {
     private final CareerMatchSimulationService simulationService;
     private final CareerSeasonService seasons;
+    private final SportingSeasonProgressService progression;
 
-    public CareerCalendarController(CareerSeasonService seasons, CareerMatchSimulationService simulationService) {
+    public CareerCalendarController(CareerSeasonService seasons, CareerMatchSimulationService simulationService,
+            SportingSeasonProgressService progression) {
         this.seasons = seasons;
         this.simulationService = simulationService;
+        this.progression = progression;
+    }
+
+    @GetMapping("/seasons/{seasonId}/progress")
+    public SportingSeasonProgressService.Boundary getProgress(@PathVariable("seasonId") long seasonId, Principal principal) {
+        return progression.boundary(principal.getName(), seasonId);
+    }
+
+    @PostMapping("/seasons/{seasonId}/progress")
+    public SportingSeasonProgressService.Progress advance(@PathVariable("seasonId") long seasonId,
+            @RequestParam("competitionId") long competitionId, @RequestParam("round") int round, Principal principal) {
+        return progression.advanceExpected(principal.getName(), seasonId, competitionId, round);
     }
 
     @PostMapping("/season")

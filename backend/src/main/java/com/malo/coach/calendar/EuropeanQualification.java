@@ -33,12 +33,15 @@ final class EuropeanQualification {
 
     static Allocation laterSeason(long domestic, Map<Long, List<Long>> rankings, int officialPlayerPosition,
                                   RandomGenerator random) {
+        return allocate(domestic, rankings, choiceForPosition(officialPlayerPosition), random);
+    }
+
+    static EuropeanChoice choiceForPosition(int officialPlayerPosition) {
         if (officialPlayerPosition < 1) {
             throw new IllegalArgumentException("La position officielle du club utilisateur est obligatoire.");
         }
-        var choice = officialPlayerPosition <= 4 ? EuropeanChoice.CHAMPIONS_LEAGUE
+        return officialPlayerPosition <= 4 ? EuropeanChoice.CHAMPIONS_LEAGUE
                 : officialPlayerPosition <= 7 ? EuropeanChoice.EUROPA_LEAGUE : EuropeanChoice.NONE;
-        return allocate(domestic, rankings, choice, random);
     }
 
     private static Allocation allocate(long domestic, Map<Long, List<Long>> rankings, EuropeanChoice choice,
@@ -120,6 +123,15 @@ final class EuropeanQualification {
             if (ranking == null || ranking.stream().anyMatch(id -> id == null || id <= 0 || !seen.add(id))) {
                 throw new IllegalArgumentException("Les classements sont requis et leurs clubs doivent être valides et distincts.");
             }
+        }
+    }
+
+    static void validateHistoricalCapacity(long domestic, Map<Long, List<Long>> rankings, EuropeanChoice choice) {
+        validate(domestic, rankings);
+        int domesticRealClubs = choice == EuropeanChoice.NONE ? 7 : 6;
+        if (rankings.entrySet().stream().anyMatch(entry ->
+                entry.getValue().size() < (entry.getKey() == domestic ? domesticRealClubs : 9))) {
+            throw new IllegalArgumentException("La référence historique ne permet pas de respecter les quotas européens.");
         }
     }
 }
