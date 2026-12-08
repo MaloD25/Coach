@@ -112,6 +112,11 @@ public class CareerSeasonService {
                                         "La saison actuelle n'est pas encore terminée.");
                 }
 
+                if (current.format().full()) {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT,
+                                        "La transition des saisons complètes n’est pas encore disponible.");
+                }
+
                 LocalDate nextStart = current.startsOn().plusYears(1);
                 var previousOpponents = calendar.findRealOpponentIds(current.id());
                 var selection = previousOpponents.isEmpty() ? OpponentSelection.pilot()
@@ -160,6 +165,9 @@ public class CareerSeasonService {
         }
 
         private java.util.Map<Long, Long> simulateForeignEditions(long club, CareerCalendarRepository.SeasonIdentity season) {
+                if (season.format().full()) {
+                        return foreignLeagues.completeFullSeason(club, season.id(), season.startsOn().toEpochDay());
+                }
                 var foreignWinners = new HashMap<Long, Long>();
                 for (long division : foreignLeagues.foreignDivisions(club, season.id())) {
                         var standings = foreignLeagues.simulate(club, season.id(), division, season.startsOn().toEpochDay());

@@ -98,7 +98,7 @@ class ChampionsLeagueCalendarService {
         var owned = calendar.findSeasonForClub(club.getId(), seasonId)
                 .orElseThrow(() -> new IllegalArgumentException("Saison introuvable pour ce club."));
         new SeasonCalendarValidator().validate(plan);
-        if (!owned.startsOn().equals(plan.startsOn())) {
+        if (owned.format() != SportingSeasonFormat.forPlan(plan) || !owned.startsOn().equals(plan.startsOn())) {
             throw new IllegalArgumentException("Le plan européen ne correspond pas à la saison.");
         }
         var c1Dates = reservedMatchdays(plan, SeasonCalendarPlan.Competition.CHAMPIONS_LEAGUE);
@@ -184,7 +184,8 @@ class ChampionsLeagueCalendarService {
         }
 
         long previous = season.previousId();
-        if (!cupPlans.hasFullCup(previous) || !calendar.isSeasonCompleted(previous)) {
+        if (calendar.findSeasonForClub(clubId, previous).filter(owned -> owned.format().full()).isEmpty()
+                || !calendar.isSeasonCompleted(previous)) {
             throw new IllegalStateException("La référence doit provenir d'une saison complète terminée.");
         }
         var official = new HashMap<>(foreignLeagues.officialRankings(clubId, previous, domestic, divisions));

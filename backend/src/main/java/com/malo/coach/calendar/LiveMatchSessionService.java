@@ -36,6 +36,7 @@ public class LiveMatchSessionService {
         private final CareerMatchSimulationService results;
         private final ClubMatchConfigurationService configuration;
         private final ChampionsLeaguePlayService european;
+        private final SportingSeasonProgressService sportingProgress;
 
         public LiveMatchSessionService(
                         ClubRepository clubs,
@@ -44,7 +45,7 @@ public class LiveMatchSessionService {
                         ClubMatchConfigurationService configuration,
                         CareerMatchSimulationService results,
                         JdbcTemplate jdbc,
-                        ObjectMapper json, ChampionsLeaguePlayService european) {
+                        ObjectMapper json, ChampionsLeaguePlayService european, SportingSeasonProgressService sportingProgress) {
 
                 this.clubs = clubs;
                 this.calendar = calendar;
@@ -54,6 +55,7 @@ public class LiveMatchSessionService {
                 this.jdbc = jdbc;
                 this.json = json;
                 this.european = european;
+                this.sportingProgress = sportingProgress;
         }
 
         @Transactional
@@ -72,6 +74,9 @@ public class LiveMatchSessionService {
                         throw new CareerMatchSimulationService.MatchNotPlayableException();
                 }
 
+                if (fixture.sportingFormat().full()) {
+                        sportingProgress.requirePlayerMatch(fixture.careerClubId(), fixture.seasonId(), matchId);
+                }
                 var ready = setup.prepare(ownerEmail, matchId, fixture);
 
                 // Récupérer la tactique enregistrée pour le club.

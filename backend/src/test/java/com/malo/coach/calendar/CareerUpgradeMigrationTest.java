@@ -117,7 +117,11 @@ class CareerUpgradeMigrationTest {
         var savedSession = jdbc.queryForMap("""
                 SELECT kickoff::text, progress::text FROM career_live_match_sessions WHERE fixture_id = ?
                 """, oldMatch);
+        Flyway.configure().dataSource(source).target("38").load().migrate();
+        var beforeV39 = jdbc.queryForList("SELECT * FROM career_fixtures ORDER BY id");
         Flyway.configure().dataSource(source).load().migrate();
+        assertEquals(beforeV39, jdbc.queryForList("SELECT * FROM career_fixtures ORDER BY id"));
+        assertEquals(SportingSeasonFormat.LEGACY, calendar.findSeasonForClub(club, season).orElseThrow().format());
         var migratedFinal = calendar.findNationalCupRound(season, cup, 3).getFirst();
         assertEquals(cupFinal, migratedFinal.id());
         assertFalse(migratedFinal.homeRealOpponent());
@@ -193,6 +197,10 @@ class CareerUpgradeMigrationTest {
                 UPDATE career_match_performances SET team_id = ? WHERE fixture_id = ? AND team_id = ?
                 """, outsider, nextMatch, rival));
         assertEquals(4L, jdbc.queryForObject("SELECT COUNT(*) FROM career_match_performances", Long.class));
+
+        long full = calendar.insertSeason(club, start.plusDays(1), SportingSeasonFormat.FULL_18);
+        assertEquals(SportingSeasonFormat.FULL_18, calendar.findLatestSeason(club).orElseThrow().format());
+        assertFalse(calendar.isSeasonCompleted(full));
     }
 
     private long insertLeagueFixture(JdbcTemplate jdbc, long season, long league, int round,

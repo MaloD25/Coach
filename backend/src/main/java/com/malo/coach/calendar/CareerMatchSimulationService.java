@@ -34,6 +34,7 @@ public class CareerMatchSimulationService {
     private final CareerOpponentMatchService opponents;
     private final ClubNewsService news;
     private final ChampionsLeaguePlayService european;
+    private final SportingSeasonProgressService sportingProgress;
 
     public CareerMatchSimulationService(
             ClubRepository clubs,
@@ -46,7 +47,8 @@ public class CareerMatchSimulationService {
             CareerEconomyService economy,
             CareerSeasonReportRepository reports,
             MatchScoreSimulator scoreSimulator,
-            CareerOpponentMatchService opponents, ChampionsLeaguePlayService european) {
+            CareerOpponentMatchService opponents, ChampionsLeaguePlayService european,
+            SportingSeasonProgressService sportingProgress) {
 
         this.clubs = clubs;
         this.calendar = calendar;
@@ -60,6 +62,7 @@ public class CareerMatchSimulationService {
         this.scoreSimulator = scoreSimulator;
         this.opponents = opponents;
         this.european = european;
+        this.sportingProgress = sportingProgress;
     }
 
     @Transactional
@@ -98,6 +101,9 @@ public class CareerMatchSimulationService {
             return toResult(matchId, fixture);
         }
 
+        if (fixture.sportingFormat().full()) {
+            sportingProgress.requirePlayerMatch(club.getId(), fixture.seasonId(), matchId);
+        }
         var nextMatch = calendar.findFirstPlayerMatch(fixture.seasonId())
                 .filter(next -> next.matchId() == matchId)
                 .orElseThrow(MatchNotPlayableException::new);
@@ -116,8 +122,7 @@ public class CareerMatchSimulationService {
             var sporting = sportingResult(matchId, official, opponentRating);
             supporters.afterMatch(club, sporting);
             economy.afterMatch(club, sporting);
-            advanceNeutralCupRounds(ownerEmail, fixture.seasonId(), nextMatch.scheduledOn());
-            european.advanceNeutral(ownerEmail, club.getId(), fixture.seasonId());
+            advanceHistoricalCompetitions(ownerEmail, fixture, nextMatch.scheduledOn());
             if (ChampionsLeagueCalendarRepository.EUROPA.equals(fixture.competitionCode())) {
                 var facts = live == null ? MatchEditorialFacts.NONE
                         : LiveMatchNewsFacts.fromMatch(live.kickoff(), live.state());
@@ -136,7 +141,9 @@ public class CareerMatchSimulationService {
             default -> throw new IllegalStateException("Compétition non prise en charge.");
         };
 
-        advanceNeutralCupRounds(ownerEmail, fixture.seasonId(), nextMatch.scheduledOn());
+        if (!fixture.sportingFormat().full()) {
+            advanceNeutralCupRounds(ownerEmail, fixture.seasonId(), nextMatch.scheduledOn());
+        }
 
         var official = calendar.findPlayablePlayerFixture(
                 club.getId(), matchId)
@@ -156,7 +163,9 @@ public class CareerMatchSimulationService {
         var facts = live == null ? MatchEditorialFacts.quick(comparison != null && comparison.isUpset(wonOnScore))
                 : LiveMatchNewsFacts.fromMatch(live.kickoff(), live.state());
         news.publishMatchResult(ownerEmail, fixture.seasonId(), matchId, facts);
-        european.advanceNeutral(ownerEmail, club.getId(), fixture.seasonId());
+        if (!fixture.sportingFormat().full()) {
+            european.advanceNeutral(ownerEmail, club.getId(), fixture.seasonId());
+        }
 
         return toResult(matchId, official);
 
@@ -321,6 +330,14 @@ public class CareerMatchSimulationService {
                 fixture.homePenalties(), fixture.awayPenalties(),
                 fixture.playerAtHome() ? null : fixture.opponentClubLogoId(),
                 fixture.playerAtHome() ? fixture.opponentClubLogoId() : null);
+    }
+
+    private void advanceHistoricalCompetitions(String ownerEmail, CareerCalendarRepository.PlayableFixture fixture,
+            LocalDate playedOn) {
+        if (!fixture.sportingFormat().full()) {
+            advanceNeutralCupRounds(ownerEmail, fixture.seasonId(), playedOn);
+            european.advanceNeutral(ownerEmail, fixture.careerClubId(), fixture.seasonId());
+        }
     }
 
     private void advanceNeutralCupRounds(String ownerEmail, long seasonId, LocalDate playedOn) {

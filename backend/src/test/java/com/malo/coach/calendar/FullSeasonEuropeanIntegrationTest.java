@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -66,7 +67,9 @@ class FullSeasonEuropeanIntegrationTest {
     @Autowired private NationalCupRoundService cup;
     @Autowired private ChampionsLeagueCalendarService european;
     @Autowired private ChampionsLeagueCalendarRepository store;
-    @Autowired private ChampionsLeaguePlayService play;
+    @Autowired private SportingSeasonProgressService progress;
+    @Autowired private CareerSeasonService seasons;
+    @Autowired private CareerSeasonReportService reports;
     @Autowired private CareerMatchSimulationService simulation;
     @Autowired private LiveMatchSessionService live;
     @Autowired private ObjectMapper json;
@@ -111,10 +114,11 @@ class FullSeasonEuropeanIntegrationTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"France,18,CHAMPIONS_LEAGUE", "Angleterre,20,EUROPA_LEAGUE"})
+    @CsvSource({"France,18,CHAMPIONS_LEAGUE,true", "Angleterre,20,EUROPA_LEAGUE,false",
+            "France,18,NONE,false", "Angleterre,20,CHAMPIONS_LEAGUE,false"})
     @Transactional
-    void playsBothEditionsOnTheReservedDates(String country, int teams, EuropeanChoice choice) {
-        var fixture = createSeason(country, teams, choice, "parcours");
+    void playsBothEditionsOnTheReservedDates(String country, int teams, EuropeanChoice choice, boolean finalist) {
+        var fixture = createSeason(country, teams, choice, finalist ? "finaliste" : choice.name());
         european.prepareFullSeason(fixture.email(), fixture.season(), fixture.plan(), new Random(42));
         long c1 = store.findActiveCompetition(fixture.season(), ChampionsLeagueCalendarRepository.CODE).orElseThrow();
         long c3 = store.findActiveCompetition(fixture.season(), ChampionsLeagueCalendarRepository.EUROPA).orElseThrow();
@@ -135,12 +139,13 @@ class FullSeasonEuropeanIntegrationTest {
         assertEquals(ChampionsLeagueCalendarService.reservedMatchdays(fixture.plan(), CHAMPIONS_LEAGUE), c1Initial.matchdays());
         assertEquals(ChampionsLeagueCalendarService.reservedMatchdays(fixture.plan(), EUROPA_LEAGUE), c3Initial.matchdays());
 
-        // Les dates restent réelles. Le règlement du championnat n'est pas le sujet de ce test.
-        jdbc.update("UPDATE career_fixtures SET home_goals = 0, away_goals = 0 WHERE competition_id = ?", fixture.league());
-        var firstDate = c1Initial.matchdays().getFirst().date();
-        play.advanceNeutralThrough(fixture.email(), fixture.season(), firstDate.minusDays(1));
-        assertTrue(store.matches(c1).stream().noneMatch(ChampionsLeagueCalendarRepository.PlayedFixture::played));
-        runEditions(fixture, choice);
+        long unplayed = officialCount(fixture.season());
+        assertTrue(seasons.findNextMatch(fixture.email()).isPresent());
+        assertTrue(seasons.findChampionsLeague(fixture.email(), fixture.season()).isPresent());
+        assertTrue(seasons.findEuropaLeague(fixture.email(), fixture.season()).isPresent());
+        assertEquals(unplayed, officialCount(fixture.season()));
+        assertFalse(calendar.isSeasonCompleted(fixture.season()));
+        runSeason(fixture, choice, finalist);
 
         var resultsC1 = store.matches(c1);
         var resultsC3 = store.matches(c3);
@@ -151,37 +156,89 @@ class FullSeasonEuropeanIntegrationTest {
         assertEquals(LocalDate.of(2027, 5, 26), resultsC1.getLast().date());
         assertEquals(LocalDate.of(2027, 5, 20), resultsC3.getLast().date());
         assertFalse(isPlayerFinal(fixture, resultsC3.getLast()));
-        assertEquals(choice == EuropeanChoice.CHAMPIONS_LEAGUE, isPlayerFinal(fixture, resultsC1.getLast()));
+        assertEquals(finalist, isPlayerFinal(fixture, resultsC1.getLast()));
         assertPersistedRest(fixture);
 
         european.prepareFullSeason(fixture.email(), fixture.season(), fixture.plan(), new Random(99));
-        play.advanceNeutralThrough(fixture.email(), fixture.season(), fixture.plan().endsOn());
+        assertEquals(SportingSeasonProgressService.State.FINISHED, progress.advance(fixture.email(), fixture.season()).state());
         assertEquals(resultsC1, store.matches(c1));
         assertEquals(resultsC3, store.matches(c3));
-        assertEquals(choice == EuropeanChoice.CHAMPIONS_LEAGUE ? 1 : 0, jdbc.queryForObject("""
+        assertEquals(finalist ? 1 : 0, jdbc.queryForObject("""
                 SELECT COUNT(*) FROM club_economy_transactions WHERE club_id = ? AND source_type = 'COMPETITION_TITLE'
                 """, Integer.class, fixture.club()));
     }
 
-    private void runEditions(Fixture fixture, EuropeanChoice choice) {
-        for (int played = 0; played <= 13; played++) {
-            play.advanceNeutralThrough(fixture.email(), fixture.season(), fixture.plan().endsOn());
-            var next = calendar.findFirstPlayerMatch(fixture.season());
-            if (next.isEmpty()) return;
-            var match = next.orElseThrow();
-            assertTrue(ChampionsLeagueCalendarRepository.isEuropean(match.competitionCode()));
-            if (match.round() == 13) {
-                playFinalLive(fixture, match);
-            } else {
-                // La C1 va jusqu'en finale. En C3, le club perd les deux manches du premier tour.
-                boolean homeWins = match.playerAtHome() == (choice == EuropeanChoice.CHAMPIONS_LEAGUE);
-                doReturn(new MatchScoreSimulator.Score(homeWins ? 2 : 0, homeWins ? 0 : 2)).when(simulator)
-                        .simulate(anyDouble(), anyDouble(), any(), eq(false), eq(90));
-                var result = simulation.playMatch(fixture.email(), match.matchId());
-                assertEquals(result, simulation.playMatch(fixture.email(), match.matchId()));
+    private void runSeason(Fixture fixture, EuropeanChoice choice, boolean finalist) {
+        LocalDate previous = fixture.plan().startsOn();
+        LocalDate lastPlayer = previous;
+        for (int step = 0; step < 65; step++) {
+            var next = progress.advance(fixture.email(), fixture.season());
+            if (next.state() == SportingSeasonProgressService.State.FINISHED) {
+                if (!finalist) assertTrue(lastPlayer.isBefore(previous));
+                assertTrue(calendar.isSeasonCompleted(fixture.season()));
+                assertNotNull(reports.getReport(fixture.email(), fixture.season()));
+                if (choice != EuropeanChoice.CHAMPIONS_LEAGUE) verifyDeferredForeignLeagues(fixture);
+                return;
             }
+            assertFalse(next.date().isBefore(previous));
+            previous = next.date();
+            if (next.state() == SportingSeasonProgressService.State.NEUTRAL_ROUND_PLAYED) continue;
+            var match = calendar.findFirstPlayerMatch(fixture.season()).orElseThrow();
+            assertEquals(match.matchId(), next.matchId().longValue());
+            lastPlayer = next.date();
+            if (ChampionsLeagueCalendarRepository.isEuropean(match.competitionCode()) && match.round() == 13) {
+                playFinalLive(fixture, match);
+                continue;
+            }
+            boolean wins = match.competitionCode().equals(ChampionsLeagueCalendarRepository.CODE)
+                    && (finalist || match.round() <= 6);
+            boolean homeWins = match.playerAtHome() == wins;
+            var score = new MatchScoreSimulator.Score(homeWins ? 2 : 0, homeWins ? 0 : 2);
+            doReturn(score).when(simulator).simulate(anyDouble(), anyDouble(), any());
+            doReturn(score).when(simulator).simulate(anyDouble(), anyDouble(), any(), eq(false), eq(90));
+            var result = simulation.playMatch(fixture.email(), match.matchId());
+            assertEquals(result, simulation.playMatch(fixture.email(), match.matchId()));
+            if (next.date().isBefore(LocalDate.of(2027, 5, 26))) assertFalse(calendar.isSeasonCompleted(fixture.season()));
         }
-        fail("Le parcours européen dépasse les 13 créneaux réservés.");
+        fail("Le parcours dépasse les créneaux réservés de la saison complète.");
+    }
+
+    private int officialCount(long season) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM career_fixtures WHERE season_id = ? AND home_goals IS NOT NULL",
+                Integer.class, season);
+    }
+
+    private void verifyDeferredForeignLeagues(Fixture fixture) {
+        assertEquals(0, foreignMatchCount(fixture));
+        long started = System.nanoTime();
+        var prepared = seasons.prepareSeasonAward(fixture.email(), fixture.season());
+        System.out.printf("SEASON-07A préparation internationale (transaction de test ouverte) : %.1f ms%n",
+                (System.nanoTime() - started) / 1_000_000.0);
+        assertEquals("AVAILABLE", prepared.status());
+        assertEquals(prepared, seasons.prepareSeasonAward(fixture.email(), fixture.season()));
+        var selection = participants.select(fixture.plan().format().teams() == 18 ? "France" : "Angleterre");
+        int expectedMatches = selection.foreignParticipants().values().stream()
+                .mapToInt(ids -> ids.size() * (ids.size() - 1)).sum();
+        assertEquals(expectedMatches, foreignMatchCount(fixture));
+        selection.foreignParticipants().forEach((league, ids) -> {
+            var expected = new SeasonCalendarPlanner().plan(2026, ids.size()).dates(LEAGUE);
+            assertEquals(expected, jdbc.queryForList("""
+                    SELECT DISTINCT f.scheduled_on FROM career_fixtures f
+                    JOIN career_competitions c ON c.id = f.competition_id
+                    WHERE f.season_id = ? AND c.foreign_league_id = ? ORDER BY f.scheduled_on
+                    """, LocalDate.class, fixture.season(), league));
+            assertEquals(ids.size(), jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM career_competition_participants p
+                    JOIN career_competitions c ON c.id = p.competition_id
+                    WHERE c.season_id = ? AND c.foreign_league_id = ?
+                    """, Integer.class, fixture.season(), league));
+        });
+        assertPersistedRest(fixture);
+    }
+
+    private int foreignMatchCount(Fixture fixture) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM career_fixtures WHERE season_id = ? AND foreign_fixture",
+                Integer.class, fixture.season());
     }
 
     private void playFinalLive(Fixture fixture, CareerMatch match) {
@@ -243,7 +300,7 @@ class FullSeasonEuropeanIntegrationTest {
                 SELECT side.team, f.scheduled_on
                 FROM career_fixtures f
                 CROSS JOIN LATERAL (VALUES (f.home_team_id), (f.away_team_id)) side(team)
-                WHERE f.season_id = ? AND NOT f.foreign_fixture
+                WHERE f.season_id = ?
                 ORDER BY side.team, f.scheduled_on
                 """, row -> {
             LocalDate date = row.getObject("scheduled_on", LocalDate.class);
@@ -265,7 +322,7 @@ class FullSeasonEuropeanIntegrationTest {
         long owner = clubs.saveAndFlush(new Club(user, "Coach Europe", "Stade", "Ville", country)).getId();
         jdbc.update("UPDATE clubs SET european_choice = ? WHERE id = ?", choice.name(), owner);
         var plan = new SeasonCalendarPlanner().plan(2026, teams);
-        long season = calendar.insertSeason(owner, plan.startsOn());
+        long season = calendar.insertSeason(owner, plan.startsOn(), SportingSeasonFormat.forPlan(plan));
         long league = calendar.insertCompetition(season, "PILOT_LEAGUE", "Ligue de validation");
         long player = calendar.insertTeam(season, "Coach Europe", true);
         var teamIds = new ArrayList<Long>();
@@ -286,7 +343,7 @@ class FullSeasonEuropeanIntegrationTest {
         var other = transactions.execute(status -> createSeason("Angleterre", 20, EuropeanChoice.NONE, "isolation"));
         assertThrows(IllegalArgumentException.class,
                 () -> european.prepareFullSeason(other.email(), fixture.season(), fixture.plan(), new Random(42)));
-        assertThrows(IllegalArgumentException.class, () -> play.advanceNeutralThrough(other.email(), fixture.season(), fixture.plan().endsOn()));
+        assertThrows(IllegalArgumentException.class, () -> progress.advance(other.email(), fixture.season()));
 
         jdbc.execute("""
                 ALTER TABLE career_competition_matchdays ADD CONSTRAINT test_full_europe_reservation
@@ -319,6 +376,52 @@ class FullSeasonEuropeanIntegrationTest {
                 .noneMatch(p -> p.realClubId() == null));
         assertTrue(store.load(store.findCompetition(fixture.season(), ChampionsLeagueCalendarRepository.EUROPA)
                 .orElseThrow()).participants().stream().noneMatch(p -> p.realClubId() == null));
+    }
+
+    @Test
+    void neutralAdvanceRollsBackOnFailureAndConcurrentReplayStopsAtThePlayer() throws Exception {
+        var fixture = transactions.execute(status -> createSeason("France", 18, EuropeanChoice.NONE, "avance"));
+        european.prepareFullSeason(fixture.email(), fixture.season(), fixture.plan(), new Random(42));
+        long nationalCup = jdbc.queryForObject("""
+                SELECT id FROM career_competitions WHERE season_id = ? AND code = 'NATIONAL_CUP'
+                """, Long.class, fixture.season());
+        var preliminary = fixture.plan().dates(NATIONAL_CUP).getFirst();
+        jdbc.update("""
+                UPDATE career_fixtures SET home_goals = 0, away_goals = 0
+                WHERE competition_id = ? AND scheduled_on < ?
+                """, fixture.league(), preliminary);
+        var nextKnown = calendar.findFirstPlayerMatch(fixture.season()).orElseThrow();
+        assertTrue(nextKnown.scheduledOn().isAfter(preliminary));
+        assertThrows(CareerMatchSimulationService.MatchNotPlayableException.class,
+                () -> simulation.playMatch(fixture.email(), nextKnown.matchId()));
+        assertThrows(CareerMatchSimulationService.MatchNotPlayableException.class,
+                () -> live.start(fixture.email(), nextKnown.matchId()));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> reports.getReport(fixture.email(), fixture.season()));
+
+        int before = officialCount(fixture.season());
+        jdbc.execute("""
+                ALTER TABLE career_fixtures ADD CONSTRAINT test_sporting_advance_rollback
+                CHECK (competition_id <> %d OR round_no <> 2)
+                """.formatted(nationalCup));
+        try {
+            assertThrows(DataIntegrityViolationException.class, () -> progress.advance(fixture.email(), fixture.season()));
+            assertEquals(before, officialCount(fixture.season()));
+            assertTrue(calendar.findNationalCupRound(fixture.season(), nationalCup, 2).isEmpty());
+        } finally {
+            jdbc.execute("ALTER TABLE career_fixtures DROP CONSTRAINT test_sporting_advance_rollback");
+        }
+
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var first = workers.submit(() -> progress.advance(fixture.email(), fixture.season()));
+            var second = workers.submit(() -> progress.advance(fixture.email(), fixture.season()));
+            assertEquals(java.util.Set.of(SportingSeasonProgressService.State.NEUTRAL_ROUND_PLAYED,
+                            SportingSeasonProgressService.State.PLAYER_MATCH_READY),
+                    java.util.Set.of(first.get(30, TimeUnit.SECONDS).state(), second.get(30, TimeUnit.SECONDS).state()));
+        }
+        assertEquals(before + 2, officialCount(fixture.season()));
+        assertEquals(8, calendar.findNationalCupRound(fixture.season(), nationalCup, 2).size());
+        assertEquals(nextKnown.matchId(), progress.advance(fixture.email(), fixture.season()).matchId().longValue());
     }
 
     private long prepareTogether(Fixture fixture, CountDownLatch ready, CountDownLatch start) throws InterruptedException {

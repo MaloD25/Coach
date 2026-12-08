@@ -21,7 +21,7 @@ class CareerForeignLeagueSimulatorTest {
     @ValueSource(ints = {3, 18, 20})
     void generatesReproducibleDoubleRoundRobinWithOnlyStarterPerformances(int size) {
         var lineups = new CareerOpponentLineupService();
-        var simulator = new CareerForeignLeagueSimulator(null, null, null, lineups, new MatchScoreSimulator());
+        var simulator = new CareerForeignLeagueSimulator(null, null, null, lineups, new MatchScoreSimulator(), null, null);
         var clubs = LongStream.rangeClosed(1, size).boxed().toList();
         var teams = clubs.stream().collect(Collectors.toMap(id -> id, id -> Team.from(id,
                 lineups.select(LongStream.rangeClosed(1, 13).mapToObj(index -> new SnapshotPlayer(
