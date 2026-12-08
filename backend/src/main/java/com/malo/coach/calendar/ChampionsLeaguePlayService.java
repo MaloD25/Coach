@@ -1,15 +1,18 @@
 package com.malo.coach.calendar;
 
+import com.malo.coach.calendar.MatchScoreSimulator.Score;
+
 import com.malo.coach.calendar.ChampionsLeagueCalendarRepository.PlayedFixture;
 import com.malo.coach.calendar.ChampionsLeagueKnockout.Match;
 import com.malo.coach.calendar.ChampionsLeagueKnockout.MatchKey;
 import com.malo.coach.calendar.ChampionsLeagueKnockout.OfficialResult;
 import com.malo.coach.calendar.ChampionsLeagueKnockout.Round;
 import com.malo.coach.calendar.ChampionsLeaguePhaseService.Team;
-import com.malo.coach.calendar.MatchScoreSimulator.Score;
 import com.malo.coach.calendar.NationalCupMatchResolver.PenaltyScore;
 import com.malo.coach.club.ClubTeamStrengthService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -27,6 +30,7 @@ class ChampionsLeaguePlayService {
 
     private final ChampionsLeagueCalendarRepository store;
     private final CareerCalendarRepository calendar;
+    private final NationalCupPlanRepository cupPlans;
     private final ChampionsLeaguePhaseService phase;
     private final ChampionsLeagueKnockout knockout = new ChampionsLeagueKnockout();
     private final CareerOpponentMatchService opponents;
@@ -37,9 +41,10 @@ class ChampionsLeaguePlayService {
     ChampionsLeaguePlayService(ChampionsLeagueCalendarRepository store, CareerCalendarRepository calendar,
                                ChampionsLeaguePhaseService phase, CareerOpponentMatchService opponents,
                                ClubTeamStrengthService playerStrength, MatchScoreSimulator simulator,
-                               CareerMatchPerformanceService performances) {
+                               CareerMatchPerformanceService performances, NationalCupPlanRepository cupPlans) {
         this.store = store;
         this.calendar = calendar;
+        this.cupPlans = cupPlans;
         this.phase = phase;
         this.opponents = opponents;
         this.playerStrength = playerStrength;
@@ -51,6 +56,9 @@ class ChampionsLeaguePlayService {
     OptionalDouble playPlayerRound(String email, long clubId, long seasonId, long competitionId, int round,
                          long playerMatchId, EuropeanMatchRules.Result live) {
         var matches = store.matches(competitionId);
+        if (cupPlans.hasFullCup(seasonId) && matches.stream().anyMatch(f -> f.round() < round && !f.played())) {
+            throw new CareerMatchSimulationService.MatchNotPlayableException("Un tour européen précédent reste à régler.");
+        }
         var teams = indexTeams(competitionId);
         var pending = matches.stream().filter(f -> f.round() == round && !f.played()).toList();
         var playerFixture = pending.stream().filter(f -> f.id() == playerMatchId).findFirst().orElseThrow();
@@ -61,10 +69,23 @@ class ChampionsLeaguePlayService {
     }
 
     void advanceNeutral(String email, long clubId, long seasonId) {
+        if (cupPlans.hasFullCup(seasonId)) return;
         for (String code : List.of(ChampionsLeagueCalendarRepository.CODE, ChampionsLeagueCalendarRepository.EUROPA)) {
             store.findActiveCompetition(seasonId, code)
                     .ifPresent(id -> advanceNeutral(email, clubId, seasonId, id));
         }
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    void playNeutralRound(String email, long club, long season, long competition, int round) {
+        var matches = store.matches(competition);
+        var pending = matches.stream().filter(f -> f.round() == round && !f.played()).toList();
+        if (pending.isEmpty() || matches.stream().anyMatch(f -> f.round() < round && !f.played())) {
+            throw new IllegalStateException("Le tour européen neutre ne correspond pas au prochain tour à régler.");
+        }
+        var teams = indexTeams(competition);
+        playRound(email, club, pending, matches, teams, null, null);
+        materialize(season, competition);
     }
 
     private void advanceNeutral(String email, long clubId, long seasonId, long competitionId) {
@@ -121,15 +142,7 @@ class ChampionsLeaguePlayService {
             double home = strength(email, fixture.home(), lineups);
             double away = strength(email, fixture.away(), lineups);
             var rules = rules(fixture, matches);
-            Score regulation = simulator.simulate(home, away, random, rules.neutral(), 90);
-            Score extra = null;
-            if (rules.tied(regulation)) {
-                var firstPeriod = simulator.simulate(home, away, random, rules.neutral(), EuropeanMatchRules.EXTRA_TIME_PERIOD);
-                var secondPeriod = simulator.simulate(home, away, random, rules.neutral(), EuropeanMatchRules.EXTRA_TIME_PERIOD);
-                extra = new Score(firstPeriod.homeGoals() + secondPeriod.homeGoals(),
-                        firstPeriod.awayGoals() + secondPeriod.awayGoals());
-            }
-            store.saveScore(fixture.id(), rules.finish(regulation, extra, random));
+            store.saveScore(fixture.id(), rules.simulate(simulator, home, away, random));
             quick.add(fixture.id());
         }
         if (!quick.isEmpty()) performances.recordQuickRound(email, quick, false, lineups);
@@ -216,6 +229,11 @@ class ChampionsLeaguePlayService {
 
     private static int leg(int round) {
         return 2 - round % 2;
+    }
+
+    static int expectedFixtures(int round) {
+        if (round < 1 || round > 13) throw new IllegalArgumentException("Tour européen inconnu.");
+        return round <= LEAGUE_ROUNDS ? 12 : knockoutRound(round).slots();
     }
 
     static int roundNumber(MatchKey key) {

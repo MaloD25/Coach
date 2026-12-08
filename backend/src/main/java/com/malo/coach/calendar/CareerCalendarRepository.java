@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.IntFunction;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -18,6 +19,7 @@ public class CareerCalendarRepository {
       SELECT f.id AS match_id,
              c.code AS competition_code,
              c.name AS competition_name,
+             f.full_cup_team_count IS NOT NULL AS full_cup,
              f.round_no,
              f.scheduled_on,
              home.name AS home_team,
@@ -59,7 +61,7 @@ public class CareerCalendarRepository {
       row.getObject("away_penalties", Integer.class),
       ClubLogoReference.from(row.getString("home_source"), row.getString("home_source_id")),
       ClubLogoReference.from(row.getString("away_source"), row.getString("away_source_id")),
-      row.getBoolean("player_at_away"));
+      row.getBoolean("player_at_away"), row.getBoolean("full_cup"));
 
   private final JdbcTemplate jdbc;
 
@@ -77,12 +79,15 @@ public class CareerCalendarRepository {
         .findFirst();
   }
 
-  record SeasonIdentity(long id, LocalDate startsOn) {
+  record SeasonIdentity(long id, LocalDate startsOn, SportingSeasonFormat format) {
+    SeasonIdentity(long id, LocalDate startsOn) {
+      this(id, startsOn, SportingSeasonFormat.LEGACY);
+    }
   }
 
   Optional<SeasonIdentity> findLatestSeason(long clubId) {
     return jdbc.query("""
-        SELECT id, starts_on
+        SELECT id, starts_on, sporting_format
         FROM career_seasons
         WHERE club_id = ?
         ORDER BY starts_on DESC, id DESC
@@ -90,7 +95,7 @@ public class CareerCalendarRepository {
         """,
         (row, index) -> new SeasonIdentity(
             row.getLong("id"),
-            row.getObject("starts_on", LocalDate.class)),
+            row.getObject("starts_on", LocalDate.class), SportingSeasonFormat.valueOf(row.getString("sporting_format"))),
         clubId)
         .stream()
         .findFirst();
@@ -101,14 +106,14 @@ public class CareerCalendarRepository {
       long seasonId) {
 
     return jdbc.query("""
-        SELECT id, starts_on
+        SELECT id, starts_on, sporting_format
         FROM career_seasons
         WHERE club_id = ?
           AND id = ?
         """,
         (row, index) -> new SeasonIdentity(
             row.getLong("id"),
-            row.getObject("starts_on", LocalDate.class)),
+            row.getObject("starts_on", LocalDate.class), SportingSeasonFormat.valueOf(row.getString("sporting_format"))),
         clubId,
         seasonId)
         .stream()
@@ -123,13 +128,23 @@ public class CareerCalendarRepository {
           WHERE f.season_id = season.id AND c.calendar_enabled
             AND (f.home_goals IS NULL OR f.away_goals IS NULL)
       )
-      AND EXISTS (
+      AND (EXISTS (
           SELECT 1 FROM career_fixtures f
           JOIN career_competitions c ON c.id = f.competition_id AND c.season_id = f.season_id
           WHERE f.season_id = season.id AND c.code = 'NATIONAL_CUP'
-            AND f.round_no = 3 AND f.cup_slot = 1
+            AND f.round_no = (""" + NationalCupFormat.FINAL_ROUND_SQL + """
+             ) AND f.cup_slot = 1
             AND f.home_goals IS NOT NULL AND f.away_goals IS NOT NULL
-      )
+      ) OR (season.sporting_format = 'LEGACY'
+          AND NOT EXISTS (
+              SELECT 1 FROM career_competitions c WHERE c.season_id = season.id AND c.code = 'NATIONAL_CUP'
+          )
+          AND 56 = (
+              SELECT COUNT(*) FROM career_competitions c
+              JOIN career_fixtures f ON f.competition_id = c.id
+              WHERE c.season_id = season.id AND c.code = 'PILOT_LEAGUE' AND c.calendar_enabled
+          )
+      ))
       AND NOT EXISTS (
           SELECT 1 FROM career_competitions c
           WHERE c.season_id = season.id AND c.code IN ('CHAMPIONS_LEAGUE', 'EUROPA_LEAGUE') AND c.calendar_enabled
@@ -138,6 +153,22 @@ public class CareerCalendarRepository {
                 AND f.round_no = 13 AND f.bracket_slot = 1 AND f.home_goals IS NOT NULL
             )
       )
+      AND (season.sporting_format = 'LEGACY' OR (
+          SELECT COUNT(*) FROM career_competitions c
+          WHERE c.season_id = season.id AND c.calendar_enabled
+            AND c.code IN ('PILOT_LEAGUE', 'NATIONAL_CUP')
+      ) = 2 AND NOT EXISTS (
+          SELECT 1 FROM career_competitions c
+          WHERE c.season_id = season.id AND c.calendar_enabled
+            AND c.code IN ('PILOT_LEAGUE', 'NATIONAL_CUP', 'CHAMPIONS_LEAGUE', 'EUROPA_LEAGUE')
+            AND (SELECT COUNT(*) FROM career_fixtures f WHERE f.competition_id = c.id) <>
+                CASE c.code
+                    WHEN 'PILOT_LEAGUE' THEN CASE season.sporting_format WHEN 'FULL_18' THEN 306 ELSE 380 END
+                    WHEN 'NATIONAL_CUP' THEN CASE season.sporting_format WHEN 'FULL_18' THEN 17 ELSE 19 END
+                    WHEN 'CHAMPIONS_LEAGUE' THEN 101
+                    WHEN 'EUROPA_LEAGUE' THEN 29
+                END
+      ))
       """;
 
   public boolean isSeasonCompleted(long seasonId) {
@@ -265,7 +296,9 @@ public class CareerCalendarRepository {
       long careerClubId,
       long opponentTeamId,
       boolean realOpponent,
-      Long opponentClubLogoId) {
+      Long opponentClubLogoId,
+      boolean fullNationalCup,
+      SportingSeasonFormat sportingFormat) {
   }
 
   Optional<PlayableFixture> findPlayablePlayerFixture(long clubId, long matchId) {
@@ -273,6 +306,7 @@ public class CareerCalendarRepository {
         SELECT f.season_id, f.competition_id, c.code AS competition_code,
                f.round_no, f.home_team_id = player.id AS player_at_home,
                opponent.name AS opponent_name, f.home_goals, f.away_goals,
+               f.full_cup_team_count IS NOT NULL AS full_cup, s.sporting_format,
                f.home_penalties, f.away_penalties, s.club_id, opponent.id AS opponent_id,
                opponent.real_club_id IS NOT NULL AS real_opponent,
                real.source AS opponent_source, real.source_club_id AS opponent_source_id
@@ -308,7 +342,8 @@ public class CareerCalendarRepository {
         row.getObject("home_penalties", Integer.class),
         row.getObject("away_penalties", Integer.class),
         row.getLong("club_id"), row.getLong("opponent_id"), row.getBoolean("real_opponent"),
-        ClubLogoReference.from(row.getString("opponent_source"), row.getString("opponent_source_id"))),
+        ClubLogoReference.from(row.getString("opponent_source"), row.getString("opponent_source_id")),
+        row.getBoolean("full_cup"), SportingSeasonFormat.valueOf(row.getString("sporting_format"))),
         clubId, matchId)
         .stream()
         .findFirst();
@@ -323,6 +358,16 @@ public class CareerCalendarRepository {
         """, Long.class, seasonId, competitionId, round);
   }
 
+  List<Long> findLeagueParticipantIds(long seasonId, long competitionId) {
+    return jdbc.queryForList("""
+        SELECT home_team_id AS team_id FROM career_fixtures
+        WHERE season_id = ? AND competition_id = ? AND cup_slot IS NULL
+        UNION
+        SELECT away_team_id AS team_id FROM career_fixtures
+        WHERE season_id = ? AND competition_id = ? AND cup_slot IS NULL
+        """, Long.class, seasonId, competitionId, seasonId, competitionId);
+  }
+
   record RoundMatch(
       long fixtureId,
       String homeTeam,
@@ -332,7 +377,8 @@ public class CareerCalendarRepository {
       long homeTeamId,
       long awayTeamId,
       boolean homeRealOpponent,
-      boolean awayRealOpponent) {
+      boolean awayRealOpponent,
+      boolean official) {
   }
 
   List<RoundMatch> findRoundMatches(
@@ -348,7 +394,8 @@ public class CareerCalendarRepository {
             home.player_controlled AS home_player,
             away.player_controlled AS away_player,
             home.id AS home_id, away.id AS away_id,
-            home.real_club_id IS NOT NULL AS home_real, away.real_club_id IS NOT NULL AS away_real
+            home.real_club_id IS NOT NULL AS home_real, away.real_club_id IS NOT NULL AS away_real,
+            f.home_goals IS NOT NULL OR f.away_goals IS NOT NULL AS official
         FROM career_fixtures f
         JOIN career_teams home
           ON home.id = f.home_team_id
@@ -369,7 +416,7 @@ public class CareerCalendarRepository {
             row.getBoolean("home_player"),
             row.getBoolean("away_player"),
             row.getLong("home_id"), row.getLong("away_id"),
-            row.getBoolean("home_real"), row.getBoolean("away_real")),
+            row.getBoolean("home_real"), row.getBoolean("away_real"), row.getBoolean("official")),
         seasonId,
         competitionId,
         round);
@@ -386,15 +433,7 @@ public class CareerCalendarRepository {
         """, homeGoals, awayGoals, fixtureId);
   }
 
-  int saveNationalCupScore(long fixtureId, NationalCupMatchResolver.Result result) {
-    var shootout = result.shootout();
-    Integer homePenalties = shootout == null ? null : shootout.homeScored();
-    Integer awayPenalties = shootout == null ? null : shootout.awayScored();
-
-    return jdbc.update("""
-        UPDATE career_fixtures AS f
-        SET home_goals = ?, away_goals = ?,
-            home_penalties = ?, away_penalties = ?
+  private static final String UNPLAYED_CUP_FIXTURE = """
         FROM career_competitions AS c
         WHERE f.id = ?
           AND c.id = f.competition_id
@@ -403,8 +442,27 @@ public class CareerCalendarRepository {
           AND f.cup_slot IS NOT NULL
           AND f.home_goals IS NULL
           AND f.away_goals IS NULL
-        """, result.homeGoals(), result.awayGoals(),
-        homePenalties, awayPenalties, fixtureId);
+        """;
+
+  int saveNationalCupScore(long fixtureId, NationalCupMatchResolver.Result result) {
+    var shootout = result.shootout();
+    return jdbc.update("""
+        UPDATE career_fixtures AS f
+        SET home_goals = ?, away_goals = ?, home_penalties = ?, away_penalties = ?
+        """ + UNPLAYED_CUP_FIXTURE, result.homeGoals(), result.awayGoals(),
+        shootout == null ? null : shootout.homeScored(), shootout == null ? null : shootout.awayScored(), fixtureId);
+  }
+
+  int saveNationalCupScore(long fixtureId, EuropeanMatchRules.Result result) {
+    var shootout = result.shootout();
+    var extra = result.extraTime();
+    return jdbc.update("""
+        UPDATE career_fixtures AS f
+        SET home_goals = ?, away_goals = ?, home_penalties = ?, away_penalties = ?,
+            home_extra_goals = ?, away_extra_goals = ?
+        """ + UNPLAYED_CUP_FIXTURE + " AND f.full_cup_team_count IS NOT NULL", result.homeGoals(), result.awayGoals(),
+        shootout == null ? null : shootout.homeScored(), shootout == null ? null : shootout.awayScored(),
+        extra == null ? null : extra.homeGoals(), extra == null ? null : extra.awayGoals(), fixtureId);
   }
 
   record CupFixture(
@@ -513,6 +571,7 @@ public class CareerCalendarRepository {
           ON away.id = f.away_team_id AND away.season_id = f.season_id
         WHERE f.season_id = ?
           AND c.code = 'NATIONAL_CUP'
+          AND c.national_cup_team_count IS NULL
           AND f.cup_slot IS NOT NULL
         GROUP BY f.competition_id, f.round_no
         HAVING BOOL_OR(f.home_goals IS NULL)
@@ -630,6 +689,23 @@ public class CareerCalendarRepository {
         """, Long.class, clubId, startsOn);
   }
 
+  long insertSeason(long clubId, LocalDate startsOn, SportingSeasonFormat format) {
+    return jdbc.queryForObject("""
+        INSERT INTO career_seasons (club_id, starts_on, sporting_format)
+        VALUES (?, ?, ?)
+        RETURNING id
+        """, Long.class, clubId, startsOn, format.name());
+  }
+
+  List<Long> findRankedLeagueIdentities(long seasonId) {
+    return jdbc.queryForList(leagueStandingsSql("season.id = ?") + """
+        SELECT CASE WHEN player_controlled THEN 0 ELSE real_club_id END
+        FROM standings
+        WHERE player_controlled OR real_club_id IS NOT NULL
+        ORDER BY rank_no
+        """, Long.class, seasonId);
+  }
+
   List<Long> findRankedRealLeagueClubs(long seasonId) {
     return jdbc.queryForList(leagueStandingsSql("season.id = ?") + """
         SELECT real_club_id
@@ -648,6 +724,10 @@ public class CareerCalendarRepository {
         )
         ORDER BY t.id
         """, Long.class, seasonId);
+  }
+
+  String catalogLeagueName(long leagueId) {
+    return jdbc.queryForObject("SELECT name FROM leagues WHERE id = ?", String.class, leagueId);
   }
 
   String findLeagueName(long seasonId) {
@@ -677,6 +757,20 @@ public class CareerCalendarRepository {
       long competitionId,
       LocalDate firstMatchDay,
       List<LeagueScheduleGenerator.Fixture> fixtures) {
+    insertFixtures(seasonId, competitionId, fixtures, round -> firstMatchDay.plusWeeks(round - 1L));
+  }
+
+  void insertFixtures(long seasonId, long competitionId, List<LocalDate> roundDates,
+      List<LeagueScheduleGenerator.Fixture> fixtures) {
+    var dates = List.copyOf(roundDates);
+    if (fixtures.stream().anyMatch(fixture -> fixture.round() < 1 || fixture.round() > dates.size())) {
+      throw new IllegalArgumentException("Une journée du championnat n'a pas de créneau réservé.");
+    }
+    insertFixtures(seasonId, competitionId, fixtures, round -> dates.get(round - 1));
+  }
+
+  private void insertFixtures(long seasonId, long competitionId, List<LeagueScheduleGenerator.Fixture> fixtures,
+      IntFunction<LocalDate> dateForRound) {
     jdbc.batchUpdate("""
         INSERT INTO career_fixtures
             (season_id, competition_id, round_no, scheduled_on, home_team_id, away_team_id)
@@ -685,7 +779,7 @@ public class CareerCalendarRepository {
       statement.setLong(1, seasonId);
       statement.setLong(2, competitionId);
       statement.setInt(3, fixture.round());
-      statement.setObject(4, firstMatchDay.plusWeeks(fixture.round() - 1L));
+      statement.setObject(4, dateForRound.apply(fixture.round()));
       statement.setLong(5, fixture.homeTeamId());
       statement.setLong(6, fixture.awayTeamId());
     });

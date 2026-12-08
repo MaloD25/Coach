@@ -36,6 +36,7 @@ public class LiveMatchSessionService {
         private final CareerMatchSimulationService results;
         private final ClubMatchConfigurationService configuration;
         private final ChampionsLeaguePlayService european;
+        private final SportingSeasonProgressService sportingProgress;
 
         public LiveMatchSessionService(
                         ClubRepository clubs,
@@ -44,7 +45,7 @@ public class LiveMatchSessionService {
                         ClubMatchConfigurationService configuration,
                         CareerMatchSimulationService results,
                         JdbcTemplate jdbc,
-                        ObjectMapper json, ChampionsLeaguePlayService european) {
+                        ObjectMapper json, ChampionsLeaguePlayService european, SportingSeasonProgressService sportingProgress) {
 
                 this.clubs = clubs;
                 this.calendar = calendar;
@@ -54,6 +55,7 @@ public class LiveMatchSessionService {
                 this.jdbc = jdbc;
                 this.json = json;
                 this.european = european;
+                this.sportingProgress = sportingProgress;
         }
 
         @Transactional
@@ -72,6 +74,9 @@ public class LiveMatchSessionService {
                         throw new CareerMatchSimulationService.MatchNotPlayableException();
                 }
 
+                if (fixture.sportingFormat().full()) {
+                        sportingProgress.requirePlayerMatch(fixture.careerClubId(), fixture.seasonId(), matchId);
+                }
                 var ready = setup.prepare(ownerEmail, matchId, fixture);
 
                 // Récupérer la tactique enregistrée pour le club.
@@ -104,7 +109,8 @@ public class LiveMatchSessionService {
 
                 var fixture = requireUnplayedFixture(ownerEmail, matchId);
                 var rules = ChampionsLeagueCalendarRepository.isEuropean(fixture.competitionCode())
-                                ? european.rules(fixture.competitionId(), matchId) : null;
+                                ? european.rules(fixture.competitionId(), matchId)
+                                : fixture.fullNationalCup() ? NationalCupFormat.fullMatchRules(fixture.round()) : null;
                 int maxMinute = MAX_MATCH_END + (rules != null && rules.decisive() ? EuropeanMatchRules.EXTRA_TIME_MINUTES : 0);
                 if (targetMinute < 1 || targetMinute > maxMinute) {
                         throw new InvalidTargetMinuteException();
@@ -145,7 +151,8 @@ public class LiveMatchSessionService {
                 }
 
                 var fixture = requireUnplayedFixture(ownerEmail, matchId);
-                if (expectedMinute > MAX_MATCH_END && !ChampionsLeagueCalendarRepository.isEuropean(fixture.competitionCode())) {
+                if (expectedMinute > MAX_MATCH_END && !fixture.fullNationalCup()
+                                && !ChampionsLeagueCalendarRepository.isEuropean(fixture.competitionCode())) {
                         throw new InvalidSubstitutionException("La minute ou les joueurs du remplacement sont invalides.");
                 }
 

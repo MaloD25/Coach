@@ -135,6 +135,11 @@ ol {
     border-block-end: 1px solid var(--competition-border);
 }
 
+:host(.with-preliminaries) .round:first-child .slot::after,
+:host(.with-preliminaries) .round:nth-child(2) .slot::before {
+    display: none;
+}
+
 :host(:focus-visible), .team-name:focus-visible {
     outline: 2px solid var(--competition-accent);
     outline-offset: -2px;

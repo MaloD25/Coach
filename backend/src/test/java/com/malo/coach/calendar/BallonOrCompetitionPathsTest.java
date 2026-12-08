@@ -56,6 +56,7 @@ class BallonOrCompetitionPathsTest {
                 row.teamId(), row.teamName(), row.playerControlled(), null)).toList();
 
         when(calendar.findLeagueName(SEASON)).thenReturn("Ligue 1");
+        when(reports.findCupTeamCount(SEASON)).thenReturn(8);
         when(reports.findOfficialCupRounds(SEASON)).thenReturn(List.of(
                 new CareerSeasonReportRepository.TeamCupRound(24, 1),
                 new CareerSeasonReportRepository.TeamCupRound(finalist, 3)));

@@ -1,5 +1,7 @@
 package com.malo.coach.calendar;
 
+import com.malo.coach.support.IsolatedPostgres;
+
 import com.malo.coach.auth.User;
 import com.malo.coach.auth.UserRepository;
 import com.malo.coach.catalog.importer.FootballOrganizationImportService;
@@ -16,12 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Transactional;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -41,10 +38,10 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest(properties = {"coach.catalog.import.enabled=false", "coach.catalog.organizations-import.enabled=false",
+@SpringBootTest(properties = {"coach.calendar.full-season-adoption=false", "coach.catalog.import.enabled=false", "coach.catalog.organizations-import.enabled=false",
         "coach.champions-league.enabled=false",
         "coach.europa-league.enabled=false"})
-@Testcontainers
+@IsolatedPostgres
 class CareerOpponentRosterIntegrationTest {
 
     @Autowired private CareerSeasonService seasons;
@@ -323,15 +320,6 @@ class CareerOpponentRosterIntegrationTest {
         }
     }
 
-    @Container
-    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
-
-    @DynamicPropertySource
-    static void configureDatabase(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
-    }
 
     @Autowired private JdbcTemplate jdbc;
     @Autowired private CareerCalendarRepository calendar;

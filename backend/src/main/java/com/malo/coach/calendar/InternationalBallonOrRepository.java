@@ -26,6 +26,7 @@ class InternationalBallonOrRepository {
             Map<Long, Long> foreignWinners) {
         return jdbc.query("""
                 SELECT c.id AS competition_id, c.code, c.foreign_league_id, participants.total AS participants,
+                    s.sporting_format,
                     f.id AS fixture_id, f.home_team_id, f.away_team_id, f.home_goals, f.away_goals,
                     cv.complete, cv.source,
                     (ph.team_id IS NOT NULL AND pa.team_id IS NOT NULL) AS registered_pair,
@@ -67,7 +68,7 @@ class InternationalBallonOrRepository {
                 if (edition == null) {
                     var division = rows.getObject("foreign_league_id", Long.class);
                     edition = new Edition(Competition.from(rows.getString("code"), division != null), division,
-                            rows.getInt("participants"));
+                            rows.getInt("participants"), SportingSeasonFormat.valueOf(rows.getString("sporting_format")));
                     competitions.put(competitionId, edition);
                 }
                 long fixtureId = rows.getLong("fixture_id");
@@ -164,15 +165,17 @@ class InternationalBallonOrRepository {
         private final Competition kind;
         private final Long division;
         private final int participants;
+        private final SportingSeasonFormat format;
         private final Map<Long, Integer> minutes = new HashMap<>();
         private final Set<Pair> pairs = new HashSet<>();
         private Long winner;
         private int matches;
 
-        private Edition(Competition kind, Long division, int participants) {
+        private Edition(Competition kind, Long division, int participants, SportingSeasonFormat format) {
             this.kind = kind;
             this.division = division;
             this.participants = participants;
+            this.format = format;
         }
 
         private void add(Fixture fixture) {
@@ -186,8 +189,8 @@ class InternationalBallonOrRepository {
 
         private boolean complete() {
             int expected = switch (kind) {
-                case LEAGUE -> division == null ? 56 : participants * (participants - 1);
-                case CUP -> 7;
+                case LEAGUE -> division == null ? format.teams() * (format.teams() - 1) : participants * (participants - 1);
+                case CUP -> format.teams() - 1;
                 case CHAMPIONS -> 101;
                 case EUROPA -> 29;
             };

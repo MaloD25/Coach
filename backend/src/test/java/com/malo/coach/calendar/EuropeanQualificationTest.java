@@ -7,6 +7,8 @@ import com.malo.coach.catalog.organization.RealClub;
 import com.malo.coach.catalog.organization.RealClubRepository;
 import com.malo.coach.catalog.organization.RealClubRosterRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.HashMap;
 import java.util.List;
@@ -99,6 +101,66 @@ class EuropeanQualificationTest {
         var allocation = EuropeanQualification.firstSeason(1, reference, EuropeanChoice.EUROPA_LEAGUE, new Random(42));
         assertEquals(java.util.Arrays.asList(null, 106L, 107L), allocation.europaLeague().stream()
                 .filter(p -> p.leagueId() == 1).map(EuropeanQualification.Participant::realClubId).toList());
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {1, 2, 3, 4, 5})
+    void filtersFullCareerRankingsBeforeAllocatingBothEditions(long domestic) {
+        long removed = RANKINGS.get(domestic).getFirst();
+        var eligible = new HashMap<>(RANKINGS);
+        eligible.put(domestic, RANKINGS.get(domestic).subList(1, 10));
+        var selection = new FullSeasonParticipants.Selection(domestic, removed, eligible);
+        var filtered = EuropeanQualification.eligibleRankings(selection, RANKINGS);
+        assertEquals(eligible, filtered);
+        assertEquals(4, selection.foreignParticipants().size());
+        var allocation = EuropeanQualification.firstSeason(domestic, filtered, EuropeanChoice.NONE, new Random(42));
+        assertEquals(24, allocation.championsLeague().size());
+        assertEquals(16, allocation.europaLeague().size());
+        var ownC1 = allocation.championsLeague().stream().filter(p -> p.leagueId() == domestic)
+                .map(EuropeanQualification.Participant::realClubId).toList();
+        var ownC3 = allocation.europaLeague().stream().filter(p -> p.leagueId() == domestic)
+                .map(EuropeanQualification.Participant::realClubId).toList();
+        assertEquals(RANKINGS.get(domestic).subList(1, 5), ownC1);
+        assertEquals(RANKINGS.get(domestic).subList(5, 8), ownC3);
+    }
+
+    @Test
+    void rejectsMisplacedAndIncompleteReferencesAndOverlappingIdentities() {
+        var selection = new FullSeasonParticipants.Selection(1L, 101L, RANKINGS);
+        var invalid = new HashMap<>(RANKINGS);
+        invalid.remove(5L);
+        assertThrows(IllegalArgumentException.class, () -> EuropeanQualification.eligibleRankings(selection, invalid));
+        invalid.put(5L, List.of(201L));
+        invalid.put(2L, List.of(501L));
+        assertThrows(IllegalArgumentException.class, () -> EuropeanQualification.eligibleRankings(selection, invalid));
+        var user = new EuropeanQualification.Participant(1L, null);
+        assertThrows(IllegalStateException.class, () -> EuropeanQualification.requireExclusive(List.of(user), List.of(user)));
+        var club = new EuropeanQualification.Participant(1L, 102L);
+        assertThrows(IllegalStateException.class, () -> EuropeanQualification.requireExclusive(List.of(club, club), List.of()));
+        assertThrows(IllegalStateException.class, () -> EuropeanQualification.requireExclusive(List.of(club),
+                List.of(new EuropeanQualification.Participant(2L, 102L))));
+    }
+
+    @Test
+    void convertsStableReservedDatesWithoutChangingRoundOrLeg() {
+        var plan = new SeasonCalendarPlanner().plan(2026, 20);
+        for (var code : List.of(SeasonCalendarPlan.Competition.CHAMPIONS_LEAGUE,
+                SeasonCalendarPlan.Competition.EUROPA_LEAGUE)) {
+            var days = ChampionsLeagueCalendarService.reservedMatchdays(plan, code);
+            assertEquals(plan.slots(code).stream().map(slot ->
+                    new ChampionsLeagueCalendarRepository.Matchday(slot.round(), slot.phase().name(), slot.leg(), slot.date()))
+                    .toList(), days);
+            for (var round : ChampionsLeagueKnockout.Round.values()) {
+                int first = ChampionsLeaguePlayService.roundNumber(new ChampionsLeagueKnockout.MatchKey(round, 1, 1));
+                var opening = days.stream().filter(day -> day.round() == first).findFirst().orElseThrow();
+                assertEquals(round.name(), opening.phase());
+                if (round != ChampionsLeagueKnockout.Round.FINAL) {
+                    var second = days.stream().filter(day -> day.round() == first + 1).findFirst().orElseThrow();
+                    assertEquals(2, second.leg());
+                    assertTrue(second.date().isAfter(opening.date()));
+                }
+            }
+        }
     }
 
     private static League mockLeague(long id, String country, String source, String sourceId) {

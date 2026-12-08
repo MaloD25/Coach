@@ -1,5 +1,7 @@
 package com.malo.coach.pack;
 
+import com.malo.coach.support.IsolatedPostgres;
+
 import com.malo.coach.auth.User;
 import com.malo.coach.auth.UserRepository;
 import com.malo.coach.catalog.organization.League;
@@ -24,14 +26,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -52,22 +49,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(properties = "coach.catalog.import.enabled=false")
 @AutoConfigureMockMvc
-@Testcontainers
+@IsolatedPostgres
 @Transactional
 class PackAvailabilityIntegrationTest {
 
         private static final String PACKS_URL = "/api/clubs/me/packs";
         private static final String AVAILABILITY_URL = PACKS_URL + "/availability";
-
-        @Container
-        static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
-
-        @DynamicPropertySource
-        static void configureDatabase(DynamicPropertyRegistry registry) {
-                registry.add("spring.datasource.url", postgres::getJdbcUrl);
-                registry.add("spring.datasource.username", postgres::getUsername);
-                registry.add("spring.datasource.password", postgres::getPassword);
-        }
 
         @Autowired
         private MockMvc mockMvc;

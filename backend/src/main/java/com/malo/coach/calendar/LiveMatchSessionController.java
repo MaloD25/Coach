@@ -20,9 +20,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 public class LiveMatchSessionController {
 
     private final LiveMatchSessionService sessions;
+    private final PostMatchSportingProgress postMatchProgress;
 
-    public LiveMatchSessionController(LiveMatchSessionService sessions) {
+    public LiveMatchSessionController(LiveMatchSessionService sessions, PostMatchSportingProgress postMatchProgress) {
         this.sessions = sessions;
+        this.postMatchProgress = postMatchProgress;
     }
 
     @PostMapping("/{matchId}/live")
@@ -106,7 +108,9 @@ public class LiveMatchSessionController {
     public CareerMatchSimulationService.MatchResult finish(
             @PathVariable("matchId") long matchId, Principal principal) {
         try {
-            return sessions.finish(principal.getName(), matchId);
+            var result = sessions.finish(principal.getName(), matchId);
+            postMatchProgress.advance(principal.getName(), matchId);
+            return result;
         } catch (CareerMatchSimulationService.MatchNotFoundException exception) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, exception.getMessage());
         } catch (CareerMatchSimulationService.MatchNotPlayableException

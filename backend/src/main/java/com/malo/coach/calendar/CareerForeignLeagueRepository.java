@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import com.malo.coach.calendar.CareerMatchPerformanceRepository.Performance;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -65,25 +66,25 @@ class CareerForeignLeagueRepository {
         }, competition);
 
         var coverage = new ArrayList<Object[]>(results.size());
-        var performances = new ArrayList<Object[]>();
         for (var result : results) {
             long fixture = ids.get(new Pair(result.home().team(), result.away().team()));
-            boolean homeCovered = append(performances, fixture, result.home());
-            boolean awayCovered = append(performances, fixture, result.away());
+            boolean homeCovered = covered(result.home());
+            boolean awayCovered = covered(result.away());
             coverage.add(new Object[]{fixture, homeCovered && awayCovered});
         }
         jdbc.batchUpdate("""
                 INSERT INTO career_match_coverage (fixture_id, source, complete) VALUES (?, 'FOREIGN', ?)
                 """, coverage);
-        matchPerformances.insertRows(performances);
+        matchPerformances.insertRows(results.stream().flatMap(result -> {
+            long fixture = ids.get(new Pair(result.home().team(), result.away().team()));
+            return Stream.of(result.home(), result.away()).flatMap(side -> side.players().stream()
+                    .map(player -> CareerMatchPerformanceRepository.row(fixture, side.team(), player)));
+        }));
     }
 
-    private boolean append(List<Object[]> rows, long fixture, Side side) {
+    private static boolean covered(Side side) {
         if (!side.players().isEmpty() && side.players().stream().mapToLong(Performance::goals).sum() != side.goals()) {
             throw new IllegalArgumentException("Les buts individuels doivent correspondre au score officiel.");
-        }
-        for (var player : side.players()) {
-            rows.add(CareerMatchPerformanceRepository.row(fixture, side.team(), player));
         }
         return !side.players().isEmpty();
     }
@@ -108,11 +109,12 @@ class CareerForeignLeagueRepository {
 
     Season season(long club, long season, boolean lock) {
         return jdbc.queryForObject("""
-                SELECT s.starts_on, owner.country, owner.league_id
+                SELECT s.starts_on, owner.country, owner.league_id, s.sporting_format
                 FROM career_seasons s JOIN clubs owner ON owner.id = s.club_id
                 WHERE s.club_id = ? AND s.id = ?
                 """ + (lock ? " FOR UPDATE OF owner" : ""), (row, index) -> new Season(
-                        row.getObject(1, LocalDate.class), row.getString(2), row.getObject(3, Long.class)), club, season);
+                        row.getObject(1, LocalDate.class), row.getString(2), row.getObject(3, Long.class),
+                        SportingSeasonFormat.valueOf(row.getString(4))), club, season);
     }
 
     Map<Long, ForeignLeagueTable.Club> findParticipants(long club, long season, long league) {
@@ -191,7 +193,7 @@ class CareerForeignLeagueRepository {
     record StoredPerformance(long fixture, long team, Performance player) {
     }
 
-    record Season(LocalDate start, String country, Long league) {
+    record Season(LocalDate start, String country, Long league, SportingSeasonFormat format) {
     }
 
     private record Pair(long home, long away) {

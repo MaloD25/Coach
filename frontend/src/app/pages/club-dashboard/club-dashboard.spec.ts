@@ -74,6 +74,7 @@ describe('ClubDashboard', () => {
 
   let calendarApiMock: {
     getNextMatch: ReturnType<typeof vi.fn>;
+    getSeasonOverview: ReturnType<typeof vi.fn>;
   };
 
   let packApiMock: {
@@ -168,6 +169,7 @@ describe('ClubDashboard', () => {
     };
 
     calendarApiMock = {
+      getSeasonOverview: vi.fn().mockReturnValue(of(null)),
       getNextMatch: vi.fn().mockReturnValue(
         of(null)
       ),
@@ -343,7 +345,7 @@ describe('ClubDashboard', () => {
 
     const teams = card.querySelectorAll('.team');
     expect(teams[0]?.querySelector('app-club-logo img')?.getAttribute('src'))
-      .toBe('/api/club-logos/541.png');
+      .toBe('/api/club-logos/541.png?size=64');
 
     expect(
       teams[1]?.querySelector('.dashboard-club-logo')

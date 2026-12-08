@@ -43,8 +43,8 @@ describe('PlayerCardDialog', () => {
     expect(Array.from(dialog.querySelectorAll('dd'), value => value.textContent?.trim()))
       .toEqual(['Brésil', 'FC Barcelone', 'Liga']);
     expect(dialog.querySelector('button')).toBeNull();
-    expect(dialog.querySelector('dd app-club-logo img')?.getAttribute('src')).toBe('/api/club-logos/529.png');
-    expect(dialog.querySelector('.card-club-logo img')?.getAttribute('src')).toBe('/api/club-logos/529.png');
+    expect(dialog.querySelector('dd app-club-logo img')?.getAttribute('src')).toBe('/api/club-logos/529.png?size=64');
+    expect(dialog.querySelector('.card-club-logo img')?.getAttribute('src')).toBe('/api/club-logos/529.png?size=64');
 
     dialog.querySelector('.catalog-panel')!.dispatchEvent(new MouseEvent('click', {
       bubbles: true, clientX: 220, clientY: 210,

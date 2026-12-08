@@ -10,6 +10,7 @@ import {
     type CareerNextMatch,
     type CareerSeasonInitialization,
     type CareerSeasonOverview,
+    type NeutralRound,
 } from '../../core/calendar/career-calendar-api';
 import { ClubApi } from '../../core/club/club-api';
 import { ClubCalendar } from './club-calendar';
@@ -31,6 +32,8 @@ describe('ClubCalendar', () => {
         completed = nextMatch === null,
     ): CareerSeasonOverview {
         return {
+            seasonId: 1,
+            sportingFormat: 'LEGACY',
             startsOn: '2026-08-15',
             nextMatch,
             completed,
@@ -39,6 +42,9 @@ describe('ClubCalendar', () => {
 
     const api = {
         getSeasonOverview: vi.fn<CareerCalendarApi['getSeasonOverview']>(),
+        getSportingBoundary: vi.fn<CareerCalendarApi['getSportingBoundary']>(),
+        initializeSportingCommand: vi.fn<CareerCalendarApi['initializeSportingCommand']>(),
+        advanceNeutralRound: vi.fn<CareerCalendarApi['advanceNeutralRound']>(),
         getMatches: vi.fn<CareerCalendarApi['getMatches']>(),
         initializeSeason: vi.fn<CareerCalendarApi['initializeSeason']>(),
         playMatch: vi.fn<CareerCalendarApi['playMatch']>(),
@@ -52,6 +58,49 @@ describe('ClubCalendar', () => {
     };
 
     afterEach(() => vi.restoreAllMocks());
+
+    it.each([['FULL_18', 2], ['FULL_20', 4]] as const)(
+        'affiche les emplacements du tableau %s sans inventer des préliminaires',
+        (sportingFormat, preliminary) => {
+            api.getSeasonOverview.mockReturnValue(of({ ...seasonWith(match), sportingFormat }));
+            const fixture = TestBed.createComponent(ClubCalendar);
+            fixture.detectChanges();
+            const bracket = fixture.componentInstance['cupBracket']();
+            expect(bracket.map(round => round.ties.length)).toEqual([preliminary, 8, 4, 2, 1]);
+            expect(bracket[0].ties.every(tie => tie === null)).toBe(true);
+            expect(bracket[4].label).toBe('Finale');
+        },
+    );
+
+    it('poursuit une seule fois depuis la frontière et ouvre le bilan après clôture confirmée', () => {
+        const season = { ...seasonWith(null, false), sportingFormat: 'FULL_18' } as const;
+        const neutral: NeutralRound = {
+            state: 'NEUTRAL_ROUND_READY', date: '2027-05-04', matchId: null, competitionId: 7, round: 5,
+        };
+        const response = new Subject<{ state: 'NEUTRAL_ROUND_PLAYED'; date: string; matchId: null }>();
+        api.getSeasonOverview.mockReturnValueOnce(of(season))
+            .mockReturnValueOnce(of({ ...season, completed: true }));
+        api.getSportingBoundary.mockReset().mockReturnValueOnce(of(neutral)).mockReturnValueOnce(of(neutral))
+            .mockReturnValueOnce(of({ state: 'FINISHED', date: null, matchId: null, competitionId: null, round: null }));
+        api.initializeSportingCommand.mockReset().mockReturnValue(of(undefined));
+        api.advanceNeutralRound.mockReset().mockReturnValue(response);
+
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+        const page: HTMLElement = fixture.nativeElement;
+        expect(api.getMatches).toHaveBeenCalledWith('2027-05');
+        expect(page.querySelector('.season-report-link')).toBeNull();
+        const button = page.querySelector<HTMLButtonElement>('.next-match-panel .calendar-button')!;
+        button.click();
+        button.click();
+        fixture.detectChanges();
+        expect(button.disabled).toBe(true);
+        expect(api.advanceNeutralRound.mock.calls).toEqual([[season.seasonId, neutral]]);
+        response.next({ state: 'NEUTRAL_ROUND_PLAYED', date: neutral.date, matchId: null });
+        response.complete();
+        fixture.detectChanges();
+        expect(page.querySelector('.season-report-link')).not.toBeNull();
+    });
 
     beforeEach(async () => {
         api.getCompetitionScorers.mockReset();
@@ -481,7 +530,7 @@ describe('ClubCalendar', () => {
         const bracket: HTMLElement = dialog.querySelector('.cup-bracket')!;
         expect(dialog.open).toBe(true);
         expect(dialog.closest('app-competition-dialog.competition-cup')).not.toBeNull();
-        expect(bracket.querySelector('img[src="/api/club-logos/541.png"]')).not.toBeNull();
+        expect(bracket.querySelector('img[src="/api/club-logos/541.png?size=64"]')).not.toBeNull();
         const slots = bracket.querySelectorAll('.slot');
         expect(slots).toHaveLength(7);
         expect(slots[0].querySelector('.is-player img')?.getAttribute('src')).toContain('logo-01-lion.png');
@@ -555,6 +604,8 @@ describe('ClubCalendar', () => {
 
     it('ouvre automatiquement août 2027 pour la deuxième saison', () => {
         api.getSeasonOverview.mockReturnValue(of({
+            seasonId: 2,
+            sportingFormat: 'LEGACY',
             startsOn: '2027-08-15',
             nextMatch: {
                 ...match,

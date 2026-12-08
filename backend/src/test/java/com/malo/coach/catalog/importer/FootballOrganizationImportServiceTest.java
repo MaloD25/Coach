@@ -1,17 +1,14 @@
 
 package com.malo.coach.catalog.importer;
 
+import com.malo.coach.support.IsolatedPostgres;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.malo.coach.catalog.importer.FootballOrganizationImportService;
 import com.malo.coach.catalog.organization.LeagueRepository;
@@ -25,27 +22,8 @@ import static org.junit.jupiter.api.Assertions.*;
         replace = AutoConfigureTestDatabase.Replace.NONE
 )
 @Import(FootballOrganizationImportService.class)
-@Testcontainers
+@IsolatedPostgres
 class FootballOrganizationImportServiceTest {
-
-    @Container
-    static PostgreSQLContainer postgres =
-            new PostgreSQLContainer("postgres:17-alpine");
-
-    @DynamicPropertySource
-    static void configureDatabase(
-            DynamicPropertyRegistry registry) {
-
-        registry.add(
-                "spring.datasource.url", postgres::getJdbcUrl
-        );
-        registry.add(
-                "spring.datasource.username", postgres::getUsername
-        );
-        registry.add(
-                "spring.datasource.password", postgres::getPassword
-        );
-    }
 
     @Autowired
     private FootballOrganizationImportService importService;

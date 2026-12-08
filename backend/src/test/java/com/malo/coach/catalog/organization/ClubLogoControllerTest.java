@@ -47,6 +47,35 @@ class ClubLogoControllerTest {
     }
 
     @Test
+    void servesTheCompactVersionOnlyForItsMatchingOriginal() throws IOException {
+        var originals = temp.resolve("50.png");
+        var original = png(120);
+        var compact = png(64);
+        Files.write(originals, original);
+        var variants = Files.createDirectory(temp.resolve("64"));
+        Files.write(variants.resolve(ClubLogoController.variantName("50", original)), compact);
+        var controller = new ClubLogoController(temp.toString());
+
+        assertArrayEquals(original, controller.logo("50").getBody());
+        var response = controller.thumbnail("50");
+        assertArrayEquals(compact, response.getBody());
+        assertEquals("no-store", response.getHeaders().getCacheControl());
+        assertEquals(HttpStatus.NOT_FOUND, controller.thumbnail("../50").getStatusCode());
+
+        byte[] replacement = png(130);
+        Files.write(originals, replacement);
+        assertArrayEquals(replacement, controller.thumbnail("50").getBody());
+        Files.delete(originals);
+        assertEquals(HttpStatus.NOT_FOUND, controller.thumbnail("50").getStatusCode());
+    }
+
+    private static byte[] png(int size) throws IOException {
+        var image = new ByteArrayOutputStream();
+        assertTrue(ImageIO.write(new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB), "png", image));
+        return image.toByteArray();
+    }
+
+    @Test
     void rejectsASymbolicLinkForTheImageOrTheDirectory() throws IOException {
         var outside = Files.createDirectory(temp.resolve("outside"));
         var realFile = outside.resolve("50.png");

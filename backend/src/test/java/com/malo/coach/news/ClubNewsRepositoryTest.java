@@ -1,5 +1,7 @@
 package com.malo.coach.news;
 
+import com.malo.coach.support.IsolatedPostgres;
+
 import java.time.LocalDate;
 import java.util.List;
 
@@ -20,45 +22,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(properties = "coach.catalog.import.enabled=false")
 @AutoConfigureMockMvc
-@Testcontainers
+@IsolatedPostgres
 @Transactional
 class ClubNewsRepositoryTest {
 
     private static final LocalDate DATE =
             LocalDate.of(2026, 8, 15);
-
-    @Container
-    static PostgreSQLContainer postgres =
-            new PostgreSQLContainer("postgres:17-alpine");
-
-    @DynamicPropertySource
-    static void configureDatabase(
-            DynamicPropertyRegistry registry) {
-
-        registry.add(
-                "spring.datasource.url",
-                postgres::getJdbcUrl);
-
-        registry.add(
-                "spring.datasource.username",
-                postgres::getUsername);
-
-        registry.add(
-                "spring.datasource.password",
-                postgres::getPassword);
-    }
 
     @Autowired
     private ClubNewsRepository news;

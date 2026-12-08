@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.SplittableRandom;
+import java.util.function.IntFunction;
 
 import com.malo.coach.calendar.CareerForeignLeagueRepository.Result;
 import com.malo.coach.calendar.CareerForeignLeagueRepository.Season;
@@ -23,15 +24,20 @@ import org.springframework.transaction.annotation.Transactional;
 class CareerForeignLeagueSimulator {
     private final CareerForeignLeagueRepository editions;
     private final ChampionsLeagueRankings rankings;
+    private final FullSeasonParticipants fullParticipants;
+    private final ChampionsLeagueCalendarRepository european;
     private final CareerOpponentRosterService rosters;
     private final CareerOpponentLineupService lineups;
     private final MatchScoreSimulator scores;
     private final SimulatedGoalAllocator goals = new SimulatedGoalAllocator();
 
     CareerForeignLeagueSimulator(CareerForeignLeagueRepository editions, ChampionsLeagueRankings rankings,
-            CareerOpponentRosterService rosters, CareerOpponentLineupService lineups, MatchScoreSimulator scores) {
+            CareerOpponentRosterService rosters, CareerOpponentLineupService lineups, MatchScoreSimulator scores,
+            FullSeasonParticipants fullParticipants, ChampionsLeagueCalendarRepository european) {
         this.editions = editions;
         this.rankings = rankings;
+        this.fullParticipants = fullParticipants;
+        this.european = european;
         this.rosters = rosters;
         this.lineups = lineups;
         this.scores = scores;
@@ -39,7 +45,9 @@ class CareerForeignLeagueSimulator {
 
     @Transactional(readOnly = true)
     public List<Long> foreignDivisions(long club, long season) {
-        return foreignDivisions(editions.season(club, season, false));
+        var context = editions.season(club, season, false);
+        return context.format().full() ? fullSelection(context).foreignParticipants().keySet().stream().sorted().toList()
+                : foreignDivisions(context);
     }
 
     @Transactional
@@ -48,11 +56,34 @@ class CareerForeignLeagueSimulator {
         if (editions.exists(club, season, league)) {
             return findStandings(club, season, league);
         }
-        if (!foreignDivisions(context).contains(league)) {
-            throw new IllegalArgumentException("La division demandée ne fait pas partie des quatre championnats étrangers.");
-        }
+        var participants = participants(club, league, context);
+        IntFunction<LocalDate> fixtureDate = context.format().full()
+                ? foreignDates(season, context, participants.size())
+                : round -> context.start().plusDays(round - 1L);
+        return simulateEdition(club, season, league, seed, participants, fixtureDate);
+    }
 
-        var participants = rankings.eligibleClubIds(club, league);
+    // Appelé sous le verrou du club dans la préparation du Ballon d'Or.
+    @Transactional
+    public Map<Long, Long> completeFullSeason(long club, long season, long seed) {
+        var context = editions.season(club, season, true);
+        if (!context.format().full()) throw new IllegalArgumentException("La saison doit utiliser le format complet.");
+        var selection = fullSelection(context);
+        var datesBySize = new HashMap<Integer, IntFunction<LocalDate>>();
+        var winners = new HashMap<Long, Long>();
+        for (var entry : selection.foreignParticipants().entrySet()) {
+            long league = entry.getKey();
+            var ids = entry.getValue();
+            var standings = editions.exists(club, season, league) ? findStandings(club, season, league)
+                    : simulateEdition(club, season, league, seed, ids,
+                            datesBySize.computeIfAbsent(ids.size(), teams -> foreignDates(season, context, teams)));
+            winners.put(league, standings.getFirst().clubId());
+        }
+        return Map.copyOf(winners);
+    }
+
+    private List<Standing> simulateEdition(long club, long season, long league, long seed, List<Long> participants,
+            IntFunction<LocalDate> fixtureDate) {
         if (participants.size() < 2) {
             throw new IllegalStateException("Effectif de clubs éligibles insuffisant pour la division " + league + ".");
         }
@@ -71,8 +102,49 @@ class CareerForeignLeagueSimulator {
         }
         long editionSeed = new SplittableRandom(seed ^ club).nextLong()
                 ^ Long.rotateLeft(season, 21) ^ Long.rotateLeft(league, 42);
-        editions.insert(club, season, league, play(context.start(), participants, prepared, editionSeed));
+        editions.insert(club, season, league, play(fixtureDate, participants, prepared, editionSeed));
         return findStandings(club, season, league);
+    }
+
+    private FullSeasonParticipants.Selection fullSelection(Season context) {
+        var selection = fullParticipants.select(context.country());
+        if (selection.domesticParticipants().size() != context.format().teams()
+                || context.league() != null && !context.league().equals(selection.domesticLeagueId())) {
+            throw new IllegalStateException("Le championnat national ne correspond pas au format sportif de la saison.");
+        }
+        return selection;
+    }
+
+    private List<Long> participants(long club, long league, Season context) {
+        if (context.format().full()) {
+            var ids = fullSelection(context).foreignParticipants().get(league);
+            if (ids != null) return ids;
+        } else if (foreignDivisions(context).contains(league)) {
+            return rankings.eligibleClubIds(club, league);
+        }
+        throw new IllegalArgumentException("La division demandée ne fait pas partie des quatre championnats étrangers.");
+    }
+
+    private IntFunction<LocalDate> foreignDates(long season, Season context, int teams) {
+        var plan = new SeasonCalendarPlanner().plan(context.start().getYear(), teams);
+        if (!plan.startsOn().equals(context.start())) {
+            throw new IllegalStateException("La date de départ ne correspond pas au calendrier complet.");
+        }
+        validateEuropeanDates(season, plan, ChampionsLeagueCalendarRepository.CODE,
+                SeasonCalendarPlan.Competition.CHAMPIONS_LEAGUE);
+        validateEuropeanDates(season, plan, ChampionsLeagueCalendarRepository.EUROPA,
+                SeasonCalendarPlan.Competition.EUROPA_LEAGUE);
+        var dates = plan.dates(SeasonCalendarPlan.Competition.LEAGUE);
+        return round -> dates.get(round - 1);
+    }
+
+    private void validateEuropeanDates(long season, SeasonCalendarPlan plan, String code,
+            SeasonCalendarPlan.Competition competition) {
+        european.findActiveCompetition(season, code).ifPresent(id -> {
+            if (!european.findMatchdays(id).equals(ChampionsLeagueCalendarService.reservedMatchdays(plan, competition))) {
+                throw new IllegalStateException("Les réservations européennes sont incompatibles avec la ligue étrangère.");
+            }
+        });
     }
 
     @Transactional(readOnly = true)
@@ -141,6 +213,10 @@ class CareerForeignLeagueSimulator {
     }
 
     List<Result> play(LocalDate start, List<Long> participants, Map<Long, Team> teams, long seed) {
+        return play(round -> start.plusDays(round - 1L), participants, teams, seed);
+    }
+
+    private List<Result> play(IntFunction<LocalDate> fixtureDate, List<Long> participants, Map<Long, Team> teams, long seed) {
         var fixtures = new LeagueScheduleGenerator().generateWithByes(participants);
         var results = new ArrayList<Result>(fixtures.size());
         for (var fixture : fixtures) {
@@ -151,7 +227,7 @@ class CareerForeignLeagueSimulator {
                     ^ Long.rotateLeft(fixture.awayTeamId(), 32);
             var random = new SplittableRandom(matchSeed);
             var score = scores.simulate(home.strength(), away.strength(), random.split());
-            results.add(new Result(fixture.round(), start.plusDays(fixture.round() - 1L),
+            results.add(new Result(fixture.round(), fixtureDate.apply(fixture.round()),
                     side(home, score.homeGoals(), random.split()), side(away, score.awayGoals(), random.split())));
         }
         return List.copyOf(results);

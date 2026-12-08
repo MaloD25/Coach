@@ -90,22 +90,10 @@ public class CareerSeasonReportService {
         CareerLeagueStanding champion = standings.getFirst();
 
         // Résultats de la coupe nationale.
-        var cupWinner = reports.findCupWinner(seasonId)
-                .orElseThrow(() -> new IllegalStateException(
-                        "Résultat de la finale de coupe introuvable."));
-
-        int lastCupRound = reports.findPlayerLastCupRound(
-                seasonId);
-
-        boolean wonCup =
-                cupWinner.teamId() == clubStanding.teamId();
-
-        String cupResult = switch (lastCupRound) {
-            case 3 -> wonCup ? "VAINQUEUR" : "FINALISTE";
-            case 2 -> "DEMI_FINALISTE";
-            case 1 -> "QUART_DE_FINALISTE";
-            default -> "NON_QUALIFIE";
-        };
+        var cupWinner = reports.findCupWinner(seasonId);
+        boolean wonCup = cupWinner.filter(winner -> winner.teamId() == clubStanding.teamId()).isPresent();
+        var cup = cupWinner.map(winner -> new CupReport(winner.teamName(),
+                cupResult(seasonId, wonCup), winner.clubLogoId())).orElse(null);
 
         // Palmarès du club.
         List<String> trophies = new ArrayList<>();
@@ -124,13 +112,24 @@ public class CareerSeasonReportService {
                 clubStanding.teamName(),
                 clubStanding,
                 champion.teamName(),
-                new CupReport(
-                        cupWinner.teamName(),
-                        cupResult, cupWinner.clubLogoId()),
+                cup,
                 List.copyOf(trophies),
                 champion.clubLogoId(),
                 competitionPaths.read(club.getId(), seasonId, snapshots.find(club.getId(), seasonId),
-                        standings, java.util.Optional.of(cupWinner)));
+                        standings, cupWinner));
+    }
+
+    private String cupResult(long seasonId, boolean wonCup) {
+        int lastRound = reports.findPlayerLastCupRound(seasonId);
+        if (lastRound == 0) return "NON_QUALIFIE";
+        var format = NationalCupFormat.forTeams(reports.findCupTeamCount(seasonId));
+        return switch (format.phase(lastRound)) {
+            case PRELIMINARY -> "TOUR_PRELIMINAIRE";
+            case ROUND_OF_16 -> "HUITIEME_DE_FINALISTE";
+            case QUARTER_FINAL -> "QUART_DE_FINALISTE";
+            case SEMI_FINAL -> "DEMI_FINALISTE";
+            case FINAL -> wonCup ? "VAINQUEUR" : "FINALISTE";
+        };
     }
 
     public record CupReport(

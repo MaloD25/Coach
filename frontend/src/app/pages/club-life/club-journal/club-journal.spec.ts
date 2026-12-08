@@ -76,7 +76,7 @@ describe('ClubJournal', () => {
     const logos = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.journal-score img')]
       .map(img => img.getAttribute('src'));
     expect(logos[playerAtHome ? 0 : 1]).toContain('logo-03-tour.png');
-    expect(logos[playerAtHome ? 1 : 0]).toBe('/api/club-logos/91.png');
+    expect(logos[playerAtHome ? 1 : 0]).toBe('/api/club-logos/91.png?size=64');
   });
 
   it('affiche la première actualité de l’API à la une', () => {

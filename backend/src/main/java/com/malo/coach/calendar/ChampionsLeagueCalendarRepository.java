@@ -256,6 +256,14 @@ class ChampionsLeagueCalendarRepository {
         });
     }
 
+    List<Matchday> findMatchdays(long competitionId) {
+        return jdbc.query("""
+                SELECT round_no, phase, leg, scheduled_on FROM career_competition_matchdays
+                WHERE competition_id = ? ORDER BY round_no
+                """, (row, index) -> new Matchday(row.getInt(1), row.getString(2), row.getInt(3),
+                row.getObject(4, LocalDate.class)), competitionId);
+    }
+
     Plan load(long competitionId) {
         var participants = jdbc.query("""
                 SELECT p.team_id, p.league_id, t.real_club_id
@@ -263,11 +271,7 @@ class ChampionsLeagueCalendarRepository {
                 WHERE p.competition_id = ? ORDER BY p.league_id, p.team_id
                 """, (row, index) -> new Participant(row.getLong(1), row.getLong(2),
                 row.getObject(3, Long.class)), competitionId);
-        var matchdays = jdbc.query("""
-                SELECT round_no, phase, leg, scheduled_on FROM career_competition_matchdays
-                WHERE competition_id = ? ORDER BY round_no
-                """, (row, index) -> new Matchday(row.getInt(1), row.getString(2), row.getInt(3),
-                row.getObject(4, LocalDate.class)), competitionId);
+        var matchdays = findMatchdays(competitionId);
         var fixtures = jdbc.query("""
                 SELECT id, round_no, home_team_id, away_team_id FROM career_fixtures
                 WHERE competition_id = ? ORDER BY round_no, id

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import com.malo.coach.catalog.organization.ClubLogoReference;
 
@@ -13,6 +14,14 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 class CareerMatchPerformanceRepository {
+    static final int INSERT_BATCH_SIZE = 128;
+    private static final String INSERT_PREFIX = """
+            INSERT INTO career_match_performances
+                (fixture_id, team_id, player_number, player_name, position, minutes, goals, saves)
+            VALUES
+            """;
+    private static final String VALUE_ROW = "(?, ?, ?, ?, ?, ?, ?, ?)";
+    private static final String INSERT_FULL_BATCH = insertStatement(INSERT_BATCH_SIZE);
     private final JdbcTemplate jdbc;
 
     CareerMatchPerformanceRepository(JdbcTemplate jdbc) {
@@ -89,7 +98,8 @@ class CareerMatchPerformanceRepository {
                 SELECT f.id, f.season_id, s.club_id, f.competition_id, c.code, f.round_no, f.scheduled_on,
                     h.id AS home_id, h.name AS home_name, h.player_controlled AS home_managed,
                     a.id AS away_id, a.name AS away_name, a.player_controlled AS away_managed,
-                    f.home_goals, f.away_goals, f.home_penalties, f.away_penalties, f.home_extra_goals IS NOT NULL AS extra_time
+                    f.home_goals, f.away_goals, f.home_penalties, f.away_penalties, f.home_extra_goals IS NOT NULL AS extra_time,
+                    f.full_cup_team_count IS NOT NULL AS full_cup
                 FROM career_fixtures f
                 JOIN career_seasons s ON s.id = f.season_id
                 JOIN career_competitions c ON c.id = f.competition_id
@@ -104,7 +114,7 @@ class CareerMatchPerformanceRepository {
                                 row.getInt("home_goals"), row.getObject("home_penalties", Integer.class)),
                         new Team(row.getLong("away_id"), row.getString("away_name"), row.getBoolean("away_managed"),
                                 row.getInt("away_goals"), row.getObject("away_penalties", Integer.class)),
-                        row.getBoolean("extra_time")),
+                        row.getBoolean("extra_time"), row.getBoolean("full_cup")),
                 fixtureIds.toArray());
         if (result.size() != fixtureIds.size()) {
             throw new IllegalStateException("Résultat officiel indisponible pour le relevé.");
@@ -126,16 +136,27 @@ class CareerMatchPerformanceRepository {
         for (var item : away) {
             rows.add(row(match.id(), match.away().id(), item));
         }
-        insertRows(rows);
+        insertRows(rows.stream());
         return true;
     }
 
-    void insertRows(List<Object[]> rows) {
-        jdbc.batchUpdate("""
-                INSERT INTO career_match_performances
-                    (fixture_id, team_id, player_number, player_name, position, minutes, goals, saves)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, rows);
+    void insertRows(Stream<Object[]> rows) {
+        var source = rows.iterator();
+        var parameters = new ArrayList<Object>(INSERT_BATCH_SIZE * 8);
+        while (source.hasNext()) {
+            int count = 0;
+            while (count < INSERT_BATCH_SIZE && source.hasNext()) {
+                Collections.addAll(parameters, source.next());
+                count++;
+            }
+            String sql = count == INSERT_BATCH_SIZE ? INSERT_FULL_BATCH : insertStatement(count);
+            jdbc.update(sql, parameters.toArray());
+            parameters.clear();
+        }
+    }
+
+    private static String insertStatement(int count) {
+        return INSERT_PREFIX + String.join(", ", Collections.nCopies(count, VALUE_ROW));
     }
 
     static Object[] row(long fixture, long team, Performance item) {
@@ -147,9 +168,9 @@ class CareerMatchPerformanceRepository {
     }
 
     record Match(long id, long season, long club, long competition, String code, int round,
-            LocalDate date, Team home, Team away, boolean extraTime) {
+            LocalDate date, Team home, Team away, boolean extraTime, boolean fullNationalCup) {
         boolean isFinal() {
-            return code.equals("NATIONAL_CUP") && round == 3;
+            return code.equals("NATIONAL_CUP") && round == NationalCupFormat.finalRound(fullNationalCup);
         }
     }
 

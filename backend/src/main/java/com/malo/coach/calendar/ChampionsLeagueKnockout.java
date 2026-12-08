@@ -169,6 +169,9 @@ final class ChampionsLeagueKnockout {
         Round(int slots) {
             this.slots = slots;
         }
+        int slots() {
+            return slots;
+        }
     }
 
     record MatchKey(Round round, int slot, int leg) {

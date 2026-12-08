@@ -1,5 +1,7 @@
 package com.malo.coach.calendar;
 
+import com.malo.coach.support.IsolatedPostgres;
+
 import com.malo.coach.auth.User;
 import com.malo.coach.auth.UserRepository;
 import com.malo.coach.calendar.LiveMatchEngine.Event;
@@ -17,15 +19,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.MediaType;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.ObjectMapper;
 
 import javax.imageio.ImageIO;
@@ -50,24 +48,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Testcontainers
+@IsolatedPostgres
 @Transactional
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class RealOpponentSimulationIntegrationTest {
     private static final String EMAIL = "real-match@example.test";
     private static final LocalDate DATE = LocalDate.of(2026, 8, 15);
     private static final double REAL_EFFECTIVE = 911.0 / 11;
 
-    @Container static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
 
     @TempDir
     static Path logoDirectory;
 
     @DynamicPropertySource
     static void configureTestProperties(DynamicPropertyRegistry registry) throws IOException {
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
         String logoPath = logoDirectory.toRealPath().toString();
         registry.add("coach.club-logos.directory", () -> logoPath);
     }
@@ -125,6 +118,7 @@ class RealOpponentSimulationIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$[4].playerAtAway").value(true))
                 .andExpect(jsonPath("$[4].homeClubLogoId").value(541));
         mvc.perform(get("/api/club-logos/541.png")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/club-logos/541.png").param("size", "64")).andExpect(status().isForbidden());
         mvc.perform(get("/api/club-logos/541.png").with(login)).andExpect(status().isNotFound());
         Path installedLogo = logoDirectory.resolve("489.png");
         assertTrue(ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB), "png",

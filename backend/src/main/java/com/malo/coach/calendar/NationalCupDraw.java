@@ -56,6 +56,44 @@ final class NationalCupDraw {
         return List.copyOf(fixtures);
     }
 
+    FullDraw drawFull(List<Long> participants, List<Long> ranking, Random random) {
+        if (participants == null || ranking == null) {
+            throw new IllegalArgumentException("Les inscrits et le classement de référence sont obligatoires.");
+        }
+        var format = NationalCupFormat.forTeams(participants.size());
+        var eligible = new HashSet<>(participants);
+        if (!format.full() || eligible.size() != format.teams()
+                || participants.stream().anyMatch(id -> id == null || id <= 0)
+                || ranking.size() != format.teams() || !eligible.equals(new HashSet<>(ranking))) {
+            throw new IllegalArgumentException("Le classement de référence doit contenir exactement les inscrits de la coupe.");
+        }
+        Objects.requireNonNull(random, "Le générateur aléatoire est obligatoire.");
+
+        var prelim = new ArrayList<>(ranking.subList(format.exemptions(), ranking.size()));
+        Collections.shuffle(prelim, random);
+        List<Pair> pairs = new ArrayList<>();
+        List<Seed> seeds = new ArrayList<>();
+        ranking.subList(0, format.exemptions()).forEach(id -> seeds.add(new Seed(id, null)));
+        for (int i = 0; i < prelim.size(); i += 2) {
+            pairs.add(new Pair(prelim.get(i), prelim.get(i + 1)));
+            seeds.add(new Seed(null, pairs.size()));
+        }
+        Collections.shuffle(seeds, random);
+        return new FullDraw(format, List.copyOf(pairs), List.copyOf(seeds));
+    }
+
+    record Pair(long home, long away) {
+    }
+
+    record Seed(Long teamId, Integer preliminarySlot) {
+        long resolve(List<Long> winners) {
+            return teamId != null ? teamId : winners.get(preliminarySlot - 1);
+        }
+    }
+
+    record FullDraw(NationalCupFormat format, List<Pair> preliminaries, List<Seed> seeds) {
+    }
+
     private LocalDate findFreeWednesday(
             LocalDate firstDay, LocalDate lastDay, Set<LocalDate> occupiedDays) {
         LocalDate day = firstDay.with(TemporalAdjusters.nextOrSame(DayOfWeek.WEDNESDAY));

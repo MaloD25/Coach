@@ -41,7 +41,8 @@ class CareerAwardRepository {
                     SELECT p.*, t.name AS team_name, c.code AS competition_code, f.scheduled_on,
                         CASE WHEN t.id = f.home_team_id THEN f.away_goals ELSE f.home_goals END AS conceded,
                         CASE WHEN t.id = f.home_team_id THEN f.home_goals ELSE f.away_goals END AS scored,
-                        CASE WHEN ? AND c.code = 'NATIONAL_CUP' AND f.cup_slot = 1 AND f.round_no = 3
+                        CASE WHEN ? AND c.code = 'NATIONAL_CUP' AND f.cup_slot = 1 AND f.round_no = (""" + NationalCupFormat.FINAL_ROUND_SQL + """
+                        )
                             THEN 2 ELSE 1 END AS weight
                     FROM fixtures f
                     JOIN career_match_performances p ON p.fixture_id = f.id

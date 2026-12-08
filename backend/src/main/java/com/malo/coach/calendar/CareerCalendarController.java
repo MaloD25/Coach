@@ -21,10 +21,26 @@ import org.springframework.web.bind.annotation.PathVariable;
 public class CareerCalendarController {
     private final CareerMatchSimulationService simulationService;
     private final CareerSeasonService seasons;
+    private final SportingSeasonProgressService progression;
+    private final PostMatchSportingProgress postMatchProgress;
 
-    public CareerCalendarController(CareerSeasonService seasons, CareerMatchSimulationService simulationService) {
+    public CareerCalendarController(CareerSeasonService seasons, CareerMatchSimulationService simulationService,
+            SportingSeasonProgressService progression, PostMatchSportingProgress postMatchProgress) {
         this.seasons = seasons;
         this.simulationService = simulationService;
+        this.progression = progression;
+        this.postMatchProgress = postMatchProgress;
+    }
+
+    @GetMapping("/seasons/{seasonId}/progress")
+    public SportingSeasonProgressService.Boundary getProgress(@PathVariable("seasonId") long seasonId, Principal principal) {
+        return progression.boundary(principal.getName(), seasonId);
+    }
+
+    @PostMapping("/seasons/{seasonId}/progress")
+    public SportingSeasonProgressService.Progress advance(@PathVariable("seasonId") long seasonId,
+            @RequestParam("competitionId") long competitionId, @RequestParam("round") int round, Principal principal) {
+        return progression.advanceExpected(principal.getName(), seasonId, competitionId, round);
     }
 
     @PostMapping("/season")
@@ -113,7 +129,9 @@ public class CareerCalendarController {
             @PathVariable("matchId") long matchId,
             Principal principal) {
         try {
-            return simulationService.playMatch(principal.getName(), matchId);
+            var result = simulationService.playMatch(principal.getName(), matchId);
+            postMatchProgress.advance(principal.getName(), matchId);
+            return result;
         } catch (CareerMatchSimulationService.MatchNotFoundException exception) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, exception.getMessage());
         } catch (CareerMatchSimulationService.MatchNotPlayableException exception) {

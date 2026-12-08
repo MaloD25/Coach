@@ -707,7 +707,7 @@ describe('ClubLife', () => {
         expect(archive.querySelector('.archives-description')?.textContent).toContain('Le score officiel');
         expect(archive.querySelector('.archives-score')?.textContent).toContain('2 – 0');
         expect([...archive.querySelectorAll('.archives-score img')].map(img => img.getAttribute('src')))
-            .toEqual(['/api/club-logos/91.png', '/images/club-creation/logos/logo-01-lion.png']);
+            .toEqual(['/api/club-logos/91.png?size=64', '/images/club-creation/logos/logo-01-lion.png']);
 
         dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
         fixture.detectChanges();

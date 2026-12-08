@@ -105,6 +105,7 @@
             <section class="report-panel" aria-labelledby="cup-title">
                 <h2 id="cup-title">Coupe nationale</h2>
 
+                @if (summary.cup; as cup) {
                 <div class="report-cup">
                     <span class="report-cup-symbol" aria-hidden="true">★</span>
                     <strong>{{ cupResultLabel() }}</strong>
@@ -112,10 +113,13 @@
                 </div>
 
                 <p class="report-winner">
-                    Vainqueur : <strong><app-club-logo [clubLogoId]="summary.cup.winnerClubLogoId"
-                            [customLogoId]="summary.cup.result === 'VAINQUEUR' ? club()?.logoId : null" /> {{
-                        summary.cup.winner }}</strong>
+                    Vainqueur : <strong><app-club-logo [clubLogoId]="cup.winnerClubLogoId"
+                            [customLogoId]="cup.result === 'VAINQUEUR' ? club()?.logoId : null" /> {{
+                        cup.winner }}</strong>
                 </p>
+                } @else {
+                <p>Aucune coupe nationale pour cette saison.</p>
+                }
             </section>
 
         </div>
