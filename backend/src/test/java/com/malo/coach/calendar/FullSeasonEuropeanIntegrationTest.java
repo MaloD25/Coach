@@ -1,5 +1,7 @@
 package com.malo.coach.calendar;
 
+import com.malo.coach.support.IsolatedPostgres;
+
 import com.malo.coach.auth.User;
 import com.malo.coach.auth.UserRepository;
 import com.malo.coach.club.Club;
@@ -16,16 +18,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.MediaType;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
@@ -58,17 +54,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "coach.champions-league.enabled=true", "coach.europa-league.enabled=true",
         "coach.calendar.full-season-adoption=true"})
 @AutoConfigureMockMvc
-@Testcontainers
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@IsolatedPostgres
 class FullSeasonEuropeanIntegrationTest {
-    @Container static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
-
-    @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
-    }
 
     @Autowired private JdbcTemplate jdbc;
     @Autowired private EntityManager entities;
@@ -329,6 +316,9 @@ class FullSeasonEuropeanIntegrationTest {
 
         var legacy = transactions.execute(status -> seedLegacySeason("coach-double-transition@example.test", 8, false));
         assertEquals(List.of(201, 409), concurrentPosts(legacy.email(), "/api/clubs/me/calendar/season/next"));
+        // The successful response body was discarded. A client retry cannot create a third season.
+        api.perform(post("/api/clubs/me/calendar/season/next").with(user(legacy.email())).with(csrf()))
+                .andExpect(status().isConflict());
         assertEquals(2, countSeasons(legacy.club()));
     }
 

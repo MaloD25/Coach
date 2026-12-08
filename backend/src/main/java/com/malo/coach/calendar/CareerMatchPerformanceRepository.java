@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import com.malo.coach.catalog.organization.ClubLogoReference;
 
@@ -13,6 +14,14 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 class CareerMatchPerformanceRepository {
+    static final int INSERT_BATCH_SIZE = 128;
+    private static final String INSERT_PREFIX = """
+            INSERT INTO career_match_performances
+                (fixture_id, team_id, player_number, player_name, position, minutes, goals, saves)
+            VALUES
+            """;
+    private static final String VALUE_ROW = "(?, ?, ?, ?, ?, ?, ?, ?)";
+    private static final String INSERT_FULL_BATCH = insertStatement(INSERT_BATCH_SIZE);
     private final JdbcTemplate jdbc;
 
     CareerMatchPerformanceRepository(JdbcTemplate jdbc) {
@@ -127,16 +136,27 @@ class CareerMatchPerformanceRepository {
         for (var item : away) {
             rows.add(row(match.id(), match.away().id(), item));
         }
-        insertRows(rows);
+        insertRows(rows.stream());
         return true;
     }
 
-    void insertRows(List<Object[]> rows) {
-        jdbc.batchUpdate("""
-                INSERT INTO career_match_performances
-                    (fixture_id, team_id, player_number, player_name, position, minutes, goals, saves)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, rows);
+    void insertRows(Stream<Object[]> rows) {
+        var source = rows.iterator();
+        var parameters = new ArrayList<Object>(INSERT_BATCH_SIZE * 8);
+        while (source.hasNext()) {
+            int count = 0;
+            while (count < INSERT_BATCH_SIZE && source.hasNext()) {
+                Collections.addAll(parameters, source.next());
+                count++;
+            }
+            String sql = count == INSERT_BATCH_SIZE ? INSERT_FULL_BATCH : insertStatement(count);
+            jdbc.update(sql, parameters.toArray());
+            parameters.clear();
+        }
+    }
+
+    private static String insertStatement(int count) {
+        return INSERT_PREFIX + String.join(", ", Collections.nCopies(count, VALUE_ROW));
     }
 
     static Object[] row(long fixture, long team, Performance item) {

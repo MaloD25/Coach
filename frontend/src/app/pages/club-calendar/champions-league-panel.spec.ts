@@ -78,7 +78,7 @@ describe('ChampionsLeaguePanel', () => {
         expect(slot.querySelector('.is-winner')).toBeNull();
         expect(slot.querySelector('.is-player .clipped-name')?.textContent).toBe('Club 1');
         expect(slot.querySelector('.is-player .sr-only')?.textContent).toBe('Ton club');
-        expect(slot.querySelector('img[src="/api/club-logos/541.png"]')).not.toBeNull();
+        expect(slot.querySelector('img[src="/api/club-logos/541.png?size=64"]')).not.toBeNull();
         expect(slot.querySelector('.is-player img')?.getAttribute('src')).toContain('logo-01-lion.png');
 
         fixture.componentRef.setInput('view', {

@@ -1,5 +1,7 @@
 package com.malo.coach.calendar;
 
+import com.malo.coach.support.IsolatedPostgres;
+
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Random;
@@ -27,17 +29,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.UnexpectedRollbackException;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.springframework.transaction.annotation.Propagation;
 
@@ -80,7 +78,7 @@ import tools.jackson.databind.ObjectMapper;
 @SpringBootTest(properties = {"coach.catalog.import.enabled=false", "coach.champions-league.enabled=false",
         "coach.europa-league.enabled=false"})
 @AutoConfigureMockMvc
-@Testcontainers
+@IsolatedPostgres
 @Transactional
 class CareerCalendarSchemaTest {
 
@@ -90,15 +88,8 @@ class CareerCalendarSchemaTest {
                 {"primaryColor":"#abcdef","secondaryColor":"#123456","detailColor":"#aabbcc"}
                 """;
 
-        @Container
-        static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
-
-        @DynamicPropertySource
-        static void configureDatabase(DynamicPropertyRegistry registry) {
-                registry.add("spring.datasource.url", postgres::getJdbcUrl);
-                registry.add("spring.datasource.username", postgres::getUsername);
-                registry.add("spring.datasource.password", postgres::getPassword);
-        }
+    @Autowired
+    private PostgreSQLContainer postgres;
 
         @Autowired
         private MockMvc mockMvc;
@@ -633,16 +624,21 @@ class CareerCalendarSchemaTest {
                                                 SELECT MIN(id) FROM players WHERE real_club_id = ?
                                                 """, Long.class, ids[3]);
                                 var home = foreignSide(ids[0], ids[2], player, "Domicile", 0);
-                                var away = foreignSide(ids[0], ids[2], player, "Extérieur", 0);
-                                var duplicate = new CareerForeignLeagueRepository.Side(away.team(), 0,
-                                                List.of(away.players().getFirst(), away.players().getFirst()));
-                                // The competition and fixture have been inserted when the performance key fails.
+                                int validRows = CareerMatchPerformanceRepository.INSERT_BATCH_SIZE / 2;
+                                var results = IntStream.rangeClosed(0, validRows).mapToObj(index -> {
+                                        var away = foreignSide(ids[0], ids[2], player, "Extérieur " + index, 0);
+                                        var side = index < validRows ? away : new CareerForeignLeagueRepository.Side(
+                                                        away.team(), 0, List.of(away.players().getFirst(), away.players().getFirst()));
+                                        return new CareerForeignLeagueRepository.Result(index + 1,
+                                                        SEASON_START.plusDays(index), home, side);
+                                }).toList();
+                                // The first complete insert succeeds before the duplicate in the last partial batch.
                                 assertThrows(DataIntegrityViolationException.class, () -> foreignLeagues.insert(
-                                                ids[1], ids[0], ids[2], List.of(new CareerForeignLeagueRepository.Result(
-                                                                1, SEASON_START, home, duplicate))));
+                                                ids[1], ids[0], ids[2], results));
                         }));
                         assertFalse(foreignLeagues.exists(ids[1], ids[0], ids[2]));
                         assertTrue(foreignLeagues.findResults(ids[1], ids[0], ids[2]).isEmpty());
+                        assertTrue(foreignLeagues.findPerformances(ids[1], ids[0], ids[2]).isEmpty());
                 } finally {
                         jdbc.update("DELETE FROM users WHERE id = (SELECT user_id FROM clubs WHERE id = ?)", ids[1]);
                         jdbc.update("""

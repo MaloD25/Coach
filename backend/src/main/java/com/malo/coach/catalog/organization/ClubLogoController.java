@@ -4,7 +4,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
+import java.util.HexFormat;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
@@ -26,29 +29,53 @@ public class ClubLogoController {
 
     @GetMapping("/api/club-logos/{id}.png")
     public ResponseEntity<byte[]> logo(@PathVariable String id) {
+        return logo(id, false);
+    }
+
+    @GetMapping(value = "/api/club-logos/{id}.png", params = "size=64")
+    public ResponseEntity<byte[]> thumbnail(@PathVariable String id) {
+        return logo(id, true);
+    }
+
+    private ResponseEntity<byte[]> logo(String id, boolean compact) {
         if (directory == null || !ClubLogoReference.isValid(id)) {
             return ResponseEntity.notFound().build();
         }
-        Path file = directory.resolve(id + ".png");
+        byte[] original = readPng(directory.resolve(id + ".png"));
+        if (original == null) return ResponseEntity.notFound().build();
+
+        byte[] variant = compact ? readPng(directory.resolve("64").resolve(variantName(id, original))) : null;
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG)
+                .cacheControl(CacheControl.noStore()).body(variant == null ? original : variant);
+    }
+
+    private static byte[] readPng(Path file) {
         try {
             // Comparing the real paths also rejects redirected ancestors and Windows junctions.
-            if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)
-                    || !directory.toRealPath().equals(directory)
+            if (!Files.isDirectory(file.getParent(), LinkOption.NOFOLLOW_LINKS)
                     || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
                     || !file.toRealPath().equals(file)) {
-                return ResponseEntity.notFound().build();
+                return null;
             }
             try (var stream = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
                 byte[] bytes = stream.readNBytes(MAX_BYTES + 1);
                 if (bytes.length <= PNG_SIGNATURE.length || bytes.length > MAX_BYTES
                         || !Arrays.equals(bytes, 0, PNG_SIGNATURE.length, PNG_SIGNATURE, 0, PNG_SIGNATURE.length)) {
-                    return ResponseEntity.notFound().build();
+                    return null;
                 }
-                return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG)
-                        .cacheControl(CacheControl.noStore()).body(bytes);
+                return bytes;
             }
         } catch (IOException | SecurityException exception) {
-            return ResponseEntity.notFound().build();
+            return null;
+        }
+    }
+
+    static String variantName(String id, byte[] original) {
+        try {
+            byte[] fingerprint = MessageDigest.getInstance("SHA-256").digest(original);
+            return id + "-" + HexFormat.of().formatHex(fingerprint) + ".png";
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 indisponible.", exception);
         }
     }
 }

@@ -81,7 +81,9 @@ $env:COACH_CLUB_LOGOS_DIRECTORY = $logoDirectory
 
 ## Affichage dans Coach
 
-Le composant Angular partagé utilise `/api/club-logos/{id}.png` via la même origine que l’API. En l’absence de référence ou en cas d’erreur de chargement, il affiche `/images/club-generic.svg`. Pour le club utilisateur, il conserve le blason personnalisé fourni par `/api/clubs/me` lorsque le contexte identifie le côté du joueur.
+Le composant Angular partagé demande `/api/club-logos/{id}.png?size=64` via la même origine que l’API. En l’absence de référence ou en cas d’erreur de chargement, il affiche `/images/club-generic.svg`. Pour le club utilisateur, il conserve le blason personnalisé fourni par `/api/clubs/me` lorsque le contexte identifie le côté du joueur.
+
+Après installation des originaux autorisés, exécuter `python -B scripts/catalog/prepare_club_logo_thumbnails.py` avec la dépendance Pillow verrouillée de ce projet. Le script fonctionne hors ligne, écrit uniquement des variantes de 64 pixels au plus dans `.coach-club-logos/64/` et conserve la transparence et les proportions. Il peut aussi préparer une copie locale dédiée à la recette avec `--directory`. Il conserve seulement les variantes plus légères. La clé interne inclut le SHA-256 du PNG original, ce qui empêche de servir une variante obsolète après remplacement. L’API vérifie toujours la présence de l’original, sert l’original si la variante manque et maintient l’URL originale pour ses autres consommateurs. Les deux réponses restent authentifiées et utilisent `Cache-Control: no-store`. Les variantes d’anciens originaux peuvent être retirées lors de la préparation suivante du répertoire de diffusion.
 
 Les logos s’affichent dans les confrontations, les classements, le tableau de coupe, le direct, les cartes détaillées, les listes de buteurs et les bilans. Le journal conserve la présentation textuelle des anciennes entrées sans référence. Le tableau de coupe est chargé lorsqu’on l’ouvre. Les champs `playerAtHome` et `playerAtAway` identifient le club utilisateur sans dépendre du mois affiché. Si les deux valent `false`, la rencontre oppose deux autres clubs.
 

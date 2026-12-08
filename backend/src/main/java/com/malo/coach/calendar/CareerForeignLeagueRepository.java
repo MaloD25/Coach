@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import com.malo.coach.calendar.CareerMatchPerformanceRepository.Performance;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -65,25 +66,25 @@ class CareerForeignLeagueRepository {
         }, competition);
 
         var coverage = new ArrayList<Object[]>(results.size());
-        var performances = new ArrayList<Object[]>();
         for (var result : results) {
             long fixture = ids.get(new Pair(result.home().team(), result.away().team()));
-            boolean homeCovered = append(performances, fixture, result.home());
-            boolean awayCovered = append(performances, fixture, result.away());
+            boolean homeCovered = covered(result.home());
+            boolean awayCovered = covered(result.away());
             coverage.add(new Object[]{fixture, homeCovered && awayCovered});
         }
         jdbc.batchUpdate("""
                 INSERT INTO career_match_coverage (fixture_id, source, complete) VALUES (?, 'FOREIGN', ?)
                 """, coverage);
-        matchPerformances.insertRows(performances);
+        matchPerformances.insertRows(results.stream().flatMap(result -> {
+            long fixture = ids.get(new Pair(result.home().team(), result.away().team()));
+            return Stream.of(result.home(), result.away()).flatMap(side -> side.players().stream()
+                    .map(player -> CareerMatchPerformanceRepository.row(fixture, side.team(), player)));
+        }));
     }
 
-    private boolean append(List<Object[]> rows, long fixture, Side side) {
+    private static boolean covered(Side side) {
         if (!side.players().isEmpty() && side.players().stream().mapToLong(Performance::goals).sum() != side.goals()) {
             throw new IllegalArgumentException("Les buts individuels doivent correspondre au score officiel.");
-        }
-        for (var player : side.players()) {
-            rows.add(CareerMatchPerformanceRepository.row(fixture, side.team(), player));
         }
         return !side.players().isEmpty();
     }

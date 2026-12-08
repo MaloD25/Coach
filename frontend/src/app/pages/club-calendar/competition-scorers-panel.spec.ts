@@ -61,7 +61,7 @@ describe('CompetitionScorersPanel', () => {
         expect(rows).toHaveLength(22);
         expect(rows[21].querySelector('td')?.textContent).toBe('1');
         expect(rows[0].textContent).toMatch(/Alex Martin.*Union Nord.*4.*5/s);
-        expect(rows[0].querySelector('img')?.getAttribute('src')).toBe('/api/club-logos/541.png');
+        expect(rows[0].querySelector('img')?.getAttribute('src')).toBe('/api/club-logos/541.png?size=64');
         expect(rows[1].querySelector('img')?.getAttribute('src')).toContain('logo-01-lion.png');
         expect(rows[2].querySelector('img')?.getAttribute('src')).toBe('/images/club-generic.svg');
     });

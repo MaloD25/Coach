@@ -16,7 +16,7 @@ describe('ClubLogo', () => {
     const { fixture, src } = render();
     fixture.componentRef.setInput('clubLogoId', 541);
     fixture.detectChanges();
-    expect(src()).toBe('/api/club-logos/541.png');
+    expect(src()).toBe('/api/club-logos/541.png?size=64');
     fixture.componentRef.setInput('customLogoId', 'lion');
     fixture.detectChanges();
     expect(src()).toBe('/images/club-creation/logos/logo-01-lion.png');
@@ -44,9 +44,9 @@ describe('ClubLogo', () => {
 
     fixture.componentRef.setInput('clubLogoId', 157);
     fixture.detectChanges();
-    expect(src()).toBe('/api/club-logos/157.png');
+    expect(src()).toBe('/api/club-logos/157.png?size=64');
     fallback.dispatchEvent(new Event('error'));
     fixture.detectChanges();
-    expect(src()).toBe('/api/club-logos/157.png');
+    expect(src()).toBe('/api/club-logos/157.png?size=64');
   });
 });

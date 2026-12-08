@@ -114,7 +114,8 @@ try {
             rows: document.querySelectorAll('dialog[open] .standings-table tbody tr').length,
             overflow: document.documentElement.scrollWidth > innerWidth,
             api: performance.getEntriesByType('resource').filter(entry => new URL(entry.name).pathname.startsWith('/api/'))
-                .map(entry => ({ path: new URL(entry.name).pathname, ms: entry.duration, bytes: entry.decodedBodySize })),
+                .map(entry => ({ path: new URL(entry.name).pathname, ms: entry.duration,
+                    bytes: entry.decodedBodySize, transferred: entry.transferSize })),
         }), baseline);
         assert.equal(result.rows, 20);
         console.log(JSON.stringify({ width, height, dashboardMs, ...result }));

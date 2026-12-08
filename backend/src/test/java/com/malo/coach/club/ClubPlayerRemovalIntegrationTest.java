@@ -1,6 +1,8 @@
 
 package com.malo.coach.club;
 
+import com.malo.coach.support.IsolatedPostgres;
+
 import com.malo.coach.auth.User;
 import com.malo.coach.auth.UserRepository;
 import com.malo.coach.catalog.player.Player;
@@ -11,13 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.server.ResponseStatusException;
 
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,29 +26,8 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(
         properties = "coach.catalog.import.enabled=false"
 )
-@Testcontainers
+@IsolatedPostgres
 class ClubPlayerRemovalIntegrationTest {
-
-    @Container
-    static PostgreSQLContainer postgres =
-            new PostgreSQLContainer("postgres:17-alpine");
-
-    @DynamicPropertySource
-    static void configureDatabase(
-            DynamicPropertyRegistry registry) {
-
-        registry.add(
-                "spring.datasource.url",
-                postgres::getJdbcUrl);
-
-        registry.add(
-                "spring.datasource.username",
-                postgres::getUsername);
-
-        registry.add(
-                "spring.datasource.password",
-                postgres::getPassword);
-    }
 
     @Autowired
     private UserRepository users;

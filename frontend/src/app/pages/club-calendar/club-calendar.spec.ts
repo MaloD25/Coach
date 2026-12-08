@@ -530,7 +530,7 @@ describe('ClubCalendar', () => {
         const bracket: HTMLElement = dialog.querySelector('.cup-bracket')!;
         expect(dialog.open).toBe(true);
         expect(dialog.closest('app-competition-dialog.competition-cup')).not.toBeNull();
-        expect(bracket.querySelector('img[src="/api/club-logos/541.png"]')).not.toBeNull();
+        expect(bracket.querySelector('img[src="/api/club-logos/541.png?size=64"]')).not.toBeNull();
         const slots = bracket.querySelectorAll('.slot');
         expect(slots).toHaveLength(7);
         expect(slots[0].querySelector('.is-player img')?.getAttribute('src')).toContain('logo-01-lion.png');

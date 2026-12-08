@@ -42,7 +42,7 @@ export class ClubLogo {
     const id = this.clubLogoId();
     return customClubLogoUrl(this.customLogoId())
       ?? (id != null && Number.isInteger(id) && id > 0 && id <= 9_999_999_999
-        ? `/api/club-logos/${id}.png`
+        ? `/api/club-logos/${id}.png?size=64`
         : GENERIC);
   });
 

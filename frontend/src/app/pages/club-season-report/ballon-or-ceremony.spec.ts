@@ -167,7 +167,7 @@ describe('BallonOrCeremony', () => {
         expect(page.querySelectorAll('app-player-card')).toHaveLength(3);
         expect(page.querySelector('.reveal-animated')).toBeNull();
         expect(page.querySelector('.card-rating')?.textContent).toContain('91');
-        expect(page.querySelector('.card-club-logo img[src="/api/club-logos/541.png"]')).not.toBeNull();
+        expect(page.querySelector('.card-club-logo img[src="/api/club-logos/541.png?size=64"]')).not.toBeNull();
         expect(page.querySelector('[data-rank="2"] .card-rating')).toBeNull();
         expect(vi.getTimerCount()).toBe(0);
         click();

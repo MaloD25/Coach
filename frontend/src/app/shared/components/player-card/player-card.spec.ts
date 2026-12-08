@@ -29,7 +29,7 @@ describe('PlayerCard', () => {
     expect(page.querySelector('.card')?.getAttribute('data-tier')).toBe(cardTier);
     expect(page.querySelector('.card-position')?.textContent?.trim()).toBe('MDC');
     expect(page.querySelector('.card-name')?.textContent?.trim()).toBe('Joueur');
-    expect(page.querySelector('.card-club-logo img')?.getAttribute('src')).toBe('/api/club-logos/541.png');
+    expect(page.querySelector('.card-club-logo img')?.getAttribute('src')).toBe('/api/club-logos/541.png?size=64');
   });
 
   it('utilise le blason générique si la référence manque', () => {
