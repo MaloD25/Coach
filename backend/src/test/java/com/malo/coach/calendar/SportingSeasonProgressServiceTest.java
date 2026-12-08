@@ -9,7 +9,9 @@ import java.time.LocalDate;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 class SportingSeasonProgressServiceTest {
@@ -78,5 +80,41 @@ class SportingSeasonProgressServiceTest {
     void refusesAnOldOrOtherSeasonBeforeReadingItsCalendar() {
         assertThrows(IllegalArgumentException.class, () -> service.advance(EMAIL, SEASON + 1));
         verifyNoInteractions(rounds, cup, european);
+    }
+
+    @Test
+    void advancesBetweenPlayerMatchesAndStopsAtTheNextOne() {
+        var fixture = playerMatch();
+        when(rounds.next(SEASON)).thenReturn(
+                Optional.of(new SportingRoundRepository.Round(32, "NATIONAL_CUP", 1, DATE, null, 2, true, true)),
+                Optional.of(new SportingRoundRepository.Round(31, "PILOT_LEAGUE", 4, DATE, 9L, 9, true, true)));
+        when(calendar.findFirstPlayerMatch(SEASON)).thenReturn(Optional.of(fixture));
+        when(calendar.findCompletedPlayerMatch(CLUB, SEASON, 8)).thenReturn(Optional.of(fixture));
+        when(calendar.isLatestCompletedPlayerMatch(CLUB, DATE, 8)).thenReturn(true);
+
+        assertTrue(service.advanceAfterMatch(EMAIL, 8));
+        assertFalse(service.advanceAfterMatch(EMAIL, 8));
+        verify(cup).playRound(EMAIL, 32, 1);
+        verifyNoMoreInteractions(cup);
+        verifyNoInteractions(european);
+    }
+
+    @Test
+    void leavesClosingRoundsToTheExplicitCommandAndIgnoresAReplayFromAnOlderMatch() {
+        when(rounds.next(SEASON)).thenReturn(Optional.of(
+                new SportingRoundRepository.Round(32, "NATIONAL_CUP", 1, DATE, null, 2, true, true)));
+        assertFalse(service.advanceAfterMatch(EMAIL, 8));
+
+        var fixture = playerMatch();
+        when(calendar.findFirstPlayerMatch(SEASON)).thenReturn(Optional.of(fixture));
+        when(calendar.findCompletedPlayerMatch(CLUB, SEASON, 8)).thenReturn(Optional.of(fixture));
+        when(calendar.isLatestCompletedPlayerMatch(CLUB, DATE, 8)).thenReturn(false);
+        assertFalse(service.advanceAfterMatch(EMAIL, 8));
+        verifyNoInteractions(cup, european);
+    }
+
+    private static CareerMatch playerMatch() {
+        return new CareerMatch(8, "PILOT_LEAGUE", "Championnat", 4, DATE, "Local", "Visiteur", true,
+                1, 0, null, null);
     }
 }

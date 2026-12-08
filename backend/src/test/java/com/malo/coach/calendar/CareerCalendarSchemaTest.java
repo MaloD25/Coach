@@ -75,7 +75,7 @@ import java.util.Set;
 
 import tools.jackson.databind.ObjectMapper;
 
-@SpringBootTest(properties = {"coach.catalog.import.enabled=false", "coach.champions-league.enabled=false",
+@SpringBootTest(properties = {"coach.calendar.full-season-adoption=false", "coach.catalog.import.enabled=false", "coach.champions-league.enabled=false",
         "coach.europa-league.enabled=false"})
 @AutoConfigureMockMvc
 @IsolatedPostgres

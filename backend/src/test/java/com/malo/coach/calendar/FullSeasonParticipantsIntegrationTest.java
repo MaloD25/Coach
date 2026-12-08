@@ -42,7 +42,7 @@ import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 
-@SpringBootTest(properties = {"coach.catalog.import.enabled=false", "coach.catalog.organizations-import.enabled=false",
+@SpringBootTest(properties = {"coach.calendar.full-season-adoption=false", "coach.catalog.import.enabled=false", "coach.catalog.organizations-import.enabled=false",
         "coach.champions-league.enabled=false", "coach.europa-league.enabled=false"})
 @IsolatedPostgres
 class FullSeasonParticipantsIntegrationTest {

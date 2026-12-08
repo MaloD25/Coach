@@ -56,7 +56,7 @@ public class CareerSeasonService {
                         CareerForeignLeagueSimulator foreignLeagues, CareerAwardService awards,
                         BallonOrSnapshotRepository snapshots, BallonOrCompetitionPaths competitionPaths,
                         FullSeasonCreationService fullSeasons, SportingSeasonProgressService progression,
-                        @Value("${coach.calendar.full-season-adoption:${COACH_CALENDAR_FULL_SEASON_ADOPTION:false}}")
+                        @Value("${coach.calendar.full-season-adoption:${COACH_CALENDAR_FULL_SEASON_ADOPTION:true}}")
                         boolean fullSeasonAdoption) {
                 this.clubs = clubs;
                 this.calendar = calendar;

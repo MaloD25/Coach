@@ -56,6 +56,26 @@ class SportingSeasonProgressService {
                 new RoundKey(competitionId, number));
     }
 
+    @Transactional
+    boolean advanceAfterMatch(String ownerEmail, long matchId) {
+        var club = clubs.findByOwnerEmailForUpdate(ownerEmail).orElse(null);
+        if (club == null) return false;
+        long clubId = club.getId();
+        var season = calendar.findLatestSeason(clubId).filter(latest -> latest.format().full()).orElse(null);
+        if (season == null) return false;
+
+        var round = rounds.next(season.id()).orElse(null);
+        if (round == null || round.playerMatch() != null || calendar.findFirstPlayerMatch(season.id()).isEmpty()) {
+            return false;
+        }
+        var match = calendar.findCompletedPlayerMatch(clubId, season.id(), matchId).orElse(null);
+        if (match == null || !calendar.isLatestCompletedPlayerMatch(clubId, match.scheduledOn(), matchId)) return false;
+
+        validateRound(round, season);
+        settleNeutralRound(ownerEmail, clubId, season.id(), round);
+        return true;
+    }
+
     private CareerCalendarRepository.SeasonIdentity currentFullSeason(long clubId, long seasonId) {
         return calendar.findLatestSeason(clubId).filter(latest -> latest.id() == seasonId && latest.format().full())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Saison complète courante introuvable."));
@@ -96,13 +116,17 @@ class SportingSeasonProgressService {
         if (round.playerMatch() != null) {
             return new Progress(State.PLAYER_MATCH_READY, round.date(), round.playerMatch());
         }
+        settleNeutralRound(ownerEmail, clubId, seasonId, round);
+        return new Progress(State.NEUTRAL_ROUND_PLAYED, round.date(), null);
+    }
+
+    private void settleNeutralRound(String ownerEmail, long clubId, long seasonId, SportingRoundRepository.Round round) {
         switch (round.code()) {
             case "NATIONAL_CUP" -> cup.playRound(ownerEmail, round.competition(), round.number());
             case ChampionsLeagueCalendarRepository.CODE, ChampionsLeagueCalendarRepository.EUROPA ->
                     european.playNeutralRound(ownerEmail, clubId, seasonId, round.competition(), round.number());
             default -> throw new IllegalStateException("Une journée de championnat complète doit inclure le club utilisateur.");
         }
-        return new Progress(State.NEUTRAL_ROUND_PLAYED, round.date(), null);
     }
 
     private void requireCompleted(long seasonId) {

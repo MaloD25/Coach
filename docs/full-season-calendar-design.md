@@ -275,7 +275,7 @@ SEASON-07A a livré la commande de progression et la persistance des dates pour 
 
 ## 16. SEASON-07B — Adoption et saisons successives
 
-La propriété serveur `coach.calendar.full-season-adoption` vaut `false` par défaut. L’équipe peut l’activer dans un environnement isolé avec `COACH_CALENDAR_FULL_SEASON_ADOPTION=true`. Elle autorise l’adoption au moment de la première création ou à la fin d’une saison historique. Une carrière complète continue dans son format enregistré même après désactivation. L’activation générale attend le raccordement des interfaces dans SEASON-08.
+Depuis SEASON-10, la propriété serveur `coach.calendar.full-season-adoption` vaut `true` par défaut. Elle autorise l’adoption au moment de la première création ou à la fin d’une saison historique. La variable `COACH_CALENDAR_FULL_SEASON_ADOPTION=false` permet de désactiver l’adoption. Une carrière complète continue dans son format enregistré même après désactivation.
 
 Sous le verrou du club, la création sélectionne les participants via `FullSeasonParticipants`, réutilise les snapshots de la carrière, valide le plan d’août à mai puis écrit le championnat, la coupe et les éditions européennes dans une même transaction. Une erreur de sélection ou de génération renvoie un conflit. La transition conserve la saison précédente, prépare ou relit le Ballon d’Or et publie le journal selon le règlement de la saison terminée. Les saisons historiques qui précèdent la coupe peuvent se terminer après leurs 56 matchs de ligue officiels si leurs éventuelles éditions européennes sont terminées.
 
@@ -298,6 +298,8 @@ Toutes les routes ci-dessous sont relatives à `/api/clubs/me/calendar`. Elles u
 | `POST /seasons/{seasonId}/progress?competitionId=…&round=…` | Règle au plus le tour neutre indiqué par le GET. Retourne `NEUTRAL_ROUND_PLAYED`, `PLAYER_MATCH_READY` ou `FINISHED`. Un tour dépassé pendant une saison en cours reçoit `409`. Le rejeu ne règle jamais un autre tour. |
 | `POST /season/next` | `201` si la saison est terminée et le calendrier suivant est créé. `409` si la saison courante reste inachevée ou si le calendrier complet est indisponible. |
 
+Depuis SEASON-10, `POST /matches/{matchId}/play` et `POST /matches/{matchId}/live/finish` enregistrent le score officiel, puis règlent jusqu’à 25 tours adverses dans des transactions distinctes. La progression automatique s’arrête au premier match du club jouable ou dès qu’aucune rencontre du club n’est encore programmée. Une interruption laisse le score disponible et les tours restants peuvent être repris depuis le calendrier. Les réponses de jeu conservent leur format.
+
 La progression cible uniquement la saison complète courante. Une saison hors périmètre du club renvoie `404`. Une compétition ou un tour non positif renvoie `400`. Le frontend pourra relire la progression après chaque commande, lancer le rapide ou le direct à l’état `PLAYER_MATCH_READY`, puis ouvrir le bilan à l’état `FINISHED`. Le rapport et sa commande de préparation du Ballon d’Or gardent leurs routes.
 
 ## 17. SEASON-08 — Calendrier Angular et recette isolée
@@ -312,7 +314,7 @@ Le calendrier démarre l’avancement à la demande. Il initialise le jeton CSRF
 2. Dans le terminal backend, définir `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` et `SPRING_DATASOURCE_PASSWORD` pour la base de recette. Après l’import, conserver les imports désactivés et démarrer le backend sur le port 8080 avec les réglages ci-dessous.
 
    ```powershell
-   $env:COACH_CALENDAR_FULL_SEASON_ADOPTION = 'true'
+   Remove-Item Env:COACH_CALENDAR_FULL_SEASON_ADOPTION -ErrorAction SilentlyContinue
    $env:COACH_CATALOG_IMPORT_ENABLED = 'false'
    $env:COACH_CATALOG_ORGANIZATIONS_IMPORT_ENABLED = 'false'
    .\mvnw.cmd spring-boot:run

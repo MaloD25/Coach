@@ -51,8 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {"coach.catalog.import.enabled=false", "coach.catalog.organizations-import.enabled=false",
-        "coach.champions-league.enabled=true", "coach.europa-league.enabled=true",
-        "coach.calendar.full-season-adoption=true"})
+        "coach.champions-league.enabled=true", "coach.europa-league.enabled=true"})
 @AutoConfigureMockMvc
 @IsolatedPostgres
 class FullSeasonEuropeanIntegrationTest {
@@ -429,6 +428,7 @@ class FullSeasonEuropeanIntegrationTest {
             }
             api.perform(post("/api/clubs/me/calendar/matches/{matchId}/play", match.matchId())
                     .with(user(fixture.email())).with(csrf())).andExpect(status().isOk());
+            assertNextPlayerMatchReady(fixture);
             if (match.isNationalCupFinal()) {
                 verify(simulator).simulate(anyDouble(), anyDouble(), any(), eq(true), eq(90));
             }
@@ -494,11 +494,17 @@ class FullSeasonEuropeanIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("targetMinute", end + 30))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.finished").value(true));
         api.perform(post(endpoint + "/finish").with(user(fixture.email())).with(csrf())).andExpect(status().isOk());
+        assertNextPlayerMatchReady(fixture);
         var result = live.finish(fixture.email(), match.matchId());
         assertEquals(result, live.finish(fixture.email(), match.matchId()));
         assertEquals(1, result.homeGoals() + result.awayGoals());
         assertEquals(1, jdbc.queryForObject("SELECT home_extra_goals + away_extra_goals FROM career_fixtures WHERE id = ?",
                 Integer.class, match.matchId()));
+    }
+
+    private void assertNextPlayerMatchReady(Fixture fixture) {
+        calendar.findFirstPlayerMatch(fixture.season()).ifPresent(scheduled ->
+                assertEquals(scheduled.matchId(), seasons.findNextMatch(fixture.email()).orElseThrow().matchId()));
     }
 
     private void storeLiveState(long match, LiveMatchSessionService.Kickoff kickoff, int minute, int end,

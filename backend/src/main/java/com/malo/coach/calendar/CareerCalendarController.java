@@ -22,12 +22,14 @@ public class CareerCalendarController {
     private final CareerMatchSimulationService simulationService;
     private final CareerSeasonService seasons;
     private final SportingSeasonProgressService progression;
+    private final PostMatchSportingProgress postMatchProgress;
 
     public CareerCalendarController(CareerSeasonService seasons, CareerMatchSimulationService simulationService,
-            SportingSeasonProgressService progression) {
+            SportingSeasonProgressService progression, PostMatchSportingProgress postMatchProgress) {
         this.seasons = seasons;
         this.simulationService = simulationService;
         this.progression = progression;
+        this.postMatchProgress = postMatchProgress;
     }
 
     @GetMapping("/seasons/{seasonId}/progress")
@@ -127,7 +129,9 @@ public class CareerCalendarController {
             @PathVariable("matchId") long matchId,
             Principal principal) {
         try {
-            return simulationService.playMatch(principal.getName(), matchId);
+            var result = simulationService.playMatch(principal.getName(), matchId);
+            postMatchProgress.advance(principal.getName(), matchId);
+            return result;
         } catch (CareerMatchSimulationService.MatchNotFoundException exception) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, exception.getMessage());
         } catch (CareerMatchSimulationService.MatchNotPlayableException exception) {
