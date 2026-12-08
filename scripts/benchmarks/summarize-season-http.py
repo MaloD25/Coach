@@ -4,8 +4,8 @@ import codecs
 import json
 import math
 import statistics
+import sys
 from collections import defaultdict
-from pathlib import Path
 
 
 def describe(data):
@@ -23,9 +23,12 @@ def describe(data):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('input', type=Path)
-    raw = parser.parse_args().input.read_bytes()
+    parser = argparse.ArgumentParser(description=__doc__, epilog='Read the JSON document from stdin.')
+    parser.parse_args()
+    raw = sys.stdin.buffer.read()
     encoding = 'utf-16' if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)) else 'utf-8-sig'
-    data = json.loads(raw.decode(encoding))
+    try:
+        data = json.loads(raw.decode(encoding))
+    except (UnicodeError, json.JSONDecodeError):
+        parser.error('stdin must contain a valid UTF-8 or UTF-16 JSON document')
     print(json.dumps(describe(data), indent=2))

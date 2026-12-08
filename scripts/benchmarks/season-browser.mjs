@@ -1,40 +1,16 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { createReadStream, statSync } from 'node:fs';
-import { createServer, request } from 'node:http';
-import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { createBenchmarkRelay, debuggingSocketUrl } from './season-browser-local.mjs';
 
-const root = path.resolve('frontend/dist/coach-frontend/browser');
-const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8',
-    '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
-const relay = createServer((incoming, outgoing) => {
-    if (incoming.url.startsWith('/api/')) {
-        const upstream = request({ hostname: '127.0.0.1', port: 18090, path: incoming.url,
-            method: incoming.method, headers: incoming.headers }, response => {
-            outgoing.writeHead(response.statusCode, response.headers);
-            response.pipe(outgoing);
-        });
-        upstream.on('error', () => { outgoing.writeHead(502); outgoing.end(); });
-        incoming.pipe(upstream);
-        return;
-    }
-    const file = path.resolve(root, '.' + new URL(incoming.url, 'http://127.0.0.1').pathname);
-    if (file !== root && !file.startsWith(root + path.sep)) {
-        outgoing.writeHead(404);
-        outgoing.end();
-        return;
-    }
-    const target = statSync(file, { throwIfNoEntry: false })?.isFile() ? file : path.join(root, 'index.html');
-    outgoing.setHeader('content-type', types[path.extname(target)] ?? 'application/octet-stream');
-    createReadStream(target).pipe(outgoing);
-});
-
+const relay = await createBenchmarkRelay('frontend/dist/coach-frontend/browser');
 const debuggingOrigin = 'http://127.0.0.1:19209';
-const tabs = await (await fetch(debuggingOrigin + '/json/list')).json();
+const discovery = await fetch(debuggingOrigin + '/json/list', { redirect: 'error' });
+if (!discovery.ok) throw new Error(`La découverte Edge a renvoyé HTTP ${discovery.status}.`);
+const tabs = await discovery.json();
 const tab = tabs.find(entry => entry.type === 'page' && entry.url === 'about:blank');
 if (!tab) throw new Error('Démarrer un profil Edge jetable sur le port attendu, avec un onglet about:blank.');
-const socket = new WebSocket(tab.webSocketDebuggerUrl);
+const socket = new WebSocket(debuggingSocketUrl(tab));
 await new Promise((resolve, reject) => {
     socket.onopen = resolve;
     socket.onerror = reject;
