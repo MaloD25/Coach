@@ -24,6 +24,9 @@ public class User {
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 
+    @Column(name = "session_version", insertable = false, updatable = false)
+    private long sessionVersion;
+
     protected User() {
     }
 
@@ -51,5 +54,9 @@ public class User {
 
     public OffsetDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    long getSessionVersion() {
+        return sessionVersion;
     }
 }

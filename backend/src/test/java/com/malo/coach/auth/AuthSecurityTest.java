@@ -21,6 +21,8 @@ import org.springframework.test.web.servlet.MvcResult;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +44,9 @@ class AuthSecurityTest {
 
     @MockitoBean
     private AuthService authService;
+
+    @MockitoBean
+    private UserRepository users;
 
     @Test
     void shouldRejectLoginWithoutCsrfToken() throws Exception {
@@ -161,6 +166,7 @@ class AuthSecurityTest {
     @BeforeEach
     void setUpSecurityContext() {
         SecurityContextHolder.clearContext();
+        when(users.existsByIdAndSessionVersion(nullable(Long.class), anyLong())).thenReturn(true);
     }
 
     @AfterEach

@@ -1,6 +1,8 @@
 
 package com.malo.coach.club;
 
+import com.malo.coach.auth.UserRepository;
+
 import com.malo.coach.auth.SecurityConfig;
 import com.malo.coach.club.ClubMatchConfigurationService.MatchConfiguration;
 
@@ -22,6 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(ClubMatchConfigurationController.class)
 @Import(SecurityConfig.class)
+@MockitoBean(types = UserRepository.class)
 class ClubMatchConfigurationControllerTest {
 
     private static final String URL = "/api/clubs/me/match-configuration";

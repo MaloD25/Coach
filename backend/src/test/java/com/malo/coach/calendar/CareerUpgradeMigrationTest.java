@@ -120,6 +120,14 @@ class CareerUpgradeMigrationTest {
         Flyway.configure().dataSource(source).target("38").load().migrate();
         var beforeV39 = jdbc.queryForList("SELECT * FROM career_fixtures ORDER BY id");
         Flyway.configure().dataSource(source).load().migrate();
+        assertEquals(Map.of("username", "legacy", "email", "legacy@test.fr", "password_hash", "hash",
+                "match_speed", 1, "ballon_or_animation", true, "reduced_motion", false,
+                "confirm_quick_simulation", false, "pack_notifications", false, "session_version", 0L),
+                jdbc.queryForMap("""
+                        SELECT username, email, password_hash, match_speed, ballon_or_animation, reduced_motion,
+                               confirm_quick_simulation, pack_notifications, session_version
+                        FROM users WHERE id = ?
+                        """, owner));
         assertEquals(beforeV39, jdbc.queryForList("SELECT * FROM career_fixtures ORDER BY id"));
         assertEquals(SportingSeasonFormat.LEGACY, calendar.findSeasonForClub(club, season).orElseThrow().format());
         var migratedFinal = calendar.findNationalCupRound(season, cup, 3).getFirst();
