@@ -45,6 +45,7 @@ export interface CareerNextMatch {
     readonly awayTeam: string;
     readonly playerAtHome: boolean;
     readonly playerAtAway?: boolean;
+    readonly fullNationalCup?: boolean;
     readonly homeClubLogoId?: number | null;
     readonly awayClubLogoId?: number | null;
 }
@@ -89,11 +90,33 @@ export interface CareerLeagueStanding {
 }
 
 export interface CareerSeasonOverview {
+    readonly seasonId: number;
+    readonly sportingFormat: SportingSeasonFormat;
     readonly startsOn: string;
     readonly nextMatch: CareerNextMatch | null;
     readonly completed: boolean;
+    readonly playerMatchScheduled?: boolean;
 }
 
+export type SportingSeasonFormat = 'LEGACY' | 'FULL_18' | 'FULL_20';
+
+export type NeutralRound = {
+    readonly state: 'NEUTRAL_ROUND_READY';
+    readonly date: string;
+    readonly matchId: null;
+    readonly competitionId: number;
+    readonly round: number;
+};
+
+export type SportingBoundary = NeutralRound
+    | { readonly state: 'PLAYER_MATCH_READY'; readonly date: string; readonly matchId: number;
+        readonly competitionId: number; readonly round: number }
+    | { readonly state: 'FINISHED'; readonly date: null; readonly matchId: null;
+        readonly competitionId: null; readonly round: null };
+
+type SportingAdvance = Pick<SportingBoundary, 'date' | 'matchId'> & {
+    readonly state: 'NEUTRAL_ROUND_PLAYED' | 'PLAYER_MATCH_READY' | 'FINISHED';
+};
 
 export interface CareerSeasonCupReport {
     readonly winner: string;
@@ -103,6 +126,8 @@ export interface CareerSeasonCupReport {
     | 'FINALISTE'
     | 'DEMI_FINALISTE'
     | 'QUART_DE_FINALISTE'
+    | 'HUITIEME_DE_FINALISTE'
+    | 'TOUR_PRELIMINAIRE'
     | 'NON_QUALIFIE';
 }
 
@@ -114,7 +139,7 @@ export interface CareerSeasonReport {
     readonly clubLeague: CareerLeagueStanding;
     readonly leagueWinner: string;
     readonly leagueWinnerClubLogoId?: number | null;
-    readonly cup: CareerSeasonCupReport;
+    readonly cup: CareerSeasonCupReport | null;
     readonly trophies: string[];
 }
 
@@ -125,11 +150,14 @@ export interface CareerPlayerGoals {
 }
 
 export function matchRoundLabel(
-    match: Pick<CareerNextMatch, 'competitionCode' | 'round'>,
+    match: Pick<CareerNextMatch, 'competitionCode' | 'round' | 'fullNationalCup'>,
     compact = false,
 ): string {
     if (match.competitionCode === 'NATIONAL_CUP') {
-        switch (match.round) {
+        const round = match.fullNationalCup ? match.round - 2 : match.round;
+        switch (round) {
+            case -1: return compact ? 'Préliminaire' : 'Tour préliminaire';
+            case 0: return compact ? 'Huitième' : 'Huitième de finale';
             case 1: return compact ? 'Quart' : 'Quart de finale';
             case 2: return compact ? 'Demie' : 'Demi-finale';
             case 3: return 'Finale';
@@ -148,12 +176,12 @@ export function matchRoundLabel(
 export function matchVenueLabel(
     match: Pick<
         CareerNextMatch,
-        'competitionCode' | 'round' | 'playerAtHome'
+        'competitionCode' | 'round' | 'playerAtHome' | 'fullNationalCup'
     >
 ): string {
     if (
-        isEuropeanCompetition(match.competitionCode)
-        && match.round === 13
+        (isEuropeanCompetition(match.competitionCode) && match.round === 13)
+        || isFullNationalCupFinal(match)
     ) {
         return 'Terrain neutre';
     }
@@ -174,11 +202,17 @@ export function cupOutcomeLabel(
 
     const won = winner === (match.playerAtHome ? 'home' : 'away');
 
-    if (match.round === 3) {
+    if ((match.round === 3 && !match.fullNationalCup) || isFullNationalCupFinal(match)) {
         return won ? 'Vainqueur de la Coupe' : 'Finaliste';
     }
 
     return won ? 'Qualifié' : 'Éliminé';
+}
+
+export function isFullNationalCupFinal(
+    match: Pick<CareerNextMatch, 'competitionCode' | 'round' | 'fullNationalCup'>,
+): boolean {
+    return match.competitionCode === 'NATIONAL_CUP' && match.fullNationalCup === true && match.round === 5;
 }
 
 export function cupWinnerSide(
@@ -212,6 +246,19 @@ export class CareerCalendarApi {
 
     getSeasonOverview() {
         return this.http.get<CareerSeasonOverview | null>(`${this.baseUrl}/season`);
+    }
+
+    getSportingBoundary(seasonId: number) {
+        return this.http.get<SportingBoundary>(`${this.baseUrl}/seasons/${seasonId}/progress`);
+    }
+
+    initializeSportingCommand() {
+        return this.auth.initializeCsrf();
+    }
+
+    advanceNeutralRound(seasonId: number, boundary: NeutralRound) {
+        const params = { competitionId: boundary.competitionId, round: boundary.round };
+        return this.http.post<SportingAdvance>(`${this.baseUrl}/seasons/${seasonId}/progress`, {}, { params });
     }
 
     getNextMatch() {

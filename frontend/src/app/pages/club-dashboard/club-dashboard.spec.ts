@@ -74,6 +74,7 @@ describe('ClubDashboard', () => {
 
   let calendarApiMock: {
     getNextMatch: ReturnType<typeof vi.fn>;
+    getSeasonOverview: ReturnType<typeof vi.fn>;
   };
 
   let packApiMock: {
@@ -168,6 +169,7 @@ describe('ClubDashboard', () => {
     };
 
     calendarApiMock = {
+      getSeasonOverview: vi.fn().mockReturnValue(of(null)),
       getNextMatch: vi.fn().mockReturnValue(
         of(null)
       ),

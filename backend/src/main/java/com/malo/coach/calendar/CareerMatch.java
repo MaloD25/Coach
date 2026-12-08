@@ -20,7 +20,7 @@ public record CareerMatch(
         Long homeClubLogoId,
         Long awayClubLogoId,
         boolean playerAtAway,
-        @JsonIgnore Boolean fullNationalCup) {
+        Boolean fullNationalCup) {
 
     public CareerMatch {
         fullNationalCup = Boolean.TRUE.equals(fullNationalCup);

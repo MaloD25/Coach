@@ -12,6 +12,7 @@ import {
   cupOutcomeLabel,
   CareerCalendarApi,
   matchRoundLabel,
+  isFullNationalCupFinal,
   type CareerMatchResult,
   type CareerNextMatch,
 } from '../../core/calendar/career-calendar-api';
@@ -127,6 +128,7 @@ export class ClubMatch implements OnInit {
       ? '/images/club-life/trophy-national-cup.webp' : '/images/logo-coach.png');
   }
   protected readonly matchRoundLabel = matchRoundLabel;
+  protected readonly isFullNationalCupFinal = isFullNationalCupFinal;
 
   readonly state = signal<MatchPageState>({ kind: 'loading' });
   readonly club = signal<ClubResponse | null>(null);

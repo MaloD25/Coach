@@ -6,6 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import {
     catchError,
     forkJoin,
+    finalize,
     map,
     of,
     Subject,
@@ -21,7 +22,10 @@ import {
     type CareerLeagueStanding,
     type CareerNextMatch,
     type CareerSeasonOverview,
+    type SportingBoundary,
+    type SportingSeasonFormat,
 } from '../../core/calendar/career-calendar-api';
+import { continueSportingSeason } from '../../core/calendar/sporting-progression';
 import {
     CHAMPIONS_LEAGUE,
     EUROPA_LEAGUE,
@@ -87,6 +91,15 @@ const CUP_ROUNDS = [
     { round: 3, label: 'Finale', slots: 1 },
 ] as const;
 
+function cupRounds(format: SportingSeasonFormat) {
+    if (format === 'LEGACY') return CUP_ROUNDS;
+    return [
+        { round: 1, label: 'Tour préliminaire', slots: format === 'FULL_18' ? 2 : 4 },
+        { round: 2, label: 'Huitièmes de finale', slots: 8 },
+        ...CUP_ROUNDS.map(round => ({ ...round, round: round.round + 2 })),
+    ];
+}
+
 @Component({
     selector: 'app-club-calendar',
     imports: [ClubLogo, DatePipe, NgTemplateOutlet, PrivateNavbar, RouterLink, ChampionsLeaguePanel,
@@ -114,6 +127,11 @@ export class ClubCalendar implements OnInit {
 
     protected readonly club = signal<ClubResponse | null>(null);
     private readonly seasonStartsOn = signal('');
+    private readonly activeSeasonId = signal<number | null>(null);
+    protected readonly sportingFormat = signal<SportingSeasonFormat>('LEGACY');
+    protected readonly sportingBoundary = signal<SportingBoundary | null>(null);
+    protected readonly progressing = signal(false);
+    protected readonly progressError = signal('');
     private readonly monthRequests = new Subject<string>();
     private readonly standingsRequests = new Subject<void>();
     private readonly europeRequests = new Subject<void>();
@@ -190,7 +208,7 @@ export class ClubCalendar implements OnInit {
     protected readonly leagueRounds = computed(() => this.rounds(this.leagueFixtures()));
     protected readonly cupBracket = computed<BracketRound[]>(() => {
         const rounds = this.rounds(this.cupState());
-        return CUP_ROUNDS.map(({ round, label, slots }) => {
+        return cupRounds(this.sportingFormat()).map(({ round, label, slots }) => {
             const matches = rounds.find(group => group.round === round)?.matches ?? [];
             return {
                 label,
@@ -477,7 +495,7 @@ export class ClubCalendar implements OnInit {
     }
 
     loadNextMatch(): void {
-        if (this.state().kind === 'starting') return;
+        if (this.state().kind === 'starting' || this.progressing()) return;
 
         this.state.set({ kind: 'loading' });
 
@@ -496,6 +514,33 @@ export class ClubCalendar implements OnInit {
                     message: 'Impossible de charger la saison.',
                 }),
             });
+    }
+
+    protected continueSeason(): void {
+        const seasonId = this.activeSeasonId();
+        if (seasonId === null || this.progressing() || this.sportingFormat() === 'LEGACY') return;
+
+        this.progressError.set('');
+        this.progressing.set(true);
+        continueSportingSeason(this.calendar, seasonId).pipe(
+            takeUntilDestroyed(this.destroyRef),
+            finalize(() => this.progressing.set(false)),
+        ).subscribe({
+            next: boundary => this.sportingBoundary.set(boundary),
+            error: () => {
+                this.refreshSportingViews();
+                this.progressError.set('Impossible de poursuivre la saison. Réessaie.');
+            },
+            complete: () => {
+                if (!this.destroyRef.destroyed) this.refreshSportingViews();
+            },
+        });
+    }
+
+    private refreshSportingViews(): void {
+        this.progressing.set(false);
+        this.reloadMonth();
+        this.loadNextMatch();
     }
 
     loadStandings(): void {
@@ -627,6 +672,9 @@ export class ClubCalendar implements OnInit {
     }
 
     private showSeason(season: CareerSeasonOverview): void {
+        this.activeSeasonId.set(season.seasonId);
+        this.sportingFormat.set(season.sportingFormat);
+        this.sportingBoundary.set(null);
         this.leagueFixtures.set({ kind: 'idle' });
         this.cupState.set({ kind: 'idle' });
         this.loadCup();
@@ -640,9 +688,23 @@ export class ClubCalendar implements OnInit {
             completed: season.completed,
         });
 
-        if (!this.month()) {
+        if (!this.month() && (season.sportingFormat === 'LEGACY' || match || season.completed)) {
             const referenceDate = match?.scheduledOn ?? season.startsOn;
             this.openMonth(referenceDate.slice(0, 7));
+        }
+        if (season.sportingFormat !== 'LEGACY' && !match && !season.completed) {
+            this.calendar.getSportingBoundary(season.seasonId).pipe(
+                takeUntilDestroyed(this.destroyRef),
+            ).subscribe({
+                next: boundary => {
+                    this.sportingBoundary.set(boundary);
+                    if (!this.month()) this.openMonth((boundary.date ?? season.startsOn).slice(0, 7));
+                },
+                error: () => {
+                    this.progressError.set('Impossible de charger la progression. Réessaie.');
+                    if (!this.month()) this.openMonth(season.startsOn.slice(0, 7));
+                },
+            });
         }
 
         this.loadStandings();

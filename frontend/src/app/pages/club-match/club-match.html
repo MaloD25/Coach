@@ -24,6 +24,9 @@
         <p class="eyebrow fixture-title">
           <img [src]="competitionImage(match.competitionCode)" [alt]="match.competitionName" width="32" height="38" />
           {{ matchRoundLabel(match) }}
+          @if (isFullNationalCupFinal(match)) {
+            · Terrain neutre
+          }
         </p>
       </div>
 

@@ -389,12 +389,14 @@ public class CareerSeasonService {
         @Transactional(readOnly = true)
         public Optional<SeasonOverview> findPilotSeason(String ownerEmail) {
                 return findCurrentSeason(ownerEmail)
-                                .map(season -> new SeasonOverview(
-                                                season.id(), season.format().name(),
-                                                season.startsOn(),
-                                                progression.nextPlayerMatch(season)
-                                                                .orElse(null),
-                                                calendar.isSeasonCompleted(season.id())));
+                                .map(season -> {
+                                        var match = progression.nextPlayerMatch(season).orElse(null);
+                                        boolean completed = calendar.isSeasonCompleted(season.id());
+                                        boolean playerMatchScheduled = match != null || season.format().full() && !completed
+                                                        && calendar.findFirstPlayerMatch(season.id()).isPresent();
+                                        return new SeasonOverview(season.id(), season.format().name(), season.startsOn(),
+                                                        match, completed, playerMatchScheduled);
+                                });
         }
 
         private Optional<CareerCalendarRepository.SeasonIdentity> findCurrentSeason(String ownerEmail) {
@@ -415,7 +417,8 @@ public class CareerSeasonService {
                         String sportingFormat,
                         LocalDate startsOn,
                         CareerMatch nextMatch,
-                        boolean completed) {
+                        boolean completed,
+                        boolean playerMatchScheduled) {
         }
 
 }

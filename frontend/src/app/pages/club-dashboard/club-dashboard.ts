@@ -14,7 +14,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, interval } from 'rxjs';
+import { finalize, interval, map, of, switchMap } from 'rxjs';
 
 import {
   ClubApi,
@@ -94,6 +94,9 @@ export class ClubDashboard implements OnInit {
 
   readonly matchLoading = signal(true);
   readonly matchError = signal('');
+  protected readonly seasonCompleted = signal(false);
+  protected readonly neutralRoundsPending = signal(false);
+  protected readonly playerMatchScheduled = signal(false);
 
   // =====================================
   // EFFECTIF
@@ -341,13 +344,24 @@ export class ClubDashboard implements OnInit {
 
     this.careerCalendarApi.getNextMatch()
       .pipe(
+        switchMap(match => match
+          ? of({ match, completed: false, pending: false, playerMatchScheduled: true })
+          : this.careerCalendarApi.getSeasonOverview().pipe(map(season => ({
+              match: season?.nextMatch ?? null,
+              completed: season?.completed ?? false,
+              pending: !!season && season.sportingFormat !== 'LEGACY' && !season.completed && !season.nextMatch,
+              playerMatchScheduled: season?.playerMatchScheduled ?? false,
+            })))),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.matchLoading.set(false))
       )
       .subscribe({
 
-        next: match => {
+        next: ({ match, completed, pending, playerMatchScheduled }) => {
           this.nextMatch.set(match);
+          this.seasonCompleted.set(completed);
+          this.neutralRoundsPending.set(pending);
+          this.playerMatchScheduled.set(playerMatchScheduled);
         },
 
         error: () => {

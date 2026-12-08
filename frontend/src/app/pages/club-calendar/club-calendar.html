@@ -200,6 +200,20 @@
                         Voir le bilan de saison
                     </a>
                 </div>
+                } @else if (sportingFormat() !== 'LEGACY') {
+                <div class="season-completed">
+                    @if (progressing()) {
+                    <p role="status">Simulation des rencontres restantes…</p>
+                    } @else if (sportingBoundary(); as boundary) {
+                    @if (boundary.state === 'NEUTRAL_ROUND_READY') {
+                    <p>Rencontres adverses à régler le {{ boundary.date | date:'dd/MM/yyyy':'UTC' }}.</p>
+                    }
+                    }
+                    <button type="button" class="calendar-button"
+                        [disabled]="progressing() || (!sportingBoundary() && !progressError())" (click)="continueSeason()">
+                        {{ progressError() ? 'Réessayer' : 'Poursuivre la saison' }}
+                    </button>
+                </div>
                 } @else {
                 <div class="season-completed">
                     <p>Tes matchs sont terminés.</p>
@@ -210,6 +224,9 @@
 
                 @if (playError()) {
                 <p class="calendar-feedback" role="alert">{{ playError() }}</p>
+                }
+                @if (progressError()) {
+                <p class="calendar-feedback" role="alert">{{ progressError() }}</p>
                 }
             </section>
         </aside>
@@ -334,7 +351,7 @@
         @if (standings.rows.length === 0) {
         <p>Aucune équipe classée.</p>
         } @else {
-        <div class="standings-scroll">
+        <div class="standings-scroll" role="region" aria-label="Défilement du classement" tabindex="0">
             <table class="standings-table" aria-labelledby="standings-title">
                 <thead>
                     <tr>
@@ -464,6 +481,7 @@
     @case ('error') { <button type="button" (click)="loadCup()">Réessayer de charger la coupe</button> }
     @case ('ready') {
     <app-competition-bracket class="cup-bracket" label="Tableau de la coupe nationale"
+        [class.with-preliminaries]="sportingFormat() !== 'LEGACY'"
         [rounds]="cupBracket()" [playerLogoId]="club()?.logoId ?? null" />
     }
     }

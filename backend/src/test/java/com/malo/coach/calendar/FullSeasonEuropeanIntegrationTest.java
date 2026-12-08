@@ -379,6 +379,7 @@ class FullSeasonEuropeanIntegrationTest {
     void preservesAPilotCareerWhenItsCompleteReferenceIsUnavailable() throws Exception {
         var legacy = seedLegacySeason("coach-pilote-sans-reference@example.test", 1, false);
         var oldMatches = calendar.findLeagueMatches(legacy.season());
+        assertNull(reports.getReport(legacy.email(), legacy.season()).cup());
         jdbc.update("UPDATE real_clubs SET source_club_id = 'reference-invalid' WHERE id = ?", legacy.removed());
         long next = transitionViaApi(legacy);
         assertEquals(SportingSeasonFormat.LEGACY, calendar.findLatestSeason(legacy.club()).orElseThrow().format());

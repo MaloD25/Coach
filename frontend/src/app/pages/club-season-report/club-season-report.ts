@@ -154,7 +154,7 @@ export class ClubSeasonReport implements OnInit {
 
     readonly cupResultLabel = computed(() => {
 
-        switch (this.report()?.cup.result) {
+        switch (this.report()?.cup?.result) {
 
             case 'VAINQUEUR':
                 return 'Vainqueur';
@@ -167,6 +167,12 @@ export class ClubSeasonReport implements OnInit {
 
             case 'QUART_DE_FINALISTE':
                 return 'Quart de finaliste';
+
+            case 'HUITIEME_DE_FINALISTE':
+                return 'Huitième de finaliste';
+
+            case 'TOUR_PRELIMINAIRE':
+                return 'Tour préliminaire';
 
             default:
                 return 'Non qualifié';

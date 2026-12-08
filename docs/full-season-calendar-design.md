@@ -299,3 +299,32 @@ Toutes les routes ci-dessous sont relatives à `/api/clubs/me/calendar`. Elles u
 | `POST /season/next` | `201` si la saison est terminée et le calendrier suivant est créé. `409` si la saison courante reste inachevée ou si le calendrier complet est indisponible. |
 
 La progression cible uniquement la saison complète courante. Une saison hors périmètre du club renvoie `404`. Une compétition ou un tour non positif renvoie `400`. Le frontend pourra relire la progression après chaque commande, lancer le rapide ou le direct à l’état `PLAYER_MATCH_READY`, puis ouvrir le bilan à l’état `FINISHED`. Le rapport et sa commande de préparation du Ballon d’Or gardent leurs routes.
+
+## 17. SEASON-08 — Calendrier Angular et recette isolée
+
+Angular utilise le `sportingFormat` de `GET /season` pour dimensionner le tableau national. Les matchs exposent aussi le marqueur `fullNationalCup` déjà enregistré côté serveur pour que le calendrier, le dashboard et le direct emploient les mêmes libellés, notamment lorsque le tour 3 représente les quarts en format complet. La finale complète affiche le terrain neutre. Le tableau n’établit aucun lien visuel entre les préliminaires et les huitièmes tant que le serveur ne fournit pas la correspondance des emplacements. Les équipes exemptées apparaissent quand leurs affiches sont matérialisées. Les onglets de buteurs et leurs protections de défilement restent disponibles. Le bilan d’une ancienne saison dépourvue de coupe expose `cup: null`.
+
+Le calendrier démarre l’avancement à la demande. Il initialise le jeton CSRF une fois, relit la frontière, règle le tour identifié par son couple compétition et numéro puis relit la frontière. Il s’arrête au premier match utilisateur, à la clôture ou sur erreur. Il s’arrête aussi si le même couple réapparaît ou si 25 tours neutres ont déjà été commandés dans cette action. Cette borne couvre les cinq tours nationaux, les treize échéances de C1 et les sept de C3. Un conflit entraîne une actualisation des vues et laisse l’utilisateur reprendre explicitement. Les composants n’envoient aucun POST lors de leur chargement. Le dashboard distingue l’échéance jouable, les tours neutres et la clôture. Le champ `playerMatchScheduled` de `GET /season` signale la présence d’une affiche utilisateur déjà matérialisée, même si un tour adverse précède son règlement.
+
+### Tester en développement
+
+1. Démarrer un PostgreSQL 17 dédié, lié à la boucle locale sur un port libre, avec une base neuve et des identifiants de test. Utiliser uniquement un catalogue local complet et valide couvrant les cinq divisions. Consulter `docs/catalog-final.md` pour préparer et importer les fichiers locaux. Les trois petits fichiers pilotes embarqués ne suffisent pas. L’import des fichiers locaux ne nécessite aucun accès à API-Football.
+2. Dans le terminal backend, définir `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` et `SPRING_DATASOURCE_PASSWORD` pour la base de recette. Après l’import, conserver les imports désactivés et démarrer le backend sur le port 8080 avec les réglages ci-dessous.
+
+   ```powershell
+   $env:COACH_CALENDAR_FULL_SEASON_ADOPTION = 'true'
+   $env:COACH_CATALOG_IMPORT_ENABLED = 'false'
+   $env:COACH_CATALOG_ORGANIZATIONS_IMPORT_ENABLED = 'false'
+   .\mvnw.cmd spring-boot:run
+   ```
+
+3. Depuis `frontend/`, lancer `npm start` puis ouvrir `http://localhost:4200`. Créer des comptes de recette distincts pour la France et l’Angleterre. Dans le calendrier, initialiser les saisons et ouvrir les fenêtres du championnat, de la coupe et de l’Europe.
+4. Pour tester une transition depuis le format historique, initialiser une carrière de test avec l’adoption désactivée. Terminer sa saison historique, relancer le backend avec l’adoption activée, puis passer à la saison suivante depuis le bilan. L’activation globale reste soumise à SEASON-10.
+
+### Résultats de recette
+
+Sur Edge avec le build Angular, le backend et PostgreSQL 17 dédiés, le classement détaillé est accessible jusqu’à la dernière ligne pour 8, 18 et 20 clubs. Les formats complets ont été vérifiés à 1440 × 900, 1024 × 768 et 390 × 844. La recette a franchi un tour neutre via le bouton Angular, puis a terminé une saison avec les commandes API réelles. Elle a ouvert le bilan et sélectionné un joueur parmi les trois cartes révélées en mouvement réduit. Un deuxième backend local, avec l’adoption désactivée, a créé la carrière historique. Sa transition via le backend activé a préservé son classement final et son parcours de coupe.
+
+Les tests Angular utilisent des réponses API simulées pour exercer les états d’erreur, les reprises et les courses de progression de façon déterministe. Dans Edge, le catalogue était synthétique et les résultats des matchs provenaient du simulateur réel. La recette sur plusieurs saisons successives reste prévue pour SEASON-10.
+
+Les fenêtres C1 et C3 ont restitué le focus à leur déclencheur après Échap. Le parcours C3 a réglé une finale entre adversaires après l’élimination du club. Sur le JAR final, Edge a ouvert et terminé un préliminaire national en direct, puis réglé une rencontre de C1 via l’API. Les 414 tests Angular et les 112 tests backend ciblés passent. Le build de production Angular atteint 834,44 kB pour le chargement initial, avec les avertissements de budget affichés par Angular.

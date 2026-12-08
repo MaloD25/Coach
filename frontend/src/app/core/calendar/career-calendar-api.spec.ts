@@ -11,6 +11,9 @@ import {
     type CareerSeasonInitialization,
     type CareerSeasonReport,
     type CareerPlayerGoals,
+    type NeutralRound,
+    matchRoundLabel,
+    matchVenueLabel,
 } from './career-calendar-api';
 import { CurrentClub } from '../club/current-club';
 import type { BallonOrView } from './ballon-or';
@@ -32,6 +35,27 @@ describe('CareerCalendarApi', () => {
 
     afterEach(() => {
         httpMock.verify();
+    });
+
+    it('adresse chaque commande au tour et à la compétition de la saison lue', () => {
+        const boundary: NeutralRound = {
+            state: 'NEUTRAL_ROUND_READY', date: '2027-05-01', matchId: null, competitionId: 9, round: 5,
+        };
+        const url = `${baseUrl}/seasons/12/progress`;
+        api.getSportingBoundary(12).subscribe(value => expect(value).toEqual(boundary));
+        httpMock.expectOne({ method: 'GET', url }).flush(boundary);
+        api.advanceNeutralRound(12, boundary).subscribe();
+        const command = httpMock.expectOne({ method: 'POST', url: `${url}?competitionId=9&round=5` });
+        expect(command.request.body).toEqual({});
+        command.flush({ state: 'NEUTRAL_ROUND_PLAYED', date: boundary.date, matchId: null });
+    });
+
+    it('distingue la finale historique du même numéro en coupe complète', () => {
+        const cup = { competitionCode: 'NATIONAL_CUP', round: 3, playerAtHome: true };
+        expect(matchRoundLabel(cup)).toBe('Finale');
+        expect(matchVenueLabel(cup)).toBe('À domicile');
+        expect(matchRoundLabel({ ...cup, fullNationalCup: true })).toBe('Quart de finale');
+        expect(matchVenueLabel({ ...cup, round: 5, fullNationalCup: true })).toBe('Terrain neutre');
     });
 
     it('récupère le prochain match sans créer de saison', () => {

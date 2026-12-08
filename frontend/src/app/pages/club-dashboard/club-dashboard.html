@@ -101,6 +101,12 @@
               {{ matchVenueLabel(match) }}
             </p>
 
+            } @else if (seasonCompleted()) {
+            <p>La saison est terminée.</p>
+            } @else if (neutralRoundsPending()) {
+            <p>{{ playerMatchScheduled()
+              ? 'Des rencontres adverses précèdent le prochain match de ton club.'
+              : 'Aucun autre match de ton club n’est programmé. Des rencontres adverses restent à régler.' }}</p>
             } @else {
 
             <p>Aucun prochain match programmé.</p>
@@ -118,10 +124,12 @@
             <span aria-hidden="true">→</span>
           </a>
 
+          } @else if (seasonCompleted()) {
+          <a class="match-button" routerLink="/club/season-report">VOIR LE BILAN DE SAISON</a>
           } @else {
 
           <a class="match-button" routerLink="/club/calendar">
-            VOIR LE CALENDRIER
+            {{ neutralRoundsPending() ? 'POURSUIVRE LA SAISON' : 'VOIR LE CALENDRIER' }}
             <span aria-hidden="true">→</span>
           </a>
 
