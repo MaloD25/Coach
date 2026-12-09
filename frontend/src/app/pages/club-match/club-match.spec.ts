@@ -684,7 +684,19 @@ describe('ClubMatch', () => {
     component.toggleReplacements();
     expect(component.paused()).toBe(false);
 
-    component.substitute('3', '12');
+    fixture.detectChanges();
+    const panel = (fixture.nativeElement as HTMLElement).querySelector('#match-replacements')!;
+    const confirm = panel.querySelector<HTMLButtonElement>('.replacement-submit')!;
+    expect(confirm.disabled).toBe(true);
+    panel.querySelector<HTMLInputElement>('input[name="outgoing"][value="3"]')!.click();
+    fixture.detectChanges();
+    expect(confirm.disabled).toBe(true);
+    panel.querySelector<HTMLInputElement>('input[name="incoming"][value="12"]')!.click();
+    fixture.detectChanges();
+    expect(panel.querySelector('.replacement-comparison')?.textContent).toContain('Milo Laurent 85');
+    expect(panel.querySelector('.replacement-comparison')?.textContent).toContain('Sacha Dubois 78');
+    expect(confirm.disabled).toBe(false);
+    confirm.click();
 
     expect(live.substitute).toHaveBeenCalledWith(42, {
       expectedMinute: 0,
@@ -698,6 +710,37 @@ describe('ClubMatch', () => {
 
     vi.advanceTimersByTime(1000);
     expect(live.advance).toHaveBeenCalledWith(42, 1);
+  });
+
+  it('resynchronise un remplacement concurrent et retire les joueurs devenus indisponibles', () => {
+    const initial = at(0);
+    live.getProgress.mockReturnValueOnce(of({
+      ...initial,
+      events: [{ minute: 0, side: 'HOME', type: 'YELLOW_CARD', playerId: 3, incomingPlayerId: null }],
+    }));
+    live.getProgress.mockReturnValueOnce(of({
+      ...at(1), homeLineup: { starterIds: [], benchIds: [12], substitutionsRemaining: 0 },
+    }));
+    const response = new Subject<LiveMatchProgress>();
+    live.substitute.mockReturnValueOnce(response);
+    const component = open();
+    component.toggleReplacements();
+    fixture.detectChanges();
+    const panel = (fixture.nativeElement as HTMLElement).querySelector('#match-replacements')!;
+    expect(panel.querySelector('.replacement-booking')?.textContent).toContain('Carton jaune');
+    panel.querySelector<HTMLInputElement>('input[name="outgoing"]')!.click();
+    panel.querySelector<HTMLInputElement>('input[name="incoming"]')!.click();
+    fixture.detectChanges();
+    const confirm = panel.querySelector<HTMLButtonElement>('.replacement-submit')!;
+    confirm.click();
+    component.substitute();
+    expect(live.substitute).toHaveBeenCalledTimes(1);
+    response.error(new HttpErrorResponse({ status: 409 }));
+    fixture.detectChanges();
+    expect(component.minute()).toBe(1);
+    expect(panel.querySelector('[role="alert"]')?.textContent).toContain('Composition actualisée');
+    expect(panel.textContent).toContain('Les cinq remplacements ont été utilisés.');
+    expect(panel.querySelector('input')).toBeNull();
   });
 
   it('n’affiche le résultat final qu’après confirmation du serveur', () => {
@@ -765,7 +808,7 @@ describe('ClubMatch', () => {
   });
 
   it('conserve la carte et la note générale après un remplacement hors poste', () => {
-    const incoming = { id: 102, name: 'Ailier entrant', position: 'AG', overallRating: 88, cardTier: 'STAR' } as const;
+    const incoming = { id: 102, name: 'Ailier entrant', position: 'BU', overallRating: 88, cardTier: 'STAR' } as const;
     live.start.mockReturnValueOnce(of({
       ...kickoff, away: { ...kickoff.away, squad: [...kickoff.away.squad, incoming] },
     }));
@@ -779,6 +822,13 @@ describe('ClubMatch', () => {
     const component = open();
     expect(component.opponentTeam()?.averageRating).toBe(88);
     expect(component.opponentTeam()?.starters).toEqual([incoming]);
+    expect(component.commentary()).toContainEqual(expect.objectContaining({
+      side: 'away', kind: 'substitution', text: 'Jules Aubry sort, Ailier entrant entre.',
+    }));
+    expect(component.substitution()).toBeUndefined();
+    expect(component.awayHighlight()).toEqual(expect.objectContaining({
+      kind: 'substitution', outgoing: kickoff.away.squad[0], incoming,
+    }));
     const card = fixture.nativeElement.querySelector('.opponent-player-card') as HTMLElement;
     expect(card.querySelector('.opponent-player-position')?.textContent?.trim()).toBe('AG');
     expect(card.querySelector('.opponent-player-rating')?.textContent?.trim()).toBe('88');
@@ -1270,7 +1320,7 @@ describe('ClubMatch', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(
-      element.querySelector('#match-replacements select')
+      element.querySelector('#match-replacements .replacement-booking')
         ?.textContent
     ).toContain('Carton jaune');
   });

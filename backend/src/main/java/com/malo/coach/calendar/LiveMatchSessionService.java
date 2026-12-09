@@ -35,6 +35,7 @@ public class LiveMatchSessionService {
         private final JdbcTemplate jdbc;
         private final ObjectMapper json;
         private final LiveMatchEngine engine = new LiveMatchEngine();
+        private final OpponentSubstitutions opponentSubstitutions = new OpponentSubstitutions();
         private final RandomGenerator shootoutRandom = new SecureRandom();
         private final CareerMatchSimulationService results;
         private final ClubMatchConfigurationService configuration;
@@ -122,17 +123,24 @@ public class LiveMatchSessionService {
                         return toLiveProgress(withShootout(saved, fixture, matchId), fixture);
                 }
 
+                var kickoff = findKickoff(matchId).orElseThrow(SessionNotStartedException::new);
+                int regulationEnd = kickoff.endMinute();
+                var opponent = fixture.playerAtHome() ? LiveMatchEngine.Side.AWAY : LiveMatchEngine.Side.HOME;
                 for (int minute = state.minute() + 1; minute <= targetMinute && !state.finished(); minute++) {
                         // La même minute utilise le même tirage, quelle que soit la vitesse choisie.
                         long minuteSeed = saved.seed() ^ (MINUTE_SEED_STEP * minute);
                         state = engine.advance(state, 1, new SplittableRandom(minuteSeed), rules != null && rules.neutral());
                         if (state.finished() && rules != null && rules.decisive()) {
-                                int regulationEnd = findKickoff(matchId).orElseThrow(SessionNotStartedException::new).endMinute();
                                 if (state.minute() == regulationEnd && rules.tied(rules.regulation(state, regulationEnd))) {
                                         state = new LiveMatchEngine.State(state.minute(), state.home(), state.away(),
                                                         state.events(), regulationEnd + EuropeanMatchRules.EXTRA_TIME_MINUTES);
                                 }
                         }
+                        int homeLead = state.homeGoals() - state.awayGoals();
+                        if (rules != null) homeLead += rules.previousHome() - rules.previousAway();
+                        state = opponentSubstitutions.apply(engine, state, kickoff.opponent(), opponent, regulationEnd,
+                                        fixture.playerAtHome() ? -homeLead : homeLead,
+                                        new SplittableRandom(Long.rotateLeft(minuteSeed, 29)));
                 }
 
                 var updated = withShootout(new Progress(saved.seed(), state, null), fixture, matchId);
@@ -355,14 +363,19 @@ public class LiveMatchSessionService {
                                 assignedPosition);
         }
 
-        private static Map<Long, String> activePositions(
+        static Map<Long, String> activePositions(
                         Team team,
                         LiveMatchEngine.State state,
                         LiveMatchEngine.Side side) {
 
                 Map<Long, String> positions = new HashMap<>();
+                var initialPositions = team.assignedPositions() == null
+                                ? team.starterIds().stream().map(id -> team.squad().stream()
+                                                .filter(player -> player.id() == id).findFirst().orElseThrow().position())
+                                                .toList()
+                                : team.assignedPositions();
 
-                if (team.starterIds().size() != team.assignedPositions().size()) {
+                if (team.starterIds().size() != initialPositions.size()) {
 
                         throw new IllegalStateException(
                                         "La formation initiale est incohérente.");
@@ -373,7 +386,7 @@ public class LiveMatchSessionService {
 
                         positions.put(
                                         team.starterIds().get(index),
-                                        team.assignedPositions().get(index));
+                                                        initialPositions.get(index));
                 }
 
                 // Rejouer les événements dans leur ordre chronologique.

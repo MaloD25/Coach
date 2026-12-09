@@ -164,6 +164,26 @@ final class LiveMatchEngine {
             long outgoingId,
             long incomingId,
             Player effectiveIncoming) {
+        return substitute(state, side, outgoingId, incomingId, effectiveIncoming, false);
+    }
+
+    State bringOnGoalkeeper(State state, Side side, long outgoingId, Player goalkeeper) {
+        var lineup = side == Side.HOME ? state.home() : state.away();
+        if (lineup.goalkeeper().role() == Role.GOALKEEPER || goalkeeper.role() != Role.GOALKEEPER
+                || lineup.bench().stream().noneMatch(player -> player.id() == goalkeeper.id()
+                        && player.role() == Role.GOALKEEPER)) {
+            throw new IllegalArgumentException("Un gardien de métier disponible doit remplacer le gardien de fortune.");
+        }
+        return substitute(state, side, outgoingId, goalkeeper.id(), goalkeeper, true);
+    }
+
+    private State substitute(
+            State state,
+            Side side,
+            long outgoingId,
+            long incomingId,
+            Player effectiveIncoming,
+            boolean designateIncomingKeeper) {
 
         Objects.requireNonNull(
                 side,
@@ -187,6 +207,9 @@ final class LiveMatchEngine {
                 outgoingId,
                 incomingId,
                 effectiveIncoming);
+        if (designateIncomingKeeper) {
+            updated = new Lineup(updated.starters(), updated.bench(), incomingId);
+        }
 
         List<Event> events = new ArrayList<>(state.events());
 
