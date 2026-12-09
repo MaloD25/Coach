@@ -77,7 +77,7 @@ public class NationalCupRoundService {
 
     @Transactional
     Comparison playRound(String ownerEmail, long competitionId, int round, Long playerMatchId,
-            CareerFixtureScore liveScore, EuropeanMatchRules.Result fullLiveResult) {
+            CareerFixtureScore liveScore, EuropeanMatchRules.Result liveCupResult) {
         // On réutilise le verrou du club pris par la simulation de ligue.
         var club = clubs.findByOwnerEmailForUpdate(ownerEmail)
                 .orElseThrow(() -> new IllegalArgumentException("Club introuvable."));
@@ -133,9 +133,7 @@ public class NationalCupRoundService {
         for (var fixture : fixtures) {
             boolean isLiveFixture = liveScore != null && fixture.id() == liveScore.fixtureId();
             if (isLiveFixture) {
-                winners.add(fullLiveResult == null
-                        ? settleHistorical(fixture, liveScore.homeGoals(), liveScore.awayGoals(), random)
-                        : settleFull(fixture, fullLiveResult));
+                winners.add(settleLive(fixture, format, liveCupResult));
                 continue;
             }
 
@@ -201,6 +199,18 @@ public class NationalCupRoundService {
         requireSaved(calendar.saveNationalCupScore(fixture.id(), result));
         boolean homeWins = result.shootout() == null ? result.homeGoals() > result.awayGoals()
                 : result.shootout().homeScored() > result.shootout().awayScored();
+        return homeWins ? fixture.homeTeamId() : fixture.awayTeamId();
+    }
+
+    private long settleLive(CareerCalendarRepository.CupFixture fixture, NationalCupFormat format,
+            EuropeanMatchRules.Result result) {
+        if (format.full()) return settleFull(fixture, result);
+        var penalties = result.shootout();
+        boolean homeWins = penalties == null ? result.homeGoals() > result.awayGoals()
+                : penalties.homeScored() > penalties.awayScored();
+        var side = homeWins ? NationalCupMatchResolver.Side.HOME : NationalCupMatchResolver.Side.AWAY;
+        requireSaved(calendar.saveNationalCupScore(fixture.id(),
+                new NationalCupMatchResolver.Result(result.homeGoals(), result.awayGoals(), side, penalties)));
         return homeWins ? fixture.homeTeamId() : fixture.awayTeamId();
     }
 

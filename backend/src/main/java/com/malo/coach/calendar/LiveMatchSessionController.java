@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.GetMapping;
+import tools.jackson.databind.JsonNode;
 
 @RestController
 @RequestMapping("/api/clubs/me/calendar/matches")
@@ -70,6 +71,28 @@ public class LiveMatchSessionController {
 
     public record AdvanceRequest(int targetMinute) {
     }
+
+    @PostMapping("/{matchId}/live/shootout/kicks")
+    public LiveMatchSessionService.LiveProgress playKick(@PathVariable("matchId") long matchId,
+            @RequestBody KickRequest request, Principal principal) {
+        var index = request.expectedKickIndex();
+        if (index == null || !index.isIntegralNumber() || !index.canConvertToInt() || index.intValue() < 0
+                || request.direction() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "L’index et la direction du tir sont obligatoires.");
+        }
+        var direction = InteractiveShootout.parseDirection(request.direction())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Direction de tir inconnue."));
+        try {
+            return sessions.playKick(principal.getName(), matchId, index.intValue(), direction);
+        } catch (CareerMatchSimulationService.MatchNotFoundException exception) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, exception.getMessage());
+        } catch (CareerMatchSimulationService.MatchNotPlayableException
+                | LiveMatchSessionService.SessionNotStartedException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, exception.getMessage());
+        }
+    }
+
+    public record KickRequest(JsonNode expectedKickIndex, String direction) {}
 
     @PostMapping("/{matchId}/live/substitutions")
     public LiveMatchSessionService.LiveProgress substitute(

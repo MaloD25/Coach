@@ -14,6 +14,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -25,6 +27,8 @@ import java.util.SplittableRandom;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -301,12 +305,39 @@ class ChampionsLeagueCareerIntegrationTest {
         var half = live.advance(EMAIL, matchId, regulationEnd + 15);
         assertFalse(half.finished());
         assertEquals(half, live.getProgress(EMAIL, matchId));
-        assertTrue(live.advance(EMAIL, matchId, regulationEnd + 30).finished());
+        int extraEnd = regulationEnd + 30;
+        long extraSeed = 0;
+        while (true) {
+            double roll = new SplittableRandom(extraSeed ^ (minuteStep * extraEnd)).nextDouble();
+            if (roll > 0.6 && roll < 0.7) break;
+            extraSeed++;
+        }
+        jdbc.update("UPDATE career_live_match_sessions SET progress = CAST(? AS jsonb) WHERE fixture_id = ?",
+                json.writeValueAsString(Map.of("seed", extraSeed, "state",
+                        new LiveMatchEngine.State(extraEnd - 1, home, away, events, extraEnd))), matchId);
+        var ended = live.advance(EMAIL, matchId, extraEnd);
+        assertEquals(LiveMatchSessionService.Phase.SHOOTOUT, ended.phase());
+        assertEquals(1, ended.homeGoals());
+        assertEquals(0, ended.awayGoals());
+        assertFalse(ended.finished());
+        assertEquals(ended, live.getProgress(EMAIL, matchId));
+        var target = AopTestUtils.getUltimateTargetObject(live);
+        var original = ReflectionTestUtils.getField(target, "shootoutRandom");
+        var draws = mock(java.util.random.RandomGenerator.class);
+        when(draws.nextDouble()).thenReturn(0.0, .99, 0.0, .99, 0.0, .99);
+        ReflectionTestUtils.setField(target, "shootoutRandom", draws);
+        try {
+            for (int index = 0; index < 6; index++) live.playKick(EMAIL, matchId, index, InteractiveShootout.Direction.CENTER);
+        } finally {
+            ReflectionTestUtils.setField(target, "shootoutRandom", original);
+        }
         var result = live.finish(EMAIL, matchId);
         var stored = playerFixture(seasonId, 8, playerTeam);
         assertNotNull(stored.homeExtra());
         assertEquals(1 + stored.homeExtra(), result.homeGoals());
         assertEquals(stored.awayExtra().intValue(), result.awayGoals());
+        assertEquals(3, result.homePenalties());
+        assertEquals(0, result.awayPenalties());
         assertEquals(result, live.finish(EMAIL, matchId));
     }
 

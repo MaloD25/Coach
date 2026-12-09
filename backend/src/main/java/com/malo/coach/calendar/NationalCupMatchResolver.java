@@ -5,7 +5,7 @@ import java.util.Random;
 
 final class NationalCupMatchResolver {
 
-    private static final int KICKS_PER_TEAM = 5;
+    static final int KICKS_PER_TEAM = 5;
     private static final double PENALTY_SUCCESS_RATE = 0.75;
 
     Result resolve(int homeGoals, int awayGoals, Random random) {
@@ -65,7 +65,7 @@ final class NationalCupMatchResolver {
         return new PenaltyScore(home, away);
     }
 
-    private boolean isDecided(int home, int away, int homeRemaining, int awayRemaining) {
+    static boolean isDecided(int home, int away, int homeRemaining, int awayRemaining) {
         return home > away + awayRemaining || away > home + homeRemaining;
     }
 

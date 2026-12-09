@@ -1,11 +1,13 @@
 package com.malo.coach.calendar;
 
+import java.security.SecureRandom;
 import java.util.List;
 import java.util.Optional;
 import java.util.SplittableRandom;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.random.RandomGenerator;
 
 import com.malo.coach.club.ClubRepository;
 import com.malo.coach.club.SquadPlayerResponse;
@@ -33,9 +35,9 @@ public class LiveMatchSessionService {
         private final JdbcTemplate jdbc;
         private final ObjectMapper json;
         private final LiveMatchEngine engine = new LiveMatchEngine();
+        private final RandomGenerator shootoutRandom = new SecureRandom();
         private final CareerMatchSimulationService results;
         private final ClubMatchConfigurationService configuration;
-        private final ChampionsLeaguePlayService european;
         private final SportingSeasonProgressService sportingProgress;
 
         public LiveMatchSessionService(
@@ -45,7 +47,7 @@ public class LiveMatchSessionService {
                         ClubMatchConfigurationService configuration,
                         CareerMatchSimulationService results,
                         JdbcTemplate jdbc,
-                        ObjectMapper json, ChampionsLeaguePlayService european, SportingSeasonProgressService sportingProgress) {
+                        ObjectMapper json, SportingSeasonProgressService sportingProgress) {
 
                 this.clubs = clubs;
                 this.calendar = calendar;
@@ -54,7 +56,6 @@ public class LiveMatchSessionService {
                 this.results = results;
                 this.jdbc = jdbc;
                 this.json = json;
-                this.european = european;
                 this.sportingProgress = sportingProgress;
         }
 
@@ -97,10 +98,10 @@ public class LiveMatchSessionService {
 
         @Transactional
         public LiveProgress getProgress(String ownerEmail, long matchId) {
-                lockClubAndFindFixture(ownerEmail, matchId);
+                var fixture = lockClubAndFindFixture(ownerEmail, matchId);
 
                 return loadProgress(matchId)
-                                .map(saved -> toLiveProgress(saved.state()))
+                                .map(saved -> toLiveProgress(withShootout(saved, fixture, matchId), fixture))
                                 .orElseThrow(SessionNotStartedException::new);
         }
 
@@ -108,9 +109,7 @@ public class LiveMatchSessionService {
         public LiveProgress advance(String ownerEmail, long matchId, int targetMinute) {
 
                 var fixture = requireUnplayedFixture(ownerEmail, matchId);
-                var rules = ChampionsLeagueCalendarRepository.isEuropean(fixture.competitionCode())
-                                ? european.rules(fixture.competitionId(), matchId)
-                                : fixture.fullNationalCup() ? NationalCupFormat.fullMatchRules(fixture.round()) : null;
+                var rules = results.liveRules(fixture, matchId);
                 int maxMinute = MAX_MATCH_END + (rules != null && rules.decisive() ? EuropeanMatchRules.EXTRA_TIME_MINUTES : 0);
                 if (targetMinute < 1 || targetMinute > maxMinute) {
                         throw new InvalidTargetMinuteException();
@@ -119,8 +118,8 @@ public class LiveMatchSessionService {
                 Progress saved = loadProgress(matchId).orElseThrow(SessionNotStartedException::new);
                 var state = saved.state();
 
-                if (targetMinute <= state.minute()) {
-                        return toLiveProgress(state);
+                if (state.finished() || targetMinute <= state.minute()) {
+                        return toLiveProgress(withShootout(saved, fixture, matchId), fixture);
                 }
 
                 for (int minute = state.minute() + 1; minute <= targetMinute && !state.finished(); minute++) {
@@ -136,9 +135,33 @@ public class LiveMatchSessionService {
                         }
                 }
 
-                saveProgress(matchId, new Progress(saved.seed(), state));
+                var updated = withShootout(new Progress(saved.seed(), state, null), fixture, matchId);
+                saveProgress(matchId, updated);
 
-                return toLiveProgress(state);
+                return toLiveProgress(updated, fixture);
+        }
+
+        @Transactional
+        public LiveProgress playKick(String ownerEmail, long matchId, int index, InteractiveShootout.Direction direction) {
+                var fixture = lockClubAndFindFixture(ownerEmail, matchId);
+                var progress = withShootout(loadProgress(matchId).orElseThrow(SessionNotStartedException::new),
+                                fixture, matchId);
+                if (progress.shootout() == null || fixture.homeGoals() != null
+                                && index >= progress.shootout().kicks().size()) {
+                        throw new CareerMatchSimulationService.MatchNotPlayableException("Aucune séance de tirs au but disponible.");
+                }
+                var shootout = progress.shootout().submit(index, fixture.playerAtHome(), direction, shootoutRandom);
+                if (shootout == progress.shootout()) return toLiveProgress(progress, fixture);
+                var updated = new Progress(progress.seed(), progress.state(), shootout);
+                saveProgress(matchId, updated);
+                return toLiveProgress(updated, fixture);
+        }
+
+        private Progress withShootout(Progress progress, CareerCalendarRepository.PlayableFixture fixture, long matchId) {
+                if (fixture.homeGoals() != null || progress.shootout() != null
+                                || !results.requiresShootout(fixture, matchId, progress.state())) return progress;
+                var state = progress.state();
+                return new Progress(progress.seed(), state, InteractiveShootout.start(state.home(), state.away()));
         }
 
         @Transactional
@@ -173,7 +196,7 @@ public class LiveMatchSessionService {
                                                 && event.incomingPlayerId() == incomingId);
 
                 if (alreadyApplied) {
-                        return toLiveProgress(state);
+                        return toLiveProgress(saved, fixture);
                 }
 
                 if (state.finished() || state.minute() != expectedMinute) {
@@ -197,8 +220,9 @@ public class LiveMatchSessionService {
                                         exception.getMessage());
                 }
 
-                saveProgress(matchId, new Progress(saved.seed(), updated));
-                return toLiveProgress(updated);
+                var progress = new Progress(saved.seed(), updated, null);
+                saveProgress(matchId, progress);
+                return toLiveProgress(progress, fixture);
         }
 
         private void saveProgress(long matchId, Progress progress) {
@@ -222,11 +246,16 @@ public class LiveMatchSessionService {
                         String ownerEmail,
                         long matchId) {
 
-                lockClubAndFindFixture(ownerEmail, matchId);
+                var fixture = lockClubAndFindFixture(ownerEmail, matchId);
                 var saved = loadProgress(matchId)
                                 .orElseThrow(SessionNotStartedException::new);
                 var kickoff = findKickoff(matchId).orElseThrow(SessionNotStartedException::new);
-                return results.saveLiveResult(ownerEmail, matchId, kickoff, saved.state());
+                var shootout = withShootout(saved, fixture, matchId).shootout();
+                if (fixture.homeGoals() == null && shootout != null && !shootout.complete()) {
+                        throw new CareerMatchSimulationService.MatchNotPlayableException("La séance de tirs au but n’est pas terminée.");
+                }
+                return results.saveLiveResult(ownerEmail, matchId, kickoff, saved.state(),
+                                shootout == null ? null : shootout.score());
         }
 
         private CareerCalendarRepository.PlayableFixture lockClubAndFindFixture(
@@ -267,7 +296,7 @@ public class LiveMatchSessionService {
                                         toLineup(kickoff.away()),
                                         kickoff.endMinute());
 
-                        return new Progress(ThreadLocalRandom.current().nextLong(), state);
+                        return new Progress(ThreadLocalRandom.current().nextLong(), state, null);
                 }, matchId).stream().findFirst();
         }
 
@@ -446,7 +475,10 @@ public class LiveMatchSessionService {
                 return new LiveMatchEngine.Lineup(starters, bench);
         }
 
-        private static LiveProgress toLiveProgress(LiveMatchEngine.State state) {
+        private static LiveProgress toLiveProgress(Progress progress, CareerCalendarRepository.PlayableFixture fixture) {
+                var state = progress.state();
+                var shootout = progress.shootout() == null ? null : progress.shootout().view(fixture.playerAtHome());
+                var phase = phase(state, fixture, shootout);
                 var events = state.events().stream()
                                 .map(event -> new LiveEvent(
                                                 event.minute(),
@@ -457,13 +489,22 @@ public class LiveMatchSessionService {
                                 .toList();
 
                 return new LiveProgress(
-                                state.minute(), state.homeGoals(), state.awayGoals(), state.finished(), events,
+                                state.minute(), state.homeGoals(), state.awayGoals(),
+                                state.finished() && phase != Phase.SHOOTOUT, events,
                                 LineupView.from(state.home(), state.substitutionsRemaining(LiveMatchEngine.Side.HOME)),
                                 LineupView.from(state.away(), state.substitutionsRemaining(LiveMatchEngine.Side.AWAY)),
-                                state.endMinute());
+                                state.endMinute(), phase, shootout);
         }
 
-        private record Progress(long seed, LiveMatchEngine.State state) {
+        private static Phase phase(LiveMatchEngine.State state, CareerCalendarRepository.PlayableFixture fixture,
+                        InteractiveShootout.View shootout) {
+                if (fixture.homeGoals() != null) return Phase.OFFICIAL;
+                if (!state.finished()) return Phase.PLAYING;
+                if (shootout != null && shootout.nextKick() != null) return Phase.SHOOTOUT;
+                return Phase.READY_TO_FINISH;
+        }
+
+        record Progress(long seed, LiveMatchEngine.State state, InteractiveShootout.Session shootout) {
         }
 
         public record Kickoff(
@@ -703,8 +744,12 @@ public class LiveMatchSessionService {
                         List<LiveEvent> events,
                         LineupView homeLineup,
                         LineupView awayLineup,
-                        int endMinute) {
+                        int endMinute,
+                        Phase phase,
+                        InteractiveShootout.View shootout) {
         }
+
+        public enum Phase { PLAYING, SHOOTOUT, READY_TO_FINISH, OFFICIAL }
 
         public record LineupView(
                         List<Long> starterIds,

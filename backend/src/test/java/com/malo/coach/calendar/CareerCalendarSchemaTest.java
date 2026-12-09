@@ -27,6 +27,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.util.AopTestUtils;
@@ -62,6 +63,8 @@ import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
@@ -2467,6 +2470,7 @@ class CareerCalendarSchemaTest {
 
                 var kickoff = liveSessions.start(email, fixture.matchId());
                 seedFinishedMatchEvents(kickoff, fixture.matchId(), List.of());
+                completeCupShootout(email, fixture.matchId());
                 var result = liveSessions.finish(email, fixture.matchId());
 
                 assertEquals(0, result.homeGoals());
@@ -2661,10 +2665,13 @@ class CareerCalendarSchemaTest {
 
         @Test
         @Transactional(propagation = Propagation.NOT_SUPPORTED)
-        void publishesALiveCupFinalWonOnPenaltiesWithoutCountingShootoutGoals() {
+        void publishesALiveCupFinalWonOnPenaltiesWithoutCountingShootoutGoals() throws Exception {
                 String key = "complete-live-cup-final";
                 String email = key + "@test.fr";
                 createPlayableClub(users.saveAndFlush(new User(key, email, "hashedPassword")), key);
+                String otherEmail = "foreign-shootout@test.fr";
+                createPlayableClub(users.saveAndFlush(new User("foreign-shootout", otherEmail, "hashedPassword")),
+                                "foreign-shootout");
                 long club = clubs.findByOwner_Email(email).orElseThrow().getId();
                 long season = calendar.insertSeason(club, SEASON_START);
                 long own = createTeam(season, "Coach FC", true);
@@ -2676,9 +2683,65 @@ class CareerCalendarSchemaTest {
                 var events = goalsForBothTeams(kickoff, 1, 1);
                 var finished = seedFinishedMatchEvents(kickoff, fixture, events);
                 assertThrows(IllegalTransactionStateException.class,
-                                () -> simulationService.saveLiveResult(email, fixture, kickoff, finished));
+                                () -> simulationService.saveLiveResult(email, fixture, kickoff, finished, null));
                 assertEquals(0L, countMatchCoverage(fixture));
                 assertEquals(fixture, calendar.findFirstPlayerMatch(season).orElseThrow().matchId());
+
+                String path = "/api/clubs/me/calendar/matches/" + fixture;
+                String command = """
+                                {"expectedKickIndex":0,"direction":"CENTER"}
+                                """;
+                mockMvc.perform(get(path + "/live/progress").with(user(email)))
+                                .andExpect(status().isOk()).andExpect(jsonPath("$.phase").value("SHOOTOUT"))
+                                .andExpect(jsonPath("$.finished").value(false))
+                                .andExpect(jsonPath("$.shootout.nextKick.index").value(0))
+                                .andExpect(jsonPath("$.shootout.nextKick.shot").doesNotExist())
+                                .andExpect(jsonPath("$.shootout.kicks").isEmpty());
+                mockMvc.perform(post(path + "/live/shootout/kicks").with(user(email))
+                                .contentType(MediaType.APPLICATION_JSON).content(command)).andExpect(status().isForbidden());
+                mockMvc.perform(post(path + "/live/shootout/kicks").with(user(email)).with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON).content(command.replace("CENTER", "UNKNOWN")))
+                                .andExpect(status().isBadRequest());
+                mockMvc.perform(post(path + "/live/shootout/kicks").with(user(email)).with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON).content(command.replace(":0", ":0.5")))
+                                .andExpect(status().isBadRequest());
+                mockMvc.perform(post(path + "/live/shootout/kicks").with(user(otherEmail)).with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON).content(command)).andExpect(status().isNotFound());
+                mockMvc.perform(post(path + "/live/advance").with(user(email)).with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON).content("{\"targetMinute\":" + kickoff.endMinute() + "}"))
+                                .andExpect(status().isOk()).andExpect(jsonPath("$.shootout.kicks").isEmpty());
+                mockMvc.perform(post(path + "/play").with(user(email)).with(csrf())).andExpect(status().isConflict());
+                mockMvc.perform(post(path + "/live/finish").with(user(email)).with(csrf())).andExpect(status().isConflict());
+
+                var sessions = AopTestUtils.getUltimateTargetObject(liveSessions);
+                var oldRandom = ReflectionTestUtils.getField(sessions, "shootoutRandom");
+                var kicks = scriptedShootout();
+                ReflectionTestUtils.setField(sessions, "shootoutRandom", kicks);
+                try {
+                        var ready = new CyclicBarrier(2);
+                        Callable<String> duplicate = () -> {
+                                ready.await(10, TimeUnit.SECONDS);
+                                return mockMvc.perform(post(path + "/live/shootout/kicks").with(user(email)).with(csrf())
+                                                .contentType(MediaType.APPLICATION_JSON).content(command))
+                                                .andExpect(status().isOk()).andExpect(jsonPath("$.shootout.kicks.length()").value(1))
+                                                .andReturn().getResponse().getContentAsString();
+                        };
+                        try (var executor = Executors.newFixedThreadPool(2)) {
+                                var first = executor.submit(duplicate);
+                                var replay = executor.submit(duplicate);
+                                assertEquals(first.get(15, TimeUnit.SECONDS), replay.get(15, TimeUnit.SECONDS));
+                        }
+                        verify(kicks, times(1)).nextDouble();
+                        mockMvc.perform(post(path + "/live/shootout/kicks").with(user(email)).with(csrf())
+                                        .contentType(MediaType.APPLICATION_JSON).content(command.replace("CENTER", "TOP_LEFT")))
+                                        .andExpect(status().isConflict());
+                        assertEquals(1, liveSessions.getProgress(email, fixture).shootout().kicks().size());
+                        submitRemainingKicks(email, fixture, 1);
+                        assertEquals(LiveMatchSessionService.Phase.READY_TO_FINISH, liveSessions.getProgress(email, fixture).phase());
+                        mockMvc.perform(post(path + "/play").with(user(email)).with(csrf())).andExpect(status().isConflict());
+                } finally {
+                        ReflectionTestUtils.setField(sessions, "shootoutRandom", oldRandom);
+                }
 
                 var target = AopTestUtils.getUltimateTargetObject(cupRounds);
                 var original = (NationalCupMatchResolver) ReflectionTestUtils.getField(target, "resolver");
@@ -2727,6 +2790,9 @@ class CareerCalendarSchemaTest {
                                         SELECT * FROM career_match_performances WHERE fixture_id = ? ORDER BY team_id, player_number
                                         """, fixture);
                         assertEquals(result, liveSessions.finish(email, fixture));
+                        assertEquals(LiveMatchSessionService.Phase.OFFICIAL, liveSessions.getProgress(email, fixture).phase());
+                        assertEquals(10, liveSessions.playKick(email, fixture, 0,
+                                        InteractiveShootout.Direction.CENTER).shootout().kicks().size());
                         assertEquals(2500L, supportersCount(club));
                         assertEconomy(club, 515, 2);
                         assertEquals(List.of(
@@ -2747,6 +2813,29 @@ class CareerCalendarSchemaTest {
                                         """, fixture));
                 } finally {
                         ReflectionTestUtils.setField(target, "resolver", original);
+                }
+        }
+
+        private static java.util.random.RandomGenerator scriptedShootout() {
+                var random = mock(java.util.random.RandomGenerator.class);
+                when(random.nextDouble()).thenReturn(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, .99, .99, .99);
+                return random;
+        }
+
+        private void completeCupShootout(String email, long matchId) {
+                var target = AopTestUtils.getUltimateTargetObject(liveSessions);
+                var original = ReflectionTestUtils.getField(target, "shootoutRandom");
+                ReflectionTestUtils.setField(target, "shootoutRandom", scriptedShootout());
+                try {
+                        submitRemainingKicks(email, matchId, 0);
+                } finally {
+                        ReflectionTestUtils.setField(target, "shootoutRandom", original);
+                }
+        }
+
+        private void submitRemainingKicks(String email, long matchId, int from) {
+                for (int index = from; index < 10; index++) {
+                        liveSessions.playKick(email, matchId, index, InteractiveShootout.Direction.CENTER);
                 }
         }
 
