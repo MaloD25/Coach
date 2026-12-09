@@ -1,0 +1,82 @@
+<section class="shootout" aria-labelledby="shootout-title" [class.reduced-motion]="reducedMotion()">
+  <header class="shootout-header">
+    <div>
+      <h2 #heading id="shootout-title" tabindex="-1">Tirs au but</h2>
+      @if (next()) { <p>{{ suddenDeath() ? 'Mort subite' : 'Série initiale' }}</p> }
+    </div>
+    <ol class="attempts" aria-label="Tentatives par équipe">
+      @for (team of attemptRows(); track team.side) {
+        <li class="attempt-row">
+          <strong>{{ team.label }}</strong>
+          <ol [attr.aria-label]="'Tentatives de ' + team.label">
+            @for (kick of team.attempts; track kick.index; let number = $index) {
+              <li class="attempt" [attr.data-outcome]="kick.outcome">
+                <span aria-hidden="true">{{ outcomes[kick.outcome].mark }}</span>
+                <span class="sr-only">Tir {{ number + 1 }} · {{ outcomes[kick.outcome].label }}</span>
+              </li>
+            }
+            @for (slot of team.slots; track slot) {
+              <li class="attempt pending" aria-label="À jouer">·</li>
+            }
+          </ol>
+          <span class="attempt-count"><b>{{ team.score }}</b> · {{ team.remaining }} à jouer</span>
+        </li>
+      }
+    </ol>
+  </header>
+
+  @if (players(); as current) {
+    <div class="turn">
+      <div class="turn-player">
+        <span class="turn-role">Tireur · {{ current.shootingTeam }}</span>
+        @if (current.shooter; as shooter) {
+          <strong>{{ shooter.name }}</strong>
+          <small>{{ shooter.position }} · {{ shooter.overallRating }}</small>
+        }
+      </div>
+      <div class="turn-status" aria-live="polite">
+        @if (animation()) {
+          <strong>{{ announcement() }}</strong>
+        } @else if (next(); as turn) {
+          <strong>{{ turn.choice === 'SHOT' ? 'À toi de tirer' : 'À toi de plonger' }}</strong>
+          <span>{{ turn.choice === 'SHOT' ? 'Vise une zone du but.' : 'Choisis où plonger.' }}</span>
+        } @else {
+          <strong>Séance terminée</strong>
+        }
+      </div>
+    </div>
+
+    @if (next() || animation()) {
+      @let motion = trajectory();
+      <div class="shootout-pitch" [class.in-motion]="motion" [attr.data-outcome]="animation()?.outcome"
+        [style.--shot-x.%]="motion?.x" [style.--shot-y.%]="motion?.y"
+        [style.--dive-x.cqw]="motion?.diveX" [style.--dive-y.cqw]="motion?.diveY"
+        [style.--catch-x.cqw]="motion?.catchX" [style.--catch-y.cqw]="motion?.catchY">
+        <div class="pitch-lines" aria-hidden="true"></div>
+        <div class="goal" role="group" aria-label="Choisir une direction dans le but">
+          <div class="net" aria-hidden="true"></div>
+          @for (zone of zones; track zone.direction) {
+            <button type="button" class="aim" [attr.data-direction]="zone.direction"
+              [style.left.%]="zone.x" [style.top.%]="zone.y"
+              [attr.aria-label]="zone.label" [attr.aria-disabled]="locked() || !next()"
+              (click)="choose(zone.direction)">
+              <span>{{ zone.label }}</span>
+            </button>
+          }
+          <div class="keeper">
+            @if (current.keeper; as keeper) {
+              <app-player-card [player]="keeper" />
+            }
+          </div>
+          <span class="ball" aria-hidden="true"></span>
+        </div>
+      </div>
+      @if (current.keeper; as keeper) {
+        <p class="keeper-caption">Gardien · <strong>{{ keeper.name }}</strong></p>
+      }
+    }
+  }
+  @if (lastKick() && !animation()) {
+    <p class="last-kick" [attr.data-outcome]="lastKick()?.outcome" role="status">{{ announcement() }}</p>
+  }
+</section>

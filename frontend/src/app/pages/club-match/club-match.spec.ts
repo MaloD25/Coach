@@ -6,8 +6,10 @@ import { of, Subject, throwError, type Observable } from 'rxjs';
 import { CareerCalendarApi, type CareerMatchResult } from '../../core/calendar/career-calendar-api';
 import {
   LiveMatchApi,
+  type KickDirection,
   type LiveMatchKickoff,
   type LiveMatchProgress,
+  type ShootoutKick,
 } from '../../core/calendar/live-match-api';
 import { ClubApi } from '../../core/club/club-api';
 import { ProfileSettings } from '../../core/profile/profile-settings';
@@ -74,6 +76,7 @@ describe('ClubMatch', () => {
     start: vi.fn((_matchId: number) => of(kickoff)),
     getProgress: vi.fn((_matchId: number) => of(at(0))),
     advance: vi.fn((_matchId: number, minute: number) => of(at(minute))),
+    playKick: vi.fn<LiveMatchApi['playKick']>(),
     substitute: vi.fn(),
     finish: vi.fn((_matchId: number): Observable<CareerMatchResult> => of({
       matchId: 42, round: 1, homeGoals: 1, awayGoals: 0, homePenalties: null, awayPenalties: null,
@@ -119,6 +122,118 @@ describe('ClubMatch', () => {
 
     return fixture.componentInstance;
   }
+
+  function penalties(kicks: readonly ShootoutKick[] = [], complete = false): LiveMatchProgress {
+    const home = kicks.length % 2 === 0;
+    return {
+      ...at(90), phase: complete ? 'READY_TO_FINISH' : 'SHOOTOUT', finished: complete,
+      shootout: {
+        home: kicks.filter(kick => kick.side === 'HOME' && kick.outcome === 'GOAL').length,
+        away: kicks.filter(kick => kick.side === 'AWAY' && kick.outcome === 'GOAL').length,
+        kicks,
+        nextKick: complete ? null : {
+          index: kicks.length, side: home ? 'HOME' : 'AWAY', choice: home ? 'SHOT' : 'DIVE',
+          takerId: home ? 3 : 101, goalkeeperId: home ? 101 : 12,
+        },
+      },
+    };
+  }
+
+  const kick = (index: number, shot: KickDirection = 'CENTER', outcome: ShootoutKick['outcome'] = 'GOAL'): ShootoutKick => ({
+    index, side: index % 2 === 0 ? 'HOME' : 'AWAY', takerId: index % 2 === 0 ? 3 : 101,
+    goalkeeperId: index % 2 === 0 ? 101 : 12, shot, dive: 'BOTTOM_RIGHT', outcome,
+  });
+
+  function aim(direction: KickDirection) {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`[data-direction="${direction}"]`)!;
+  }
+
+  it.each<KickDirection>(['TOP_LEFT', 'TOP_RIGHT', 'BOTTOM_LEFT', 'BOTTOM_RIGHT', 'CENTER'])(
+    'poste la zone %s, bloque le double clic et suit le prochain tour serveur', direction => {
+      vi.spyOn(TestBed.inject(ProfileSettings), 'reducedMotion').mockReturnValue(true);
+      live.getProgress.mockReturnValueOnce(of(penalties()));
+      const request = new Subject<LiveMatchProgress>();
+      live.playKick.mockReturnValueOnce(request);
+      open();
+      expect(fixture.nativeElement.querySelector('.skip-button')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.keeper app-player-card')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.turn-status').textContent).toContain('À toi de tirer');
+      aim(direction).click();
+      aim(direction).click();
+      expect(live.playKick).toHaveBeenCalledExactlyOnceWith(42, 0, direction);
+      request.next(penalties([kick(0, direction)]));
+      request.complete();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.turn-status').textContent).toContain('À toi de plonger');
+      expect(fixture.nativeElement.querySelector('.in-motion')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.last-kick').textContent).toContain('But');
+      expect(live.advance).not.toHaveBeenCalled();
+      expect(live.finish).not.toHaveBeenCalled();
+    },
+  );
+
+  it('arrête le passage au résultat au début de la séance', () => {
+    live.advance.mockReturnValueOnce(of(penalties()));
+    const match = open();
+    match.skipToResult();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(3000);
+    expect(live.advance).toHaveBeenCalledExactlyOnceWith(42, 90);
+    expect(live.finish).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('app-live-shootout-scene')).not.toBeNull();
+  });
+
+  it('reprend en mort subite sans animation des tirs passés', () => {
+    live.getProgress.mockReturnValueOnce(of(penalties(Array.from({ length: 10 }, (_, index) => kick(index)))));
+    open();
+    expect(fixture.nativeElement.querySelector('.shootout-header').textContent).toContain('Mort subite');
+    expect(fixture.nativeElement.querySelectorAll('.attempt[data-outcome="GOAL"]')).toHaveLength(10);
+    expect(fixture.nativeElement.querySelector('.in-motion')).toBeNull();
+    expect(live.playKick).not.toHaveBeenCalled();
+  });
+
+  it('relit le serveur après une erreur et reprend sans rejouer le tir enregistré', () => {
+    live.getProgress.mockReturnValueOnce(of(penalties()))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+      .mockReturnValueOnce(of(penalties([kick(0)])));
+    live.playKick.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+    open();
+    aim('CENTER').click();
+    fixture.detectChanges();
+    aim('TOP_LEFT').click();
+    expect(live.playKick).toHaveBeenCalledTimes(1);
+    const retry = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+      .find(button => button.textContent.includes('Recharger la séance'))!;
+    retry.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.turn-status').textContent).toContain('À toi de plonger');
+    expect(fixture.nativeElement.querySelector('.in-motion')).toBeNull();
+    expect(live.getProgress).toHaveBeenCalledTimes(3);
+  });
+
+  it('attend l’animation du dernier tir, puis peut reprendre une finalisation échouée', () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+    const previous = [kick(0), kick(1, 'CENTER', 'MISS'), kick(2), kick(3, 'CENTER', 'SAVED'), kick(4)];
+    live.getProgress.mockReturnValueOnce(of(penalties(previous)));
+    live.playKick.mockReturnValueOnce(of(penalties([...previous, kick(5, 'TOP_LEFT', 'SAVED')], true)));
+    live.finish.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+    const match = open();
+    aim('BOTTOM_RIGHT').click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.in-motion')?.getAttribute('data-outcome')).toBe('SAVED');
+    expect(live.finish).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(620);
+    fixture.detectChanges();
+    expect(live.finish).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelectorAll('.pending')).toHaveLength(0);
+    const retry = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+      .find(button => button.textContent.includes('Réessayer l’enregistrement'))!;
+    retry.click();
+    fixture.detectChanges();
+    expect(live.finish).toHaveBeenCalledTimes(2);
+    expect(live.playKick).toHaveBeenCalledTimes(1);
+    expect(match.finished()).toBe(true);
+  });
 
   it('applique la vitesse du profil et confirme le passage au résultat avant toute commande', () => {
     const settings = TestBed.inject(ProfileSettings);

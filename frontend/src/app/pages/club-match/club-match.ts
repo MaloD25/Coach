@@ -1,9 +1,9 @@
 import { ClubLogo, customClubLogoUrl } from '../../shared/components/club-logo/club-logo';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, finalize, interval, map, of, Subject, switchMap, tap, type Observable } from 'rxjs';
+import { catchError, EMPTY, finalize, interval, map, of, Subject, switchMap, takeWhile, tap, timer, type Observable } from 'rxjs';
 import {
   generateGoalReactions,
   type GoalReaction,
@@ -30,6 +30,8 @@ import { MatchSpeed } from '../../core/profile/profile-api';
 import { ProfileSettings } from '../../core/profile/profile-settings';
 import {
   LiveMatchApi,
+  type KickDirection,
+  type ShootoutKick,
   type LiveMatchKickoff,
   type LiveMatchProgress,
 } from '../../core/calendar/live-match-api';
@@ -41,6 +43,7 @@ import {
   type RadioComment,
 } from './live-match-radio-narrator';
 import { describeAttempt } from './live-match-shot-commentary';
+import { LiveShootoutScene, SHOOTOUT_REVEAL_MS } from './live-shootout-scene';
 type MatchPageState =
   | { kind: 'loading' }
   | { kind: 'ready'; match: CareerNextMatch }
@@ -97,12 +100,12 @@ const BENCH_POSITION_ORDER: Readonly<Partial<Record<string, number>>> = {
 
 @Component({
   selector: 'app-club-match',
-  imports: [ClubLogo, PlayerCard, PrivateNavbar, RouterLink],
+  imports: [ClubLogo, PlayerCard, PrivateNavbar, RouterLink, LiveShootoutScene],
   templateUrl: './club-match.html',
   styleUrl: './club-match.css',
   host: {
     '[class]': 'matchTheme()',
-    '[class.match-live]': "state().kind === 'ready' && !finished()",
+    '[class.match-live]': "state().kind === 'ready' && !finished() && !liveShootout()",
   },
 })
 export class ClubMatch implements OnInit {
@@ -112,8 +115,10 @@ export class ClubMatch implements OnInit {
   private readonly clubApi = inject(ClubApi);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly finalStatus = viewChild<ElementRef<HTMLElement>>('finalStatus');
 
-  private readonly kickoff = signal<LiveMatchKickoff | null>(null);
+  protected readonly kickoff = signal<LiveMatchKickoff | null>(null);
   protected readonly matchTheme = computed(() => competitionTheme(this.kickoff()?.fixture.competitionCode));
   private readonly progress = signal<LiveMatchProgress | null>(null);
   private readonly official = signal<CareerMatchResult | null>(null);
@@ -163,10 +168,18 @@ export class ClubMatch implements OnInit {
 
   readonly homeGoals = computed(() => this.official()?.homeGoals ?? this.progress()?.homeGoals ?? 0);
   readonly awayGoals = computed(() => this.official()?.awayGoals ?? this.progress()?.awayGoals ?? 0);
-  readonly regulationFinished = computed(() => this.progress()?.finished ?? false);
+  protected readonly liveShootout = computed(() => this.progress()?.shootout ?? null);
+  protected readonly animatedKick = signal<ShootoutKick | null>(null);
+  protected readonly lastSubmittedKick = signal<ShootoutKick | null>(null);
+  protected readonly shootoutRecovery = signal(false);
+  protected readonly reducedMotion = this.settings.reducedMotion;
+  private readonly inShootout = computed(() => this.progress()?.phase === 'SHOOTOUT');
+  readonly regulationFinished = computed(() => this.inShootout() || (this.progress()?.finished ?? false));
   readonly finished = computed(() => this.official() !== null);
 
   readonly shootout = computed(() => {
+    const live = this.liveShootout();
+    if (live) return { home: live.home, away: live.away };
     const result = this.official();
     if (result?.homePenalties == null || result.awayPenalties == null) return null;
     return { home: result.homePenalties, away: result.awayPenalties };
@@ -645,7 +658,7 @@ export class ClubMatch implements OnInit {
         this.paused.set(progress.minute > 0);
 
         if (progress.finished) this.skipToResult();
-        else this.startClock();
+        else if (progress.phase !== 'SHOOTOUT') this.startClock();
       },
       error: (error: HttpErrorResponse) => this.state.set({
         kind: error.status === 404 || error.status === 409 ? 'unavailable' : 'error',
@@ -694,14 +707,63 @@ export class ClubMatch implements OnInit {
   skipToResult(): void {
     const matchId = this.kickoff()?.fixture.matchId;
     const progress = this.progress();
-    if (!matchId || !progress) return;
+    if (!matchId || !progress || this.inShootout()) return;
 
     const target = this.endMinute();
     this.runProgress(matchId, progress.finished ? of(progress) : this.live.advance(matchId, target).pipe(
       tap(updated => this.progress.set(updated)),
-      switchMap(updated => !updated.finished && updated.endMinute != null && updated.endMinute > target
+      switchMap(updated => updated.phase !== 'SHOOTOUT' && !updated.finished && updated.endMinute != null && updated.endMinute > target
         ? this.live.advance(matchId, updated.endMinute) : of(updated)),
     ));
+  }
+
+  protected chooseKick(direction: KickDirection): void {
+    const matchId = this.kickoff()?.fixture.matchId;
+    const next = this.liveShootout()?.nextKick;
+    if (!matchId || !next || !this.inShootout() || this.busy() || this.shootoutRecovery()) return;
+
+    this.runProgress(matchId, this.live.playKick(matchId, next.index, direction).pipe(
+      switchMap(progress => this.revealKick(progress, next.index)),
+      catchError(() => this.readShootout(matchId, next.index)),
+    ));
+  }
+
+  protected reloadShootout(): void {
+    const matchId = this.kickoff()?.fixture.matchId;
+    if (!matchId || this.busy()) return;
+    this.runProgress(matchId, this.readShootout(matchId, this.liveShootout()?.nextKick?.index));
+  }
+
+  private readShootout(matchId: number, index?: number): Observable<LiveMatchProgress> {
+    this.animatedKick.set(null);
+    this.lastSubmittedKick.set(null);
+    return this.live.getProgress(matchId).pipe(
+      tap(progress => {
+        this.shootoutRecovery.set(false);
+        if (progress.shootout?.nextKick?.index === index && index !== undefined) {
+          this.actionError.set('Le tir n’a pas été enregistré. Tu peux reprendre.');
+        }
+      }),
+      catchError(() => {
+        this.shootoutRecovery.set(true);
+        this.actionError.set('Impossible de vérifier le dernier tir. Recharge la séance pour reprendre.');
+        return EMPTY;
+      }),
+    );
+  }
+
+  private revealKick(progress: LiveMatchProgress, index: number): Observable<LiveMatchProgress> {
+    const kick = progress.shootout?.kicks.at(-1);
+    if (!kick || kick.index !== index) return of(progress);
+    this.lastSubmittedKick.set(kick);
+    if (this.reducedMotion()) return of(progress);
+
+    this.progress.set(progress);
+    this.animatedKick.set(kick);
+    return timer(SHOOTOUT_REVEAL_MS).pipe(
+      map(() => progress),
+      finalize(() => this.animatedKick.set(null)),
+    );
   }
 
   formatMatchMinute(minute: number): string {
@@ -774,9 +836,12 @@ export class ClubMatch implements OnInit {
 
 
   private startClock(): void {
-    interval(1000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+    interval(1000).pipe(
+      takeWhile(() => !this.regulationFinished()),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(() => {
       const matchId = this.kickoff()?.fixture.matchId;
-      if (!matchId || this.paused() || this.busy() || this.regulationFinished()
+      if (!matchId || this.paused() || this.busy()
         || this.quickConfirm()?.nativeElement.open) return;
 
       const targetMinute = Math.min(
@@ -802,6 +867,9 @@ export class ClubMatch implements OnInit {
         ? this.live.finish(matchId).pipe(tap(result => {
           this.official.set(result);
           this.loadEuropeanView();
+          if (progress.shootout) {
+            afterNextRender(() => this.finalStatus()?.nativeElement.focus(), { injector: this.injector });
+          }
         }))
         : of(null)),
       takeUntilDestroyed(this.destroyRef),

@@ -21,6 +21,16 @@ describe('LiveMatchApi', () => {
 
     afterEach(() => http.verify());
 
+    it('adresse chaque tentative à son index et conserve la réponse du serveur', () => {
+        const received = vi.fn();
+        api.playKick(42, 3, 'TOP_RIGHT').subscribe(received);
+        const request = http.expectOne({ method: 'POST', url: url + '/shootout/kicks' });
+        expect(request.request.body).toEqual({ expectedKickIndex: 3, direction: 'TOP_RIGHT' });
+        const progress = { phase: 'SHOOTOUT', shootout: { home: 2, away: 1 } };
+        request.flush(progress);
+        expect(received).toHaveBeenCalledWith(progress);
+    });
+
     it('prépare le CSRF avant le coup d’envoi', () => {
         const kickoff: LiveMatchKickoff = {
             fixture: {

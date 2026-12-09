@@ -32,7 +32,7 @@
 
       <div class="score-center">
         <h2 class="sr-only">{{ match.homeTeam }} · {{ homeGoals() }} – {{ awayGoals() }} · {{ match.awayTeam }}</h2>
-        <p class="sr-only">{{ finished() ? 'Fin du match' : 'Minute ' + minute() }}</p>
+        <p class="sr-only">{{ finished() ? 'Fin du match' : liveShootout() ? 'Fin du temps de jeu' : 'Minute ' + minute() }}</p>
         @if (shootout(); as penalties) {
         <p class="sr-only">Tirs au but {{ penalties.home }} – {{ penalties.away }}</p>
         }
@@ -45,12 +45,12 @@
           <div class="score-readout">
 
             <span class="score-minute">
-              {{ finished() ? 'Fin du match' : formatMatchMinute(minute()) }}
+              {{ finished() ? 'Fin du match' : liveShootout() ? 'Fin du temps de jeu' : formatMatchMinute(minute()) }}
             </span>
 
             @if (extraTimePeriod(); as period) {
-            @if (!finished()) { <span class="score-minute">Prolongations · période {{ period }}</span> }
-            } @else if (minute() >= 90 && stoppageMinutes() > 0 && !finished()) {
+            @if (!finished() && !liveShootout()) { <span class="score-minute">Prolongations · période {{ period }}</span> }
+            } @else if (minute() >= 90 && stoppageMinutes() > 0 && !finished() && !liveShootout()) {
             <span class="score-minute">
               Temps additionnel +{{ stoppageMinutes() }}
             </span>
@@ -100,11 +100,13 @@
       }
 
 
+      @if (!liveShootout() || finished()) {
       <div class="broadcast-meta">
         <button class="button button--paper opponent-button" type="button" (click)="openOpponentDialog(opponentDialog)">
           Voir l'équipe adverse
         </button>
       </div>
+      }
 
     </section>
 
@@ -223,7 +225,21 @@
       }
     </dialog>
 
-    @if (!finished()) {
+    @if (liveShootout(); as session) {
+      @if (kickoff(); as kickoffData) {
+        <app-live-shootout-scene [match]="kickoffData" [session]="session"
+          [animation]="animatedKick()" [lastKick]="lastSubmittedKick()"
+          [locked]="busy() || shootoutRecovery()" [reducedMotion]="reducedMotion()"
+          (directionChosen)="chooseKick($event)" />
+      }
+      @if (shootoutRecovery()) {
+        <button type="button" class="button button--paper" [disabled]="busy()" (click)="reloadShootout()">Recharger la séance</button>
+      } @else if (!finished() && !session.nextKick && actionError()) {
+        <button type="button" class="button button--paper" [disabled]="busy()" (click)="skipToResult()">Réessayer l’enregistrement</button>
+      } @else if (busy() && !session.nextKick && !animatedKick()) {
+        <p class="notice" role="status">Enregistrement du résultat…</p>
+      }
+    } @else if (!finished()) {
     <div class="control-bar" role="group" aria-label="Commandes du direct">
       <button class="button button--paper pause-button" type="button" [disabled]="regulationFinished()"
         (click)="togglePause()">
@@ -254,9 +270,10 @@
       </dialog>
       }
     </div>
-    } @else {
+    }
+    @if (finished()) {
     <div class="control-bar control-bar--finished">
-      <p class="eyebrow final-status" role="status">Résultat final{{ cupOutcome() ? ' · ' + cupOutcome() : '' }}</p>
+      <p #finalStatus class="eyebrow final-status" role="status" tabindex="-1">Résultat final{{ cupOutcome() ? ' · ' + cupOutcome() : '' }}</p>
       <a class="button button--paper" routerLink="/club/calendar">Voir le calendrier →</a>
     </div>
     }
@@ -265,6 +282,7 @@
     <p class="notice" role="alert">{{ message }}</p>
     }
 
+    @if (!liveShootout() || finished()) {
     <div class="match-grid">
       <section class="match-center" aria-labelledby="live-commentary">
         @if (manOfTheMatch(); as award) {
@@ -382,6 +400,7 @@
       </aside>
       }
     </div>
+    }
     }
   </main>
 </div>

@@ -54,6 +54,31 @@ export interface LiveMatchProgress {
     readonly events: readonly LiveMatchEvent[];
     readonly homeLineup: LiveMatchLineup;
     readonly awayLineup: LiveMatchLineup;
+    readonly phase?: 'PLAYING' | 'SHOOTOUT' | 'READY_TO_FINISH' | 'OFFICIAL';
+    readonly shootout?: LiveShootout | null;
+}
+
+export type KickDirection = 'TOP_LEFT' | 'TOP_RIGHT' | 'BOTTOM_LEFT' | 'BOTTOM_RIGHT' | 'CENTER';
+export type KickOutcome = 'GOAL' | 'SAVED' | 'MISS';
+
+interface ShootoutTurn {
+    readonly index: number;
+    readonly side: LiveMatchEvent['side'];
+    readonly takerId: number;
+    readonly goalkeeperId: number;
+}
+
+export interface ShootoutKick extends ShootoutTurn {
+    readonly shot: KickDirection;
+    readonly dive: KickDirection;
+    readonly outcome: KickOutcome;
+}
+
+export interface LiveShootout {
+    readonly home: number;
+    readonly away: number;
+    readonly kicks: readonly ShootoutKick[];
+    readonly nextKick: (ShootoutTurn & { readonly choice: 'SHOT' | 'DIVE' }) | null;
 }
 
 export interface LiveMatchSubstitution {
@@ -88,6 +113,10 @@ export class LiveMatchApi {
 
     substitute(matchId: number, change: LiveMatchSubstitution): Observable<LiveMatchProgress> {
         return this.http.post<LiveMatchProgress>(`${this.url(matchId)}/substitutions`, change);
+    }
+
+    playKick(matchId: number, expectedKickIndex: number, direction: KickDirection): Observable<LiveMatchProgress> {
+        return this.http.post<LiveMatchProgress>(`${this.url(matchId)}/shootout/kicks`, { expectedKickIndex, direction });
     }
 
     finish(matchId: number): Observable<CareerMatchResult> {
