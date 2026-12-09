@@ -9,7 +9,7 @@ Première version à valider par le responsable du projet. Elle décrit les comp
 - **À valider.** La longueur du pseudo est vérifiée avant le retrait des espaces extérieurs. Le minimum annoncé peut donc différer de la longueur effectivement enregistrée. Le code compare les pseudos sans les convertir en minuscules.
 - Depuis le profil, le joueur consulte son pseudo, son e-mail et sa date d’inscription. Il peut changer son pseudo, dont la longueur après nettoyage doit aussi atteindre trois caractères. L’e-mail reste fixe.
 - Le changement de mot de passe et la suppression définitive exigent le mot de passe actuel et révoquent toutes les sessions du compte. La suppression exige aussi une confirmation explicite. Elle efface la carrière et les préférences dans la même transaction, tout en préservant le catalogue partagé.
-- Les préférences initiales conservent la vitesse 1 et l’animation du Ballon d’Or. La réduction des animations, la confirmation avant simulation rapide et les notifications internes de packs sont désactivées par défaut. PROFILE-01 enregistre ces choix côté serveur.
+- Les préférences initiales conservent la vitesse 1 et l’animation du Ballon d’Or. Les paramètres du profil règlent la vitesse initiale du direct, la révélation du podium et les animations. La préférence système de réduction des animations reste prioritaire. La confirmation avant « Passer au résultat » et le rappel de disponibilité des packs sur le tableau de bord sont désactivés par défaut. Le calendrier de recharge et l’accès aux packs restent visibles.
 
 Le [contrat API du profil](profile-api.md) documente les requêtes et la gestion des sessions.
 

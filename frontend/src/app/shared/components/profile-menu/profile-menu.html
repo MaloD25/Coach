@@ -1,0 +1,183 @@
+<button #trigger type="button" class="profile-trigger" [class.compact]="compact()" aria-label="Ouvrir mon profil"
+  aria-haspopup="dialog" (click)="open()">
+  <lucide-icon [img]="icon" [size]="compact() ? 27 : 32" [strokeWidth]="2" aria-hidden="true" />
+</button>
+
+@if (visible()) {
+<dialog #dialog class="profile-dialog" aria-labelledby="profile-title" (cancel)="onCancel($event)" (close)="closed()">
+  <header class="profile-header">
+    <span class="profile-emblem"><lucide-icon [img]="icon" [size]="27" aria-hidden="true" /></span>
+    <h2 id="profile-title">Mon profil</h2>
+    <button class="profile-close" type="button" aria-label="Fermer le profil" autofocus [disabled]="busy()" (click)="close()">
+      <lucide-icon [img]="closeIcon" [size]="21" aria-hidden="true" />
+    </button>
+  </header>
+
+  <div class="profile-tabs" role="tablist" aria-label="Rubriques du profil">
+    @for (item of tabs; track item.label; let index = $index) {
+      <button type="button" role="tab" [id]="'profile-tab-' + index" [attr.aria-controls]="'profile-panel-' + index"
+        [attr.aria-selected]="tab() === index" [tabindex]="tab() === index ? 0 : -1"
+        (click)="selectTab(index)" (keydown)="navigateTabs($event)">
+        <lucide-icon [img]="item.icon" [size]="18" aria-hidden="true" />
+        {{ item.label }}
+      </button>
+    }
+  </div>
+
+  <div class="profile-content" [attr.aria-busy]="busy()">
+    <section id="profile-panel-0" role="tabpanel" aria-labelledby="profile-tab-0" [hidden]="tab() !== 0" tabindex="0">
+      @if (loading()) {
+        <p role="status">Chargement du compte…</p>
+      } @else if (loadError()) {
+        <p role="alert">Impossible de charger le compte.</p>
+        <button type="button" (click)="loadAccount()">Réessayer</button>
+      } @else if (account(); as user) {
+        <div class="account-card">
+          <div class="account-identity">
+            <div class="account-name"><span>Pseudo</span><strong>{{ user.username }}</strong></div>
+            @if (!editing()) {
+              <button #editButton type="button" class="button-secondary" (click)="startEditing()" [disabled]="busy()">
+                <lucide-icon [img]="pencil" [size]="15" aria-hidden="true" /> Modifier
+              </button>
+            }
+          </div>
+          @if (editing()) {
+            <form class="rename-form" (ngSubmit)="rename()" ngNativeValidate>
+              <label for="profile-username">Nouveau pseudo</label>
+              <input #usernameInput id="profile-username" name="username" [(ngModel)]="username" autocomplete="nickname"
+                required minlength="3" maxlength="50">
+              <div class="form-actions">
+                <button type="submit" [disabled]="busy()">Enregistrer le pseudo</button>
+                <button class="button-secondary" type="button" [disabled]="busy()" (click)="stopEditing()">Annuler</button>
+              </div>
+            </form>
+          }
+          <dl class="profile-facts">
+          <div><dt>Adresse e-mail</dt><dd>{{ user.email }}</dd></div>
+          <div><dt>Date d’inscription</dt><dd><time [attr.datetime]="user.createdAt">{{ user.createdAt | date:'dd/MM/yyyy' }}</time></dd></div>
+          </dl>
+        </div>
+
+        <details>
+          <summary><lucide-icon [img]="keyIcon" [size]="18" aria-hidden="true" /> Changer le mot de passe</summary>
+          <form (ngSubmit)="changePassword()" ngNativeValidate>
+            <label for="profile-current-password">Mot de passe actuel</label>
+            <input id="profile-current-password" type="password" name="currentPassword" autocomplete="current-password"
+              [(ngModel)]="currentPassword" required>
+            <label for="profile-new-password">Nouveau mot de passe</label>
+            <input id="profile-new-password" type="password" name="newPassword" autocomplete="new-password"
+              [(ngModel)]="newPassword" required minlength="8">
+            <label for="profile-confirm-password">Confirmer le nouveau mot de passe</label>
+            <input id="profile-confirm-password" type="password" name="passwordConfirmation" autocomplete="new-password"
+              [(ngModel)]="passwordConfirmation" required>
+            <button type="submit" [disabled]="busy()">Changer le mot de passe</button>
+          </form>
+        </details>
+
+        <details class="danger-zone">
+          <summary><lucide-icon [img]="deleteIcon" [size]="18" aria-hidden="true" /> Supprimer mon compte</summary>
+          <p>Cette action est irréversible. Ton compte, ton club et ta carrière seront définitivement supprimés.</p>
+          <form (ngSubmit)="deleteAccount()" ngNativeValidate>
+            <label for="profile-deletion-password">Mot de passe actuel</label>
+            <input id="profile-deletion-password" type="password" name="deletionPassword" autocomplete="current-password"
+              [(ngModel)]="deletionPassword" required>
+            <label class="profile-check">
+              <input type="checkbox" name="deletionConfirmed" [(ngModel)]="deletionConfirmed" required>
+              Je confirme la suppression définitive de mon compte.
+            </label>
+            <button type="submit" class="danger-button" [disabled]="busy() || !deletionConfirmed">Supprimer définitivement</button>
+          </form>
+        </details>
+      }
+    </section>
+
+    <section id="profile-panel-1" role="tabpanel" aria-labelledby="profile-tab-1" [hidden]="tab() !== 1" tabindex="0">
+      @if (settings.failed()) {
+        <p role="alert">Impossible de charger les paramètres.</p>
+        <button type="button" (click)="settings.retry()">Réessayer</button>
+      } @else if (settings.saved(); as saved) {
+        @let preferences = draft ?? saved;
+        <form class="preferences-form" (ngSubmit)="savePreferences()">
+          <fieldset class="speed-card" aria-describedby="profile-speed-description">
+            <legend>Vitesse par défaut des matchs</legend>
+            <p id="profile-speed-description">Vitesse utilisée au démarrage du direct.</p>
+            <div class="speed-segments">
+              @for (speed of speeds; track speed) {
+                <label>
+                  <input type="radio" name="matchSpeed" [value]="speed" [ngModel]="preferences.matchSpeed"
+                    (ngModelChange)="patchPreferences({ matchSpeed: $event })" [disabled]="busy()">
+                  <span>×{{ speed }}</span>
+                </label>
+              }
+            </div>
+          </fieldset>
+          <div class="settings-card">
+            <div class="setting-row">
+              <div><label for="profile-award">Cérémonie du Ballon d’Or</label>
+                <p id="profile-award-description">Révèle le podium en plusieurs étapes.</p></div>
+              <input id="profile-award" class="profile-switch" type="checkbox" role="switch" name="ballonOrAnimation"
+                aria-describedby="profile-award-description" [disabled]="busy()"
+                [ngModel]="preferences.ballonOrAnimation" (ngModelChange)="patchPreferences({ ballonOrAnimation: $event })">
+            </div>
+            <div class="setting-row">
+              <div><label for="profile-motion">Réduire les animations</label>
+                <p id="profile-motion-description">Limite les mouvements. Le réglage de ton appareil reste respecté.</p></div>
+              <input id="profile-motion" class="profile-switch" type="checkbox" role="switch" name="reducedMotion"
+                aria-describedby="profile-motion-description" [disabled]="busy()"
+                [ngModel]="preferences.reducedMotion" (ngModelChange)="patchPreferences({ reducedMotion: $event })">
+            </div>
+            <div class="setting-row">
+              <div><label for="profile-simulation">Confirmation de la simulation rapide</label>
+                <p id="profile-simulation-description">Demande ton accord avant de passer au résultat.</p></div>
+              <input id="profile-simulation" class="profile-switch" type="checkbox" role="switch" name="confirmQuickSimulation"
+                aria-describedby="profile-simulation-description" [disabled]="busy()"
+                [ngModel]="preferences.confirmQuickSimulation" (ngModelChange)="patchPreferences({ confirmQuickSimulation: $event })">
+            </div>
+            <div class="setting-row">
+              <div><label for="profile-packs">Rappel de disponibilité des packs</label>
+                <p id="profile-packs-description">Affiche un rappel sur le tableau de bord.</p></div>
+              <input id="profile-packs" class="profile-switch" type="checkbox" role="switch" name="packNotifications"
+                aria-describedby="profile-packs-description" [disabled]="busy()"
+                [ngModel]="preferences.packNotifications" (ngModelChange)="patchPreferences({ packNotifications: $event })">
+            </div>
+          </div>
+          <button type="submit" [disabled]="busy() || !draft">Enregistrer les paramètres</button>
+        </form>
+      } @else {
+        <p role="status">Chargement des paramètres…</p>
+      }
+    </section>
+
+    <section id="profile-panel-2" role="tabpanel" aria-labelledby="profile-tab-2" [hidden]="tab() !== 2" tabindex="0">
+      <app-privacy-notice class="profile-copy" />
+    </section>
+
+    <section id="profile-panel-3" role="tabpanel" aria-labelledby="profile-tab-3" [hidden]="tab() !== 3" tabindex="0">
+      <h3>Questions fréquentes</h3>
+      <details><summary>Quand puis-je ouvrir un pack ?</summary><p>Un pack se recharge toutes les 20 minutes, jusqu’à trois en réserve. Le tableau de bord affiche l’état de la réserve.</p></details>
+      <details><summary>Comment gérer mon effectif ?</summary><p>L’onglet Effectif permet de consulter tes joueurs et de préparer ton onze. Après avoir ouvert un pack, confirme les recrues que tu veux garder.</p></details>
+      <details><summary>Comment jouer un match ?</summary><p>Le calendrier donne accès à la prochaine rencontre. Dans le direct, tu peux régler la vitesse ou passer au résultat.</p></details>
+      <details><summary>Quelles compétitions puis-je disputer ?</summary><p>La saison comprend le championnat et la coupe nationale. Ta participation européenne dépend de la qualification de ton club.</p></details>
+      <details><summary>Où voir le Ballon d’Or ?</summary><p>Le bilan de saison permet de consulter le résultat et les performances prises en compte.</p></details>
+      <details><summary>Comment gérer mon compte ?</summary><p>Dans « Mon compte », tu peux modifier ton pseudo ou ton mot de passe, et supprimer définitivement ton compte et sa carrière.</p></details>
+      <div class="contact-card">
+      <h3>Contact</h3>
+      @if (contactEmail) {
+        <a [href]="'mailto:' + contactEmail">{{ contactEmail }}</a>
+      } @else {
+        <p>Le contact de l’équipe Coach reste à renseigner.</p>
+      }
+      </div>
+    </section>
+  </div>
+
+  <footer class="profile-footer">
+    @if (busy()) { <p class="profile-progress" role="status">Opération en cours…</p> }
+    @if (error(); as text) { <p class="profile-error" role="alert">{{ text }}</p> }
+    @if (message(); as text) { <p class="profile-success" role="status">{{ text }}</p> }
+    <button type="button" class="profile-logout" [disabled]="busy()" (click)="logout()">
+      <lucide-icon [img]="logoutIcon" [size]="17" aria-hidden="true" /> Se déconnecter
+    </button>
+  </footer>
+</dialog>
+}

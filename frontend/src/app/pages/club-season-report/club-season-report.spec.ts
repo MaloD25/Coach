@@ -165,7 +165,7 @@ describe('ClubSeasonReport', () => {
         expect(page.querySelector('[role="alert"]'))
             .not.toBeNull();
 
-        page.querySelector<HTMLButtonElement>('button')!.click();
+        page.querySelector<HTMLButtonElement>('.report-feedback button')!.click();
 
         fixture.detectChanges();
 

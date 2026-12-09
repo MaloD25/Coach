@@ -1,6 +1,6 @@
 import { ClubLogo, customClubLogoUrl } from '../../shared/components/club-logo/club-logo';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, finalize, interval, map, of, Subject, switchMap, tap, type Observable } from 'rxjs';
@@ -26,6 +26,8 @@ import {
   type EuropaLeagueView,
 } from '../../core/calendar/champions-league';
 import { competitionTheme } from '../../core/calendar/competition-theme';
+import { MatchSpeed } from '../../core/profile/profile-api';
+import { ProfileSettings } from '../../core/profile/profile-settings';
 import {
   LiveMatchApi,
   type LiveMatchKickoff,
@@ -45,7 +47,6 @@ type MatchPageState =
   | { kind: 'unavailable' }
   | { kind: 'error' };
 
-type MatchSpeed = 1 | 2 | 4;
 type Side = 'home' | 'away';
 
 const OPPONENT_FORMATION = [
@@ -106,6 +107,7 @@ const BENCH_POSITION_ORDER: Readonly<Partial<Record<string, number>>> = {
 })
 export class ClubMatch implements OnInit {
   private readonly live = inject(LiveMatchApi);
+  private readonly settings = inject(ProfileSettings);
   private readonly calendar = inject(CareerCalendarApi);
   private readonly clubApi = inject(ClubApi);
   private readonly route = inject(ActivatedRoute);
@@ -139,7 +141,10 @@ export class ClubMatch implements OnInit {
   readonly busy = signal(false);
   readonly actionError = signal('');
   readonly substitutionError = signal('');
-  readonly speed = signal<MatchSpeed>(1);
+  private readonly selectedSpeed = signal<MatchSpeed | null>(null);
+  readonly speed = computed(() => this.selectedSpeed() ?? this.settings.value().matchSpeed);
+  protected readonly confirmResult = computed(() => this.settings.value().confirmQuickSimulation);
+  protected readonly quickConfirm = viewChild<ElementRef<HTMLDialogElement>>('quickConfirmDialog');
   readonly speeds = [1, 2, 4] as const;
   readonly sides = ['home', 'away'] as const;
 
@@ -675,7 +680,15 @@ export class ClubMatch implements OnInit {
   }
 
   setSpeed(speed: MatchSpeed): void {
-    this.speed.set(speed);
+    this.selectedSpeed.set(speed);
+  }
+
+  protected requestResult(dialog: ElementRef<HTMLDialogElement> | undefined): void {
+    if (dialog && !this.regulationFinished()) {
+      dialog.nativeElement.showModal();
+      return;
+    }
+    this.skipToResult();
   }
 
   skipToResult(): void {
@@ -763,7 +776,8 @@ export class ClubMatch implements OnInit {
   private startClock(): void {
     interval(1000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       const matchId = this.kickoff()?.fixture.matchId;
-      if (!matchId || this.paused() || this.busy() || this.regulationFinished()) return;
+      if (!matchId || this.paused() || this.busy() || this.regulationFinished()
+        || this.quickConfirm()?.nativeElement.open) return;
 
       const targetMinute = Math.min(
         this.endMinute(),

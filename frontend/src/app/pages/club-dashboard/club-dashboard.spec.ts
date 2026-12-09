@@ -1,3 +1,4 @@
+import { ProfileSettings } from '../../core/profile/profile-settings';
 
 import {
   Component,
@@ -214,6 +215,15 @@ describe('ClubDashboard', () => {
 
     fixture = TestBed.createComponent(ClubDashboard);
     component = fixture.componentInstance;
+  });
+
+  it('affiche le rappel de disponibilité sans remplacer les informations de réserve', () => {
+    const settings = TestBed.inject(ProfileSettings);
+    vi.spyOn(settings, 'value').mockReturnValue({ ...settings.value(), packNotifications: true });
+    fixture.detectChanges();
+    const dashboard: HTMLElement = fixture.nativeElement;
+    expect(dashboard.querySelector('.pack-description[role="status"]')?.textContent).toContain('ouvrir un pack');
+    expect(dashboard.querySelector('.pack-description')?.textContent).toContain('3 packs disponibles');
   });
 
   // =====================================

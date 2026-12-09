@@ -7,14 +7,14 @@ import {
   UsersRound,
   Layers3,
   CalendarDays,
-  Shield,
-  CircleUserRound
+  Shield
 } from 'lucide-angular';
 import { CurrentClub } from '../../../core/club/current-club';
+import { ProfileMenu } from '../profile-menu/profile-menu';
 
 @Component({
   selector: 'app-private-navbar',
-  imports: [RouterLink, RouterLinkActive, LucideAngularModule],
+  imports: [RouterLink, RouterLinkActive, LucideAngularModule, ProfileMenu],
   templateUrl: './private-navbar.html',
   styleUrl: './private-navbar.css',
 })
@@ -24,7 +24,6 @@ export class PrivateNavbar {
   readonly Layers3 = Layers3;
   readonly CalendarDays = CalendarDays;
   readonly Shield = Shield;
-  readonly CircleUserRound = CircleUserRound;
   readonly clubLogoUrl = input<string | null>(null);
   readonly clubName = input<string>('Mon club');
 

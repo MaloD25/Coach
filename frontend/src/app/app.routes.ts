@@ -36,6 +36,10 @@ export const routes: Routes = [
     component: Register,
   },
   {
+    path: 'confidentialite',
+    loadComponent: () => import('./pages/privacy/privacy').then(page => page.Privacy),
+  },
+  {
     path: 'create-club',
     component: ClubCreation,
     canActivate: [authGuard, clubCreationGuard],

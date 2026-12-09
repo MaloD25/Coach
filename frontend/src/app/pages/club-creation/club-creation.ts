@@ -3,7 +3,7 @@ import { Component, DestroyRef, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
-import { CircleUserRound, LucideAngularModule } from 'lucide-angular';
+import { ProfileMenu } from '../../shared/components/profile-menu/profile-menu';
 
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
@@ -20,7 +20,7 @@ import { CareerCalendarApi } from '../../core/calendar/career-calendar-api';
 
 @Component({
   selector: 'app-club-creation',
-  imports: [FormsModule, KitPreview, LucideAngularModule],
+  imports: [FormsModule, KitPreview, ProfileMenu],
   templateUrl: './club-creation.html',
   styleUrl: './club-creation.css',
 })
@@ -71,7 +71,6 @@ export class ClubCreation implements OnInit {
   }
 
 
-  readonly CircleUserRound = CircleUserRound;
 
   get selectedLogoImage(): string {
     return this.logos.find(
