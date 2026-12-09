@@ -557,8 +557,11 @@ export class ClubMatch implements OnInit {
 
 
 
-  readonly substitution = computed(() =>
-    this.commentary().find((event): event is SubstitutionEvent => event.kind === 'substitution'));
+  readonly substitution = computed(() => {
+    const ownSide = this.kickoff()?.fixture.playerAtHome ? 'home' : 'away';
+    return this.commentary().find((event): event is SubstitutionEvent =>
+      event.kind === 'substitution' && event.side === ownSide);
+  });
 
   readonly scorers = computed(() => {
     type ScorerRow = { player: SquadPlayerResponse; minutes: number[] };

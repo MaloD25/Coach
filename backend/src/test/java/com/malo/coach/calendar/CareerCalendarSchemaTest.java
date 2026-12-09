@@ -1374,6 +1374,49 @@ class CareerCalendarSchemaTest {
         }
 
         @Test
+        void persistsOpponentChangesIdenticallyAcrossAdvanceSpeedsAndKeepsThePlayersBenchUntouched() {
+                String email = "opponent-substitutions@test.fr";
+                createPlayableClub(users.saveAndFlush(new User("opponent-substitutions", email, "hashedPassword")),
+                                "opponent-substitutions");
+                long season = seasonService.initializePilotSeason(email).seasonId();
+                var match = calendar.findFirstPlayerMatch(season).orElseThrow();
+                long matchId = match.matchId();
+                var kickoff = liveSessions.start(email, matchId);
+                var home = LiveMatchSessionService.toLineup(kickoff.home());
+                var away = LiveMatchSessionService.toLineup(kickoff.away());
+                var opponent = match.playerAtHome() ? away : home;
+                var weaker = new LiveMatchEngine.Lineup(opponent.starters().stream().map(player ->
+                                new LiveMatchEngine.Player(player.id(), player.role(), 10)).toList(),
+                                opponent.bench(), opponent.goalkeeperId());
+                var state = new LiveMatchEngine.State(54, match.playerAtHome() ? home : weaker,
+                                match.playerAtHome() ? weaker : away, List.of(), kickoff.endMinute());
+                long seed = IntStream.range(0, 1000).filter(value -> {
+                        long minuteSeed = value ^ (0x9E3779B97F4A7C15L * 55);
+                        double initiative = new SplittableRandom(minuteSeed).nextDouble();
+                        return initiative > .6 && initiative < .7
+                                        && new SplittableRandom(Long.rotateLeft(minuteSeed, 29)).nextDouble() < .10;
+                }).findFirst().orElseThrow();
+                String starting = json.writeValueAsString(java.util.Map.of("seed", seed, "state", state));
+                String store = "UPDATE career_live_match_sessions SET progress = CAST(? AS jsonb) WHERE fixture_id = ?";
+                jdbc.update(store, starting, matchId);
+
+                var at55 = liveSessions.advance(email, matchId, 55);
+                var change = at55.events().getFirst();
+                assertEquals("SUBSTITUTION", change.type());
+                assertEquals(match.playerAtHome() ? "AWAY" : "HOME", change.side());
+                assertEquals(55, change.minute());
+                assertEquals(at55, liveSessions.getProgress(email, matchId));
+                assertEquals(at55, liveSessions.advance(email, matchId, 55));
+                var active = match.playerAtHome() ? at55.awayLineup() : at55.homeLineup();
+                assertTrue(active.starterIds().contains(change.incomingPlayerId()));
+                assertFalse(active.starterIds().contains(change.playerId()));
+                assertEquals(5, (match.playerAtHome() ? at55.homeLineup() : at55.awayLineup()).substitutionsRemaining());
+                var progressed = liveSessions.advance(email, matchId, kickoff.endMinute());
+                jdbc.update(store, starting, matchId);
+                assertEquals(progressed, liveSessions.advance(email, matchId, kickoff.endMinute()));
+        }
+
+        @Test
         @Transactional(propagation = Propagation.NOT_SUPPORTED)
         void competingQuickAndLiveTransactionsKeepTheQuickResultWhenItLocksFirst() throws Exception {
                 assertConcurrentMatchFinalization(false);

@@ -779,6 +779,10 @@ describe('ClubMatch', () => {
     const component = open();
     expect(component.opponentTeam()?.averageRating).toBe(88);
     expect(component.opponentTeam()?.starters).toEqual([incoming]);
+    expect(component.commentary()).toContainEqual(expect.objectContaining({
+      side: 'away', kind: 'substitution', text: 'Jules Aubry sort, Ailier entrant entre.',
+    }));
+    expect(component.substitution()).toBeUndefined();
     const card = fixture.nativeElement.querySelector('.opponent-player-card') as HTMLElement;
     expect(card.querySelector('.opponent-player-position')?.textContent?.trim()).toBe('AG');
     expect(card.querySelector('.opponent-player-rating')?.textContent?.trim()).toBe('88');
