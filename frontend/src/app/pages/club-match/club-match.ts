@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, EMPTY, finalize, interval, map, of, Subject, switchMap, takeWhile, tap, timer, type Observable } from 'rxjs';
+import { catchError, EMPTY, finalize, interval, map, of, Subject, switchMap, takeWhile, tap, throwError, timer, type Observable } from 'rxjs';
 import {
   generateGoalReactions,
   type GoalReaction,
@@ -102,7 +102,7 @@ const BENCH_POSITION_ORDER: Readonly<Partial<Record<string, number>>> = {
   selector: 'app-club-match',
   imports: [ClubLogo, PlayerCard, PrivateNavbar, RouterLink, LiveShootoutScene],
   templateUrl: './club-match.html',
-  styleUrl: './club-match.css',
+  styleUrls: ['./club-match.css', './match-replacements.css'],
   host: {
     '[class]': 'matchTheme()',
     '[class.match-live]': "state().kind === 'ready' && !finished() && !liveShootout()",
@@ -117,6 +117,8 @@ export class ClubMatch implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly finalStatus = viewChild<ElementRef<HTMLElement>>('finalStatus');
+  private readonly replacementDrawer =
+    viewChild<ElementRef<HTMLElement>>('replacementDrawer');
 
   protected readonly kickoff = signal<LiveMatchKickoff | null>(null);
   protected readonly matchTheme = computed(() => competitionTheme(this.kickoff()?.fixture.competitionCode));
@@ -146,6 +148,13 @@ export class ClubMatch implements OnInit {
   readonly busy = signal(false);
   readonly actionError = signal('');
   readonly substitutionError = signal('');
+  protected readonly outgoingId = signal<number | null>(null);
+  protected readonly incomingId = signal<number | null>(null);
+  protected readonly outgoingPlayer = computed(() =>
+    this.myLineup().starters.find(player => player.id === this.outgoingId()));
+  protected readonly incomingPlayer = computed(() =>
+    this.myLineup().bench.find(player => player.id === this.incomingId()));
+  protected readonly ownSide = computed(() => this.kickoff()?.fixture.playerAtHome ? 'home' : 'away');
   private readonly selectedSpeed = signal<MatchSpeed | null>(null);
   readonly speed = computed(() => this.selectedSpeed() ?? this.settings.value().matchSpeed);
   protected readonly confirmResult = computed(() => this.settings.value().confirmQuickSimulation);
@@ -265,7 +274,7 @@ export class ClubMatch implements OnInit {
   readonly myLineup = computed(() => {
     const kickoff = this.kickoff();
     const progress = this.progress();
-    if (!kickoff || !progress) return { starters: [], bench: [], substitutionsRemaining: 0 };
+    if (!kickoff || !progress) return { starters: [], bench: [], substitutionsRemaining: 0, goalkeeperId: null };
 
     const home = kickoff.fixture.playerAtHome;
     const lineup = home ? progress.homeLineup : progress.awayLineup;
@@ -279,11 +288,13 @@ export class ClubMatch implements OnInit {
       });
     }
 
+    const starters = select(lineup.starterIds);
     return {
-      starters: select(lineup.starterIds),
+      starters,
       bench: select(lineup.benchIds).sort((a, b) =>
         (BENCH_POSITION_ORDER[a.position] ?? 9) - (BENCH_POSITION_ORDER[b.position] ?? 9)),
       substitutionsRemaining: lineup.substitutionsRemaining,
+      goalkeeperId: lineup.goalkeeperId ?? starters.find(player => player.position === 'G')?.id ?? null,
     };
   });
 
@@ -558,9 +569,8 @@ export class ClubMatch implements OnInit {
 
 
   readonly substitution = computed(() => {
-    const ownSide = this.kickoff()?.fixture.playerAtHome ? 'home' : 'away';
     return this.commentary().find((event): event is SubstitutionEvent =>
-      event.kind === 'substitution' && event.side === ownSide);
+      event.kind === 'substitution' && event.side === this.ownSide());
   });
 
   readonly scorers = computed(() => {
@@ -678,12 +688,22 @@ export class ClubMatch implements OnInit {
     if (this.regulationFinished()) return;
     this.substitutionError.set('');
     this.replacementsOpen.update(open => !open);
+    if (this.replacementsOpen()) {
+      afterNextRender(() => {
+        if (!this.replacementsOpen()) return;
+
+        this.replacementDrawer()?.nativeElement.scrollIntoView?.({
+          behavior: this.settings.reducedMotion() ? 'instant' : 'smooth',
+          block: 'start',
+        });
+      }, { injector: this.injector });
+    }
   }
 
-  substitute(outgoingValue: string, incomingValue: string): void {
+  substitute(): void {
     const matchId = this.kickoff()?.fixture.matchId;
-    const outgoingPlayerId = Number(outgoingValue);
-    const incomingPlayerId = Number(incomingValue);
+    const outgoingPlayerId = this.outgoingPlayer()?.id;
+    const incomingPlayerId = this.incomingPlayer()?.id;
 
     if (!matchId || this.busy() || this.regulationFinished() ||
       this.myLineup().substitutionsRemaining === 0 ||
@@ -692,7 +712,26 @@ export class ClubMatch implements OnInit {
     this.substitutionError.set('');
     this.runProgress(matchId, this.live.substitute(matchId, {
       expectedMinute: this.minute(), outgoingPlayerId, incomingPlayerId,
-    }), true);
+    }).pipe(
+      tap(() => {
+        this.outgoingId.set(null);
+        this.incomingId.set(null);
+      }),
+      catchError((error: HttpErrorResponse) => {
+        if (error.status !== 400 && error.status !== 409 && error.status !== 0) {
+          return throwError(() => error);
+        }
+        return this.live.getProgress(matchId).pipe(
+          catchError(() => throwError(() => error)),
+          tap(progress => {
+            this.progress.set(progress);
+            if (!this.outgoingPlayer()) this.outgoingId.set(null);
+            if (!this.incomingPlayer()) this.incomingId.set(null);
+            this.substitutionError.set('Composition actualisée. Vérifie le changement avant de confirmer.');
+          }),
+        );
+      }),
+    ), true);
   }
 
   setSpeed(speed: MatchSpeed): void {
