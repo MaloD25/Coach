@@ -11,8 +11,10 @@ export class CurrentClub {
   private readonly invalidated = new Subject<void>();
   private request?: Observable<ClubResponse | null>;
   private email: string | null | undefined;
+  private readonly profileSessionValue = signal<{ email: string } | null>(null);
 
   readonly club = this.value.asReadonly();
+  readonly profileSession = this.profileSessionValue.asReadonly();
 
   load(): Observable<ClubResponse | null> {
     return defer(() => {
@@ -63,6 +65,7 @@ export class CurrentClub {
     if (this.email === undefined) {
       // On a fresh page the auth and club guards can read the same session in parallel.
       this.email = email;
+      this.profileSessionValue.set(email ? { email } : null);
     } else if (this.email !== email) {
       this.resetSession(email);
     }
@@ -70,6 +73,7 @@ export class CurrentClub {
 
   resetSession(email: string | null): void {
     this.email = email;
+    this.profileSessionValue.set(email ? { email } : null);
     this.invalidate();
   }
 }

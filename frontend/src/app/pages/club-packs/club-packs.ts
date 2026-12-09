@@ -4,6 +4,7 @@ import { finalize, forkJoin, interval, map, Observable, timer } from 'rxjs';
 
 import { ClubApi, type ClubResponse, type SquadPlayerResponse } from '../../core/club/club-api';
 import { PackApi, PackAvailability, PackConfirmation, PackOpening } from '../../core/pack/pack-api';
+import { ProfileSettings } from '../../core/profile/profile-settings';
 import { PlayerCard } from '../../shared/components/player-card/player-card';
 import { PlayerCardDialog } from '../../shared/components/player-card/player-card-dialog';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
@@ -16,6 +17,7 @@ import { PrivateNavbar } from '../../shared/components/private-navbar/private-na
 })
 export class ClubPacks implements OnInit {
     private readonly packApi = inject(PackApi);
+    private readonly settings = inject(ProfileSettings);
     private readonly clubApi = inject(ClubApi);
     private readonly destroyRef = inject(DestroyRef);
     private readonly now = signal(Date.now());
@@ -79,7 +81,7 @@ export class ClubPacks implements OnInit {
             return false;
         }
 
-        if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+        if (this.settings.reducedMotion()) {
             return false;
         }
 
@@ -215,7 +217,7 @@ export class ClubPacks implements OnInit {
         }
 
         const request = this.packApi.openPack(status.packNumber);
-        const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+            const reduceMotion = this.settings.reducedMotion();
 
         if (reduceMotion) {
             this.revealPack(request);

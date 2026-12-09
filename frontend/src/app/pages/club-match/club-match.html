@@ -238,11 +238,21 @@
         }
       </div>
 
-      <button class="button button--solid skip-button" type="button" [disabled]="busy()" (click)="skipToResult()">
+      <button #skipButton class="button button--solid skip-button" type="button" [disabled]="busy()" (click)="requestResult(quickConfirm())">
         {{ regulationFinished()
         ? (busy() ? 'Enregistrement…' : 'Réessayer l’enregistrement')
         : 'Passer au résultat' }}
       </button>
+      @if (confirmResult()) {
+      <dialog #quickConfirmDialog class="quick-result-dialog" aria-labelledby="quick-confirm-title" (close)="skipButton.focus()">
+        <h2 id="quick-confirm-title">Passer au résultat ?</h2>
+        <p>Le reste de la rencontre sera simulé.</p>
+        <form method="dialog">
+          <button class="button button--paper" type="submit" autofocus>Annuler</button>
+          <button class="button button--solid" type="button" (click)="quickConfirmDialog.close(); skipToResult()">Confirmer</button>
+        </form>
+      </dialog>
+      }
     </div>
     } @else {
     <div class="control-bar control-bar--finished">

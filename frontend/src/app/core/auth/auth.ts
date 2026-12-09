@@ -49,8 +49,12 @@ export class Auth {
 
   logout(): Observable<void> {
     return this.http.post<void>(`${this.apiUrl}/logout`, {}).pipe(
-      tap(() => this.currentClub.resetSession(null)),
+      tap(() => this.clearLocalSession()),
     );
+  }
+
+  clearLocalSession(): void {
+    this.currentClub.resetSession(null);
   }
 
   initializeCsrf(): Observable<void> {

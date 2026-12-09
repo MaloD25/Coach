@@ -1,3 +1,4 @@
+import { ProfileSettings } from '../../core/profile/profile-settings';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -83,6 +84,15 @@ describe('BallonOrCeremony', () => {
         vi.advanceTimersByTime(ms);
         fixture.detectChanges();
     }
+
+    it('affiche immédiatement le podium si son animation est désactivée dans le profil', () => {
+        const settings = TestBed.inject(ProfileSettings);
+        vi.spyOn(settings, 'value').mockReturnValue({ ...settings.value(), ballonOrAnimation: false });
+        render(available(first, second, third));
+        click();
+        expect(page.querySelector('h3')?.textContent).toBe(winnerName);
+        expect(page.querySelectorAll('.card-back')).toHaveLength(0);
+    });
 
     it('réutilise le snapshot et révèle le podium de la troisième à la première place', () => {
         render(available(first, second, third));

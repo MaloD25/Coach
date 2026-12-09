@@ -12,6 +12,7 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 
 import org.springframework.http.HttpStatus;
 
@@ -24,10 +25,11 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http)
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, UserRepository users)
             throws Exception {
 
         http
+                .addFilterBefore(new SessionVersionFilter(users), AuthorizationFilter.class)
 
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(

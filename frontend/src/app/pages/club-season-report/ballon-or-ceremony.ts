@@ -5,6 +5,7 @@ import type { BallonOrClubPath, BallonOrPlace, BallonOrView } from '../../core/c
 import { ballonOrCard, formatBallonOrNumber } from '../../core/calendar/ballon-or-presentation';
 import { CareerCalendarApi } from '../../core/calendar/career-calendar-api';
 import { PlayerCard } from '../../shared/components/player-card/player-card';
+import { ProfileSettings } from '../../core/profile/profile-settings';
 
 const REVEAL_DELAYS = [1700, 3900, 6700];
 const RANK_LABELS = ['Lauréat', '2e place', '3e place'];
@@ -31,6 +32,7 @@ export class BallonOrCeremony {
     readonly preparingChange = output<boolean>();
 
     private readonly api = inject(CareerCalendarApi);
+    private readonly settings = inject(ProfileSettings);
     private readonly destroyRef = inject(DestroyRef);
     private readonly prepared = signal<BallonOrView | null>(null);
     private readonly lastRevealedRank = signal(4);
@@ -140,7 +142,7 @@ export class BallonOrCeremony {
         this.open.set(true);
         if (this.complete()) return;
 
-        if (!this.podium().length || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        if (!this.podium().length || this.settings.reducedMotion() || !this.settings.value().ballonOrAnimation) {
             this.revealAll();
             return;
         }

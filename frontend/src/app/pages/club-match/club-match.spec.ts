@@ -10,6 +10,7 @@ import {
   type LiveMatchProgress,
 } from '../../core/calendar/live-match-api';
 import { ClubApi } from '../../core/club/club-api';
+import { ProfileSettings } from '../../core/profile/profile-settings';
 import { ClubMatch } from './club-match';
 
 import type {
@@ -118,6 +119,24 @@ describe('ClubMatch', () => {
 
     return fixture.componentInstance;
   }
+
+  it('applique la vitesse du profil et confirme le passage au résultat avant toute commande', () => {
+    const settings = TestBed.inject(ProfileSettings);
+    vi.spyOn(settings, 'value').mockReturnValue({ ...settings.value(), matchSpeed: 4, confirmQuickSimulation: true });
+    const match = open();
+    expect(match.speed()).toBe(4);
+    match.setSpeed(2);
+    expect(match.speed()).toBe(2);
+    const dialog = fixture.nativeElement.querySelector('dialog[aria-labelledby="quick-confirm-title"]') as HTMLDialogElement;
+    const show = vi.fn();
+    dialog.showModal = show;
+    dialog.close = vi.fn();
+    fixture.nativeElement.querySelector('.skip-button').click();
+    expect(show).toHaveBeenCalledOnce();
+    expect(live.advance).not.toHaveBeenCalled();
+    dialog.querySelector<HTMLButtonElement>('button[type="button"]')!.click();
+    expect(live.advance).toHaveBeenCalledWith(42, 90);
+  });
 
   it.each([
     ['PILOT_LEAGUE', 'competition-league'],

@@ -42,6 +42,7 @@ import { FORMATION_LAYOUTS } from '../club-squad/formation-layouts';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
 import { PlayerCard } from '../../shared/components/player-card/player-card';
 import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
+import { ProfileSettings } from '../../core/profile/profile-settings';
 
 interface PitchMarker {
   readonly left: number;
@@ -73,6 +74,7 @@ export class ClubDashboard implements OnInit {
   private readonly clubApi = inject(ClubApi);
   private readonly careerCalendarApi = inject(CareerCalendarApi);
   private readonly packApi = inject(PackApi);
+  private readonly settings = inject(ProfileSettings);
   private readonly destroyRef = inject(DestroyRef);
 
   // =====================================
@@ -183,6 +185,9 @@ export class ClubDashboard implements OnInit {
 
   readonly packLoading = signal(true);
   readonly packError = signal('');
+  protected readonly showPackReminder = computed(() =>
+    this.settings.value().packNotifications && this.packAvailability()?.available === true,
+  );
 
   private readonly now = signal(Date.now());
 

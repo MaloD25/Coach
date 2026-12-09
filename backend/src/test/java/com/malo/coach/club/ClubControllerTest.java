@@ -1,6 +1,8 @@
 
 package com.malo.coach.club;
 
+import com.malo.coach.auth.UserRepository;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -24,6 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 @WebMvcTest(ClubController.class)
 @Import(SecurityConfig.class)
+@MockitoBean(types = UserRepository.class)
 class ClubControllerTest {
 
         @Autowired

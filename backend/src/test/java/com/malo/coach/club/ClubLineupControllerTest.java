@@ -1,6 +1,8 @@
 
 package com.malo.coach.club;
 
+import com.malo.coach.auth.UserRepository;
+
 import com.malo.coach.auth.SecurityConfig;
 import com.malo.coach.club.ClubLineupRepository.LineupSlot;
 
@@ -24,6 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(ClubLineupController.class)
 @Import(SecurityConfig.class)
+@MockitoBean(types = UserRepository.class)
 class ClubLineupControllerTest {
 
     private static final String URL = "/api/clubs/me/lineup";

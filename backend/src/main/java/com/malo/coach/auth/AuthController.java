@@ -52,7 +52,7 @@ public class AuthController {
         httpRequest.getSession(true);
         httpRequest.changeSessionId();
         var authentication = new UsernamePasswordAuthenticationToken(
-                user.getEmail(),
+                new SessionAccount(user.getId(), user.getEmail(), user.getSessionVersion()),
                 null,
                 java.util.Collections.emptyList());
 

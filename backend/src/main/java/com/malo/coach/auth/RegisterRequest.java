@@ -8,7 +8,8 @@ import jakarta.validation.constraints.Size;
 public record RegisterRequest(
 
     @NotBlank(message = "Le pseudo est obligatoire")
-    @Size(min = 3, max = 50, message = "Le pseudo doit contenir entre 3 et 50 caractères")
+    @Size(min = RegisterRequest.USERNAME_MIN, max = RegisterRequest.USERNAME_MAX,
+            message = "Le pseudo doit contenir entre 3 et 50 caractères")
     String username,
 
     @NotBlank(message = "L'email est obligatoire")
@@ -20,4 +21,6 @@ public record RegisterRequest(
     String password
 
 ) {
+    static final int USERNAME_MIN = 3;
+    static final int USERNAME_MAX = 50;
 }

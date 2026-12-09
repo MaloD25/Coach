@@ -1,6 +1,8 @@
 
 package com.malo.coach.club;
 
+import com.malo.coach.auth.UserRepository;
+
 import com.malo.coach.auth.SecurityConfig;
 
 import org.junit.jupiter.api.Test;
@@ -20,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(ClubPlayerRemovalController.class)
 @Import(SecurityConfig.class)
+@MockitoBean(types = UserRepository.class)
 class ClubPlayerRemovalControllerTest {
 
     private static final String URL =

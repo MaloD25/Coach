@@ -178,6 +178,9 @@
             <p class="pack-description">
               {{ packStatusText() }}
             </p>
+            @if (showPackReminder()) {
+              <p class="pack-description" role="status">Tu peux ouvrir un pack dès maintenant.</p>
+            }
 
             @if (packError()) {
             <p class="pack-feedback" role="alert">
