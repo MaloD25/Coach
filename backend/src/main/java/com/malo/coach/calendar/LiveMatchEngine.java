@@ -406,9 +406,7 @@ final class LiveMatchEngine {
         List<Player> attackers = attacking.attackers();
         Player shooter = selectShooter(attackers, random);
         Player goalkeeper = defending.goalkeeper();
-        int keeperRating = goalkeeper.role() == Role.GOALKEEPER
-                ? goalkeeper.rating()
-                : Math.max(0, goalkeeper.rating() - EMERGENCY_KEEPER_PENALTY);
+        int keeperRating = goalkeeper.effectiveKeeperRating();
 
         double chanceToScore = Math.clamp(
                 0.20 + (shooter.rating() - keeperRating) * 0.004, 0.06, 0.58);
@@ -467,6 +465,10 @@ final class LiveMatchEngine {
                 throw new IllegalArgumentException("Identifiant ou note de joueur invalide.");
             }
         }
+
+        int effectiveKeeperRating() {
+            return role == Role.GOALKEEPER ? rating : Math.max(0, rating - EMERGENCY_KEEPER_PENALTY);
+        }
     }
 
     record Lineup(List<Player> starters, List<Player> bench, Long goalkeeperId) {
@@ -509,7 +511,7 @@ final class LiveMatchEngine {
             }
         }
 
-        private Player goalkeeper() {
+        Player goalkeeper() {
             return starters.stream()
                     .filter(player -> player.id() == goalkeeperId)
                     .findFirst()

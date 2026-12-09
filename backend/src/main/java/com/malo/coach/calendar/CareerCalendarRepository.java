@@ -301,6 +301,13 @@ public class CareerCalendarRepository {
       SportingSeasonFormat sportingFormat) {
   }
 
+  Optional<String> findLiveProgressJson(long matchId) {
+    return jdbc.query("""
+        SELECT progress::text FROM career_live_match_sessions
+        WHERE fixture_id = ? AND progress IS NOT NULL
+        """, (row, index) -> row.getString(1), matchId).stream().findFirst();
+  }
+
   Optional<PlayableFixture> findPlayablePlayerFixture(long clubId, long matchId) {
     return jdbc.query("""
         SELECT f.season_id, f.competition_id, c.code AS competition_code,

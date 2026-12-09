@@ -25,7 +25,7 @@ record EuropeanMatchRules(boolean neutral, boolean decisive, int previousHome, i
                 && event.side() == side && event.minute() <= regulationEnd).count();
     }
 
-    Result resolveLive(State state, int regulationEnd, Random random) {
+    Result resolveLive(State state, int regulationEnd, PenaltyScore penalties) {
         var regulation = regulation(state, regulationEnd);
         if (tied(regulation) && state.endMinute() != regulationEnd + EXTRA_TIME_MINUTES) {
             throw new CareerMatchSimulationService.MatchNotPlayableException("Les prolongations ne sont pas terminées.");
@@ -33,7 +33,11 @@ record EuropeanMatchRules(boolean neutral, boolean decisive, int previousHome, i
         Score extra = state.endMinute() > regulationEnd
                 ? new Score(state.homeGoals() - regulation.homeGoals(), state.awayGoals() - regulation.awayGoals())
                 : null;
-        return finish(regulation, extra, random);
+        validateExtraTime(regulation, extra);
+        if (tied(new Score(state.homeGoals(), state.awayGoals())) != (penalties != null)) {
+            throw new CareerMatchSimulationService.MatchNotPlayableException("La séance de tirs au but n’est pas terminée.");
+        }
+        return new Result(regulation, extra, penalties);
     }
 
     Result simulate(MatchScoreSimulator simulator, double home, double away, Random random) {
@@ -48,15 +52,19 @@ record EuropeanMatchRules(boolean neutral, boolean decisive, int previousHome, i
     }
 
     Result finish(Score regulation, Score extraTime, Random random) {
-        if (tied(regulation) != (extraTime != null)) {
-            throw new IllegalStateException("Le score des prolongations ne correspond pas au cumul réglementaire.");
-        }
+        validateExtraTime(regulation, extraTime);
         PenaltyScore penalties = null;
         if (extraTime != null && previousHome + regulation.homeGoals() + extraTime.homeGoals()
                 == previousAway + regulation.awayGoals() + extraTime.awayGoals()) {
             penalties = new NationalCupMatchResolver().resolve(0, 0, random).shootout();
         }
         return new Result(regulation, extraTime, penalties);
+    }
+
+    private void validateExtraTime(Score regulation, Score extraTime) {
+        if (tied(regulation) != (extraTime != null)) {
+            throw new IllegalStateException("Le score des prolongations ne correspond pas au cumul réglementaire.");
+        }
     }
 
     record Result(Score regulation, Score extraTime, PenaltyScore shootout) {
