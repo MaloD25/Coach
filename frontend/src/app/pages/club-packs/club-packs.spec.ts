@@ -134,10 +134,14 @@ describe('ClubPacks', () => {
         fixture.detectChanges();
 
         const page = fixture.nativeElement as HTMLElement;
-        const logo = page.querySelector<HTMLImageElement>('.navbar-club-logo');
+        const logo = page.querySelector<HTMLElement>(
+            'app-club-logo.navbar-club-logo'
+        );
 
-        expect(logo?.getAttribute('src')).toBe('/images/club-creation/logos/logo-01-lion.png');
-        expect(logo?.getAttribute('alt')).toBe('Blason de Coach FC');
+        expect(logo).not.toBeNull();
+        expect(logo?.getAttribute('role')).toBe('img');
+        expect(logo?.getAttribute('aria-label')).toBe('Blason de Coach FC');
+
         expect(page.textContent).toContain('1/3');
         expect(page.querySelector<HTMLButtonElement>('.open-pack-button')?.disabled).toBe(false);
     });
