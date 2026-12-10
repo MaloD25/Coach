@@ -35,12 +35,13 @@ export function customClubLogoUrl(id: string | null | undefined): string | null 
   `,
 })
 export class ClubLogo {
+  readonly localSrc = input<string>();
   readonly clubLogoId = input<number | null>();
   readonly customLogoId = input<string | null>();
 
   private readonly preferred = computed(() => {
     const id = this.clubLogoId();
-    return customClubLogoUrl(this.customLogoId())
+    return this.localSrc() ?? customClubLogoUrl(this.customLogoId())
       ?? (id != null && Number.isInteger(id) && id > 0 && id <= 9_999_999_999
         ? `/api/club-logos/${id}.png?size=64`
         : GENERIC);

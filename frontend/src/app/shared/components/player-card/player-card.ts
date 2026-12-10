@@ -25,4 +25,5 @@ export interface HistoricalPlayerCardData extends Omit<PlayerCardData, 'overallR
 })
 export class PlayerCard {
   readonly player = input.required<HistoricalPlayerCardData>();
+  readonly clubLogoSrc = input<string>();
 }

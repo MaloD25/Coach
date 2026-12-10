@@ -15,7 +15,7 @@ describe('PrivateNavbar', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [PrivateNavbar],
+      imports: [PrivateNavbar, Home],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
 
