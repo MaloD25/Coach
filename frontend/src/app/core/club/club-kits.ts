@@ -1,3 +1,4 @@
+import type { StoredClubPalette } from '../../shared/kit/club-palette';
 import type { KitStyle } from '../../shared/kit/kit-renderer';
 
 export interface KitOffer {
@@ -6,11 +7,7 @@ export interface KitOffer {
   readonly price: number;
 }
 
-export interface StoredKitPalette {
-  readonly primaryColor: string;
-  readonly secondaryColor: string;
-  readonly detailColor: string;
-}
+export type StoredKitPalette = StoredClubPalette;
 
 export interface OwnedKit {
   readonly modelId: string;

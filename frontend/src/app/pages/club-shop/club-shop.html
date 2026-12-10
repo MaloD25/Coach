@@ -1,6 +1,5 @@
-<div class="club-shop-page">
-
-    <app-private-navbar class="shop-navbar" [clubLogoUrl]="clubLogoUrl()" [clubName]="club()?.name ?? 'Mon club'" />
+<div class="club-shop-page" [class.stadium-mode]="activeSection() === 'stades'">
+    <app-private-navbar class="shop-navbar" [clubIdentity]="club()" [clubName]="club()?.name ?? 'Mon club'" />
 
     <main class="shop-main">
 
@@ -63,127 +62,105 @@
         @if (activeSection() === 'maillots') {
 
         @if (kitsLoading() || !collection() && !kitsError()) {
-            <p class="shop-notice" role="status">Chargement des maillots…</p>
+        <p class="shop-notice" role="status">Chargement des maillots…</p>
         } @else if (kitsError()) {
-            <p class="shop-notice" role="alert">{{ kitsError() }}</p>
-            <button type="button" class="kit-secondary-button" (click)="loadKits()">Réessayer</button>
+        <p class="shop-notice" role="alert">{{ kitsError() }}</p>
+        <button type="button" class="kit-secondary-button" (click)="loadKits()">Réessayer</button>
         } @else if (selectedKit(); as selected) {
-        <section id="maillots" class="kit-shop-panel">
-
-            <!-- COLONNE GAUCHE : MODÈLES -->
-
-            <div class="kit-list">
-
-                @for (kit of kits(); track kit.id) {
-                @let colors = paletteFor(kit.id);
-
-                <button type="button" class="kit-option" [class.selected]="selectedKitId() === kit.id"
-                    [attr.aria-pressed]="selectedKitId() === kit.id" [disabled]="purchasing()" (click)="selectKit(kit.id)">
-
-                    <div class="kit-thumbnail">
-
-                        <app-kit-preview [kitStyle]="kit.id" [primary]="colors.primary"
-                            [secondary]="colors.secondary" [details]="colors.details"
-                            [logoId]="currentClub.logoId" />
-
-                    </div>
-
-                    <div class="kit-option-info">
-
-                        <h3>{{ kit.name }}</h3>
-
-                        <span class="kit-price">
-                            {{ ownedKits().has(kit.id) ? 'Possédé' : formatPrice(kit.price) }}
+        <section id="maillots" class="kit-shop-panel" aria-label="Maillots du club">
+            <div class="kit-catalogue">
+                <header class="kit-catalogue-heading">
+                    <h2>Catalogue des maillots</h2>
+                    <span>Solde <strong>{{ formatPrice(collection()?.balance ?? 0) }}</strong></span>
+                </header>
+                <div class="kit-list">
+                    @for (kit of gallery(); track kit.id) {
+                    <button type="button" class="kit-option" [class.selected]="selectedKitId() === kit.id"
+                        [attr.aria-pressed]="selectedKitId() === kit.id" [disabled]="busy()" aria-controls="kit-detail"
+                        (click)="selectKit(kit.id)">
+                        @if (kit.colors; as colors) {
+                        <app-kit-preview class="kit-thumbnail" aria-hidden="true" [resolution]="256" [kitStyle]="kit.id"
+                            [primary]="colors.primary" [secondary]="colors.secondary" [details]="colors.details"
+                            [logoId]="currentClub.logoId" [storedLogoPalette]="currentClub.logoPalette" />
+                        }
+                        <span class="kit-option-name">{{ kit.name }}</span>
+                        <span class="kit-price">{{ formatPrice(kit.price) }}</span>
+                        <span class="kit-state" [class.owned]="kit.owned" [class.equipped]="kit.equipped">
+                            {{ kit.equipped ? 'Équipé' : kit.owned ? 'Possédé' : 'À acheter' }}
                         </span>
-
-                    </div>
-
-                    <span class="kit-option-arrow" aria-hidden="true">
-                        ›
-                    </span>
-
+                    </button>
+                    }
+                </div>
+                <button class="kit-detail-link" type="button" (click)="kitDetail.focus(); kitDetail.scrollIntoView()">
+                    Voir {{ selected.name }} ↓
                 </button>
+            </div>
 
+            <section #kitDetail id="kit-detail" tabindex="-1" class="kit-customization"
+                aria-labelledby="selected-kit-heading">
+                <h2 id="selected-kit-heading">{{ selected.name }}</h2>
+                @if (palette(); as colors) {
+                <div class="kit-main-preview">
+                    <app-kit-preview [kitStyle]="selected.id" [primary]="colors.primary" [secondary]="colors.secondary"
+                        [details]="colors.details" [logoId]="currentClub.logoId"
+                        [storedLogoPalette]="currentClub.logoPalette" />
+                </div>
+                <div class="kit-colors" role="group" aria-label="Couleurs du maillot">
+                    <label class="color-option">
+                        <input type="color" [value]="colors.primary"
+                            [disabled]="selectedOwned() || confirming() || busy()"
+                            (input)="updateColor('primary', $event)" />
+                        Principale
+                    </label>
+                    <label class="color-option">
+                        <input type="color" [value]="colors.secondary"
+                            [disabled]="selectedOwned() || confirming() || busy()"
+                            (input)="updateColor('secondary', $event)" />
+                        Secondaire
+                    </label>
+                    <label class="color-option">
+                        <input type="color" [value]="colors.details"
+                            [disabled]="selectedOwned() || confirming() || busy()"
+                            (input)="updateColor('details', $event)" />
+                        Finitions
+                    </label>
+                </div>
                 }
 
-            </div>
-
-            <!-- COLONNE CENTRALE : APERÇU -->
-
-            <div class="kit-main-preview">
-
-                <app-kit-preview [kitStyle]="selected.id" [primary]="palette().primary"
-                    [secondary]="palette().secondary" [details]="palette().details" [logoId]="currentClub.logoId" />
-
-            </div>
-
-            <!-- COLONNE DROITE : PERSONNALISATION -->
-
-            <div class="kit-customization">
-
-                <h2>{{ selected.name }}</h2>
-
-                <h3>Couleurs</h3>
-
-                <div class="kit-colors">
-
-                    <label class="color-option">
-
-                        <span>Maillot</span>
-
-                        <input type="color" [value]="palette().primary" [disabled]="selectedOwned() || confirming() || purchasing()" (input)="updateColor('primary', $event)" />
-
-                    </label>
-
-                    <label class="color-option">
-
-                        <span>{{ selected.name }}</span>
-
-                        <input type="color" [value]="palette().secondary" [disabled]="selectedOwned() || confirming() || purchasing()" (input)="updateColor('secondary', $event)" />
-
-                    </label>
-
-                    <label class="color-option">
-
-                        <span>Finitions</span>
-
-                        <input type="color" [value]="palette().details" [disabled]="selectedOwned() || confirming() || purchasing()" (input)="updateColor('details', $event)" />
-
-                    </label>
-
-                </div>
-
                 @if (selectedOwned()) {
-                    <p class="purchase-notice">{{ collection()?.activeModelId === selected.id ? 'Maillot possédé et actif.' : 'Maillot possédé.' }}</p>
+                <p class="purchase-notice">{{ selectedActive() ? 'Maillot possédé et actif.' : 'Maillot possédé.' }}</p>
+                @if (!selectedActive()) {
+                <button class="kit-activate-button" type="button" [disabled]="busy()" (click)="activateKit()">
+                    {{ activating() ? 'Activation…' : 'Équiper gratuitement' }}
+                </button>
+                }
                 } @else if (confirming()) {
-                    <p class="purchase-notice" id="kit-confirmation">
-                        Confirmer l’achat du modèle {{ selected.name }} pour {{ formatPrice(selected.price) }} ?
-                    </p>
-                    <button class="kit-buy-button" type="button" aria-describedby="kit-confirmation"
-                        (click)="$event.detail < 2 && buyKit()">Confirmer l’achat</button>
-                    <button class="kit-secondary-button" type="button" (click)="confirming.set(false)">Annuler</button>
+                <p class="purchase-notice" id="kit-confirmation">
+                    Confirmer l’achat du modèle {{ selected.name }} pour {{ formatPrice(selected.price) }} ?
+                </p>
+                <button class="kit-buy-button" type="button" aria-describedby="kit-confirmation"
+                    (click)="$event.detail < 2 && buyKit()">Confirmer l’achat</button>
+                <button class="kit-secondary-button" type="button" (click)="confirming.set(false)">Annuler</button>
                 } @else {
-                    <button class="kit-buy-button" type="button" [disabled]="purchasing() || insufficientBalance()"
-                        (click)="confirming.set(true)">
-                        {{ purchasing() ? 'Achat en cours…' : 'Acheter · ' + formatPrice(selected.price) }}
-                    </button>
-                    @if (insufficientBalance()) {
-                        <p class="purchase-notice">Solde de Moskitos insuffisant.</p>
-                    }
+                <button class="kit-buy-button" type="button" [disabled]="busy() || insufficientBalance()"
+                    (click)="confirming.set(true)">
+                    {{ purchasing() ? 'Achat en cours…' : 'Acheter · ' + formatPrice(selected.price) }}
+                </button>
+                @if (insufficientBalance()) {
+                <p class="purchase-notice">Solde de Moskitos insuffisant.</p>
+                }
                 }
 
                 @if (purchaseMessage()) {
-                    <p class="purchase-notice" role="status">{{ purchaseMessage() }}</p>
+                <p class="purchase-notice" role="status">{{ purchaseMessage() }}</p>
                 }
-
-            </div>
-
+            </section>
         </section>
         } @else {
-            <p class="shop-notice">Aucun maillot disponible.</p>
+        <p class="shop-notice">Aucun maillot disponible.</p>
         }
         @if (purchaseError()) {
-            <p class="shop-notice" role="alert">{{ purchaseError() }}</p>
+        <p class="shop-notice" role="alert">{{ purchaseError() }}</p>
         }
 
         } @else {

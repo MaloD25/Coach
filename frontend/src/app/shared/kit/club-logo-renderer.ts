@@ -1,5 +1,5 @@
 import { type ClubPalette, isClubColor, paletteChannels } from './club-palette';
-import { decodeImage } from './graphic-image';
+import { decodeImage, loadGraphicImage } from './graphic-image';
 
 const ROOT = '/images/club-creation/logos';
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -109,4 +109,14 @@ export async function renderClubLogo(id: string, palette: ClubPalette): Promise<
     if (!oldest.done) recoloredImages.delete(oldest.value);
   }
   return image;
+}
+
+export function loadClubLogoImage(
+  id: string | null | undefined,
+  palette: ClubPalette | undefined,
+  loadImage = loadGraphicImage,
+): Promise<HTMLImageElement | null> {
+  const url = customClubLogoUrl(id);
+  if (!id || !url) return Promise.resolve(null);
+  return palette && supportsClubLogoPalette(id) ? renderClubLogo(id, palette) : loadImage(url);
 }

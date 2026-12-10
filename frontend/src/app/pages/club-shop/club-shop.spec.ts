@@ -11,6 +11,8 @@ import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
 
 @Component({ selector: 'app-kit-preview', template: '' })
 class KitPreviewStub {
+  @Input() resolution = 1024;
+  @Input() storedLogoPalette?: unknown;
   @Input() primary = '';
   @Input() secondary = '';
   @Input() details = '';
@@ -27,9 +29,16 @@ describe('ClubShop', () => {
     secondaryColor: '#006341', detailColor: '#003322', balance: 5000, supportersCount: 0, stadiumLevel: 1,
   };
   const catalogue: readonly KitOffer[] = [
-    { id: 'classique', name: 'Classique', price: 0 },
+    { id: 'classique', name: 'Classique', price: 2500 },
     { id: 'rayures', name: 'Rayures', price: 2500 },
-    { id: 'diagonale', name: 'Diagonale', price: 5000 },
+    { id: 'diagonale', name: 'Diagonale', price: 2500 },
+    { id: 'bande-laterale', name: 'Bande latérale', price: 3000 },
+    { id: 'bicolore', name: 'Bicolore', price: 3000 },
+    { id: 'bandes-horizontales', name: 'Bandes horizontales', price: 3500 },
+    { id: 'bande-centrale', name: 'Bande centrale', price: 4000 },
+    { id: 'chevron', name: 'Chevron', price: 5000 },
+    { id: 'epaules-contrastees', name: 'Épaules contrastées', price: 6000 },
+    { id: 'damier', name: 'Damier', price: 7500 },
   ];
   const initial: ClubKitCollection = {
     activeModelId: 'classique', balance: 5000,
@@ -89,7 +98,9 @@ describe('ClubShop', () => {
     expect(fixture.nativeElement.querySelector('.shop-tabs').textContent).toContain('Maillots');
     expect(fixture.nativeElement.querySelector('.shop-tabs').textContent).toContain('Stades');
     const prices = [...fixture.nativeElement.querySelectorAll('.kit-price')].map(entry => entry.textContent.trim());
-    expect(prices).toEqual(['Possédé', '2\u202f500 Moskitos', '5\u202f000 Moskitos']);
+    expect(prices).toEqual(catalogue.map(offer => fixture.componentInstance.formatPrice(offer.price)));
+    expect(prices).toHaveLength(10);
+    expect(fixture.nativeElement.querySelector('.kit-state.equipped').textContent.trim()).toBe('Équipé');
     expect(fixture.componentInstance.palette()).toEqual({
       primary: '#ffffff', secondary: '#006341', details: '#003322',
     });
@@ -116,6 +127,7 @@ describe('ClubShop', () => {
       colors[index].dispatchEvent(new Event('input'));
     });
     const payment = confirm();
+    expect(fixture.componentInstance.gallery()[2].colors?.primary).toBe('#ffffff');
     expect(payment.request.body).toEqual({
       modelId: 'diagonale',
       palette: { primaryColor: '#aabbcc', secondaryColor: '#123456', detailColor: '#abcdef' },
@@ -134,6 +146,20 @@ describe('ClubShop', () => {
     expect(fixture.componentInstance.collection()?.activeModelId).toBe('classique');
   });
 
+  it('active gratuitement une possession et actualise le maillot de la session', () => {
+    show(purchased);
+    fixture.nativeElement.querySelector('.kit-activate-button').click();
+    http.expectOne('/api/auth/csrf').flush(null);
+    const activation = http.expectOne({ method: 'PUT', url: kitUrl + '/active' });
+    expect(activation.request.body).toEqual({ modelId: 'diagonale' });
+    activation.flush({ ...purchased, activeModelId: 'diagonale' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.kit-activate-button')).toBeNull();
+    expect(TestBed.inject(CurrentClub).club()?.homeKitId).toBe('diagonale');
+    expect(TestBed.inject(CurrentClub).club()?.primaryColor).toBe('#AABBCC');
+    http.expectNone(kitUrl + '/purchases');
+  });
+
   it('permet d’annuler et ignore un double clic sur la confirmation', () => {
     show();
     button().click();
@@ -147,7 +173,7 @@ describe('ClubShop', () => {
   });
 
   it('désactive un achat si le solde est insuffisant', () => {
-    show({ ...initial, balance: 4999 });
+    show({ ...initial, balance: 2499 });
     expect(button().disabled).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Solde de Moskitos insuffisant.');
   });

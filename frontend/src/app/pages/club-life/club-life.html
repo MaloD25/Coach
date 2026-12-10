@@ -1,7 +1,7 @@
 <div class="club-life-page">
 
-    <app-private-navbar class="club-life-navbar" [clubLogoUrl]="clubLogoUrl()"
-        [clubName]="club()?.name ?? 'Mon club'" />
+    <app-private-navbar class="club-life-navbar"
+        [clubIdentity]="club()" [clubName]="club()?.name ?? 'Mon club'" />
 
     <main class="club-life-main">
 
@@ -48,7 +48,7 @@
 
             <!-- ARMOIRE À TROPHÉES -->
 
-            <app-trophy-cabinet class="club-life-cabinet" [country]="currentClub.country" [logoUrl]="clubLogoUrl()"
+            <app-trophy-cabinet class="club-life-cabinet" [country]="currentClub.country" [logoId]="currentClub.logoId"
                 [counts]="trophyCounts()" (trophySelected)="openTrophy($event)" />
 
             <!-- STATISTIQUES ET MEILLEUR BUTEUR -->

@@ -25,12 +25,6 @@ export class ClubPacks implements OnInit {
     private readonly finishedRevealId = signal<number | null>(null);
     private recheckAfter = 0;
 
-    private readonly clubLogos: Readonly<Record<string, string>> = {
-        lion: '/images/club-creation/logos/logo-01-lion.png',
-        montagne: '/images/club-creation/logos/logo-02-montagne.png',
-        tour: '/images/club-creation/logos/logo-03-tour.png',
-    };
-
     readonly maxPacks = 3;
     readonly maxSquadSize = 30;
     readonly cooldownSeconds = 20 * 60;
@@ -60,11 +54,6 @@ export class ClubPacks implements OnInit {
     readonly confirmationError = signal('');
 
     readonly clubName = computed(() => this.club()?.name ?? 'Mon club');
-
-    readonly clubLogoUrl = computed(() => {
-        const logoId = this.club()?.logoId;
-        return logoId ? this.clubLogos[logoId] ?? null : null;
-    });
 
     readonly currentCard = computed(() =>
         this.opening()?.cards[this.cardIndex()] ?? null,

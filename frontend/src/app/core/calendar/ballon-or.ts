@@ -1,3 +1,4 @@
+import type { StoredClubPalette } from '../../shared/kit/club-palette';
 import type { CardTier } from '../../shared/components/player-card/player-card';
 
 export type BallonOrStatus =
@@ -56,6 +57,7 @@ export interface BallonOrPlace {
         readonly realClubId: number | null;
         readonly clubLogoId: number | null;
         readonly customClubLogoId: string | null;
+        readonly customClubLogoPalette?: StoredClubPalette | null;
         readonly overallRating: number | null;
         readonly cardTier: CardTier | null;
     } | null;

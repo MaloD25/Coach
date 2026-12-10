@@ -1,3 +1,4 @@
+import { ClubLogo } from '../../../shared/components/club-logo/club-logo';
 import {
   Component,
   computed,
@@ -39,7 +40,7 @@ const LEAGUE_TROPHIES: Readonly<
 
 @Component({
   selector: 'app-trophy-cabinet',
-  imports: [],
+  imports: [ClubLogo],
   templateUrl: './trophy-cabinet.html',
   styleUrl: './trophy-cabinet.css',
 })
@@ -47,7 +48,7 @@ export class TrophyCabinet {
 
   readonly country = input.required<string>();
 
-  readonly logoUrl = input<string | null>(null);
+  readonly logoId = input<string | null>(null);
 
   readonly counts = input.required<TrophyCounts | null>();
   readonly trophySelected = output<TrophySelection>();

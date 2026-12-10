@@ -23,18 +23,21 @@ export interface KitAssets {
 }
 export interface LogoPosition { cx: number; cy: number; maxW: number; maxH: number; }
 
-const SIZE = 1024;
+export type KitResolution = 256 | 1024;
+const SIZE: KitResolution = 1024;
 export const CLASSIC_LOGO: LogoPosition = { cx: 0.623, cy: 0.353, maxW: 0.102, maxH: 0.117 };
 
-const alphaCache = new WeakMap<HTMLImageElement, Uint8ClampedArray>();
-function alphaOf(img: HTMLImageElement): Uint8ClampedArray {
+const fullMasks = new WeakMap<HTMLImageElement, Uint8ClampedArray>();
+const thumbnailMasks = new WeakMap<HTMLImageElement, Uint8ClampedArray>();
+function alphaOf(img: HTMLImageElement, size: KitResolution): Uint8ClampedArray {
+  const alphaCache = size === SIZE ? fullMasks : thumbnailMasks;
   const old = alphaCache.get(img); if (old) return old;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = SIZE;
+  canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(img, 0, 0, SIZE, SIZE);
-  const rgba = ctx.getImageData(0, 0, SIZE, SIZE).data;
-  const a = new Uint8ClampedArray(SIZE * SIZE);
+  ctx.drawImage(img, 0, 0, size, size);
+  const rgba = ctx.getImageData(0, 0, size, size).data;
+  const a = new Uint8ClampedArray(size * size);
   for (let i = 0; i < a.length; i++) a[i] = rgba[i * 4 + 3];
   alphaCache.set(img, a);
   return a;
@@ -79,16 +82,17 @@ export function renderClassicKit(
   palette: KitPalette,
   logo: HTMLImageElement | null = null,
   logoPos: LogoPosition = CLASSIC_LOGO,
+  size: KitResolution = SIZE,
 ): void {
   const colors = [hexRGB(palette.primary), hexRGB(palette.secondary), hexRGB(palette.details)];
-  canvas.width = canvas.height = SIZE;
+  canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-  const masks = [alphaOf(assets.primaryMask), alphaOf(assets.secondaryMask), alphaOf(assets.detailsMask)];
-  const out = ctx.createImageData(SIZE, SIZE);
-  const alphaFinal = new Uint8ClampedArray(SIZE * SIZE);
-  for (let i = 0; i < SIZE * SIZE; i++) {
+  const masks = [alphaOf(assets.primaryMask, size), alphaOf(assets.secondaryMask, size), alphaOf(assets.detailsMask, size)];
+  const out = ctx.createImageData(size, size);
+  const alphaFinal = new Uint8ClampedArray(size * size);
+  for (let i = 0; i < size * size; i++) {
     const a = masks[0][i], b = masks[1][i], c = masks[2][i];
-    const coverage = a + b + c; // <= 255, tested during generation
+    const coverage = a + b + c; // Thumbnail interpolation can round individual channels up.
     alphaFinal[i] = coverage;
     if (coverage === 0) continue;
     for (let k = 0; k < 3; k++) {
@@ -100,16 +104,17 @@ export function renderClassicKit(
   if (logo) {
     const b = visibleBounds(logo);
     if (b) {
-      const scale = Math.min(logoPos.maxW * SIZE / b.w, logoPos.maxH * SIZE / b.h);
+      const scale = Math.min(logoPos.maxW * size / b.w, logoPos.maxH * size / b.h);
       const w = b.w * scale, h = b.h * scale;
       ctx.drawImage(logo, b.x, b.y, b.w, b.h,
-        logoPos.cx * SIZE - w / 2, logoPos.cy * SIZE - h / 2, w, h);
+        logoPos.cx * size - w / 2, logoPos.cy * size - h / 2, w, h);
     }
   }
   // Lumière et plis aussi PAR-DESSUS le blason, pour un rendu cohérent.
-  ctx.drawImage(assets.shadingOverlay, 0, 0);
+  if (size === SIZE) ctx.drawImage(assets.shadingOverlay, 0, 0);
+  else ctx.drawImage(assets.shadingOverlay, 0, 0, size, size);
   // Le contour alpha final ne dépend ni des logos ni de l'anti-aliasing des overlays.
-  const finished = ctx.getImageData(0, 0, SIZE, SIZE);
+  const finished = ctx.getImageData(0, 0, size, size);
   for (let i = 0; i < alphaFinal.length; i++) finished.data[i * 4 + 3] = alphaFinal[i];
   ctx.putImageData(finished, 0, 0);
 }

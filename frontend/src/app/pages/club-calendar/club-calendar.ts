@@ -1,4 +1,4 @@
-import { ClubLogo, customClubLogoUrl } from '../../shared/components/club-logo/club-logo';
+import { ClubLogo } from '../../shared/components/club-logo/club-logo';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -332,7 +332,6 @@ export class ClubCalendar implements OnInit {
 
     readonly clubName = computed(() => this.club()?.name ?? 'Mon club');
 
-    readonly clubLogoUrl = computed(() => customClubLogoUrl(this.club()?.logoId));
 
     readonly seasonLabel = computed(() => {
         const year = this.seasonStartsOn().slice(0, 4);

@@ -165,14 +165,14 @@ describe('TrophyCabinet', () => {
   it('affiche le blason du club', () => {
 
     fixture.componentRef.setInput(
-      'logoUrl',
-      '/images/club-creation/logos/logo-01-lion.png'
+      'logoId',
+      'lion'
     );
 
     fixture.detectChanges();
 
     const logo = fixture.nativeElement.querySelector(
-      '.cabinet-logo'
+      '.cabinet-logo img'
     ) as HTMLImageElement;
 
     expect(logo.getAttribute('src')).toBe(

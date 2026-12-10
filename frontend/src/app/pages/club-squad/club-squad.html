@@ -1,4 +1,4 @@
-<app-private-navbar class="locker-navbar" [clubLogoUrl]="clubLogoUrl()" [clubName]="club()?.name ?? 'Mon club'" />
+<app-private-navbar class="locker-navbar" [clubIdentity]="club()" [clubName]="club()?.name ?? 'Mon club'" />
 
 <main class="locker-room">
 
@@ -566,7 +566,7 @@
                     <label class="kit-selector-option">
                         <app-kit-preview [kitStyle]="kit.modelId" [primary]="kit.palette.primaryColor"
                             [secondary]="kit.palette.secondaryColor" [details]="kit.palette.detailColor"
-                            [logoId]="club()?.logoId ?? ''" />
+                            [logoId]="club()?.logoId ?? ''" [storedLogoPalette]="club()?.logoPalette" />
                         <span>
                             <input type="radio" name="active-kit" [checked]="selectedKitId() === kit.modelId"
                                 (change)="selectedKitId.set(kit.modelId)" />

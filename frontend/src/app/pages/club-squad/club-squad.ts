@@ -25,15 +25,11 @@ import { CurrentClub } from '../../core/club/current-club';
 import { PlayerCard } from '../../shared/components/player-card/player-card';
 import { PlayerCardDialog } from '../../shared/components/player-card/player-card-dialog';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
+import { loadClubLogoImage } from '../../shared/kit/club-logo-renderer';
+import { previewPalette } from '../../shared/kit/club-palette';
 import { isKitStyle, loadKitImage, renderClassicKit } from '../../shared/kit/kit-renderer';
 import { FORMATION_LAYOUTS } from './formation-layouts';
 import { TACTIC_OPTIONS } from './tactic-options';
-
-const CLUB_LOGOS: Readonly<Record<string, string>> = {
-    lion: '/images/club-creation/logos/logo-01-lion.png',
-    montagne: '/images/club-creation/logos/logo-02-montagne.png',
-    tour: '/images/club-creation/logos/logo-03-tour.png',
-};
 
 const TIER_LABELS: Readonly<Record<SquadPlayerResponse['cardTier'], string>> = {
     TKT: 'TKT',
@@ -85,11 +81,6 @@ export class ClubSquad implements OnInit {
     readonly lineupMessage = signal('');
     readonly lineupError = signal('');
     readonly draggedPlayerId = signal<number | null>(null);
-    readonly clubLogoUrl = computed(() => {
-        const logoId = this.club()?.logoId;
-        return logoId ? CLUB_LOGOS[logoId] ?? null : null;
-    });
-
     readonly pitch = computed(() => {
         const playersById = new Map(
             (this.players() ?? []).map(player => [player.id, player])
@@ -632,7 +623,6 @@ export class ClubSquad implements OnInit {
         this.homeKitImage.set(null);
         if (!isKitStyle(club.homeKitId)) return;
         const base = `/images/club-creation/maillots/${club.homeKitId}/`;
-        const logoUrl = this.clubLogoUrl();
 
         try {
             const [primaryMask, secondaryMask, detailsMask, shadingOverlay, logo] =
@@ -641,7 +631,7 @@ export class ClubSquad implements OnInit {
                     this.loadKitImage(base + 'mask-secondary.png'),
                     this.loadKitImage(base + 'mask-details.png'),
                     this.loadKitImage(base + 'shading-overlay.png'),
-                    logoUrl ? loadKitImage(logoUrl).catch(() => null) : Promise.resolve(null),
+                    loadClubLogoImage(club.logoId, previewPalette(club.logoPalette)).catch(() => null),
                 ]);
 
             if (this.destroyRef.destroyed || version !== this.kitRenderVersion) return;

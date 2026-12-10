@@ -1,4 +1,4 @@
-import { ClubLogo, customClubLogoUrl } from '../../shared/components/club-logo/club-logo';
+import { ClubLogo } from '../../shared/components/club-logo/club-logo';
 
 import {
   Component,
@@ -100,7 +100,6 @@ export class ClubDashboard implements OnInit {
   protected readonly newsLoading = signal(true);
   protected readonly newsError = signal(false);
 
-  readonly clubLogoUrl = computed(() => customClubLogoUrl(this.club()?.logoId));
 
   // =====================================
   // PROCHAIN MATCH

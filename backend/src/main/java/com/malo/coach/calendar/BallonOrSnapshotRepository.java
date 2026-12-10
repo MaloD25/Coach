@@ -5,9 +5,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.malo.coach.calendar.CareerAwardRepository.Candidate;
 import com.malo.coach.catalog.organization.ClubLogoReference;
 import com.malo.coach.catalog.player.CardTier;
+import com.malo.coach.club.LogoPalette;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
@@ -42,7 +44,7 @@ class BallonOrSnapshotRepository {
         String values = String.join(", ", java.util.Collections.nCopies(podium.size(), "(?::bigint, ?::bigint)"));
         var cards = jdbc.query("""
                 SELECT t.id, keys.number, r.id AS real_club, r.source, r.source_club_id,
-                    CASE WHEN t.player_controlled THEN owner.logo_id END AS custom_logo,
+                    owner.logo_id AS custom_logo, owner.logo_primary_color, owner.logo_secondary_color, owner.logo_detail_color,
                     CASE WHEN t.player_controlled THEN catalog.id ELSE p.catalog_player_id END AS catalog_id,
                     p.overall_rating
                 FROM (VALUES
@@ -50,7 +52,7 @@ class BallonOrSnapshotRepository {
                 ) AS keys(team, number)
                 JOIN career_teams t ON t.id = keys.team
                 JOIN career_seasons s ON s.id = t.season_id
-                JOIN clubs owner ON owner.id = s.club_id
+                LEFT JOIN clubs owner ON owner.id = s.club_id AND t.player_controlled
                 LEFT JOIN real_clubs r ON r.id = t.real_club_id
                 LEFT JOIN players catalog ON t.player_controlled AND catalog.id = keys.number
                 LEFT JOIN career_opponent_players p ON p.id = keys.number
@@ -63,7 +65,10 @@ class BallonOrSnapshotRepository {
                 result.put(new Key(rows.getLong(1), rows.getLong(2)), new Card(
                         rows.getObject("catalog_id", Long.class), rows.getObject("real_club", Long.class),
                         ClubLogoReference.from(rows.getString("source"), rows.getString("source_club_id")),
-                        rows.getString("custom_logo"), rating, rating == null ? null : CardTier.fromRating(rating).name()));
+                        rows.getString("custom_logo"),
+                        LogoPalette.fromStored(rows.getString("logo_primary_color"), rows.getString("logo_secondary_color"),
+                                rows.getString("logo_detail_color")),
+                        rating, rating == null ? null : CardTier.fromRating(rating).name()));
             }
             return result;
         }, keys.toArray());
@@ -132,7 +137,7 @@ class BallonOrSnapshotRepository {
             int appearances, int goals, int cleanSheets) {}
     record Snapshot(int schemaVersion, String scope, String formulaVersion, List<Place> podium) {}
     record Card(Long catalogPlayerId, Long realClubId, Long clubLogoId, String customClubLogoId,
-            Integer overallRating, String cardTier) {}
+            @JsonInclude(JsonInclude.Include.NON_NULL) LogoPalette customClubLogoPalette, Integer overallRating, String cardTier) {}
     record Edition(String code, String name, Long foreignLeagueId) {}
     record CompetitionLine(long competitionId, Edition competition, int appearances, int minutes, int goals, int cleanSheets) {}
     record Scores(double individual, double collective, double regularity, double trophies, double total) {}

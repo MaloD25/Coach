@@ -68,7 +68,7 @@
                 <span>{{ place.team }} · {{ place.position }}</span>
               </span>
               @if (place.card?.clubLogoId || place.card?.customClubLogoId) {
-                <app-club-logo [clubLogoId]="place.card?.clubLogoId" [customLogoId]="place.card?.customClubLogoId" />
+                <app-club-logo [clubLogoId]="place.card?.clubLogoId" [customLogoId]="place.card?.customClubLogoId" [storedPalette]="place.card?.customClubLogoPalette" />
               }
             </div>
             <span class="podium-score">{{ formatNumber(place.score.total) }} / 100</span>

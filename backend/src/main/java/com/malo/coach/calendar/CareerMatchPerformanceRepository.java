@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 import com.malo.coach.catalog.organization.ClubLogoReference;
+import com.malo.coach.club.LogoPalette;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -55,12 +56,12 @@ class CareerMatchPerformanceRepository {
                 )
                 SELECT coverage.*, r.position, r.player_number, r.player_name, r.goals, r.appearances,
                     t.id AS team_id, t.name AS team_name, real.source, real.source_club_id,
-                    CASE WHEN t.player_controlled THEN owner.logo_id END AS custom_logo_id,
+                    owner.logo_id AS custom_logo_id, owner.logo_primary_color, owner.logo_secondary_color, owner.logo_detail_color,
                     CASE WHEN t.player_controlled THEN catalog.id ELSE snapshot.catalog_player_id END AS catalog_id
                 FROM competition c CROSS JOIN coverage
-                JOIN clubs owner ON owner.id = c.club_id
                 LEFT JOIN ranked r ON r.position <= 20
                 LEFT JOIN career_teams t ON t.id = r.team_id
+                LEFT JOIN clubs owner ON owner.id = c.club_id AND t.player_controlled
                 LEFT JOIN real_clubs real ON real.id = t.real_club_id
                 LEFT JOIN career_opponent_players snapshot ON snapshot.id = r.player_number
                     AND snapshot.career_club_id = t.opponent_career_club_id AND snapshot.real_club_id = t.real_club_id
@@ -78,7 +79,8 @@ class CareerMatchPerformanceRepository {
                         rows.getLong("team_id"), rows.getString("team_name"), rows.getLong("goals"),
                         rows.getLong("appearances"),
                         ClubLogoReference.from(rows.getString("source"), rows.getString("source_club_id")),
-                        rows.getString("custom_logo_id")));
+                        rows.getString("custom_logo_id"), LogoPalette.fromStored(rows.getString("logo_primary_color"),
+                                rows.getString("logo_secondary_color"), rows.getString("logo_detail_color"))));
             } while (rows.next());
             return Optional.of(new CompetitionScorers(seasonId, code, played, covered, played == covered,
                     List.copyOf(scorers)));

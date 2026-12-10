@@ -22,7 +22,7 @@ La réponse `201` et `GET /api/clubs/me` renvoient `logoId` et `logoPalette` (ob
 
 ## Autres réponses concernées par l’affichage
 
-Les vues du club, du calendrier, du match, du journal et du bilan peuvent réutiliser `GET /api/clubs/me` lorsqu’elles identifient l’équipe du joueur. Deux contrats exposent aussi le blason personnalisé directement dans les données métier et restent à adapter pour un rendu autonome.
+La navigation privée, les tableaux de compétition et les vues du club réutilisent l’identité issue de `GET /api/clubs/me` pour l’équipe du joueur.
 
-- Les classements des buteurs par compétition, `GET /api/clubs/me/calendar/season/competitions/{code}/scorers` et `GET /api/clubs/me/calendar/seasons/{seasonId}/competitions/{code}/scorers`, exposent `customClubLogoId` sans palette.
-- Les cartes du podium du Ballon d’Or dans les bilans courant et historique et dans `POST /api/clubs/me/calendar/seasons/{seasonId}/report/ballon-or` exposent également `customClubLogoId`. Toute extension de ce contrat devra préserver les instantanés déjà publiés.
+- Les classements des buteurs par compétition, `GET /api/clubs/me/calendar/season/competitions/{code}/scorers` et `GET /api/clubs/me/calendar/seasons/{seasonId}/competitions/{code}/scorers`, renvoient `customClubLogoId` et `customClubLogoPalette` pour le club du joueur. Les clubs professionnels continuent de fournir leur `clubLogoId`.
+- Les nouvelles cartes du podium du Ballon d’Or enregistrent `customClubLogoPalette` avec `customClubLogoId`. Ces cartes sont lues par les bilans, la préparation du Ballon d’Or et le journal. Champ absent dans les instantanés antérieurs, il peut être complété à l’affichage par la palette du club courant si l’identifiant correspond. Les instantanés stockés restent intacts.

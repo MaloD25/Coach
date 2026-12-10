@@ -1,3 +1,4 @@
+import type { StoredClubPalette } from '../../shared/kit/club-palette';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, of, switchMap, tap, throwError } from 'rxjs';
@@ -33,6 +34,7 @@ export interface CompetitionScorer {
     readonly appearances: number;
     readonly clubLogoId: number | null;
     readonly customClubLogoId: string | null;
+    readonly customClubLogoPalette?: StoredClubPalette | null;
 }
 
 export interface CareerNextMatch {

@@ -15,6 +15,7 @@ export function ballonOrCard(place: BallonOrPlace): HistoricalPlayerCardData {
         cardTier: place.card?.cardTier ?? null,
         clubLogoId: place.card?.clubLogoId,
         customClubLogoId: place.card?.customClubLogoId,
+        customClubLogoPalette: place.card?.customClubLogoPalette,
     };
 }
 

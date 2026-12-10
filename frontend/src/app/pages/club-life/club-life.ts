@@ -1,4 +1,4 @@
-import { ClubLogo, customClubLogoUrl } from '../../shared/components/club-logo/club-logo';
+import { ClubLogo } from '../../shared/components/club-logo/club-logo';
 import {
     Component,
     DestroyRef,
@@ -148,7 +148,6 @@ export class ClubLife implements OnInit {
     private journalOffset = 0;
     private archivesTrigger?: HTMLButtonElement;
 
-    readonly clubLogoUrl = computed(() => customClubLogoUrl(this.club()?.logoId));
 
     ngOnInit(): void {
         this.loadClub();

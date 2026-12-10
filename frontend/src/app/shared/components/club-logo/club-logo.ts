@@ -1,5 +1,6 @@
-import { Component, computed, effect, input, linkedSignal, signal } from '@angular/core';
-import type { ClubPalette } from '../../kit/club-palette';
+import { Component, computed, effect, inject, input, linkedSignal, signal } from '@angular/core';
+import { CurrentClub } from '../../../core/club/current-club';
+import { type ClubPalette, type StoredClubPalette, previewPalette } from '../../kit/club-palette';
 import {
   customClubLogoUrl,
   renderClubLogo,
@@ -40,12 +41,22 @@ export class ClubLogo {
 
   readonly customLogoPalette = input<ClubPalette>();
 
+  readonly storedPalette = input<StoredClubPalette | null>();
+
+  private readonly currentClub = inject(CurrentClub);
+  private readonly sessionPalette = computed(() => {
+    const club = this.currentClub.club();
+    return club?.logoId === this.customLogoId() ? club?.logoPalette : undefined;
+  });
+  private readonly palette = computed(() =>
+    this.customLogoPalette() ?? previewPalette(this.storedPalette() ?? this.sessionPalette()));
+
   private readonly recolored = signal<{ id: string; palette: ClubPalette; url: string } | null>(null);
 
   constructor() {
     effect(onCleanup => {
       const id = this.customLogoId();
-      const palette = this.customLogoPalette();
+      const palette = this.palette();
       if (this.localSrc() != null || !id || !palette || !supportsClubLogoPalette(id)) return;
 
       let current = true;
@@ -61,7 +72,7 @@ export class ClubLogo {
   private readonly preferred = computed(() => {
     const id = this.clubLogoId();
     const customId = this.customLogoId();
-    const palette = this.customLogoPalette();
+    const palette = this.palette();
     const recolored = this.recolored();
     const customUrl = palette && supportsClubLogoPalette(customId)
       ? (recolored?.id === customId && recolored?.palette === palette ? recolored.url : GENERIC)

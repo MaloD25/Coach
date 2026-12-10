@@ -3350,6 +3350,8 @@ class CareerCalendarSchemaTest {
         @WithMockUser(username = "competition-scorers@test.fr")
         void aggregatesOfficialCompetitionScorersWithCoverageAndCareerIsolation() throws Exception {
                 long season = createSeason("competition-scorers");
+                var club = clubs.findByOwner_Email("competition-scorers@test.fr").orElseThrow().getId();
+                setWolfBadge(club);
                 long league = createCompetition(season);
                 long cup = calendar.insertCompetition(season, "NATIONAL_CUP", "Coupe");
                 long champions = calendar.insertCompetition(season, "CHAMPIONS_LEAGUE", "C1");
@@ -3400,6 +3402,11 @@ class CareerCalendarSchemaTest {
                                 .andExpect(jsonPath("$.fullyCoveredMatches").value(1))
                                 .andExpect(jsonPath("$.complete").value(false))
                                 .andExpect(jsonPath("$.scorers.length()").value(3))
+                                .andExpect(jsonPath("$.scorers[0].customClubLogoId").value("wolf"))
+                                .andExpect(jsonPath("$.scorers[0].customClubLogoPalette.primaryColor").value("#123456"))
+                                .andExpect(jsonPath("$.scorers[0].customClubLogoPalette.secondaryColor").value("#ABCDEF"))
+                                .andExpect(jsonPath("$.scorers[0].customClubLogoPalette.detailColor").value("#C99745"))
+                                .andExpect(jsonPath("$.scorers[2].customClubLogoPalette").doesNotExist())
                                 .andExpect(jsonPath("$.scorers[0].catalogPlayerId").value(player))
                                 .andExpect(jsonPath("$.scorers[0].goals").value(3))
                                 .andExpect(jsonPath("$.scorers[0].appearances").value(1))
@@ -3426,7 +3433,6 @@ class CareerCalendarSchemaTest {
                 mockMvc.perform(get(base + "/seasons/{season}/competitions/PILOT_LEAGUE/scorers", otherSeason))
                                 .andExpect(status().isNotFound());
 
-                long club = clubs.findByOwner_Email("competition-scorers@test.fr").orElseThrow().getId();
                 long laterSeason = calendar.insertSeason(club, SEASON_START.plusYears(1));
                 createCompetition(laterSeason);
                 mockMvc.perform(get(base + "/season/competitions/PILOT_LEAGUE/scorers"))
@@ -3438,6 +3444,42 @@ class CareerCalendarSchemaTest {
                 mockMvc.perform(get(base + "/seasons/{season}/competitions/CHAMPIONS_LEAGUE/scorers", season))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.scorers[0].goals").value(2));
+        }
+
+        @Test
+        void capturesBadgePaletteOnlyForThePlayerTeamAndReadsOldCards() {
+                long season = createSeason("podium-badge");
+                long club = clubs.findByOwner_Email("podium-badge@test.fr").orElseThrow().getId();
+                setWolfBadge(club);
+                long own = createTeam(season, "Coach FC", true);
+                long rival = createTeam(season, "Union Nord", false);
+                var score = new InternationalBallonOr.Components(32, 12, 8, 3);
+                var winner = new InternationalBallonOr.Entry(own, 21, "Coach FC", "Buteur", "BU",
+                        20, 1800, 20, 0, 0, 0, null, List.of(), score, List.of());
+                var runnerUp = new InternationalBallonOr.Entry(rival, 22, "Union Nord", "Adversaire", "BU",
+                        20, 1800, 15, 0, 0, 0, null, List.of(), score, List.of());
+                var captured = podiums.capture(season, List.of(
+                        new InternationalBallonOr.Ranked(1, winner),
+                        new InternationalBallonOr.Ranked(2, runnerUp)));
+                var badge = captured.podium().getFirst().card();
+                assertEquals("wolf", badge.customClubLogoId());
+                assertEquals(new com.malo.coach.club.LogoPalette("#123456", "#ABCDEF", "#C99745"),
+                        badge.customClubLogoPalette());
+                assertNull(captured.podium().getLast().card().customClubLogoPalette());
+
+                var previous = json.readValue("""
+                        {"customClubLogoId":"lion","overallRating":78,"cardTier":"TITULAIRE"}
+                        """, BallonOrSnapshotRepository.Card.class);
+                assertEquals("lion", previous.customClubLogoId());
+                assertNull(previous.customClubLogoPalette());
+                assertFalse(json.valueToTree(previous).has("customClubLogoPalette"));
+        }
+
+        private void setWolfBadge(long club) {
+                jdbc.update("""
+                        UPDATE clubs SET logo_id = 'wolf', logo_primary_color = '#123456',
+                            logo_secondary_color = '#ABCDEF', logo_detail_color = '#C99745' WHERE id = ?
+                        """, club);
         }
 
         @Test

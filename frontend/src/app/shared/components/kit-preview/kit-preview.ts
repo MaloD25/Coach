@@ -13,16 +13,13 @@ import {
 
 import {
   type KitAssets,
+  type KitResolution,
   isKitStyle,
   loadKitImage,
   renderClassicKit,
 } from '../../kit/kit-renderer';
-import { type ClubPalette, isClubColor } from '../../kit/club-palette';
-import {
-  customClubLogoUrl,
-  renderClubLogo,
-  supportsClubLogoPalette,
-} from '../../kit/club-logo-renderer';
+import { type ClubPalette, type StoredClubPalette, isClubColor, previewPalette } from '../../kit/club-palette';
+import { loadClubLogoImage } from '../../kit/club-logo-renderer';
 
 export const KIT_IMAGE_LOADER =
   new InjectionToken<typeof loadKitImage>(
@@ -54,6 +51,8 @@ export class KitPreview
   @Input() details = '#d7ba79';
   @Input() logoId = 'lion';
   @Input() logoPalette?: ClubPalette;
+  @Input() storedLogoPalette?: StoredClubPalette | null;
+  @Input() resolution: KitResolution = 1024;
 
   @Input() kitStyle = 'classique';
 
@@ -108,8 +107,6 @@ export class KitPreview
     const base =
       `/images/club-creation/maillots/${this.kitStyle}/`;
 
-    const logoPath = customClubLogoUrl(this.logoId);
-
     try {
 
       const [
@@ -128,9 +125,7 @@ export class KitPreview
 
         this.imageLoader(base + 'shading-overlay.png'),
 
-        this.logoPalette && supportsClubLogoPalette(this.logoId)
-          ? renderClubLogo(this.logoId, this.logoPalette)
-          : (logoPath ? this.imageLoader(logoPath) : null),
+        loadClubLogoImage(this.logoId, this.logoPalette ?? previewPalette(this.storedLogoPalette), this.imageLoader),
 
       ]);
 
@@ -156,6 +151,8 @@ export class KitPreview
           details: this.details,
         },
         logo,
+        undefined,
+        this.resolution,
       );
 
     } catch {

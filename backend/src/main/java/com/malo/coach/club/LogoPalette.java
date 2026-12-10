@@ -27,6 +27,10 @@ public record LogoPalette(
         return palette == null ? ORIGINAL_LOGOS.contains(logoId) : RECOLORABLE_LOGOS.contains(logoId);
     }
 
+    public static LogoPalette fromStored(String primary, String secondary, String detail) {
+        return primary == null ? null : new LogoPalette(primary, secondary, detail);
+    }
+
     LogoPalette normalized() {
         return new LogoPalette(primaryColor.toUpperCase(Locale.ROOT),
                 secondaryColor.toUpperCase(Locale.ROOT), detailColor.toUpperCase(Locale.ROOT));

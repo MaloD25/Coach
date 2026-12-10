@@ -102,381 +102,211 @@
   border-color: #10492d;
 }
 
-/* =====================================
-   PANNEAU PRINCIPAL
-===================================== */
+.shop-main {
+  width: min(1540px, 100%);
+  margin-inline: auto;
+}
 
 .kit-shop-panel {
   display: grid;
-
-  grid-template-columns:
-    minmax(0, 1fr)
-    minmax(0, 1.4fr)
-    minmax(0, 1.2fr);
-
-  align-items: stretch;
-
-  min-height: 60dvh;
-
-  padding: 2vw;
-
-  border: 4px double #b49145;
-  border-radius: 12px;
-
-  background:
-    radial-gradient(
-      ellipse at center,
-      #fff9ee,
-      #f5e4c8
-    );
-
-  box-shadow:
-    inset 0 0 30px #ad81451a,
-    0 5px 15px #674b2320;
+  grid-template-columns: minmax(0, 2.45fr) minmax(280px, 1fr);
+  align-items: start;
+  gap: clamp(16px, 2vw, 30px);
+  padding: clamp(12px, 2vw, 28px);
+  border: 1px solid #c3a672;
+  border-radius: 20px;
+  background: #fff7e8;
+  box-shadow: 0 8px 26px #6b4b1f18;
 }
 
-/* =====================================
-   COLONNE GAUCHE
-===================================== */
+.kit-catalogue { min-width: 0; }
+
+.kit-catalogue-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+}
+
+.kit-catalogue-heading h2, .kit-customization h2 {
+  margin: 0;
+  font-size: clamp(21px, 2.15vw, 32px);
+  font-weight: 900;
+  font-style: italic;
+}
+
+.kit-catalogue-heading span {
+  color: #635336;
+  font: 13px Arial, sans-serif;
+}
+
+.kit-catalogue-heading strong { color: #184834; }
 
 .kit-list {
-  display: flex;
-  flex-direction: column;
-
-  gap: 18px;
-
-  padding-right: 1.5vw;
-
-  border-right: 1px solid #c8aa6b;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(6px, .7vw, 11px);
 }
 
 .kit-option {
+  position: relative;
   display: grid;
-
-  grid-template-columns:
-    minmax(0, .9fr)
-    minmax(0, 1fr)
-    auto;
-
-  align-items: center;
-
-  gap: .6vw;
-
-  width: 100%;
-
-  padding: 10px;
-
-  border: 1px solid #bc9b59;
-  border-radius: 14px;
-
-  background: #f8edd9;
-
+  justify-items: center;
+  align-content: start;
+  min-width: 0;
+  gap: 4px;
+  padding: 8px 4px 11px;
+  border: 1px solid #d5bd8d;
+  border-radius: 11px;
+  background: #f8ecd8;
   color: #103b25;
-
-  font-family: inherit;
-
-  text-align: left;
-
+  font: inherit;
+  text-align: center;
   cursor: pointer;
 }
 
+.kit-option:hover { border-color: #427350; }
+
 .kit-option.selected {
-  outline: 2px solid #125b37;
-
-  border-color: #125b37;
-
-  background: #e1e7cc;
+  border-color: #24583d;
+  background: #e6ecdc;
+  box-shadow: inset 0 0 0 1px #24583d;
 }
 
-.kit-option:focus-visible {
-  outline: 3px solid #125b37;
-  outline-offset: 3px;
+.kit-option:disabled { cursor: wait; }
+
+.kit-option-name {
+  font-size: clamp(13px, 1.2vw, 17px);
+  font-weight: 800;
+  overflow-wrap: anywhere;
 }
 
-.kit-thumbnail {
-  min-width: 0;
-}
-
-.kit-option-info {
-  min-width: 0;
-}
-
-.kit-option-info h3 {
-  margin: 0 0 12px;
-
-  font-size: clamp(17px, 1.8vw, 30px);
-  font-weight: 900;
-  font-style: italic;
-}
+.kit-thumbnail { width: min(100%, 138px); }
 
 .kit-price {
-  display: inline-block;
-
-  padding: 6px 14px;
-
-  border: 1px solid #cbb58b;
-  border-radius: 10px;
-
-  background: #eeddbd;
-
-  font-size: clamp(16px, 1.4vw, 25px);
-  font-weight: 800;
+  color: #664f2d;
+  font: 700 11px Arial, sans-serif;
+  white-space: nowrap;
 }
 
-.kit-option-arrow {
-  font-size: 32px;
+.kit-state {
+  margin-top: 3px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: #f0dfc1;
+  color: #634b28;
+  font: 700 10px Arial, sans-serif;
 }
 
-/* =====================================
-   APERÇU CENTRAL
-===================================== */
+.kit-state.owned { background: #e6ecdc; color: #284b34; }
+.kit-state.equipped { background: #24583d; color: #fff8e9; }
+
+.kit-customization {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #ddc69b;
+  border-radius: 13px;
+  background: #fbf1df;
+}
 
 .kit-main-preview {
-  display: flex;
-
-  align-items: center;
-  justify-content: center;
-
-  min-width: 0;
-
-  padding: 0 .8vw;
+  display: grid;
+  justify-items: center;
+  background: radial-gradient(ellipse at center, #f8f6e8, #e0e9d9);
+  border-radius: 9px;
 }
 
 .kit-main-preview app-kit-preview {
-  width: 100%;
-  max-width: 620px;
-
-  filter: drop-shadow(0 12px 10px #493b3030);
+  width: min(100%, 340px);
+  filter: drop-shadow(0 10px 8px #2c442339);
 }
 
-/* =====================================
-   COLONNE DROITE
-===================================== */
-
-.kit-customization {
-  display: flex;
-  flex-direction: column;
-
-  justify-content: center;
-
-  gap: 22px;
-
-  min-width: 0;
-
-  padding-left: 2vw;
-
-  border-left: 1px solid #c8aa6b;
-}
-
-.kit-customization h2 {
-  margin: 0;
-
-  padding-bottom: 15px;
-
-  border-bottom: 2px solid #bb9849;
-
-  font-size: clamp(30px, 4vw, 65px);
-
-  font-weight: 900;
-  font-style: italic;
-}
-
-.kit-customization h3 {
-  margin: 0;
-
-  font-size: clamp(22px, 2vw, 34px);
-
-  font-style: italic;
-}
-
-.kit-colors {
-  display: flex;
-  flex-direction: column;
-
-  gap: 12px;
-}
+.kit-colors { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 
 .color-option {
-  display: flex;
-
-  align-items: center;
-  justify-content: space-between;
-
-  gap: 12px;
-
-  padding: 10px 15px;
-
-  border: 1px solid #cbb58b;
-  border-radius: 14px;
-
-  background: #f8edd970;
-
-  font-size: clamp(18px, 1.7vw, 28px);
-  font-weight: 800;
-  font-style: italic;
-
-  cursor: pointer;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  padding: 5px 2px;
+  color: #284b34;
+  font: 700 11px Arial, sans-serif;
+  text-align: center;
 }
 
 .color-option input {
-  width: 48px;
-  height: 42px;
-
+  width: 42px;
+  height: 32px;
   padding: 2px;
-
   border: 1px solid #b8a27b;
-  border-radius: 9px;
-
-  background: transparent;
-
+  border-radius: 7px;
+  background: #fff8e9;
   cursor: pointer;
 }
 
-.color-option input::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
+.color-option input:disabled { cursor: default; }
 
-.color-option input::-webkit-color-swatch {
-  border: none;
-  border-radius: 6px;
-}
-
-/* =====================================
-   ACHAT
-===================================== */
-
-.kit-buy-button {
-  width: 100%;
-
-  padding: 14px 8px;
-
-  border: 4px double #d6b35f;
-  border-radius: 15px;
-
-  background:
-    linear-gradient(
-      135deg,
-      #17633a,
-      #073c24
-    );
-
-  color: #fff2d8;
-
-  font-family: inherit;
-  font-size: clamp(22px, 2.7vw, 42px);
-  font-weight: 900;
-  font-style: italic;
-
-  box-shadow: 0 3px 5px #0003;
-}
-
-.kit-buy-button:disabled {
-  cursor: not-allowed;
-  opacity: .8;
-}
-
-.kit-buy-button:enabled,
-.kit-secondary-button {
+.kit-buy-button, .kit-activate-button, .kit-secondary-button, .kit-detail-link {
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid #24583d;
+  border-radius: 8px;
+  background: #145237;
+  color: #fff8e9;
+  font: 800 14px Arial, sans-serif;
   cursor: pointer;
 }
 
-.kit-secondary-button {
-  margin-top: 6px;
-  padding: 5px 10px;
-  border: 1px solid #bd9b54;
-  border-radius: 6px;
-  background: #fff9ee;
-  color: #103b25;
-  font: inherit;
+.kit-buy-button:not(:disabled):hover,
+.kit-activate-button:not(:disabled):hover { background: #0c3f29; }
+
+.kit-buy-button:disabled,
+.kit-activate-button:disabled { cursor: not-allowed; background: #e2e8da; color: #405949; border-color: #b6c7ad; }
+
+.kit-secondary-button, .kit-detail-link { background: #fff7e8; color: #145237; }
+.kit-detail-link { display: none; }
+
+.kit-option:focus-visible, .kit-customization :focus-visible,
+.kit-detail-link:focus-visible, .kit-customization:focus-visible {
+  outline: 2px solid #125b37;
+  outline-offset: 3px;
 }
 
-.purchase-notice {
-  margin: -12px 0 0;
+.purchase-notice { margin: 0; color: #594426; font: 13px/1.45 Arial, sans-serif; }
+.shop-notice { padding: 24px 12px; text-align: center; }
 
-  color: #796747;
-
-  font-size: 13px;
-  text-align: center;
+@media (min-width: 1051px) {
+  .kit-customization { position: sticky; top: 16px; }
 }
 
-/* =====================================
-   ÉTATS PROVISOIRES
-===================================== */
-
-.shop-notice,
-.stadium-shop-placeholder {
-  padding: 50px 20px;
-
-  text-align: center;
+@media (max-width: 1050px) {
+  .kit-shop-panel { grid-template-columns: minmax(0, 1.8fr) minmax(220px, 1fr); }
+  .kit-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-.stadium-shop-placeholder h2 {
-  font-size: 36px;
-  font-style: italic;
-}
-
-/* =====================================
-   RESPONSIVE
-===================================== */
-
-@media (max-width: 1000px) {
-
-  .kit-shop-panel {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .kit-customization {
-    grid-column: 1 / -1;
-
-    padding: 25px 0 0;
-
-    border-left: none;
-    border-top: 1px solid #c8aa6b;
-  }
-}
-
-@media (max-width: 600px) {
-
-  .shop-page-header {
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .shop-back {
-    position: static;
-  }
-
-  .kit-shop-panel {
-    grid-template-columns: 1fr;
-  }
-
-  .kit-list {
-    border-right: none;
-    padding-right: 0;
-  }
-
-  .kit-main-preview {
-    max-width: 350px;
-    margin: auto;
-  }
+@media (max-width: 660px) {
+  .shop-page-header { flex-direction: column; gap: 7px; }
+  .shop-back { position: static; }
+  .shop-tabs { margin: 8px 0 12px; gap: 12px; }
+  .shop-tabs a { padding-inline: 12px; }
+  .kit-shop-panel { grid-template-columns: minmax(0, 1fr); }
+  .kit-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kit-thumbnail { width: min(88px, 100%); }
+  .kit-detail-link { display: block; width: 100%; margin-top: 10px; }
+  .kit-main-preview app-kit-preview { width: min(100%, 250px); }
 }
 /* =====================================
-   BOUTIQUE PLEIN ÉCRAN — ORDINATEUR
-===================================== */
-
-/* =====================================
-   BOUTIQUE PLEIN ÉCRAN — ORDINATEUR
+   BOUTIQUE DES STADES — PLEIN ÉCRAN
 ===================================== */
 
 @media (min-width: 1001px) {
 
-  :host {
-    display: block;
-    height: 100dvh;
-    min-height: 0;
-  }
-
-  .club-shop-page {
+  .club-shop-page.stadium-mode {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
 
@@ -487,181 +317,43 @@
     overflow: hidden;
   }
 
-  .shop-navbar {
+  .stadium-mode .shop-navbar {
     display: block;
   }
 
-  .shop-main {
+  .stadium-mode .shop-main {
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr);
 
+    width: 100%;
     min-height: 0;
     min-width: 0;
 
+    margin: 0;
     padding: 1dvh 3vw 2dvh;
   }
 
-  /* TITRE */
-
-  .shop-page-header {
+  .stadium-mode .shop-page-header {
     min-height: 0;
-
     padding: 1dvh 0;
   }
 
-  .shop-page-header h1 {
+  .stadium-mode .shop-page-header h1 {
     font-size: min(2.8vw, 4.8dvh);
     line-height: 1.1;
   }
 
-  .shop-back {
+  .stadium-mode .shop-back {
     font-size: min(1.2vw, 2.1dvh);
   }
 
-  /* ONGLETS */
-
-  .shop-tabs {
+  .stadium-mode .shop-tabs {
     margin: .5dvh 0 1.5dvh;
     gap: 2rem;
   }
 
-  .shop-tabs a {
+  .stadium-mode .shop-tabs a {
     padding: .7dvh 22px;
-
     font-size: min(1.5vw, 2.7dvh);
-  }
-
-  /* PANNEAU PRINCIPAL */
-
-  .kit-shop-panel {
-    grid-template-columns:
-      minmax(0, 1fr)
-      minmax(0, 1.4fr)
-      minmax(0, 1.2fr);
-
-    grid-template-rows: minmax(0, 1fr);
-
-    height: 100%;
-    min-height: 0;
-
-    padding: 1.5dvh 1.8vw;
-
-    container-type: size;
-  }
-
-  /* LISTE DES MAILLOTS */
-
-  .kit-list {
-    min-height: 0;
-    min-width: 0;
-
-    gap: 2cqh;
-
-    padding: 4px 1vw 4px 4px;
-
-    overflow-y: auto;
-    overflow-x: hidden;
-
-    scrollbar-width: thin;
-    scrollbar-color: #b59a62 transparent;
-  }
-
-  .kit-option {
-    flex-shrink: 0;
-
-    padding: 1.5cqh .6vw;
-  }
-
-  .kit-thumbnail app-kit-preview {
-    width: min(100%, 28cqh);
-    margin: auto;
-  }
-
-  .kit-option-info h3 {
-    margin-bottom: 1.5cqh;
-
-    font-size: min(1.8vw, 5.5cqh);
-  }
-
-  .kit-price {
-    padding: 1cqh .8vw;
-
-    font-size: min(1.4vw, 4cqh);
-  }
-
-  /* GRAND MAILLOT CENTRAL */
-
-  .kit-main-preview {
-    display: flex;
-
-    align-items: center;
-    justify-content: center;
-
-    min-height: 0;
-    min-width: 0;
-
-    height: 100%;
-
-    padding: 0 .5vw;
-  }
-
-  .kit-main-preview app-kit-preview {
-    width: min(100%, 100cqh);
-    max-width: 620px;
-
-    flex-shrink: 0;
-  }
-
-  /* CONFIGURATION DU MAILLOT */
-
-  .kit-customization {
-    min-height: 0;
-    min-width: 0;
-
-    gap: 3cqh;
-
-    padding-left: 1.8vw;
-  }
-
-  .kit-customization h2 {
-    padding-bottom: 2cqh;
-
-    font-size: min(3.8vw, 10cqh);
-    line-height: 1.05;
-  }
-
-  .kit-customization h3 {
-    font-size: min(2vw, 5.8cqh);
-    line-height: 1.1;
-  }
-
-  .kit-colors {
-    gap: 2cqh;
-  }
-
-  .color-option {
-    padding: 1.5cqh 1vw;
-
-    font-size: min(1.7vw, 4.8cqh);
-  }
-
-  .color-option input {
-    width: min(48px, 9cqh);
-    height: min(42px, 8cqh);
-  }
-
-  /* BOUTON ACHETER */
-
-  .kit-buy-button {
-    padding: 2cqh .5vw;
-
-    font-size: min(2.7vw, 7cqh);
-    line-height: 1.1;
-  }
-
-  .purchase-notice {
-    margin: 0;
-
-    font-size: min(13px, 2.6cqh);
   }
 }
