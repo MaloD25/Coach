@@ -4,6 +4,7 @@ import {
 } from '@angular/core/testing';
 
 import { vi } from 'vitest';
+import { createGraphicImageLoader } from '../../kit/graphic-image';
 
 import {
   KitPreview,
@@ -43,7 +44,7 @@ describe('KitPreview', () => {
       providers: [
         {
           provide: KIT_IMAGE_LOADER,
-          useValue: imageLoaderMock,
+          useValue: createGraphicImageLoader(imageLoaderMock),
         },
         {
           provide: KIT_RENDERER,
@@ -173,6 +174,32 @@ describe('KitPreview', () => {
 
     expect(imageLoaderMock)
       .toHaveBeenCalledTimes(imageCount);
+  });
+
+  it.each([
+    'bande-laterale', 'bicolore', 'bandes-horizontales', 'bande-centrale',
+    'chevron', 'damier', 'epaules-contrastees',
+  ])('charge les quatre calques du modèle %s', async style => {
+    fixture.componentRef.setInput('kitStyle', style);
+    fixture.detectChanges();
+
+    await vi.waitFor(() => expect(rendererMock).toHaveBeenCalledOnce());
+    for (const layer of ['mask-primary', 'mask-secondary', 'mask-details', 'shading-overlay']) {
+      expect(imageLoaderMock).toHaveBeenCalledWith(
+        `/images/club-creation/maillots/${style}/${layer}.png`,
+      );
+    }
+  });
+
+  it('refuse un modèle ou une couleur hors catalogue avant le chargement', () => {
+    fixture.componentRef.setInput('kitStyle', '../classique');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('kitStyle', 'classique');
+    fixture.componentRef.setInput('primary', '#123456\n');
+    fixture.detectChanges();
+
+    expect(component.error()).toBeTruthy();
+    expect(imageLoaderMock).not.toHaveBeenCalled();
   });
 
   it('affiche une erreur si un masque est indisponible', async () => {

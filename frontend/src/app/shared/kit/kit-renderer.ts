@@ -1,12 +1,20 @@
-/** COACH — Modèle Classique : véritables masques alpha et relief neutre. */
-export interface KitPalette { primary: string; secondary: string; details: string; }
-export type KitStyle =
-  | 'classique'
-  | 'rayures'
-  | 'diagonale';
+import { type ClubPalette, isClubColor } from './club-palette';
+
+export { loadGraphicImage as loadKitImage } from './graphic-image';
+export type KitPalette = ClubPalette;
+
+export const kitStyles = [
+  'classique', 'rayures', 'diagonale', 'bande-laterale', 'bicolore',
+  'bandes-horizontales', 'bande-centrale', 'chevron', 'damier', 'epaules-contrastees',
+] as const;
+
+export type KitStyle = (typeof kitStyles)[number];
+const kitStyleIds: ReadonlySet<string> = new Set(kitStyles);
+
 export function isKitStyle(value: string): value is KitStyle {
-  return value === 'classique' || value === 'rayures' || value === 'diagonale';
+  return kitStyleIds.has(value);
 }
+
 export interface KitAssets {
   primaryMask: HTMLImageElement;
   secondaryMask: HTMLImageElement;
@@ -17,15 +25,6 @@ export interface LogoPosition { cx: number; cy: number; maxW: number; maxH: numb
 
 const SIZE = 1024;
 export const CLASSIC_LOGO: LogoPosition = { cx: 0.623, cy: 0.353, maxW: 0.102, maxH: 0.117 };
-
-export function loadKitImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`Ressource introuvable : ${src}`));
-    img.src = src;
-  });
-}
 
 const alphaCache = new WeakMap<HTMLImageElement, Uint8ClampedArray>();
 function alphaOf(img: HTMLImageElement): Uint8ClampedArray {
@@ -42,11 +41,16 @@ function alphaOf(img: HTMLImageElement): Uint8ClampedArray {
 }
 
 function hexRGB(value: string): [number, number, number] {
-  if (!/^#[0-9a-f]{6}$/i.test(value)) throw new Error(`Couleur invalide : ${value}`);
+  if (!isClubColor(value)) throw new Error('Couleur de maillot invalide.');
   return [1, 3, 5].map(n => parseInt(value.slice(n, n + 2), 16)) as [number, number, number];
 }
 
-function visibleBounds(img: HTMLImageElement): { x: number; y: number; w: number; h: number } | null {
+interface ImageBounds { x: number; y: number; w: number; h: number; }
+const boundsCache = new WeakMap<HTMLImageElement, ImageBounds | null>();
+
+function visibleBounds(img: HTMLImageElement): ImageBounds | null {
+  const cached = boundsCache.get(img);
+  if (cached !== undefined) return cached;
   const tmp = document.createElement('canvas');
   tmp.width = img.naturalWidth; tmp.height = img.naturalHeight;
   const ctx = tmp.getContext('2d', { willReadFrequently: true })!;
@@ -59,7 +63,9 @@ function visibleBounds(img: HTMLImageElement): { x: number; y: number; w: number
       x1 = Math.max(x1, x); y1 = Math.max(y1, y);
     }
   }
-  return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  const bounds = x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  boundsCache.set(img, bounds);
+  return bounds;
 }
 
 /**
@@ -74,10 +80,10 @@ export function renderClassicKit(
   logo: HTMLImageElement | null = null,
   logoPos: LogoPosition = CLASSIC_LOGO,
 ): void {
+  const colors = [hexRGB(palette.primary), hexRGB(palette.secondary), hexRGB(palette.details)];
   canvas.width = canvas.height = SIZE;
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   const masks = [alphaOf(assets.primaryMask), alphaOf(assets.secondaryMask), alphaOf(assets.detailsMask)];
-  const colors = [hexRGB(palette.primary), hexRGB(palette.secondary), hexRGB(palette.details)];
   const out = ctx.createImageData(SIZE, SIZE);
   const alphaFinal = new Uint8ClampedArray(SIZE * SIZE);
   for (let i = 0; i < SIZE * SIZE; i++) {
