@@ -953,8 +953,8 @@
 
 .opponent-dialog {
   box-sizing: border-box;
-  width: min(820px, calc(100vw - 24px));
-  max-width: calc(100vw - 24px);
+  width: min(48rem, 84dvh, calc(100% - 24px));
+  max-width: none;
   max-height: calc(100dvh - 24px);
   margin: auto;
   padding: 0;
@@ -972,23 +972,15 @@
 }
 
 .opponent-dialog-content {
-  padding: clamp(8px, 1.6dvh, 18px);
+  padding: clamp(8px, 1.2dvh, 14px);
 }
 
 .opponent-dialog-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   margin-bottom: clamp(5px, 1dvh, 10px);
-}
-
-.opponent-eyebrow {
-  margin: 0 0 3px;
-  color: var(--ink-soft);
-  font-size: 0.7rem;
-  font-weight: 850;
-  letter-spacing: 0.16em;
 }
 
 .opponent-dialog-header h2 {
@@ -996,13 +988,6 @@
   font-size: clamp(1.15rem, 3.4dvh, 1.85rem);
   line-height: 1.12;
   font-weight: 900;
-}
-
-.opponent-description {
-  margin: 3px 0 0;
-  color: var(--ink-soft);
-  font-size: clamp(.7rem, 1.8dvh, .85rem);
-  line-height: 1.2;
 }
 
 .opponent-dialog-close {
@@ -1018,14 +1003,19 @@
 }
 
 .opponent-field {
+  --player-gap: clamp(6px, 3vw, 36px);
+  --line-gap: clamp(4px, .75dvh, 9px);
+  /* Quatre lignes de cartes au ratio 4 / 7, sous le titre et au-dessus de la moyenne. */
+  --card-width: clamp(66px, calc((100dvh - 180px - 3 * var(--line-gap)) / 7), 132px);
+
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-around;
   box-sizing: border-box;
-  gap: clamp(3px, 1dvh, 9px);
+  gap: var(--line-gap);
   min-height: 0;
-  padding: clamp(5px, 1.2dvh, 12px) 10px;
+  padding: clamp(5px, .9dvh, 10px) 10px;
   overflow: hidden;
   border: 2px solid #125437;
   border-radius: 12px;
@@ -1053,58 +1043,48 @@
   z-index: 1;
   display: flex;
   align-items: flex-start;
-  justify-content: space-around;
-  gap: 6px;
+  justify-content: center;
+  gap: var(--player-gap);
 }
 
 .opponent-player {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  width: min(150px, 23%);
+  position: relative;
+  flex: 0 1 var(--card-width);
   min-width: 0;
+  max-width: calc((100% - 3 * var(--player-gap)) / 4);
+}
+
+.opponent-player-booking {
+  position: absolute;
+  top: 5%;
+  right: 5%;
+  width: 15px;
+  height: 21px;
+  border: 1px solid #765300;
+  box-shadow: 0 0 0 1px #fff5df, 0 2px 3px #0005;
+  border-radius: 2px;
+  background: #f7ce3d;
+}
+
+.opponent-player-booking--red {
+  border-color: #711c23;
+  background: #d93845;
+}
+
+.opponent-player--dismissed app-player-card {
+  filter: brightness(.87);
+}
+
+.opponent-player--vacant {
+  display: grid;
+  place-content: center;
+  aspect-ratio: 4 / 7;
+  border: 1px dashed #fff8dfaa;
+  border-radius: 8px;
+  color: #fff8df;
+  background: #072a1a66;
+  font-size: .75rem;
   text-align: center;
-}
-
-.opponent-player-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  flex: none;
-  width: clamp(32px, 7dvh, 64px);
-  max-width: 100%;
-  height: clamp(34px, 7.5dvh, 70px);
-  border: 1px solid #d6bd85;
-  border-radius: 9px;
-  background: linear-gradient(150deg, #fff8df, #eed6a4);
-  box-shadow: 0 5px 12px #071e1766;
-}
-
-.opponent-player-position {
-  color: #597362;
-  font-size: clamp(.62rem, 1.5dvh, .72rem);
-  line-height: 1.1;
-  font-weight: 850;
-}
-
-.opponent-player-rating {
-  color: #113d29;
-  font-size: clamp(1rem, 3.3dvh, 1.85rem);
-  font-weight: 950;
-  line-height: 1.1;
-}
-
-.opponent-player-name {
-  max-width: 100%;
-  color: #fff8e8;
-  font-size: clamp(.65rem, 1.7dvh, .79rem);
-  font-weight: 800;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-  text-shadow: 0 1px 3px #001c12;
 }
 
 .opponent-dialog-footer {
@@ -1128,11 +1108,8 @@
 
 @media (max-width: 600px) {
   .opponent-field {
+    --player-gap: 4px;
     padding-inline: 5px;
-  }
-
-  .opponent-field-line {
-    gap: 3px;
   }
 }
 
@@ -1205,9 +1182,4 @@
 
 .feed-item[data-kind$='-card'] .event-minute::after {
   background: var(--card-color);
-}
-
-.opponent-player--vacant .opponent-player-card {
-  opacity: .55;
-  border-style: dashed;
 }

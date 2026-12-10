@@ -364,10 +364,8 @@ export class ClubMatch implements OnInit {
       ? 'HOME'
       : 'AWAY';
 
-    // Conserver les emplacements de départ.
-    const slotIds: (number | null)[] = [
-      ...team.starterIds
-    ];
+    const slotIds: (number | null)[] = [...team.starterIds];
+    const dismissals = new Map<number, { id: number; position: string }>();
 
     // Rejouer les changements de composition.
     for (const event of progress.events) {
@@ -386,6 +384,7 @@ export class ClubMatch implements OnInit {
         event.type === 'RED_CARD' ||
         event.type === 'SECOND_YELLOW_CARD'
       ) {
+        dismissals.set(index, { id: event.playerId, position: OPPONENT_FORMATION[index] });
         slotIds[index] = null;
       }
 
@@ -397,20 +396,16 @@ export class ClubMatch implements OnInit {
       }
     }
 
-    // Si le gardien a été expulsé, placer son successeur
-    // dans l'emplacement réservé au gardien.
-    if (
-      slotIds[10] === null &&
-      lineup.goalkeeperId != null
-    ) {
-
-      const keeperIndex = slotIds.indexOf(
-        lineup.goalkeeperId
-      );
-
+    // Le gardien actif prend la cage. La carte de l'expuls? occupe la place lib?r?e.
+    const goalkeeperSlot = OPPONENT_FORMATION.length - 1;
+    const dismissedGoalkeeper = dismissals.get(goalkeeperSlot);
+    if (dismissedGoalkeeper && lineup.goalkeeperId != null) {
+      const keeperIndex = slotIds.indexOf(lineup.goalkeeperId);
       if (keeperIndex !== -1) {
-        slotIds[10] = lineup.goalkeeperId;
+        slotIds[goalkeeperSlot] = lineup.goalkeeperId;
         slotIds[keeperIndex] = null;
+        dismissals.delete(goalkeeperSlot);
+        dismissals.set(keeperIndex, dismissedGoalkeeper);
       }
     }
 
@@ -420,17 +415,19 @@ export class ClubMatch implements OnInit {
 
     const activeIds = new Set(lineup.starterIds);
 
-    const slots = slotIds.map((id, index) => ({
-
-      index,
-
-      position: OPPONENT_FORMATION[index],
-
-      player: id != null && activeIds.has(id)
-        ? playersById.get(id) ?? null
-        : null,
-
-    }));
+    const slots = slotIds.map((id, index) => {
+      const position = OPPONENT_FORMATION[index];
+      const dismissal = dismissals.get(index);
+      const player = dismissal
+        ? playersById.get(dismissal.id)
+        : id != null && activeIds.has(id) ? playersById.get(id) : undefined;
+      return {
+        index,
+        position,
+        dismissed: dismissal !== undefined,
+        player: player ? { ...player, position: dismissal?.position ?? position } : null,
+      };
+    });
 
     return [
       slots.slice(0, 3),
