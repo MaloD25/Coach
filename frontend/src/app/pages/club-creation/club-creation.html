@@ -1,205 +1,154 @@
 <header class="creation-navbar">
-
-
-    <div class="creation-brand">
-        <img src="/images/logo-coach.png" alt="Coach" class="creation-coach-logo" />
-    </div>
-
-
-    <span class="creation-navbar-separator" aria-hidden="true"></span>
-
-    <div class="creation-navbar-heading">
-        <strong>Création du club</strong>
-        <small>Personnalise ton équipe</small>
-    </div>
-
-    <app-profile-menu class="creation-navbar-user" [compact]="true" />
-
+  <img src="/images/logo-coach.png" alt="Coach" class="creation-coach-logo" />
+  <span class="creation-navbar-separator" aria-hidden="true"></span>
+  <span class="creation-navbar-heading">Création du club</span>
+  <app-profile-menu class="creation-navbar-user" [compact]="true" />
 </header>
 
+<main class="creation-page">
+  <div class="creation-frame">
+    <section class="preview-panel" aria-label="Aperçu du club">
+      <div class="preview-caption">Aperçu du club</div>
+      <div class="preview-identity">
+        <app-club-logo class="preview-logo" [customLogoId]="selectedLogo"
+          [customLogoPalette]="selectedLogoPalette"
+          role="img" [attr.aria-label]="'Blason : ' + selectedLogoName" />
+        <strong class="preview-club-name">{{ clubName.trim() || 'Mon club' }}</strong>
+      </div>
+      <app-kit-preview class="preview-kit" [primary]="primaryColor" [secondary]="secondaryColor"
+        [details]="accentColor" [kitStyle]="selectedKit" [logoId]="selectedLogo"
+        [logoPalette]="selectedLogoPalette" />
+      <div class="preview-footer"><span>Maillot domicile</span><strong>{{ selectedKitName }}</strong></div>
+    </section>
 
-<main class="creation-page" [style.--club-primary]="primaryColor" [style.--club-secondary]="secondaryColor"
-    [style.--club-accent]="accentColor">
-    <div class="creation-frame">
-
-
-
-        <section class="preview-panel" aria-label="Aperçu du club">
-
-            <div class="preview-pill">
-                APERÇU DU CLUB
+    <section class="identity-panel" aria-labelledby="identity-heading">
+      <h1 id="identity-heading">Identité du club</h1>
+      <form #clubForm="ngForm" (ngSubmit)="continue()" class="identity-form">
+        <div class="identity-fields">
+          <label for="clubName">Nom du club <span aria-hidden="true">*</span>
+            <input id="clubName" name="clubName" [(ngModel)]="clubName" placeholder="Ex. FC Rivière"
+              maxlength="100" required />
+          </label>
+          <label for="stadiumName">Nom du stade <span aria-hidden="true">*</span>
+            <input id="stadiumName" name="stadiumName" [(ngModel)]="stadiumName" maxlength="100"
+              placeholder="Ex. Stade de la Rivière" required />
+          </label>
+          <label for="city">Ville <span aria-hidden="true">*</span>
+            <input id="city" name="city" [(ngModel)]="city" maxlength="100" placeholder="Ex. Montpellier" required />
+          </label>
+          <label for="country">Pays <span aria-hidden="true">*</span>
+            <select id="country" name="country" [(ngModel)]="country" required>
+              <option value="France">France</option>
+              <option value="Espagne">Espagne</option>
+              <option value="Angleterre">Angleterre</option>
+              <option value="Allemagne">Allemagne</option>
+              <option value="Italie">Italie</option>
+            </select>
+          </label>
+          <label for="supportersName">Nom des supporters
+            <input id="supportersName" name="supportersName" [(ngModel)]="supportersName" maxlength="100"
+              placeholder="Ex. Les Riviérois" />
+          </label>
+          @if (championsLeagueEnabled() || europaLeagueEnabled()) {
+            <label for="europeanChoice">Compétition européenne
+              <select id="europeanChoice" name="europeanChoice" [(ngModel)]="europeanChoice">
+                <option value="NONE">Aucune</option>
+                <option value="CHAMPIONS_LEAGUE" [disabled]="!championsLeagueEnabled()">
+                  Ligue des champions{{ championsLeagueEnabled() ? '' : ' · indisponible' }}
+                </option>
+                <option value="EUROPA_LEAGUE" [disabled]="!europaLeagueEnabled()">
+                  Ligue Europa{{ europaLeagueEnabled() ? '' : ' · indisponible' }}
+                </option>
+              </select>
+            </label>
+          } @else {
+            <div class="competition-field">
+              <strong>Compétition européenne</strong>
+              <span>Indisponible</span>
             </div>
+          }
+        </div>
 
-            <!-- Logo du club sélectionné -->
-            <div class="preview-identity">
-
-                <img class="preview-logo-image" [src]="selectedLogoImage" alt="Blason du club sélectionné" />
-
-                <strong class="preview-club-name">
-                    {{ clubName || 'MON CLUB' }}
-                </strong>
-
+        <div class="customization-grid">
+          <fieldset class="customization-section">
+            <legend>Blason</legend>
+            <div class="logo-grid">
+              @for (logo of logos; track logo.id) {
+                <label class="choice logo-choice" [title]="logo.label">
+                  <input type="radio" name="logoId" [value]="logo.id" [checked]="selectedLogo === logo.id"
+                    (change)="selectedLogo = logo.id" />
+                  <app-club-logo [customLogoId]="logo.id"
+                    [customLogoPalette]="selectedLogo === logo.id ? selectedLogoPalette : undefined" />
+                  <span>{{ logo.label }}</span>
+                </label>
+              }
             </div>
-
-            <!-- Véritable maillot personnalisable -->
-            <div class="preview-maillot">
-
-                <app-kit-preview [primary]="primaryColor" [secondary]="secondaryColor" [details]="accentColor"
-                    [logoId]="selectedLogo" />
-
-            </div>
-
-            <div class="preview-pill preview-pill-bottom">
-                MAILLOT DOMICILE
-            </div>
-
-        </section>
-
-
-
-        <section class="identity-panel">
-            <h1 class="identity-heading">IDENTITÉ DU CLUB</h1>
-
-            <form #clubForm="ngForm" (ngSubmit)="continue()" class="identity-form">
-                <div class="form-row">
-                    <label for="clubName">Nom du club *</label>
-                    <input id="clubName" name="clubName" [(ngModel)]="clubName" placeholder="Ex. FC Rivière"
-                        maxlength="100" required />
-                </div>
-
-                <div class="form-row">
-                    <div class="row-label">Logo *</div>
-
-                    <div class="choice-list">
-
-                        @for (logo of logos; track logo.id) {
-                        <button type="button" class="logo-choice" [class.selected]="selectedLogo === logo.id"
-                            [attr.aria-label]="'Choisir ' + logo.label" [attr.aria-pressed]="selectedLogo === logo.id"
-                            (click)="selectedLogo = logo.id">
-                            <img [src]="logo.image" [alt]="logo.label" />
-                        </button>
-                        }
-
+            @if (selectedLogoPalette; as palette) {
+              <div class="crest-colors" role="group" aria-label="Couleurs du blason">
+                @for (slot of logoColors; track slot.channel) {
+                  <div class="crest-color-row" role="group" [attr.aria-labelledby]="'color-label-' + slot.channel">
+                    <span [id]="'color-label-' + slot.channel">{{ slot.label }}</span>
+                    <div class="swatches">
+                      @for (swatch of swatches; track swatch.color) {
+                        <button class="swatch" type="button" [style.--swatch]="swatch.color"
+                          [title]="swatch.name" [attr.aria-label]="swatch.name"
+                          [attr.aria-pressed]="palette[slot.channel] === swatch.color"
+                          (click)="setLogoColor(slot.channel, swatch.color)"></button>
+                      }
+                      <input type="color" [id]="'logo-color-' + slot.channel" [value]="palette[slot.channel]"
+                        title="Choisir une couleur libre" [attr.aria-label]="'Couleur libre du blason — ' + slot.label"
+                        (input)="setLogoColor(slot.channel, $event.target.value)" />
                     </div>
-
-                </div>
-
-                <div class="form-row">
-                    <div class="row-label">Couleurs du club *</div>
-                    <div class="color-list">
-                        <label>
-                            <input type="color" name="primaryColor" [(ngModel)]="primaryColor"
-                                aria-label="Couleur principale" />
-                            Principale
-                        </label>
-
-                        <label>
-                            <input type="color" name="secondaryColor" [(ngModel)]="secondaryColor"
-                                aria-label="Couleur secondaire" />
-                            Secondaire
-                        </label>
-
-                        <label>
-                            <input type="color" name="accentColor" [(ngModel)]="accentColor"
-                                aria-label="Couleur de détail" />
-                            Détail
-                        </label>
-                    </div>
-                </div>
-
-                <div class="form-row">
-                    <div class="row-label">Maillot *</div>
-                    <div class="choice-list">
-
-                        <div class="choice-list">
-                            <div class="kit-choice selected">
-                                <span>Classique</span>
-                            </div>
-                        </div>
-
-                    </div>
-                </div>
-
-                <div class="form-row">
-                    <label for="stadiumName">Nom du stade *</label>
-                    <input id="stadiumName" name="stadiumName" [(ngModel)]="stadiumName" maxlength="100"
-                        placeholder="Ex. Stade de la Rivière" required />
-                </div>
-
-                <div class="form-row">
-                    <label for="country">Pays *</label>
-                    <select id="country" name="country" [(ngModel)]="country" required>
-                        <option value="France">France</option>
-                        <option value="Espagne">Espagne</option>
-                        <option value="Angleterre">Angleterre</option>
-                        <option value="Allemagne">Allemagne</option>
-                        <option value="Italie">Italie</option>
-                    </select>
-                </div>
-
-                <div class="form-row">
-                    <label for="city">Ville *</label>
-                    <input id="city" name="city" [(ngModel)]="city" maxlength="100" placeholder="Ex. Montpellier"
-                        required />
-                </div>
-
-                <div class="form-row">
-                    <label for="supportersName">Nom des supporters</label>
-                    <input id="supportersName" name="supportersName" [(ngModel)]="supportersName" maxlength="100"
-                        placeholder="Ex. Les Riviérois" />
-                </div>
-
-                <div class="form-row">
-                    @if (championsLeagueEnabled() || europaLeagueEnabled()) {
-                    <label for="europeanChoice">
-                        Compétition européenne
-                    </label>
-
-                    <select id="europeanChoice" name="europeanChoice" [(ngModel)]="europeanChoice">
-
-                        <option value="NONE">
-                            Aucune
-                        </option>
-
-                        <option value="CHAMPIONS_LEAGUE" [disabled]="!championsLeagueEnabled()">
-                            Ligue des champions{{ championsLeagueEnabled() ? '' : ' · indisponible' }}
-                        </option>
-
-                        <option value="EUROPA_LEAGUE" [disabled]="!europaLeagueEnabled()">
-                            Ligue Europa{{ europaLeagueEnabled() ? '' : ' · indisponible' }}
-                        </option>
-
-                    </select>
-                    } @else {
-                    <div class="row-label">
-                        Compétition européenne
-                    </div>
-
-                    <div class="competition-info">
-                        Indisponible
-                    </div>
-                    }
-                </div>
-
-
-                <button class="continue-button" type="submit" [disabled]="clubForm.invalid || loading()">
-                    @if (loading()) {
-                    Création du club...
-                    } @else {
-                    Continuer →
-                    }
-                </button>
-
-                @if (errorMessage()) {
-                <p class="form-error" role="alert">
-                    {{ errorMessage() }}
-                </p>
+                  </div>
                 }
+              </div>
+            } @else {
+              <p class="selection-note">Ce blason historique conserve ses couleurs d’origine.</p>
+            }
+          </fieldset>
 
+          <fieldset class="customization-section">
+            <legend>Maillot de départ</legend>
+            <p class="section-note">Un modèle offert à la création.</p>
+            <div class="kit-grid">
+              @for (kit of starterKits; track kit.id) {
+                <label class="choice kit-choice">
+                  <input type="radio" name="homeKitId" [value]="kit.id" [checked]="selectedKit === kit.id"
+                    (change)="selectedKit = kit.id" />
+                  <app-kit-preview aria-hidden="true" [primary]="primaryColor" [secondary]="secondaryColor"
+                    [details]="accentColor" [kitStyle]="kit.id" logoId="" />
+                  <span>{{ kit.label }}</span>
+                </label>
+              }
+            </div>
+            <div class="kit-colors" role="group" aria-label="Couleurs du maillot">
+              <label>
+                <input type="color" name="primaryColor" [(ngModel)]="primaryColor"
+                  aria-label="Couleur principale du maillot" /> Principale
+              </label>
+              <label>
+                <input type="color" name="secondaryColor" [(ngModel)]="secondaryColor"
+                  aria-label="Couleur secondaire du maillot" /> Secondaire
+              </label>
+              <label>
+                <input type="color" name="accentColor" [(ngModel)]="accentColor"
+                  aria-label="Couleur de détail du maillot" /> Détails
+              </label>
+            </div>
+            <p class="selection-note">Les autres modèles seront disponibles dans la boutique.</p>
+          </fieldset>
+        </div>
 
-
-            </form>
-        </section>
-
-    </div>
+        <div class="form-actions">
+          <span class="required-note">* Champs obligatoires</span>
+          <button class="continue-button" type="submit" [disabled]="clubForm.invalid || loading()">
+            {{ loading() ? 'Création du club…' : 'Continuer →' }}
+          </button>
+        </div>
+        @if (errorMessage()) {
+          <p class="form-error" role="alert">{{ errorMessage() }}</p>
+        }
+      </form>
+    </section>
+  </div>
 </main>

@@ -1,11 +1,14 @@
 
-import { Component, DestroyRef, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
 import { ProfileMenu } from '../../shared/components/profile-menu/profile-menu';
 
-import { inject } from '@angular/core';
+import { ClubLogo } from '../../shared/components/club-logo/club-logo';
+import { recolorableClubLogoIds, supportsClubLogoPalette } from '../../shared/kit/club-logo-renderer';
+import { type ClubPalette, isClubColor } from '../../shared/kit/club-palette';
+import type { KitStyle } from '../../shared/kit/kit-renderer';
 import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize, switchMap } from 'rxjs';
@@ -18,9 +21,21 @@ import {
 import { Auth } from '../../core/auth/auth';
 import { CareerCalendarApi } from '../../core/calendar/career-calendar-api';
 
+const LOGO_NAMES = {
+  burger: 'Burger',
+  dragon: 'Dragon',
+  eagle: 'Aigle',
+  'flip-flop': 'Tong',
+  hk: 'HK',
+  kingfisher: 'Martin-pêcheur',
+  'lion-royal': 'Lion royal',
+  v: 'Lettre V',
+  wolf: 'Loup',
+} satisfies Record<(typeof recolorableClubLogoIds)[number], string>;
+
 @Component({
   selector: 'app-club-creation',
-  imports: [FormsModule, KitPreview, ProfileMenu],
+  imports: [FormsModule, KitPreview, ClubLogo, ProfileMenu],
   templateUrl: './club-creation.html',
   styleUrl: './club-creation.css',
 })
@@ -37,7 +52,6 @@ export class ClubCreation implements OnInit {
   primaryColor = '#006341';
   secondaryColor = '#f6f0dc';
   accentColor = '#f4bb36';
-
 
   private readonly clubApi = inject(ClubApi);
   private readonly auth = inject(Auth);
@@ -71,37 +85,59 @@ export class ClubCreation implements OnInit {
   }
 
 
-
-  get selectedLogoImage(): string {
-    return this.logos.find(
-      logo => logo.id === this.selectedLogo
-    )?.image ?? '';
-  }
   readonly logos = [
-    {
-      id: 'lion',
-      label: 'Lion',
-      image: '/images/club-creation/logos/logo-01-lion.png'
-    },
-    {
-      id: 'montagne',
-      label: 'Montagne',
-      image: '/images/club-creation/logos/logo-02-montagne.png'
-    },
-    {
-      id: 'tour',
-      label: 'Tour',
-      image: '/images/club-creation/logos/logo-03-tour.png'
-    }
+    { id: 'lion', label: 'Lion' },
+    { id: 'montagne', label: 'Montagne' },
+    { id: 'tour', label: 'Tour' },
+    ...recolorableClubLogoIds.map(id => ({ id, label: LOGO_NAMES[id] })),
   ];
 
+  readonly starterKits = [
+    { id: 'classique', label: 'Classique' },
+    { id: 'rayures', label: 'Rayures' },
+    { id: 'diagonale', label: 'Diagonale' },
+  ] as const satisfies readonly { id: KitStyle; label: string }[];
+
+  readonly logoColors = [
+    { channel: 'primary', label: 'Principale' },
+    { channel: 'secondary', label: 'Secondaire' },
+    { channel: 'details', label: 'Détails' },
+  ] as const;
+
+  readonly swatches = [
+    { name: 'Vert profond', color: '#124b35' },
+    { name: 'Crème', color: '#f2e7cb' },
+    { name: 'Or', color: '#c9a24e' },
+    { name: 'Bleu marine', color: '#243c67' },
+    { name: 'Rouge bordeaux', color: '#922e36' },
+  ];
+
+  readonly logoPalette = signal<ClubPalette>({
+    primary: '#124b35',
+    secondary: '#f2e7cb',
+    details: '#c9a24e',
+  });
+
   selectedLogo = 'lion';
+  selectedKit: KitStyle = 'classique';
 
+  get selectedLogoPalette(): ClubPalette | undefined {
+    return supportsClubLogoPalette(this.selectedLogo) ? this.logoPalette() : undefined;
+  }
 
+  get selectedLogoName(): string {
+    return this.logos.find(logo => logo.id === this.selectedLogo)?.label ?? '';
+  }
 
+  get selectedKitName(): string {
+    return this.starterKits.find(kit => kit.id === this.selectedKit)?.label ?? '';
+  }
 
-
-
+  setLogoColor(channel: keyof ClubPalette, value: string): void {
+    if (isClubColor(value) && value !== this.logoPalette()[channel]) {
+      this.logoPalette.update(palette => ({ ...palette, [channel]: value }));
+    }
+  }
 
   continue(): void {
     if (this.loading()) {
@@ -119,6 +155,15 @@ export class ClubCreation implements OnInit {
       );
       return;
     }
+    const logoPalette = this.selectedLogoPalette;
+    if (!this.logos.some(logo => logo.id === this.selectedLogo)
+      || !this.starterKits.some(kit => kit.id === this.selectedKit)
+      || ![this.primaryColor, this.secondaryColor, this.accentColor].every(isClubColor)
+      || (logoPalette && !Object.values(logoPalette).every(isClubColor))) {
+      this.errorMessage.set('Vérifie le blason, le modèle de maillot et les couleurs.');
+      return;
+    }
+
     const data: CreateClubRequest = {
       name: this.clubName.trim(),
       stadiumName: this.stadiumName.trim(),
@@ -126,7 +171,12 @@ export class ClubCreation implements OnInit {
       country: this.country.trim(),
       supportersName: this.supportersName.trim() || null,
       logoId: this.selectedLogo,
-      homeKitId: 'classique',
+      homeKitId: this.selectedKit,
+      ...(logoPalette ? { logoPalette: {
+        primaryColor: logoPalette.primary,
+        secondaryColor: logoPalette.secondary,
+        detailColor: logoPalette.details,
+      } } : {}),
       primaryColor: this.primaryColor,
       secondaryColor: this.secondaryColor,
       detailColor: this.accentColor,
