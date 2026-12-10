@@ -27,6 +27,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.malo.coach.catalog.player.Player;
+import com.malo.coach.news.ClubNewsRepository;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -38,6 +39,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @IsolatedPostgres
 @Import({
                 ClubService.class,
+                ClubNewsRepository.class,
                 ClubLineupRepository.class,
                 ClubMatchConfigurationService.class
 })
@@ -181,6 +183,9 @@ class ClubRepositoryTest {
         @Autowired
         private ClubService clubService;
 
+        @Autowired
+        private ClubNewsRepository news;
+
         @Test
         void shouldCreateClubAndReloadItsStarterSquad() {
                 String email = "starter-integration@test.fr";
@@ -228,6 +233,11 @@ class ClubRepositoryTest {
                                 .collect(Collectors.toSet());
 
                 assertEquals(created.getId(), reloaded.getId());
+                assertThrows(ClubAlreadyExistsException.class, () -> clubService.createClub(email, request));
+                var articles = news.findPage(reloaded.getId(), 20, 0);
+                assertEquals(1, articles.size());
+                assertEquals("Un nouvel entraîneur au Coach FC !", articles.getFirst().title());
+                assertEquals(java.time.LocalDate.of(2026, 8, 15), articles.getFirst().date());
                 assertEquals(drawnIds, reloadedIds);
                 entityManager.clear();
 

@@ -119,20 +119,7 @@
       <div class="opponent-dialog-content">
 
         <header class="opponent-dialog-header">
-          <div>
-            <p class="opponent-eyebrow">
-              RAPPORT D'AVANT-MATCH
-            </p>
-
-            <h2 id="opponent-dialog-title">
-              {{ opponent.name }}
-            </h2>
-
-            <p class="opponent-description">
-              {{ opponent.starters.length }} joueurs sur le terrain
-              · Formation initiale 4-3-3
-            </p>
-          </div>
+          <h2 id="opponent-dialog-title">{{ opponent.name }}</h2>
 
           <button type="button" class="opponent-dialog-close" aria-label="Fermer la composition adverse"
             (click)="opponentDialog.close()">
@@ -149,59 +136,20 @@
             @for (slot of line; track slot.index) {
 
             @if (slot.player; as player) {
-
-            <div class="opponent-player">
-
-              <div class="opponent-player-card">
-
-                <span class="opponent-player-position">
-                  {{ slot.position }}
-                </span>
-
-                <strong class="opponent-player-rating" [attr.aria-label]="'Note générale ' + player.overallRating">
-                  {{ player.overallRating }}
-                </strong>
-
-              </div>
-
-              <span class="opponent-player-name">
-
-                {{ player.name }}
-
-                @if (cardFor(
-                match.playerAtHome ? 'away' : 'home',
-                player.id
-                ) === 'yellow-card') {
-
-                <span title="Carton jaune" aria-label="Carton jaune">🟨</span>
-
+              <div class="opponent-player" [class.opponent-player--dismissed]="slot.dismissed">
+                <app-player-card class="player-card-pack-mini" [player]="player" />
+                @if (slot.dismissed) {
+                  <span class="opponent-player-booking opponent-player-booking--red"
+                    title="Carton rouge" aria-label="Carton rouge" role="img"></span>
+                } @else if (cardFor(match.playerAtHome ? 'away' : 'home', player.id) === 'yellow-card') {
+                  <span class="opponent-player-booking" title="Carton jaune" aria-label="Carton jaune" role="img"></span>
                 }
-
-              </span>
-
-            </div>
-
-            } @else {
-
-            <div class="opponent-player opponent-player--vacant">
-
-              <div class="opponent-player-card">
-
-                <span class="opponent-player-position">
-                  {{ slot.position }}
-                </span>
-
-                <strong class="opponent-player-rating">
-                  🟥
-                </strong>
-
               </div>
-
-              <span class="opponent-player-name">
-                Poste vacant
-              </span>
-
-            </div>
+            } @else {
+              <div class="opponent-player opponent-player--vacant">
+                <strong>{{ slot.position }}</strong>
+                <span>Poste vacant</span>
+              </div>
 
             }
 

@@ -808,7 +808,7 @@ describe('ClubMatch', () => {
   });
 
   it('conserve la carte et la note générale après un remplacement hors poste', () => {
-    const incoming = { id: 102, name: 'Ailier entrant', position: 'BU', overallRating: 88, cardTier: 'STAR' } as const;
+    const incoming = { id: 102, name: 'Ailier entrant', position: 'BU', overallRating: 88, cardTier: 'STAR', clubLogoId: 40 } as const;
     live.start.mockReturnValueOnce(of({
       ...kickoff, away: { ...kickoff.away, squad: [...kickoff.away.squad, incoming] },
     }));
@@ -829,10 +829,13 @@ describe('ClubMatch', () => {
     expect(component.awayHighlight()).toEqual(expect.objectContaining({
       kind: 'substitution', outgoing: kickoff.away.squad[0], incoming,
     }));
-    const card = fixture.nativeElement.querySelector('.opponent-player-card') as HTMLElement;
-    expect(card.querySelector('.opponent-player-position')?.textContent?.trim()).toBe('AG');
-    expect(card.querySelector('.opponent-player-rating')?.textContent?.trim()).toBe('88');
-    expect(card.querySelector('.opponent-player-rating')?.getAttribute('aria-label')).toBe('Note générale 88');
+    const card = fixture.nativeElement.querySelector('.opponent-player app-player-card') as HTMLElement;
+    expect(card.querySelector('[data-tier]')?.getAttribute('data-tier')).toBe('STAR');
+    expect(card.querySelector('.card-position')?.textContent?.trim()).toBe('AG');
+    expect(card.querySelector('.card-rating')?.textContent).toContain('88');
+    expect(card.querySelector('.card-rating')?.textContent).not.toContain('85');
+    expect(card.querySelector('.card-name')?.textContent).toContain('Ailier entrant');
+    expect(card.querySelector('app-club-logo img')?.getAttribute('src')).toBe('/api/club-logos/40.png?size=64');
   });
 
   it('ouvre la composition adverse et restaure la pause', () => {
@@ -1197,7 +1200,14 @@ describe('ClubMatch', () => {
     'conserve les emplacements après %s',
     type => {
 
-      const matchKickoff = fullOpponentKickoff();
+      const standard = fullOpponentKickoff();
+      const matchKickoff = {
+        ...standard,
+        away: {
+          ...standard.away,
+          squad: standard.away.squad.map(player => player.id === 102 ? { ...player, overallRating: 99 } : player),
+        },
+      };
 
       live.start.mockReturnValueOnce(of(matchKickoff));
 
@@ -1205,6 +1215,8 @@ describe('ClubMatch', () => {
         ...at(15),
 
         events: [{
+          minute: 10, side: 'AWAY', type: 'YELLOW_CARD', playerId: 101, incomingPlayerId: null,
+        }, {
           minute: 15,
           side: 'AWAY',
           type,
@@ -1232,7 +1244,8 @@ describe('ClubMatch', () => {
       expect(lines.map(line => line.length))
         .toEqual([3, 3, 4, 1]);
 
-      expect(lines[0][1].player).toBeNull();
+      expect(component.opponentTeam()?.averageRating).toBe(80);
+      expect(lines[0][1]).toMatchObject({ dismissed: true, player: { id: 102, position: 'BU' } });
 
       // Le premier milieu reste au milieu.
       expect(lines[1][0].player?.id).toBe(104);
@@ -1240,10 +1253,12 @@ describe('ClubMatch', () => {
       // Le gardien conserve son emplacement.
       expect(lines[3][0].player?.id).toBe(111);
 
-      expect(
-        (fixture.nativeElement as HTMLElement)
-          .querySelector('.opponent-player--vacant')
-      ).not.toBeNull();
+      const dialog: HTMLElement = fixture.nativeElement.querySelector('.opponent-dialog');
+      expect(dialog.querySelectorAll('app-player-card')).toHaveLength(11);
+      expect(dialog.querySelector('.opponent-player--dismissed .card-name')?.textContent).toContain('Adversaire 2');
+      expect(dialog.querySelector('.opponent-player-booking--red')?.getAttribute('aria-label')).toBe('Carton rouge');
+      expect(dialog.querySelector('.opponent-player-booking:not(.opponent-player-booking--red)')
+        ?.getAttribute('aria-label')).toBe('Carton jaune');
     }
   );
   it('affiche le gardien de secours après une expulsion', () => {
@@ -1282,8 +1297,8 @@ describe('ClubMatch', () => {
 
     expect(lines[3][0].position).toBe('G');
 
-    // Son ancien emplacement devient vacant.
-    expect(lines[2][1].player).toBeNull();
+    expect(lines[2][1]).toMatchObject({ dismissed: true, player: { id: 111, position: 'G' } });
+    expect(lines[3][0].dismissed).toBe(false);
 
     expect(component.opponentTeam()?.starters)
       .toHaveLength(10);

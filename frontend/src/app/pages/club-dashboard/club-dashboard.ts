@@ -20,6 +20,7 @@ import {
   ClubApi,
   ClubResponse,
   ClubMatchConfiguration,
+  ClubNewsArticle,
   SquadPlayerResponse,
 } from '../../core/club/club-api';
 
@@ -43,6 +44,11 @@ import { PrivateNavbar } from '../../shared/components/private-navbar/private-na
 import { PlayerCard } from '../../shared/components/player-card/player-card';
 import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
 import { ProfileSettings } from '../../core/profile/profile-settings';
+
+const NEWS_DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', {
+  dateStyle: 'long',
+  timeZone: 'UTC',
+});
 
 interface PitchMarker {
   readonly left: number;
@@ -85,6 +91,14 @@ export class ClubDashboard implements OnInit {
 
   readonly loading = signal(true);
   readonly errorMessage = signal('');
+
+  protected readonly latestNews = signal<ClubNewsArticle | null>(null);
+  protected readonly latestNewsDate = computed(() => {
+    const article = this.latestNews();
+    return article ? NEWS_DATE_FORMAT.format(new Date(article.date + 'T00:00:00Z')) : '';
+  });
+  protected readonly newsLoading = signal(true);
+  protected readonly newsError = signal(false);
 
   readonly clubLogoUrl = computed(() => customClubLogoUrl(this.club()?.logoId));
 
@@ -260,6 +274,15 @@ export class ClubDashboard implements OnInit {
   ngOnInit(): void {
 
     this.loadClub();
+    this.clubApi.getMyNews(1)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.newsLoading.set(false)),
+      )
+      .subscribe({
+        next: articles => this.latestNews.set(articles[0] ?? null),
+        error: () => this.newsError.set(true),
+      });
 
     this.loadNextMatch();
 

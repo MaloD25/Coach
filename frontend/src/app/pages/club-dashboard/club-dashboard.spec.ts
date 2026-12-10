@@ -68,6 +68,7 @@ describe('ClubDashboard', () => {
   let fixture: ComponentFixture<ClubDashboard>;
 
   let clubApiMock: {
+    getMyNews: ReturnType<typeof vi.fn>;
     getMyClub: ReturnType<typeof vi.fn>;
     getMySquad: ReturnType<typeof vi.fn>;
     getMyMatchConfiguration: ReturnType<typeof vi.fn>;
@@ -153,6 +154,7 @@ describe('ClubDashboard', () => {
   beforeEach(async () => {
 
     clubApiMock = {
+      getMyNews: vi.fn().mockReturnValue(of([])),
       getMyClub: vi.fn().mockReturnValue(
         of(testClub)
       ),
@@ -395,6 +397,29 @@ describe('ClubDashboard', () => {
       card.querySelector('a.match-button')
         ?.getAttribute('href')
     ).toBe('/club/calendar');
+  });
+
+  it('affiche la dernière actualité et donne accès à Vie du club', () => {
+    clubApiMock.getMyNews.mockReturnValue(of([{
+      id: '2', date: '2026-08-16', category: 'MATCH',
+      title: 'Une victoire pour Montpellier', description: 'Un premier succès.',
+    }]));
+    fixture.detectChanges();
+
+    const panel: HTMLElement = fixture.nativeElement.querySelector('.club-panel');
+    expect(clubApiMock.getMyNews).toHaveBeenCalledExactlyOnceWith(1);
+    expect(panel.querySelector('app-kit-preview')).not.toBeNull();
+    expect(panel.querySelector('h3')?.textContent).toContain('Une victoire pour Montpellier');
+    expect(panel.querySelector('time')?.textContent).toContain('16 août 2026');
+    expect(panel.querySelector('.club-news-meta span')?.textContent).toBe('Journal du jour');
+    expect(panel.querySelector('a.panel-action')?.getAttribute('href')).toBe('/club/life');
+  });
+
+  it('affiche un journal vide pour un club sans actualité', () => {
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.club-news-card').textContent)
+      .toContain('Aucune actualité publiée.');
   });
 
   it('garde le club visible si le calendrier échoue', () => {

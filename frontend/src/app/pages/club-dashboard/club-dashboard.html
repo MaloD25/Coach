@@ -431,61 +431,32 @@
 
           </div>
 
-          <!-- ACTUALITÉS -->
-
-          <div class="club-news-card">
-
-            <span class="news-category">
-              ACTUALITÉS
-            </span>
-
-            <div class="news-content">
-
-              <span class="news-icon" aria-hidden="true">
-                📣
-              </span>
-
-              <p>
-                Bienvenue dans ton aventure de manager !
+          <div class="club-news-card" aria-live="polite">
+            @if (newsLoading()) {
+              <p>Chargement du journal…</p>
+            } @else if (newsError()) {
+              <p>Le journal est temporairement indisponible.</p>
+            } @else if (latestNews(); as news) {
+              <p class="club-news-meta">
+                <time [attr.datetime]="news.date">{{ latestNewsDate() }}</time>
+                <span>Journal du jour</span>
               </p>
-
-            </div>
-
+              <h3>{{ news.title }}</h3>
+              <p class="club-news-description">{{ news.description }}</p>
+            } @else {
+              <p>Aucune actualité publiée.</p>
+            }
           </div>
-
-          <!-- NOM DU CLUB -->
 
           <div class="club-banner">
             {{ club()?.name ?? (loading() ? 'Chargement...' : 'Club indisponible') }}
           </div>
-
         </div>
 
-        <!-- INFORMATIONS FUTURES DU CLUB -->
-
-        <div class="club-shortcuts">
-
-          <span>
-            <span aria-hidden="true">🤝</span>
-            SPONSORS
-          </span>
-
-          <span>
-            <span aria-hidden="true">▥</span>
-            FINANCES
-          </span>
-
-          <span>
-            <span aria-hidden="true">⛨</span>
-            OBJECTIFS
-          </span>
-
-        </div>
-
-        <span class="panel-action panel-action-disabled">
-          GÉRER LE CLUB
+        <a class="panel-action" routerLink="/club/life">
+          Gérer le club
           <span aria-hidden="true">→</span>
-        </span>
+        </a>
 
       </article>
 

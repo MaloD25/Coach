@@ -3,6 +3,10 @@ package com.malo.coach.club;
 import com.malo.coach.auth.User;
 import com.malo.coach.auth.UserRepository;
 import com.malo.coach.catalog.player.PlayerRepository;
+import com.malo.coach.calendar.CareerSeasonService;
+import com.malo.coach.news.ClubNewsRepository;
+import com.malo.coach.news.ClubNewsRepository.Category;
+import com.malo.coach.news.ClubNewsRepository.NewArticle;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,15 +19,18 @@ public class ClubService {
     private final ClubRepository clubRepository;
     private final UserRepository userRepository;
     private final PlayerRepository playerRepository;
+    private final ClubNewsRepository news;
     private final StarterSquadDraw starterSquadDraw = new StarterSquadDraw();
 
     public ClubService(
             ClubRepository clubRepository,
             UserRepository userRepository,
-            PlayerRepository playerRepository) {
+            PlayerRepository playerRepository,
+            ClubNewsRepository news) {
         this.clubRepository = clubRepository;
         this.userRepository = userRepository;
         this.playerRepository = playerRepository;
+        this.news = news;
     }
 
     @Transactional
@@ -75,7 +82,12 @@ public class ClubService {
                 playerRepository.findAllByRealClub_League_DivisionLevel((short) 1),
                 ThreadLocalRandom.current()).forEach(club::addSquadPlayer);
 
-        return clubRepository.save(club);
+        Club created = clubRepository.save(club);
+        String name = created.getName();
+        news.insert(created.getId(), new NewArticle("club:created", CareerSeasonService.PILOT_START,
+                Category.RECRUITMENT, "Un nouvel entraîneur au " + name + " !",
+                name + " ouvre un nouveau chapitre de son histoire avec l’arrivée de son nouveau manager.", null));
+        return created;
     }
 
     @Transactional(readOnly = true)

@@ -10,6 +10,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import com.malo.coach.news.ClubNewsRepository;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -31,6 +32,9 @@ class ClubServiceTest {
 
         @Mock
         private PlayerRepository playerRepository;
+        @Mock
+        private ClubNewsRepository news;
+
         @InjectMocks
         private ClubService clubService;
 
@@ -59,7 +63,11 @@ class ClubServiceTest {
                                 .thenReturn(Optional.of(owner));
 
                 when(clubRepository.save(any(Club.class)))
-                                .thenAnswer(invocation -> invocation.getArgument(0));
+                                .thenAnswer(invocation -> {
+                                        Club saved = spy(invocation.<Club>getArgument(0));
+                                        when(saved.getId()).thenReturn(42L);
+                                        return saved;
+                                });
 
                 List<Player> candidates = new ArrayList<>();
                 long id = 1L;
@@ -82,6 +90,9 @@ class ClubServiceTest {
                                 "coach@test.fr",
                                 validRequest());
 
+                verify(news).insert(eq(42L), argThat(article ->
+                                article.eventKey().equals("club:created")
+                                                && article.title().contains("Coach FC")));
                 assertEquals("Coach FC", club.getName());
                 assertEquals("Coach Arena", club.getStadiumName());
                 assertSame(owner, club.getOwner());
