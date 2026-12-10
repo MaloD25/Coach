@@ -64,6 +64,9 @@ public class Club {
     @Column(name = "logo_id", length = 100)
     private String logoId;
 
+    @Embedded
+    private LogoPalette logoPalette;
+
     @Column(name = "home_kit_id", nullable = false, length = 100)
     private String homeKitId;
 
@@ -151,6 +154,10 @@ public class Club {
         return logoId;
     }
 
+    public LogoPalette getLogoPalette() {
+        return logoPalette;
+    }
+
     public String getHomeKitId() {
         return homeKitId;
     }
@@ -213,13 +220,33 @@ public class Club {
             String primaryColor,
             String secondaryColor,
             String detailColor) {
+        customize(supportersName, logoId, homeKitId, primaryColor, secondaryColor, detailColor, null);
+    }
 
-        if (id != null || !KitCatalog.STARTER.equals(homeKitId)) {
-            throw new IllegalStateException("La personnalisation initiale exige un nouveau club et le maillot Classique.");
+    void customize(
+            String supportersName,
+            String logoId,
+            String homeKitId,
+            String primaryColor,
+            String secondaryColor,
+            String detailColor,
+            LogoPalette logoPalette) {
+        if (id != null) {
+            throw new IllegalStateException("La personnalisation initiale exige un nouveau club.");
         }
+        if (!KitCatalog.isStarter(homeKitId)) {
+            throw new IllegalArgumentException("Ce modèle de maillot ne peut pas être choisi au départ.");
+        }
+        if (!LogoPalette.isCompatible(logoId, logoPalette)) {
+            throw new IllegalArgumentException("Logo inconnu ou palette incompatible avec le logo.");
+        }
+
+        var kitPalette = new KitPalette(primaryColor, secondaryColor, detailColor).normalized();
         this.supportersName = supportersName;
         this.logoId = logoId;
-        kits.put(homeKitId, new KitPalette(primaryColor, secondaryColor, detailColor).normalized());
+        this.logoPalette = logoPalette == null ? null : logoPalette.normalized();
+        kits.clear();
+        kits.put(homeKitId, kitPalette);
         activateKit(homeKitId);
     }
 

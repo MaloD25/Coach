@@ -254,6 +254,59 @@ class ClubControllerTest {
                 verifyNoInteractions(clubService);
         }
 
+        private static final String LOGO_PALETTE_JSON = """
+                        {"primaryColor":"#123456","secondaryColor":"#ABCDEF","detailColor":"#F1F2F3"}
+                        """;
+
+        private static String withLogoPalette(String request, String palette) {
+                return request.replace("\"logoId\":", "\"logoPalette\": " + palette + ", \"logoId\":");
+        }
+
+        @Test
+        @WithMockUser(username = "coach@test.fr")
+        void acceptsAStarterKitAndReturnsTheIndependentLogoPalette() throws Exception {
+                var club = new Club(null, "Coach FC", "Coach Arena", "Montpellier", "France");
+                var palette = new LogoPalette("#123456", "#ABCDEF", "#F1F2F3");
+                club.customize("Les Coachois", "wolf", "rayures", "#006341", "#F6F0DC", "#F4BB36", palette);
+                when(clubService.createClub(eq("coach@test.fr"), any(CreateClubRequest.class))).thenReturn(club);
+                when(clubService.getMyClub("coach@test.fr")).thenReturn(Optional.of(club));
+                var json = withLogoPalette(VALID_JSON.replace("\"lion\"", "\"wolf\"")
+                        .replace("\"classique\"", "\"rayures\""), LOGO_PALETTE_JSON);
+
+                mockMvc.perform(post("/api/clubs").with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON).content(json))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.homeKitId").value("rayures"))
+                        .andExpect(jsonPath("$.primaryColor").value("#006341"))
+                        .andExpect(jsonPath("$.logoId").value("wolf"))
+                        .andExpect(jsonPath("$.logoPalette.primaryColor").value("#123456"));
+                verify(clubService).createClub(eq("coach@test.fr"), argThat(request ->
+                        "rayures".equals(request.homeKitId()) && palette.equals(request.logoPalette())));
+
+                mockMvc.perform(get("/api/clubs/me"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.logoPalette.secondaryColor").value("#ABCDEF"))
+                        .andExpect(jsonPath("$.logoPalette.detailColor").value("#F1F2F3"));
+        }
+
+        @Test
+        @WithMockUser(username = "coach@test.fr")
+        void rejectsPaidStarterAndInvalidLogoPalettes() throws Exception {
+                var vector = VALID_JSON.replace("\"lion\"", "\"wolf\"");
+                for (String invalid : List.of(
+                        VALID_JSON.replace("\"classique\"", "\"damier\""),
+                        vector,
+                        withLogoPalette(VALID_JSON, LOGO_PALETTE_JSON),
+                        withLogoPalette(vector, "{}"),
+                        withLogoPalette(vector, LOGO_PALETTE_JSON.replace("#123456", "#123")),
+                        withLogoPalette(vector, LOGO_PALETTE_JSON.replace("#123456", "#123456\\n")))) {
+                        mockMvc.perform(post("/api/clubs").with(csrf())
+                                        .contentType(MediaType.APPLICATION_JSON).content(invalid))
+                                .andExpect(status().isBadRequest());
+                }
+                verifyNoInteractions(clubService);
+        }
+
         @Test
         @WithMockUser(username = "coach@test.fr")
         void shouldReturnSquadOfAuthenticatedUser() throws Exception {

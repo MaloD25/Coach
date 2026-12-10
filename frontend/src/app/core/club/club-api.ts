@@ -20,6 +20,7 @@ export interface CreateClubRequest {
   country: string;
   supportersName: string | null;
   logoId: string;
+  logoPalette?: StoredKitPalette | null;
   homeKitId: string;
   primaryColor: string;
   secondaryColor: string;

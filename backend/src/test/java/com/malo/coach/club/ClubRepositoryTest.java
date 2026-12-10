@@ -148,6 +148,7 @@ class ClubRepositoryTest {
 
                 assertEquals("Les Riverains", savedClub.getSupportersName());
                 assertEquals("lion", savedClub.getLogoId());
+                assertNull(savedClub.getLogoPalette());
                 assertEquals("classique", savedClub.getHomeKitId());
 
                 assertEquals("#006341", savedClub.getPrimaryColor());
@@ -214,8 +215,9 @@ class ClubRepositoryTest {
 
                 CreateClubRequest request = new CreateClubRequest(
                                 "Coach FC", "Coach Arena", "Montpellier", "France",
-                                "Les Coachois", "lion", "classique",
-                                "#006341", "#F6F0DC", "#F4BB36");
+                                "Les Coachois", "dragon", "diagonale",
+                                "#006341", "#F6F0DC", "#F4BB36", null,
+                                new LogoPalette("#aaa111", "#bbb222", "#ccc333"));
 
                 Club created = clubService.createClub(email, request);
                 Set<Long> drawnIds = created.getSquadPlayers().stream()
@@ -233,6 +235,14 @@ class ClubRepositoryTest {
                                 .collect(Collectors.toSet());
 
                 assertEquals(created.getId(), reloaded.getId());
+                assertEquals("diagonale", reloaded.getHomeKitId());
+                assertEquals(Set.of("diagonale"), reloaded.getKits().keySet());
+                assertEquals("#006341", reloaded.getPrimaryColor());
+                assertEquals("dragon", reloaded.getLogoId());
+                assertEquals(new LogoPalette("#AAA111", "#BBB222", "#CCC333"), reloaded.getLogoPalette());
+                assertEquals(0L, reloaded.getBalance());
+                assertEquals(0L, jdbc.queryForObject(
+                        "SELECT count(*) FROM club_economy_transactions WHERE club_id = ?", Long.class, reloaded.getId()));
                 assertThrows(ClubAlreadyExistsException.class, () -> clubService.createClub(email, request));
                 var articles = news.findPage(reloaded.getId(), 20, 0);
                 assertEquals(1, articles.size());

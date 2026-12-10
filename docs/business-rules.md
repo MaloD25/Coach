@@ -18,7 +18,7 @@ Références — [Validation de l’inscription](../backend/src/main/java/com/ma
 ## Création du club
 
 - Un compte authentifié peut créer un seul club. Le nom, le stade, la ville et le pays sont obligatoires, avec un maximum de 100 caractères chacun. Le nom des supporters est facultatif. Une valeur composée d’espaces est traitée comme absente.
-- La personnalisation exige un logo parmi lion, montagne et tour, le modèle de maillot classique et trois couleurs hexadécimales. Le club et ses joueurs de départ sont enregistrés ensemble. Un catalogue insuffisant pour le tirage empêche la création.
+- Le club choisit gratuitement un seul maillot de départ parmi Classique, Rayures et Diagonale. Il choisit aussi gratuitement son blason parmi les douze modèles. Le maillot et les neuf blasons vectoriels ont chacun leur palette indépendante de trois couleurs hexadécimales. Les trois PNG historiques (lion, montagne et tour) gardent leurs couleurs d’origine. Le club et ses joueurs de départ sont enregistrés ensemble. Un catalogue insuffisant pour le tirage empêche la création.
 
 Références — [Champs de création](../backend/src/main/java/com/malo/coach/club/CreateClubRequest.java), [tests de création](../backend/src/test/java/com/malo/coach/club/ClubServiceTest.java), [migration des clubs](../backend/src/main/resources/db/migration/V6__create_clubs.sql).
 
@@ -288,11 +288,18 @@ Références — [Catalogue officiel](../backend/src/main/java/com/malo/coach/cl
 
 | Modèle | Identifiant | Prix en Moskitos |
 | --- | --- | ---: |
-| Classique | `classique` | 0 |
+| Classique | `classique` | 2 500 |
 | Rayures | `rayures` | 2 500 |
-| Diagonale | `diagonale` | 5 000 |
+| Diagonale | `diagonale` | 2 500 |
+| Bande latérale | `bande-laterale` | 3 000 |
+| Bicolore | `bicolore` | 3 000 |
+| Bandes horizontales | `bandes-horizontales` | 3 500 |
+| Bande centrale | `bande-centrale` | 4 000 |
+| Chevron | `chevron` | 5 000 |
+| Épaules contrastées | `epaules-contrastees` | 6 000 |
+| Damier | `damier` | 7 500 |
 
-- À la création, le club possède et porte le Classique avec ses trois couleurs choisies. V30 reprend chaque modèle actif existant et sa palette, sans débit. En l’absence d’identifiant historique, le modèle repris est le Classique. Un club historique doté d’un autre modèle peut obtenir le Classique gratuitement.
+- Le maillot choisi à la création devient l’unique possession initiale et le maillot actif. Tout autre modèle s’acquiert au prix du catalogue. V30 reprend chaque maillot historique actif et sa palette, sans débit. V41 ajoute la palette du blason en conservant les identifiants, possessions, palettes de maillots, soldes et maillots actifs existants.
 - Chaque club peut posséder un seul exemplaire de chaque modèle. Le joueur choisit les trois couleurs hexadécimales lors de l’achat et le logo reste celui du club. L’achat conserve le maillot actif. Le prix officiel, le débit et la possession sont validés ensemble sous le verrou du club. Répéter un achat renvoie la collection sans débit ou changement de palette.
 - Le joueur peut activer gratuitement tout maillot possédé. L’équipe porte un seul maillot à la fois, avec la palette de cette possession. Les modèles et le choix actif sont conservés entre les saisons, après actualisation et après reconnexion. Le choix n’a aucun effet sur la simulation.
 - La revente, la modification ultérieure des palettes, les maillots extérieurs et les modèles collectors restent indisponibles. L’activation et l’achat sont disponibles via l’API du backend.

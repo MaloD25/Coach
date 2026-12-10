@@ -32,7 +32,7 @@ class ClubKitService {
             return KitCollection.from(club);
         }
         try {
-            if (model.price() > 0 && !economy.debit(club, Source.KIT_PURCHASE, model.purchaseSourceId(), model.price())) {
+            if (!economy.debit(club, Source.KIT_PURCHASE, model.purchaseSourceId(), model.price())) {
                 throw new IllegalStateException("Le paiement enregistré ne correspond pas à un maillot possédé.");
             }
         } catch (InsufficientFundsException error) {
