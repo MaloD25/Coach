@@ -12,7 +12,7 @@ final class MatchScoreSimulator {
     private static final double HOME_EXPECTED_GOALS = 1.35;
     private static final double AWAY_EXPECTED_GOALS = 1.20;
 
-    private static final double STRENGTH_IMPACT = 0.045;
+    private static final double STRENGTH_IMPACT = 0.085;
 
     private static final double MIN_EXPECTED_GOALS = 0.25;
     private static final double MAX_EXPECTED_GOALS = 3.50;

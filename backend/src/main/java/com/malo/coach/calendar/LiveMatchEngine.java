@@ -363,7 +363,7 @@ final class LiveMatchEngine {
         double baseChance = Math.clamp(
                 BASE_SHOT_CHANCE
                         + homeAdjustment
-                        + (attack - defence) * 0.0012,
+                        + (attack - defence) * 0.0021,
                 0.035,
                 0.16);
 
@@ -432,7 +432,7 @@ final class LiveMatchEngine {
         int keeperRating = goalkeeper.effectiveKeeperRating();
 
         double chanceToScore = Math.clamp(
-                0.20 + (shooter.rating() - keeperRating) * 0.004, 0.06, 0.58);
+                0.20 + (shooter.rating() - keeperRating) * 0.006, 0.06, 0.58);
         double outcome = random.nextDouble();
 
         if (outcome < chanceToScore) {

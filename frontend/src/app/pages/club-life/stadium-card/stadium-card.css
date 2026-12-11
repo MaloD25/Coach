@@ -26,14 +26,14 @@
 ===================================== */
 
 .stadium-upper {
-  display: grid;
+    display: grid;
 
-  grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
 
-  gap: .4cqh;
+    gap: .4cqh;
 
-  min-width: 0;
-  min-height: 0;
+    min-width: 0;
+    min-height: 0;
 }
 
 .stadium-header {
@@ -80,16 +80,16 @@
 ===================================== */
 
 .stadium-image {
-  display: block;
+    display: block;
 
-  width: 100%;
-  height: 100%;
-  min-height: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
 
-  object-fit: cover;
-  object-position: center;
+    object-fit: cover;
+    object-position: center;
 
-  border-radius: 5px 5px 0 0;
+    border-radius: 5px 5px 0 0;
 }
 
 .stadium-unavailable {
@@ -160,4 +160,73 @@
     font-size: min(1.1cqw, 2.1cqh);
 
     font-weight: 700;
+}
+
+/* Modernisation de la section stade */
+
+.stadium-card {
+    font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+
+    grid-template-rows: 76% 24%;
+}
+
+.stadium-upper {
+    gap: .8cqh;
+}
+
+.stadium-header {
+    padding: .5cqh 0 1cqh;
+
+    border-top: none;
+
+    text-align: center;
+}
+
+.stadium-name {
+    color: #103b25;
+
+    font-size: min(1.9cqw, 3.6cqh);
+
+    font-weight: 800;
+    font-style: normal;
+
+    letter-spacing: -.025em;
+
+    text-shadow: none;
+}
+
+.stadium-image {
+    width: 100%;
+    height: 100%;
+
+    object-fit: cover;
+    object-position: center;
+
+    border-radius: 2px;
+}
+
+/* Statistiques */
+
+.stadium-stats {
+    padding: .4cqh .4cqw;
+}
+
+.stadium-stat lucide-icon {
+    display: none;
+}
+
+.stadium-stat strong {
+    font-size: min(1.55cqw, 2.9cqh);
+
+    font-weight: 750;
+    font-style: normal;
+
+    font-variant-numeric: tabular-nums;
+}
+
+.stadium-stat span {
+    font-size: min(1.05cqw, 2cqh);
+
+    font-weight: 500;
+    font-style: normal;
 }
