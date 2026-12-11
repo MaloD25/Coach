@@ -238,3 +238,43 @@
 
     text-align: center;
 }
+
+/* Modernisation de la boutique */
+
+.shop-preview {
+    font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+}
+
+.shop-header h2 {
+    font-size: min(2.2cqw, 4.2cqh);
+
+    font-weight: 800;
+    font-style: normal;
+
+    letter-spacing: -.035em;
+}
+
+.shop-product h3 {
+    font-size: min(1.5cqw, 2.9cqh);
+
+    font-weight: 700;
+    font-style: normal;
+}
+
+.shop-product p {
+    font-weight: 500;
+}
+
+.shop-capacity {
+    font-weight: 600;
+    font-style: normal;
+
+    background: #e9cb8355;
+}
+
+.shop-button {
+    font-weight: 600;
+    font-style: normal;
+
+    background: #10492d;
+}
