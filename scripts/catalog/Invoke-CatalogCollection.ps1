@@ -21,8 +21,8 @@ param(
     [ValidateRange(1, 2147483647)][int]$Team,
     [string]$CacheRoot = (Join-Path $env:LOCALAPPDATA 'Coach/catalog-cache'),
     [ValidateRange(0, 30)][int]$LegacyMaxAgeDays = 0,
-    [scriptblock]$WaitForRateLimit = { param([int]$Milliseconds) Start-Sleep -Milliseconds $Milliseconds }
-)
+    [scriptblock]$WaitForRateLimit = { param([int]$Milliseconds) Start-Sleep -Milliseconds $Milliseconds },
+    [scriptblock]$UtcNow = { [DateTimeOffset]::UtcNow })
 
 $ErrorActionPreference = 'Stop'
 $mainLeagues = '61', '39', '140', '78', '135'
@@ -235,11 +235,10 @@ function Wait-RequestSlot {
     $spacing = [Math]::Ceiling(61000 / $effectiveRate)
     if ($state.quota.minuteRemaining -eq 0) { $spacing = [Math]::Max($spacing, 60000) }
     if ($clock.at) {
-        $elapsed = ([DateTimeOffset]::UtcNow - [DateTimeOffset]$clock.at).TotalMilliseconds
-        $delay = [int][Math]::Ceiling($spacing - [Math]::Max(0, $elapsed))
+        $elapsed = ((& $UtcNow) - [DateTimeOffset]$clock.at).TotalMilliseconds        $delay = [int][Math]::Ceiling($spacing - [Math]::Max(0, $elapsed))
         if ($delay -gt 0) { & $WaitForRateLimit $delay }
     }
-    $now = [DateTimeOffset]::UtcNow
+    $now = & $UtcNow
     $day = $now.ToString('yyyy-MM-dd')
     if ($state.utcDay -ne $day) { $state.utcDay = $day; $state.dayAttempts = 0 }
     Write-CacheJson $path @{ at = $now.ToString('o'); day = $day; attempts = $state.dayAttempts + 1 }
@@ -357,7 +356,7 @@ try {
     if (!$Preview) {
         New-Item -ItemType Directory -Path $root -Force | Out-Null
         $lock = [IO.File]::Open((Join-Path $root 'collection.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
-        $state.utcDay = [DateTime]::UtcNow.ToString('yyyy-MM-dd')
+        $state.utcDay = (& $UtcNow).ToString('yyyy-MM-dd')
         $clock = Read-Json (Join-Path $root 'last-request.json')
         $state.dayAttempts = if ($clock.day -eq $state.utcDay) { [int]$clock.attempts } else { 0 }
     }

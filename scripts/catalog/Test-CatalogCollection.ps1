@@ -14,6 +14,9 @@ $PSDefaultParameterValues = @{
     'Invoke-CatalogCollection.ps1:WaitForRateLimit' = {
         { param([int]$Milliseconds) $fake.sleeps.Add($Milliseconds) }
     }
+    'Invoke-CatalogCollection.ps1:UtcNow' = {
+        { [DateTimeOffset]::Parse('2026-12-10T12:00:00+00:00') }
+    }
 }
 
 function Invoke-WebRequest {
