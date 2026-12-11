@@ -229,19 +229,40 @@ function Get-ResponseDetails($Response, $Exception) {
 function Wait-RequestSlot {
     $path = Join-Path $root 'last-request.json'
     $clock = Read-Json $path
+
     $effectiveRate = if ($state.quota.minuteLimit -gt 0) {
         [Math]::Min($RequestsPerMinute, $state.quota.minuteLimit)
     } else { $RequestsPerMinute }
+
     $spacing = [Math]::Ceiling(61000 / $effectiveRate)
-    if ($state.quota.minuteRemaining -eq 0) { $spacing = [Math]::Max($spacing, 60000) }
-    if ($clock.at) {
-        $elapsed = ((& $UtcNow) - [DateTimeOffset]$clock.at).TotalMilliseconds        $delay = [int][Math]::Ceiling($spacing - [Math]::Max(0, $elapsed))
-        if ($delay -gt 0) { & $WaitForRateLimit $delay }
+
+    if ($state.quota.minuteRemaining -eq 0) {
+        $spacing = [Math]::Max($spacing, 60000)
     }
+
+    if ($clock.at) {
+        $elapsed = ((& $UtcNow) - [DateTimeOffset]$clock.at).TotalMilliseconds
+        $delay = [int][Math]::Ceiling($spacing - [Math]::Max(0, $elapsed))
+
+        if ($delay -gt 0) {
+            & $WaitForRateLimit $delay
+        }
+    }
+
     $now = & $UtcNow
     $day = $now.ToString('yyyy-MM-dd')
-    if ($state.utcDay -ne $day) { $state.utcDay = $day; $state.dayAttempts = 0 }
-    Write-CacheJson $path @{ at = $now.ToString('o'); day = $day; attempts = $state.dayAttempts + 1 }
+
+    if ($state.utcDay -ne $day) {
+        $state.utcDay = $day
+        $state.dayAttempts = 0
+    }
+
+    Write-CacheJson $path @{
+        at = $now.ToString('o')
+        day = $day
+        attempts = $state.dayAttempts + 1
+    }
+
     $state.dayAttempts++
 }
 
