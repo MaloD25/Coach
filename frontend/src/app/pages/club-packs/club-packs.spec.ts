@@ -6,9 +6,7 @@ import { vi } from 'vitest';
 
 import type { PackAvailability, PackOpening } from '../../core/pack/pack-api';
 import { ClubPacks } from './club-packs';
-
-import { of } from 'rxjs';
-import { ClubApi } from '../../core/club/club-api';
+import { CurrentClub } from '../../core/club/current-club';
 
 describe('ClubPacks', () => {
     const url = '/api/clubs/me/packs/availability';
@@ -35,7 +33,12 @@ describe('ClubPacks', () => {
 
         httpMock = TestBed.inject(HttpTestingController);
 
-        vi.spyOn(TestBed.inject(ClubApi), 'getMyClub').mockReturnValue(of({
+        TestBed.inject(CurrentClub).load().subscribe();
+
+        httpMock.expectOne({
+            method: 'GET',
+            url: '/api/clubs/me',
+        }).flush({
             id: 1,
             name: 'Coach FC',
             stadiumName: 'Coach Arena',
@@ -50,7 +53,7 @@ describe('ClubPacks', () => {
             balance: 0,
             supportersCount: 0,
             stadiumLevel: 1,
-        }));
+        });
     });
 
     afterEach(() => {
