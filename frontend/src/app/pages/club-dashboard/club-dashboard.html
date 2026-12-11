@@ -4,7 +4,7 @@
        BARRE DE NAVIGATION
   ===================================== -->
 
-  <app-private-navbar class="dashboard-navbar" [clubLogoUrl]="clubLogoUrl()" [clubName]="club()?.name ?? 'Mon club'" />
+  <app-private-navbar class="dashboard-navbar" [clubIdentity]="club()" [clubName]="club()?.name ?? 'Mon club'" />
 
   @if (errorMessage()) {
   <p class="dashboard-error" role="alert">
@@ -419,7 +419,7 @@
 
             <app-kit-preview [kitStyle]="currentClub.homeKitId" [primary]="currentClub.primaryColor"
               [secondary]="currentClub.secondaryColor" [details]="currentClub.detailColor"
-              [logoId]="currentClub.logoId" />
+              [logoId]="currentClub.logoId" [storedLogoPalette]="currentClub.logoPalette" />
 
             } @else {
 

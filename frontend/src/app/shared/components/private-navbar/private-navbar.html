@@ -46,8 +46,9 @@
         </div>
         }
 
-        @if (clubLogoUrl(); as logoUrl) {
-        <img class="navbar-club-logo" [src]="logoUrl" [alt]="'Blason de ' + clubName()" [title]="clubName()" />
+        @if (club()?.logoId; as logoId) {
+        <app-club-logo class="navbar-club-logo" [customLogoId]="logoId" [storedPalette]="club()?.logoPalette"
+            role="img" [attr.aria-label]="'Blason de ' + clubName()" [title]="clubName()" />
         }
 
         <app-profile-menu />

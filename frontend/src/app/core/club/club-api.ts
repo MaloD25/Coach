@@ -7,6 +7,7 @@ import { Auth } from '../auth/auth';
 import type { PublishedBallonOr } from '../calendar/ballon-or';
 import { CurrentClub } from './current-club';
 import type { ClubStadium, StadiumDefinition, StadiumLevel } from './stadium-catalog';
+import type { StoredClubPalette } from '../../shared/kit/club-palette';
 import type { ClubKitCollection, KitOffer, StoredKitPalette } from './club-kits';
 
 export interface CreateClubRequest {
@@ -20,6 +21,7 @@ export interface CreateClubRequest {
   country: string;
   supportersName: string | null;
   logoId: string;
+  logoPalette?: StoredClubPalette | null;
   homeKitId: string;
   primaryColor: string;
   secondaryColor: string;

@@ -20,6 +20,6 @@
 
     <p class="card-position">{{ card.position }}</p>
     <app-club-logo class="card-club-logo" [clubLogoId]="card.clubLogoId"
-        [customLogoId]="card.customClubLogoId" [localSrc]="clubLogoSrc()" />
+        [customLogoId]="card.customClubLogoId" [storedPalette]="card.customClubLogoPalette" [localSrc]="clubLogoSrc()" />
     <p class="card-name">{{ card.name }}</p>
 </article>

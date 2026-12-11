@@ -25,6 +25,7 @@ import {
   template: '',
 })
 class KitPreviewStub {
+  @Input() storedLogoPalette?: unknown;
   @Input() kitStyle = 'classique';
   @Input() primary = '';
   @Input() secondary = '';

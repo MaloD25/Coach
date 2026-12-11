@@ -7,9 +7,11 @@ import {
   HttpTestingController,
   provideHttpClientTesting
 } from '@angular/common/http/testing';
+import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 
 import { ClubCreation } from './club-creation';
+import type { ClubPalette } from '../../shared/kit/club-palette';
 import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
 
 // Remplace le rendu Canvas pendant les tests.
@@ -24,6 +26,8 @@ class KitPreviewStub {
   @Input() secondary = '';
   @Input() details = '';
   @Input() logoId = '';
+  @Input() kitStyle = '';
+  @Input() logoPalette?: ClubPalette;
 }
 
 describe('ClubCreation', () => {
@@ -252,6 +256,74 @@ describe('ClubCreation', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/club']);
     expect(component.loading()).toBe(false);
     expect(component.errorMessage()).toBe('');
+  });
+
+  it('présente les douze blasons et les trois maillots de départ illustrés', async () => {
+    featuresRequest.flush({ championsLeagueEnabled: false });
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelectorAll('input[name="logoId"]')).toHaveLength(12);
+    expect(page.querySelectorAll('input[name="homeKitId"]')).toHaveLength(3);
+    expect(page.querySelector<HTMLInputElement>('input[name="logoId"]:checked')?.value).toBe('lion');
+    expect(page.querySelector('#logo-color-primary')).toBeNull();
+    expect(page.querySelector('.selection-note')?.textContent).toContain('couleurs d’origine');
+
+    const thumbnails = fixture.debugElement.queryAll(By.css('.kit-choice app-kit-preview'));
+    expect(thumbnails.map(tile => (tile.componentInstance as KitPreviewStub).kitStyle))
+      .toEqual(['classique', 'rayures', 'diagonale']);
+  });
+
+  it('met à jour les aperçus et transmet la palette du blason indépendamment du maillot', async () => {
+    featuresRequest.flush({ championsLeagueEnabled: false });
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    fillValidForm();
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    page.querySelector<HTMLInputElement>('input[name="logoId"][value="wolf"]')!.click();
+    page.querySelector<HTMLInputElement>('input[name="homeKitId"][value="rayures"]')!.click();
+    fixture.detectChanges();
+
+    page.querySelector<HTMLButtonElement>('.crest-color-row button[aria-label="Bleu marine"]')!.click();
+    const secondary = page.querySelector<HTMLInputElement>('#logo-color-secondary')!;
+    secondary.value = '#ee33aa';
+    secondary.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const preview = fixture.debugElement.query(By.css('.preview-kit')).componentInstance as KitPreviewStub;
+    expect(preview.kitStyle).toBe('rayures');
+    expect(preview.logoId).toBe('wolf');
+    expect(preview.primary).toBe('#123456');
+    expect(preview.logoPalette).toEqual({ primary: '#243c67', secondary: '#ee33aa', details: '#c9a24e' });
+
+    const request = startCreation();
+    expect(request.request.body).toMatchObject({
+      homeKitId: 'rayures',
+      logoId: 'wolf',
+      primaryColor: '#123456',
+      secondaryColor: '#FFFFFF',
+      detailColor: '#D4AF37',
+      logoPalette: { primaryColor: '#243c67', secondaryColor: '#ee33aa', detailColor: '#c9a24e' },
+    });
+    request.flush({ id: 1 });
+  });
+
+  it('masque la palette et l’omet après le retour à un ancien blason', async () => {
+    featuresRequest.flush({ championsLeagueEnabled: false });
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    fillValidForm();
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    page.querySelector<HTMLInputElement>('input[name="logoId"][value="eagle"]')!.click();
+    fixture.detectChanges();
+    expect(page.querySelector('#logo-color-primary')).toBeTruthy();
+    page.querySelector<HTMLButtonElement>('.crest-color-row button[aria-label="Bleu marine"]')!.click();
+
+    page.querySelector<HTMLInputElement>('input[name="logoId"][value="tour"]')!.click();
+    fixture.detectChanges();
+    expect(page.querySelector('#logo-color-primary')).toBeNull();
+    const request = startCreation();
+    expect(request.request.body).not.toHaveProperty('logoPalette');
+    request.flush({ id: 1 });
   });
 
   it('refuse un formulaire dont le nom est vide', () => {

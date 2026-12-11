@@ -1,4 +1,4 @@
-import { ClubLogo, customClubLogoUrl } from '../../shared/components/club-logo/club-logo';
+import { ClubLogo } from '../../shared/components/club-logo/club-logo';
 import { HttpErrorResponse } from '@angular/common/http';
 import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -141,7 +141,6 @@ export class ClubMatch implements OnInit {
 
   readonly state = signal<MatchPageState>({ kind: 'loading' });
   readonly club = signal<ClubResponse | null>(null);
-  readonly clubLogoUrl = computed(() => customClubLogoUrl(this.club()?.logoId));
 
   readonly replacementsOpen = signal(false);
   readonly paused = signal(false);

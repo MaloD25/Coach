@@ -9,12 +9,14 @@ import {
   CalendarDays,
   Shield
 } from 'lucide-angular';
+import type { ClubResponse } from '../../../core/club/club-api';
 import { CurrentClub } from '../../../core/club/current-club';
+import { ClubLogo } from '../club-logo/club-logo';
 import { ProfileMenu } from '../profile-menu/profile-menu';
 
 @Component({
   selector: 'app-private-navbar',
-  imports: [RouterLink, RouterLinkActive, LucideAngularModule, ProfileMenu],
+  imports: [RouterLink, RouterLinkActive, LucideAngularModule, ProfileMenu, ClubLogo],
   templateUrl: './private-navbar.html',
   styleUrl: './private-navbar.css',
 })
@@ -24,10 +26,11 @@ export class PrivateNavbar {
   readonly Layers3 = Layers3;
   readonly CalendarDays = CalendarDays;
   readonly Shield = Shield;
-  readonly clubLogoUrl = input<string | null>(null);
+  readonly clubIdentity = input<Pick<ClubResponse, 'logoId' | 'logoPalette'> | null>();
   readonly clubName = input<string>('Mon club');
 
   private readonly currentClub = inject(CurrentClub);
+  readonly club = computed(() => this.clubIdentity() ?? this.currentClub.club());
   private readonly formatter = new Intl.NumberFormat('fr-FR');
   readonly formattedBalance = computed(() => {
     const balance = this.currentClub.club()?.balance;

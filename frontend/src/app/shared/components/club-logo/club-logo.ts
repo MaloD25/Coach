@@ -1,15 +1,15 @@
-import { Component, computed, input, linkedSignal } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, signal } from '@angular/core';
+import { CurrentClub } from '../../../core/club/current-club';
+import { type ClubPalette, type StoredClubPalette, previewPalette } from '../../kit/club-palette';
+import {
+  customClubLogoUrl,
+  renderClubLogo,
+  supportsClubLogoPalette,
+} from '../../kit/club-logo-renderer';
+
+export { customClubLogoUrl } from '../../kit/club-logo-renderer';
 
 const GENERIC = '/images/club-generic.svg';
-const CUSTOM_LOGOS = new Map([
-  ['lion', '/images/club-creation/logos/logo-01-lion.png'],
-  ['montagne', '/images/club-creation/logos/logo-02-montagne.png'],
-  ['tour', '/images/club-creation/logos/logo-03-tour.png'],
-]);
-
-export function customClubLogoUrl(id: string | null | undefined): string | null {
-  return id ? CUSTOM_LOGOS.get(id) ?? null : null;
-}
 
 @Component({
   selector: 'app-club-logo',
@@ -39,9 +39,45 @@ export class ClubLogo {
   readonly clubLogoId = input<number | null>();
   readonly customLogoId = input<string | null>();
 
+  readonly customLogoPalette = input<ClubPalette>();
+
+  readonly storedPalette = input<StoredClubPalette | null>();
+
+  private readonly currentClub = inject(CurrentClub);
+  private readonly sessionPalette = computed(() => {
+    const club = this.currentClub.club();
+    return club?.logoId === this.customLogoId() ? club?.logoPalette : undefined;
+  });
+  private readonly palette = computed(() =>
+    this.customLogoPalette() ?? previewPalette(this.storedPalette() ?? this.sessionPalette()));
+
+  private readonly recolored = signal<{ id: string; palette: ClubPalette; url: string } | null>(null);
+
+  constructor() {
+    effect(onCleanup => {
+      const id = this.customLogoId();
+      const palette = this.palette();
+      if (this.localSrc() != null || !id || !palette || !supportsClubLogoPalette(id)) return;
+
+      let current = true;
+      onCleanup(() => { current = false; });
+      void renderClubLogo(id, palette).then(image => {
+        if (current) this.recolored.set({ id, palette, url: image.src });
+      }).catch(() => {
+        if (current) this.recolored.set({ id, palette, url: GENERIC });
+      });
+    });
+  }
+
   private readonly preferred = computed(() => {
     const id = this.clubLogoId();
-    return this.localSrc() ?? customClubLogoUrl(this.customLogoId())
+    const customId = this.customLogoId();
+    const palette = this.palette();
+    const recolored = this.recolored();
+    const customUrl = palette && supportsClubLogoPalette(customId)
+      ? (recolored?.id === customId && recolored?.palette === palette ? recolored.url : GENERIC)
+      : customClubLogoUrl(customId);
+    return this.localSrc() ?? customUrl
       ?? (id != null && Number.isInteger(id) && id > 0 && id <= 9_999_999_999
         ? `/api/club-logos/${id}.png?size=64`
         : GENERIC);

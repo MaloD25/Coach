@@ -1,6 +1,6 @@
 @let view = state();
 <div class="match-frame">
-  <app-private-navbar [clubLogoUrl]="clubLogoUrl()" [clubName]="club()?.name ?? (view.kind === 'ready'
+  <app-private-navbar [clubIdentity]="club()" [clubName]="club()?.name ?? (view.kind === 'ready'
       ? (view.match.playerAtHome ? view.match.homeTeam : view.match.awayTeam)
       : 'Mon club')" />
 

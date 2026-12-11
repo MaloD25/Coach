@@ -193,9 +193,9 @@ describe('ClubSquad', () => {
         respondWithSquad([]);
 
         const logo = page.querySelector('.navbar-club-logo');
-        expect(logo?.getAttribute('src'))
+        expect(logo?.querySelector('img')?.getAttribute('src'))
             .toBe('/images/club-creation/logos/logo-02-montagne.png');
-        expect(logo?.getAttribute('alt')).toBe('Blason de Coach FC');
+        expect(logo?.getAttribute('aria-label')).toBe('Blason de Coach FC');
     });
 
     it('ouvre la carte du remplaçant sélectionné sans modifier le onze', () => {

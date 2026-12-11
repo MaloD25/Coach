@@ -1,6 +1,5 @@
 import {
     ClubLogo,
-    customClubLogoUrl,
 } from '../../shared/components/club-logo/club-logo';
 
 import { HttpErrorResponse } from '@angular/common/http';
@@ -131,9 +130,6 @@ export class ClubSeasonReport implements OnInit {
         ?? 'Mon club'
     );
 
-    readonly clubLogoUrl = computed(() =>
-        customClubLogoUrl(this.club()?.logoId)
-    );
 
     readonly seasonLabel = computed(() => {
 

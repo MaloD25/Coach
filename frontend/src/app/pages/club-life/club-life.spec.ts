@@ -198,13 +198,11 @@ describe('ClubLife', () => {
 
         expect(component.loading()).toBe(false);
 
-        expect(component.clubLogoUrl()).toBe(
-            '/images/club-creation/logos/logo-01-lion.png'
-        );
-
         const element =
             fixture.nativeElement as HTMLElement;
 
+        expect(element.querySelector('.cabinet-logo img')?.getAttribute('src'))
+            .toBe('/images/club-creation/logos/logo-01-lion.png');
         expect(element.textContent)
             .toContain('FC Montpellier');
 

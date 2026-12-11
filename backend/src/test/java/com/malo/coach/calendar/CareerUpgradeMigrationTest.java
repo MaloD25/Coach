@@ -99,7 +99,7 @@ class CareerUpgradeMigrationTest {
         Flyway.configure().dataSource(source).target("28").load().migrate();
         Flyway.configure().dataSource(source).target("29").load().migrate();
         jdbc.update("""
-                UPDATE clubs SET home_kit_id = 'rayures', primary_color = '#a1b2c3',
+                UPDATE clubs SET logo_id = 'tour', home_kit_id = 'rayures', primary_color = '#a1b2c3',
                     secondary_color = '#112233', detail_color = '#DDEEFF'
                 WHERE id = ?
                 """, club);
@@ -119,6 +119,17 @@ class CareerUpgradeMigrationTest {
                 """, oldMatch);
         Flyway.configure().dataSource(source).target("38").load().migrate();
         var beforeV39 = jdbc.queryForList("SELECT * FROM career_fixtures ORDER BY id");
+        Flyway.configure().dataSource(source).target("40").load().migrate();
+        jdbc.update("""
+                INSERT INTO club_kits (club_id, model_id, primary_color, secondary_color, detail_color)
+                VALUES (?, 'diagonale', '#445566', '#778899', '#ABCDEF')
+                """, club);
+        jdbc.update("""
+                INSERT INTO club_economy_transactions (club_id, source_type, source_id, amount)
+                VALUES (?, 'KIT_PURCHASE', 3, -5000)
+                """, club);
+        var previousKits = jdbc.queryForList("SELECT * FROM club_kits WHERE club_id = ? ORDER BY model_id", club);
+        var previousDebits = jdbc.queryForList("SELECT * FROM club_economy_transactions WHERE club_id = ?", club);
         Flyway.configure().dataSource(source).load().migrate();
         assertEquals(Map.of("username", "legacy", "email", "legacy@test.fr", "password_hash", "hash",
                 "match_speed", 1, "ballon_or_animation", true, "reduced_motion", false,
@@ -152,15 +163,23 @@ class CareerUpgradeMigrationTest {
         assertEquals(1, jdbc.queryForObject("SELECT stadium_level FROM clubs WHERE id = ?", Integer.class, club));
         assertThrows(DataIntegrityViolationException.class,
                 () -> jdbc.update("UPDATE clubs SET stadium_level = 6 WHERE id = ?", club));
-        assertTrue(jdbc.queryForList("SELECT * FROM club_economy_transactions").isEmpty());
+        assertEquals(previousDebits, jdbc.queryForList("SELECT * FROM club_economy_transactions WHERE club_id = ?", club));
+        assertEquals(previousKits, jdbc.queryForList("SELECT * FROM club_kits WHERE club_id = ? ORDER BY model_id", club));
+        assertEquals("tour", jdbc.queryForObject("SELECT logo_id FROM clubs WHERE id = ?", String.class, club));
+        assertNull(jdbc.queryForObject("SELECT logo_primary_color FROM clubs WHERE id = ?", String.class, club));
+        assertThrows(DataIntegrityViolationException.class,
+                () -> jdbc.update("UPDATE clubs SET logo_primary_color = '#123456' WHERE id = ?", club));
+        assertThrows(DataIntegrityViolationException.class,
+                () -> jdbc.update("UPDATE clubs SET logo_id = 'wolf' WHERE id = ?", club));
         assertEquals("rayures", jdbc.queryForObject("SELECT home_kit_id FROM clubs WHERE id = ?", String.class, club));
         assertEquals(List.of(Map.of("model_id", "rayures", "primary_color", "#a1b2c3",
                         "secondary_color", "#112233", "detail_color", "#DDEEFF")),
                 jdbc.queryForList("""
-                        SELECT model_id, primary_color, secondary_color, detail_color FROM club_kits WHERE club_id = ?
+                        SELECT model_id, primary_color, secondary_color, detail_color FROM club_kits
+                        WHERE club_id = ? AND model_id = 'rayures'
                         """, club));
         assertThrows(DataIntegrityViolationException.class,
-                () -> jdbc.update("UPDATE clubs SET home_kit_id = 'diagonale' WHERE id = ?", club));
+                () -> jdbc.update("UPDATE clubs SET home_kit_id = 'classique' WHERE id = ?", club));
         assertEquals(0L, jdbc.queryForObject("SELECT supporters_count FROM clubs WHERE id = ?", Long.class, club));
         assertTrue(jdbc.queryForList("SELECT * FROM club_supporter_events").isEmpty());
         assertEquals(club, jdbc.queryForObject("SELECT club_id FROM career_seasons WHERE id = ?", Long.class, season));

@@ -54,6 +54,7 @@ import { ClubDashboard } from './club-dashboard';
   template: '',
 })
 class KitPreviewStub {
+  @Input() storedLogoPalette?: unknown;
   @Input() kitStyle = 'classique';
 
   @Input() primary = '';
@@ -271,7 +272,7 @@ describe('ClubDashboard', () => {
 
     const navbarLogo =
       html.querySelector<HTMLImageElement>(
-        '.navbar-club-logo'
+        '.navbar-club-logo img'
       );
 
     expect(component.club()?.name)
@@ -441,7 +442,7 @@ describe('ClubDashboard', () => {
     ).toContain('Impossible de charger le prochain match.');
 
     expect(
-      html.querySelector('.navbar-club-logo')
+      html.querySelector('.navbar-club-logo img')
     ).not.toBeNull();
 
     expect(

@@ -74,7 +74,8 @@ public class ClubService {
                 request.homeKitId(),
                 request.primaryColor(),
                 request.secondaryColor(),
-                request.detailColor());
+                request.detailColor(),
+                request.logoPalette());
         club.chooseEuropeanCompetition(request.europeanChoice());
 
         // Tirer l'effectif avant d'enregistrer le club.

@@ -24,6 +24,7 @@ import {
 
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize, forkJoin, of } from 'rxjs';
+import { isClubColor, previewPalette } from '../../shared/kit/club-palette';
 import type { ClubKitCollection, KitOffer } from '../../core/club/club-kits';
 
 import {
@@ -81,51 +82,54 @@ export class ClubShop implements OnInit {
       : 'maillots'
   );
 
-  private readonly logoImages: Record<string, string> = {
-    lion: '/images/club-creation/logos/logo-01-lion.png',
-    montagne: '/images/club-creation/logos/logo-02-montagne.png',
-    tour: '/images/club-creation/logos/logo-03-tour.png',
-  };
-
-  readonly clubLogoUrl = computed(() => {
-
-    const club = this.club();
-
-    return club
-      ? this.logoImages[club.logoId] ?? null
-      : null;
-  });
-
   readonly kits = signal<readonly KitOffer[] | null>(null);
   readonly collection = signal<ClubKitCollection | null>(null);
   readonly kitsLoading = signal(false);
   readonly kitsError = signal('');
   readonly confirming = signal(false);
   readonly purchasing = signal(false);
+  readonly activating = signal(false);
+  readonly busy = computed(() => this.purchasing() || this.activating());
   readonly purchaseError = signal('');
   readonly purchaseMessage = signal('');
   private readonly formatter = new Intl.NumberFormat('fr-FR');
   private readonly selectedId = signal<KitStyle>('diagonale');
-  private readonly draft = signal<KitPalette>({ primary: '', secondary: '', details: '' });
+  private readonly basePalette = computed(() => previewPalette(this.club()));
+  private readonly drafts = signal<Partial<Record<KitStyle, KitPalette>>>({});
 
   readonly selectedKit = computed(() =>
     this.kits()?.find(kit => kit.id === this.selectedId()) ?? this.kits()?.[0] ?? null);
   readonly selectedKitId = computed(() => this.selectedKit()?.id);
   readonly ownedKits = computed(() =>
     new Map(this.collection()?.owned.map(kit => [kit.modelId, kit.palette])));
+  readonly gallery = computed(() => (this.kits() ?? []).map(kit => {
+    const owned = this.ownedKits().get(kit.id);
+    return {
+      ...kit,
+      colors: previewPalette(owned) ?? this.basePalette(),
+      owned: !!owned,
+      equipped: this.collection()?.activeModelId === kit.id,
+    };
+  }));
   readonly selectedOwned = computed(() => {
     const selected = this.selectedKitId();
     return selected !== undefined && this.ownedKits().has(selected);
   });
   readonly insufficientBalance = computed(() =>
     (this.collection()?.balance ?? 0) < (this.selectedKit()?.price ?? 0));
-  readonly palette = computed(() => this.paletteFor(this.selectedKitId()));
+  readonly selectedActive = computed(() => this.collection()?.activeModelId === this.selectedKitId());
+  readonly palette = computed(() => {
+    const id = this.selectedKitId();
+    if (!id) return undefined;
+    const owned = this.ownedKits().get(id);
+    return owned ? previewPalette(owned) : this.drafts()[id] ?? this.basePalette();
+  });
 
   constructor() {
     effect(() => {
       if (this.activeSection() === 'maillots' && this.club()) {
         untracked(() => {
-          if (!this.kitsLoading() && !this.purchasing()) {
+          if (!this.kitsLoading() && !this.busy()) {
             this.loadKits();
           }
         });
@@ -145,7 +149,6 @@ export class ClubShop implements OnInit {
       .subscribe({
 
         next: club => {
-
           this.club.set(club);
 
           if (!club) {
@@ -154,14 +157,7 @@ export class ClubShop implements OnInit {
             );
             return;
           }
-
-          this.draft.set({
-            primary: club.primaryColor,
-            secondary: club.secondaryColor,
-            details: club.detailColor,
-          });
         },
-
         error: () => {
           this.errorMessage.set(
             'Impossible de charger la boutique.'
@@ -171,7 +167,7 @@ export class ClubShop implements OnInit {
   }
 
   selectKit(kitId: KitStyle): void {
-    if (!this.purchasing() && this.kits()?.some(kit => kit.id === kitId)) {
+    if (!this.busy() && this.kits()?.some(kit => kit.id === kitId)) {
       this.selectedId.set(kitId);
       this.confirming.set(false);
       this.purchaseError.set('');
@@ -179,27 +175,18 @@ export class ClubShop implements OnInit {
     }
   }
 
-  paletteFor(kitId: KitStyle | undefined): KitPalette {
-    const owned = kitId === undefined ? undefined : this.ownedKits().get(kitId);
-    return owned
-      ? { primary: owned.primaryColor, secondary: owned.secondaryColor, details: owned.detailColor }
-      : this.draft();
-  }
-
   updateColor(
     key: keyof KitPalette,
     event: Event,
   ): void {
 
-    if (this.selectedOwned() || this.confirming() || this.purchasing()) {
-      return;
-    }
-
+    const id = this.selectedKitId();
+    const palette = this.palette();
     const value = (event.target as HTMLInputElement).value;
-    this.draft.update(current => ({
-      ...current,
-      [key]: value,
-    }));
+    if (!id || !palette || this.selectedOwned() || this.confirming() || this.busy()
+      || !isClubColor(value) || palette[key] === value) return;
+
+    this.drafts.update(drafts => ({ ...drafts, [id]: { ...palette, [key]: value } }));
   }
 
   loadKits(): void {
@@ -226,11 +213,12 @@ export class ClubShop implements OnInit {
 
   buyKit(): void {
     const selected = this.selectedKit();
-    if (!selected || !this.collection() || !this.confirming() || this.purchasing() ||
+    if (!selected || !this.collection() || !this.confirming() || this.busy() ||
       this.selectedOwned() || this.insufficientBalance()) {
       return;
     }
     const palette = this.palette();
+    if (!palette) return;
     this.confirming.set(false);
     this.purchasing.set(true);
     this.purchaseError.set('');
@@ -255,6 +243,25 @@ export class ClubShop implements OnInit {
         this.collection.set(null);
         this.loadKits();
       },
+    });
+  }
+
+  activateKit(): void {
+    const id = this.selectedKitId();
+    if (!id || !this.selectedOwned() || this.selectedActive() || this.busy()) return;
+
+    this.activating.set(true);
+    this.purchaseError.set('');
+    this.purchaseMessage.set('');
+    this.clubApi.activateKit(id).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.activating.set(false)),
+    ).subscribe({
+      next: collection => {
+        this.collection.set(collection);
+        this.purchaseMessage.set('Maillot équipé.');
+      },
+      error: () => this.purchaseError.set('Impossible d’activer le maillot. Réessayez.'),
     });
   }
 

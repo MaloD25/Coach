@@ -1,11 +1,10 @@
 @let view = state();
-@let logoUrl = clubLogoUrl();
 @let monthsLong = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin',
 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 @let monthsShort = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin',
 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
-<app-private-navbar class="locker-navbar" [clubLogoUrl]="logoUrl" [clubName]="clubName()" />
+<app-private-navbar class="locker-navbar" [clubIdentity]="club()" [clubName]="clubName()" />
 
 <main class="calendar-page">
     <div class="calendar-layout" [class.has-season]="view.kind === 'ready'">

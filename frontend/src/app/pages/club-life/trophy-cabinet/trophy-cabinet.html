@@ -1,11 +1,7 @@
 <section class="trophy-cabinet" aria-label="Palmarès du club">
 
-  @if (logoUrl(); as logo) {
-    <img
-      class="cabinet-logo"
-      [src]="logo"
-      alt="Blason du club"
-    />
+  @if (logoId(); as id) {
+    <app-club-logo class="cabinet-logo" [customLogoId]="id" role="img" aria-label="Blason du club" />
   }
 
   <div class="trophy-grid">

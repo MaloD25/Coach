@@ -15,7 +15,7 @@ public record KitPalette(
         @NotBlank @Pattern(regexp = HEX) @Column(name = "detail_color", nullable = false, length = 7)
         String detailColor) {
 
-    private static final String HEX = "^#[0-9A-Fa-f]{6}$";
+    static final String HEX = "^#[0-9A-Fa-f]{6}$";
 
     KitPalette normalized() {
         return new KitPalette(primaryColor.toUpperCase(Locale.ROOT),

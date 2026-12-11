@@ -1,3 +1,4 @@
+import type { StoredClubPalette } from '../../kit/club-palette';
 import { Component, input } from '@angular/core';
 import { ClubLogo } from '../club-logo/club-logo';
 
@@ -15,6 +16,7 @@ export interface HistoricalPlayerCardData extends Omit<PlayerCardData, 'overallR
   readonly overallRating: number | null;
   readonly cardTier: CardTier | null;
   readonly customClubLogoId?: string | null;
+  readonly customClubLogoPalette?: StoredClubPalette | null;
 }
 
 @Component({

@@ -6,9 +6,7 @@ import { vi } from 'vitest';
 
 import type { PackAvailability, PackOpening } from '../../core/pack/pack-api';
 import { ClubPacks } from './club-packs';
-
-import { of } from 'rxjs';
-import { ClubApi } from '../../core/club/club-api';
+import { CurrentClub } from '../../core/club/current-club';
 
 describe('ClubPacks', () => {
     const url = '/api/clubs/me/packs/availability';
@@ -35,7 +33,12 @@ describe('ClubPacks', () => {
 
         httpMock = TestBed.inject(HttpTestingController);
 
-        vi.spyOn(TestBed.inject(ClubApi), 'getMyClub').mockReturnValue(of({
+        TestBed.inject(CurrentClub).load().subscribe();
+
+        httpMock.expectOne({
+            method: 'GET',
+            url: '/api/clubs/me',
+        }).flush({
             id: 1,
             name: 'Coach FC',
             stadiumName: 'Coach Arena',
@@ -50,7 +53,7 @@ describe('ClubPacks', () => {
             balance: 0,
             supportersCount: 0,
             stadiumLevel: 1,
-        }));
+        });
     });
 
     afterEach(() => {
@@ -134,10 +137,14 @@ describe('ClubPacks', () => {
         fixture.detectChanges();
 
         const page = fixture.nativeElement as HTMLElement;
-        const logo = page.querySelector<HTMLImageElement>('.navbar-club-logo');
+        const logo = page.querySelector<HTMLElement>(
+            'app-club-logo.navbar-club-logo'
+        );
 
-        expect(logo?.getAttribute('src')).toBe('/images/club-creation/logos/logo-01-lion.png');
-        expect(logo?.getAttribute('alt')).toBe('Blason de Coach FC');
+        expect(logo).not.toBeNull();
+        expect(logo?.getAttribute('role')).toBe('img');
+        expect(logo?.getAttribute('aria-label')).toBe('Blason de Coach FC');
+
         expect(page.textContent).toContain('1/3');
         expect(page.querySelector<HTMLButtonElement>('.open-pack-button')?.disabled).toBe(false);
     });

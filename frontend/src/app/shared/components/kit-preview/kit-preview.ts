@@ -13,10 +13,14 @@ import {
 
 import {
   type KitAssets,
+  type KitResolution,
   isKitStyle,
   loadKitImage,
   renderClassicKit,
 } from '../../kit/kit-renderer';
+import { type ClubPalette, type StoredClubPalette, isClubColor, previewPalette } from '../../kit/club-palette';
+import { loadClubLogoImage } from '../../kit/club-logo-renderer';
+
 export const KIT_IMAGE_LOADER =
   new InjectionToken<typeof loadKitImage>(
     'KIT_IMAGE_LOADER',
@@ -46,6 +50,9 @@ export class KitPreview
   @Input() secondary = '#f3ede0';
   @Input() details = '#d7ba79';
   @Input() logoId = 'lion';
+  @Input() logoPalette?: ClubPalette;
+  @Input() storedLogoPalette?: StoredClubPalette | null;
+  @Input() resolution: KitResolution = 1024;
 
   @Input() kitStyle = 'classique';
 
@@ -61,15 +68,6 @@ export class KitPreview
   private viewReady = false;
   private destroyed = false;
   private renderVersion = 0;
-
-  private readonly imageCache =
-    new Map<string, Promise<HTMLImageElement>>();
-
-  private readonly logoPaths: Record<string, string> = {
-    lion: '/images/club-creation/logos/logo-01-lion.png',
-    montagne: '/images/club-creation/logos/logo-02-montagne.png',
-    tour: '/images/club-creation/logos/logo-03-tour.png',
-  };
 
   ngAfterViewInit(): void {
 
@@ -91,28 +89,6 @@ export class KitPreview
     this.renderVersion++;
   }
 
-  private getImage(
-    path: string
-  ): Promise<HTMLImageElement> {
-
-    const cached = this.imageCache.get(path);
-
-    if (cached) {
-      return cached;
-    }
-
-    const request = this.imageLoader(path).catch(error => {
-
-      this.imageCache.delete(path);
-
-      throw error;
-    });
-
-    this.imageCache.set(path, request);
-
-    return request;
-  }
-
   private async refresh(): Promise<void> {
 
     if (!this.canvas || this.destroyed) {
@@ -123,15 +99,13 @@ export class KitPreview
 
     this.error.set('');
 
-    if (!isKitStyle(this.kitStyle)) {
+    if (!isKitStyle(this.kitStyle) || ![this.primary, this.secondary, this.details].every(isClubColor)) {
       this.error.set('Aperçu du maillot indisponible.');
       return;
     }
 
     const base =
       `/images/club-creation/maillots/${this.kitStyle}/`;
-
-    const logoPath = this.logoPaths[this.logoId];
 
     try {
 
@@ -143,17 +117,15 @@ export class KitPreview
         logo,
       ] = await Promise.all([
 
-        this.getImage(base + 'mask-primary.png'),
+        this.imageLoader(base + 'mask-primary.png'),
 
-        this.getImage(base + 'mask-secondary.png'),
+        this.imageLoader(base + 'mask-secondary.png'),
 
-        this.getImage(base + 'mask-details.png'),
+        this.imageLoader(base + 'mask-details.png'),
 
-        this.getImage(base + 'shading-overlay.png'),
+        this.imageLoader(base + 'shading-overlay.png'),
 
-        logoPath
-          ? this.getImage(logoPath)
-          : Promise.resolve(null),
+        loadClubLogoImage(this.logoId, this.logoPalette ?? previewPalette(this.storedLogoPalette), this.imageLoader),
 
       ]);
 
@@ -179,6 +151,8 @@ export class KitPreview
           details: this.details,
         },
         logo,
+        undefined,
+        this.resolution,
       );
 
     } catch {

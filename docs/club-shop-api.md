@@ -46,7 +46,7 @@ Exemple de corps d’achat
 }
 ```
 
-Les trois couleurs sont obligatoires et utilisent le format `#RRGGBB`. Les couleurs des nouveaux achats sont enregistrées en majuscules. Le serveur fixe le prix et identifie le club. La réponse contient `owned` (liste d’objets `modelId` et `palette`), `activeModelId` et `balance`. Les champs `homeKitId`, `primaryColor`, `secondaryColor` et `detailColor` de `GET /api/clubs/me` représentent la possession active. Le logo reste accessible via `logoId`.
+Les trois couleurs sont obligatoires et utilisent le format `#RRGGBB`. Les couleurs des nouveaux achats sont enregistrées en majuscules. Le serveur fixe le prix et identifie le club. La réponse contient `owned` (liste d’objets `modelId` et `palette`), `activeModelId` et `balance`. Les champs `homeKitId`, `primaryColor`, `secondaryColor` et `detailColor` de `GET /api/clubs/me` représentent la possession active. Le blason reste accessible via `logoId` et, pour les SVG, `logoPalette`. Voir le [contrat de personnalisation du club](club-customization-api.md).
 
 | Statut | Situation |
 | --- | --- |
