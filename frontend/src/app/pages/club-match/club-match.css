@@ -19,7 +19,9 @@
   --paper: var(--competition-panel);
 }
 
-:host(.competition-neutral) { --page-backdrop: var(--competition-surface); }
+:host(.competition-neutral) {
+  --page-backdrop: var(--competition-surface);
+}
 
 :host(.competition-cup) {
   --score-tint: var(--competition-panel);
@@ -43,8 +45,8 @@
   padding: clamp(18px, 2.3vw, 35px) clamp(20px, 3.5vw, 60px) 28px;
   border-bottom: 1px solid var(--rule);
   background: var(--page-backdrop,
-    linear-gradient(rgb(248 235 209 / 32%), rgb(248 235 209 / 42%)),
-    url('/images/match-live-bg.png') center / cover no-repeat #f8ebd1);
+      linear-gradient(rgb(248 235 209 / 32%), rgb(248 235 209 / 42%)),
+      url('/images/match-live-bg.png') center / cover no-repeat #f8ebd1);
 }
 
 .match-page :where(h1, h2, h3, p, ol) {
@@ -95,8 +97,14 @@
   background: var(--command);
 }
 
-.button:not(:disabled):hover { filter: brightness(1.12); }
-.button:disabled { opacity: .6; cursor: default; }
+.button:not(:disabled):hover {
+  filter: brightness(1.12);
+}
+
+.button:disabled {
+  opacity: .6;
+  cursor: default;
+}
 
 .button:focus-visible,
 .opponent-dialog-close:focus-visible {
@@ -356,12 +364,19 @@
 .feed-item {
   position: relative;
   display: grid;
+  box-sizing: border-box;
+
   grid-template-columns: 36px minmax(0, 1fr) auto;
-  grid-template-areas: 'minute kind side' 'minute text side';
+  grid-template-areas:
+    'minute kind side'
+    'minute text side';
+
   align-items: center;
-  gap: 2px 14px;
-  min-height: 44px;
-  padding: 10px 4px 10px 0;
+  gap: 2px 12px;
+
+  min-height: 48px;
+  padding: 7px 4px 7px 0;
+
   border-bottom: 1px solid var(--rule);
 }
 
@@ -505,7 +520,10 @@
   box-shadow: 0 0 0 7px var(--paper), inset 0 0 0 5px var(--paper);
 }
 
-.crest-orbit .club-logo { width: 80%; aspect-ratio: .84; }
+.crest-orbit .club-logo {
+  width: 80%;
+  aspect-ratio: .84;
+}
 
 .highlight {
   position: relative;
@@ -532,7 +550,7 @@
 }
 
 .highlight-card {
-  width: min(72%, 170px);
+  width: min(85%, 220px);
   filter: drop-shadow(4px 10px 9px #40371754);
 }
 
@@ -933,7 +951,11 @@
   gap: .55rem;
   color: var(--command);
 }
-.fixture-title img { object-fit: contain; flex: none; }
+
+.fixture-title img {
+  object-fit: contain;
+  flex: none;
+}
 
 .replacement-drawer {
   padding: 0.25rem 1rem 1.5rem;
@@ -1182,4 +1204,88 @@
 
 .feed-item[data-kind$='-card'] .event-minute::after {
   background: var(--card-color);
+}
+
+/* Lisibilité des commentaires en Ligue des champions */
+
+:host(.competition-c1) .match-feed {
+  background: #0c1933;
+}
+
+:host(.competition-c1) .feed-item:nth-child(even) {
+  background-color: #ffffff04;
+}
+
+:host(.competition-c1) .feed-item[data-kind='radio'] .event-text {
+  color: #e0e9fa;
+}
+
+:host(.competition-c1) .feed-item[data-kind='goal'] {
+  background: linear-gradient(90deg,
+      #315e5066,
+      #315e5022);
+}
+
+:host(.match-live) .highlight-card {
+  width: min(84%,
+      240px,
+      max(0px, calc((100cqh - 42px) * 0.51)));
+}
+
+/* Optimisation de la hauteur du match en direct */
+
+@media (min-width: 900px) and (min-height: 540px) {
+
+  /* Tableau des scores plus compact */
+
+  :host(.match-live) .scoreboard {
+    padding-block: 6px;
+  }
+
+  :host(.match-live) .scoreboard .club-logo {
+    width: clamp(36px, 7dvh, 68px);
+  }
+
+  :host(.match-live) .control-bar {
+    padding-block: 6px;
+  }
+
+  /* Récupérer de la hauteur pour le match */
+
+  :host(.match-live) .match-grid {
+    padding-block: 8px 4px;
+  }
+
+  :host(.match-live) .feed-header {
+    padding-bottom: 6px;
+  }
+
+  :host(.match-live) .substitutions {
+    margin-block: 6px 0;
+  }
+
+  :host(.match-live) .feed-item {
+    min-height: 42px;
+    padding-block: 5px;
+  }
+
+  /* Masquer le titre du club pendant un temps fort */
+
+  :host(.match-live) .team-stage:has(.highlight) .team-stage-header {
+    display: none;
+  }
+
+  /* Rapprocher le bandeau de la carte */
+
+  :host(.match-live) .highlight {
+    gap: 5px;
+  }
+
+  :host(.match-live) .highlight-ribbon {
+    padding-block: 5px;
+  }
+
+  :host(.match-live) .highlight-stage {
+    padding-top: 0;
+  }
 }
