@@ -1,5 +1,14 @@
 # Coach — RESP-01 · Audit responsive
 
+## Suivi RESP-05 · Calendrier et compétitions
+
+Le périmètre actuel de RESP-05 couvre le calendrier, les détails des compétitions, les fenêtres d’historique des titres et buteurs, le bilan et la cérémonie. Le découpage initial en fin de document est historique.
+
+- **Mois et ticket.** Sous 960 px, la grille mensuelle occupe toute la largeur. Le même modèle Angular place le ticket juste après la légende dans le document et dans l’ordre de tabulation. À partir de 960 px, le ticket termine la colonne des compétitions. Chaque rencontre reste un bouton distinct avec date, compétition, adversaire et score ou état. Jusqu’à 640 px, le blason et le score sont superposés verticalement. Le détail du match restitue les noms complets.
+- **Compétitions.** La compétition du prochain match détermine toujours le panneau principal. De 641 à 959 px, les deux panneaux secondaires partagent une ligne. De 960 à 1199 px, ils se suivent dans la colonne latérale. Sous 1200 px, le classement européen centre son défilement sur le club à l’ouverture de l’aperçu. Les tableaux larges défilent localement et les noms des équipes peuvent occuper plusieurs lignes.
+- **Fenêtres.** Les marges de sécurité et la hauteur de la barre RESP-02 limitent l’espace disponible. Le bouton de fermeture reste hors de la zone de défilement. Les modifications de Vie du club concernent uniquement les fenêtres des titres par saison et des buteurs historiques. Les archives du journal et la page elle-même sont hors périmètre.
+- **Recette.** Tester deux rencontres le même jour, les changements de mois, la rotation et les quatre compétitions. Parcourir les tableaux au clavier et au toucher, vérifier les cumuls et tirs au but, les buteurs et la restitution du focus. À la clôture, consulter le bilan, le podium avec mouvement réduit et le cas sans récompense. Comparer les références desktop avec les mêmes données et polices. Compléter sur Safari iOS et appareils physiques.
+
 ## Suivi RESP-04 · Effectif, formation, tactiques et packs
 
 - **Effectif.** Jusqu’à 760 px, les onglets précèdent le terrain, les actions puis la liste. Angular place le même modèle de liste après le terrain pour conserver cet ordre au clavier. Trois colonnes à partir de 370 px laissent environ 100 px par carte, deux en dessous. Les cartes peuvent grandir avec le nom. Le terrain abrège les noms longs et le panneau de sélection les affiche en entier. De 761 à 1199 px, deux colonnes maintiennent au moins 340 px pour le terrain.

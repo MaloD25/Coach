@@ -124,6 +124,8 @@ export class ClubCalendar implements OnInit {
     private readonly clubs = inject(ClubApi);
     private readonly router = inject(Router);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly singleColumn = globalThis.matchMedia?.('(max-width: 959px)');
+    protected readonly ticketFirst = signal(this.singleColumn?.matches ?? false);
 
     protected readonly club = signal<ClubResponse | null>(null);
     private readonly seasonStartsOn = signal('');
@@ -426,6 +428,10 @@ export class ClubCalendar implements OnInit {
     });
 
     ngOnInit(): void {
+        const reorder = (event: MediaQueryListEvent) => this.ticketFirst.set(event.matches);
+        this.singleColumn?.addEventListener('change', reorder);
+        this.destroyRef.onDestroy(() => this.singleColumn?.removeEventListener('change', reorder));
+
         this.clubs.getMyClub()
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({

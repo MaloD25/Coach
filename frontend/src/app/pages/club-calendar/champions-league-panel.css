@@ -41,3 +41,22 @@ th:nth-child(2) { text-align: start; }
 .europe-player { background: #d3e6cf; color: #203d2a; font-weight: 800; }
 app-club-logo { display: inline-block; inline-size: 1.15rem; vertical-align: middle; }
 .europe-fixture { padding-bottom: .35rem; border-bottom: 1px solid var(--competition-border, #d5decc); }
+
+@media (max-width: 1199px) {
+    .europe-tabs { flex-wrap: wrap; }
+    .europe-tabs button { flex: 1 1 7rem; min-block-size: 44px; padding: .35rem; }
+    .europe-table-scroll { scrollbar-color: var(--competition-accent) var(--competition-panel); }
+    :host(.competition-preview) .europe-table-scroll { max-block-size: 17rem; }
+    :host(.competition-preview) table { table-layout: auto; }
+    :host(.competition-preview) th:nth-child(2) { inline-size: auto; }
+    :host(.competition-preview) th[scope="row"] { white-space: normal; overflow-wrap: anywhere; }
+    thead { position: sticky; inset-block-start: 0; z-index: 1; }
+    th[scope="row"] { min-inline-size: 5rem; }
+    td, th { font-size: .875rem; padding: .4rem .24rem; }
+    :host(.competition-preview) :is(td, th) { padding: .35rem .2rem; }
+}
+
+@media (max-width: 480px) {
+    td, th { font-size: .8rem; padding-inline: .17rem; }
+    :host(.competition-preview) :is(td, th) { padding-inline: .14rem; }
+}

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import type { CareerLeagueStanding } from '../../core/calendar/career-calendar-api';
 import type { ChampionsLeagueView, EuropeanFixture, EuropeanTie, EuropaLeagueView } from '../../core/calendar/champions-league';
 import { ChampionsLeaguePanel } from './champions-league-panel';
@@ -24,6 +25,32 @@ function score(round: number, home: number, away: number, homeGoals: number, awa
 }
 
 describe('ChampionsLeaguePanel', () => {
+    it('centre le club dans l’aperçu compact sans faire défiler le classement détaillé', () => {
+        vi.stubGlobal('matchMedia', () => ({ matches: true }));
+        const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+            .mockImplementation(function (this: HTMLElement) {
+                return new DOMRect(0, this.classList.contains('europe-player') ? 210 : 10, 300, 30);
+            });
+        const heights = vi.spyOn(Element.prototype, 'clientHeight', 'get')
+            .mockImplementation(function (this: Element) {
+                return this.classList.contains('europe-table-scroll') ? 150 : 30;
+            });
+        try {
+            const fixture = TestBed.createComponent(ChampionsLeaguePanel);
+            fixture.componentRef.setInput('view', empty);
+            fixture.detectChanges();
+            const scroll = fixture.nativeElement.querySelector('.europe-table-scroll') as HTMLElement;
+            expect(scroll.scrollTop).toBe(0);
+            fixture.componentRef.setInput('previewTab', 'league');
+            fixture.detectChanges();
+            expect(scroll.scrollTop).toBe(140);
+        } finally {
+            bounds.mockRestore();
+            heights.mockRestore();
+            vi.unstubAllGlobals();
+        }
+    });
+
     it('met en évidence les seize places sans annoncer de qualification provisoire', () => {
         const fixture = TestBed.createComponent(ChampionsLeaguePanel);
         fixture.componentRef.setInput('view', empty);

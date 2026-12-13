@@ -333,3 +333,17 @@
     color: #54705c;
     font-size: 0.82rem;
 }
+
+@media (max-width: 1199px) {
+    .season-report-page { padding: clamp(10px, 2vw, 22px); overflow-wrap: anywhere; }
+    .report-back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 6px; }
+    .report-panel, .report-feedback { padding: 16px; }
+    .report-hero { padding: 22px 10px; }
+    .report-hero h1 { font-size: clamp(1.6rem, 7vw, 2.8rem); }
+    .report-hero p { margin-block: 10px; }
+    .report-grid { gap: 14px; grid-auto-columns: minmax(0, 1fr); }
+    .report-panel h2 { font-size: 1.15rem; }
+    .report-stats { gap: 10px; }
+    .report-scorer { gap: 8px; padding: 12px 8px; }
+    .report-action { min-height: 44px; max-width: 100%; }
+}

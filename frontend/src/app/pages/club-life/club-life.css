@@ -347,6 +347,30 @@
     backdrop-filter: blur(3px);
 }
 
+@media (max-width: 760px), (max-height: 540px) {
+    .history-dialog:not(.archives-dialog) {
+        --top: max(8px, env(safe-area-inset-top));
+        --bottom: max(8px, var(--coach-nav-bottom), env(safe-area-inset-bottom));
+        inset: var(--top) env(safe-area-inset-right) var(--bottom) env(safe-area-inset-left);
+        width: min(540px, 92vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+        max-height: none;
+        overflow-wrap: anywhere;
+    }
+
+    .history-dialog:not(.archives-dialog) .history-dialog-content {
+        max-height: calc(100dvh - var(--top) - var(--bottom) - 2px);
+    }
+
+    .history-dialog:not(.archives-dialog) .history-dialog-header,
+    .history-dialog:not(.archives-dialog) .history-dialog-body { padding: 12px; }
+    .history-dialog:not(.archives-dialog) .history-dialog-header h2 { font-size: 1.25rem; }
+    .history-dialog:not(.archives-dialog) .history-dialog-close { width: 44px; height: 44px; }
+    .history-dialog .trophy-season-row { flex-wrap: wrap; padding: 12px; }
+    .history-dialog .scorers-table :is(th, td) { padding-inline: 4px; white-space: nowrap; }
+    .history-dialog .scorer-name { white-space: normal; }
+    .history-dialog .scorer-rank { width: auto; }
+}
+
 .history-dialog-content {
     display: flex;
     flex-direction: column;

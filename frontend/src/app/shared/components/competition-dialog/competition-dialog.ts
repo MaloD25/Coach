@@ -13,7 +13,7 @@ import { Component, ElementRef, input, output, viewChild } from '@angular/core';
                     </h2>
                     <button type="button" aria-label="Fermer" autofocus (click)="dialog.close()">×</button>
                 </header>
-                <div class="content"><ng-content /></div>
+                <div class="content" tabindex="0" role="region" [attr.aria-label]="title()"><ng-content /></div>
             </section>
         </dialog>
     `,
@@ -36,6 +36,26 @@ import { Component, ElementRef, input, output, viewChild } from '@angular/core';
         button:hover { background: var(--competition-panel, #e5ecdc); }
         button:focus-visible { outline: 2px solid var(--competition-accent, #285d3b); outline-offset: 2px; }
         .content { overflow: auto; overscroll-behavior: contain; padding: 12px 16px 18px; }
+        .content:focus-visible { outline: 2px solid var(--competition-accent); outline-offset: -2px; }
+        @media (max-width: 1199px), (max-height: 540px) {
+            dialog {
+                --top: max(8px, env(safe-area-inset-top));
+                --bottom: max(8px, var(--coach-nav-bottom), env(safe-area-inset-bottom));
+                --left: max(8px, env(safe-area-inset-left));
+                --right: max(8px, env(safe-area-inset-right));
+                inset: var(--top) var(--right) var(--bottom) var(--left);
+                box-sizing: border-box;
+                inline-size: min(1120px, 100% - var(--left) - var(--right));
+            }
+            section {
+                max-block-size: calc(100dvh - var(--top) - var(--bottom) - 2px);
+                grid-template-columns: minmax(0, 1fr);
+                overflow-wrap: anywhere;
+            }
+            header { padding: 5px 10px; }
+            button { min-inline-size: 44px; min-block-size: 44px; }
+            .content { padding: 10px; }
+        }
     `,
 })
 export class CompetitionDialog {
