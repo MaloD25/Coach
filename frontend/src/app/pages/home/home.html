@@ -1,5 +1,6 @@
 <div class="app-container">
-  <header class="navbar">
+  <header class="navbar" (keydown.escape)="closeMenu(menuToggle)"
+    (focusout)="onMenuFocusOut($event)">
 
     <a class="brand" href="/" aria-label="Accueil Coach">
       <span class="brand-icon">
@@ -8,24 +9,35 @@
       <span class="brand-name">COACH</span>
     </a>
 
-    <nav class="nav-links" aria-label="Navigation principale">
-      <a class="active" href="#accueil">Accueil</a>
-      <a href="#fonctionnalites">Le jeu</a>
-    </nav>
+    <button #menuToggle class="menu-toggle" type="button" aria-controls="public-menu"
+      [attr.aria-expanded]="menuOpen()" [attr.aria-label]="menuOpen() ? 'Fermer le menu' : 'Ouvrir le menu'"
+      (click)="menuOpen.set(!menuOpen())">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path [attr.d]="menuOpen() ? 'M5 5L19 19M19 5L5 19' : 'M3 5H21M3 12H21M3 19H21'" />
+      </svg>
+    </button>
+    <div id="public-menu" [class.is-open]="menuOpen()">
+      <nav class="nav-links" aria-label="Navigation principale">
+        <a (click)="menuOpen.set(false)" class="active" href="#accueil">Accueil</a>
+        <a (click)="menuOpen.set(false)" href="#fonctionnalites">Le jeu</a>
+        <a class="section-link" href="#effectif" (click)="menuOpen.set(false)">Effectif</a>
+        <a class="section-link" href="#club" (click)="menuOpen.set(false)">Maillots et stades</a>
+      </nav>
 
-    <div class="nav-actions">
+      <div class="nav-actions">
 
-      <a class="btn btn-login" routerLink="/login">
-        Se connecter
-      </a>
+        <a (click)="menuOpen.set(false)" class="btn btn-login" routerLink="/login">
+          Se connecter
+        </a>
 
-      <a class="btn btn-primary nav-cta" routerLink="/register">
-        Créer mon club
-        <span aria-hidden="true">→</span>
-      </a>
+        <a (click)="menuOpen.set(false)" class="btn btn-primary nav-cta" routerLink="/register">
+          Créer mon club
+          <span aria-hidden="true">→</span>
+        </a>
 
+      </div>
     </div>
-
   </header>
   <main>
     <div class="masthead" id="accueil">
@@ -34,9 +46,9 @@
         <div class="hero-content">
 
           <h1>
-            Ton prochain<br>
+            Ton prochain <br>
             pack.<br>
-            Ta prochaine<br>
+            Ta prochaine <br>
             légende.
           </h1>
 
@@ -128,7 +140,7 @@
       </div>
     </section>
 
-    <section class="story story-squad" aria-labelledby="squad-title">
+    <section class="story story-squad" id="effectif" tabindex="-1" aria-labelledby="squad-title">
       <img class="story-background" src="/images/home/home-squad-bg.webp" alt="" loading="lazy" decoding="async">
       <div class="story-inner">
         <div class="story-copy reveal">
@@ -161,7 +173,7 @@
       </div>
     </section>
 
-    <section class="story story-club" aria-labelledby="club-title">
+    <section class="story story-club" id="club" tabindex="-1" aria-labelledby="club-title">
       <img class="story-background" src="/images/home/home-club-bg.webp" alt="" loading="lazy" decoding="async">
       <div class="story-inner">
         <div class="story-copy reveal">

@@ -1,5 +1,15 @@
 # Coach — RESP-01 · Audit responsive
 
+## Suivi RESP-03 · Accueil, authentification et dashboard
+
+Le périmètre validé pour RESP-03 inclut le dashboard. La création du club et la page privée Packs restent hors de ce ticket. Le découpage initial en fin de document est historique.
+
+- **Accueil.** Jusqu’à 900 px, un bouton déplie les liens publics et les deux actions de compte. Échap ferme le menu et replace le focus sur le bouton. Jusqu’à 760 px, le texte précède le pack et les cinq cartes passent sur plusieurs rangées. Entre 761 et 1199 px, le texte et le pack sont côte à côte. Le sachet est centré à 75 % de la largeur des images originales. Le déplacement de la scène entière conserve le même repère pour les cinq images, la flèche et le lien.
+- **Dashboard.** Sous 1200 px, les panneaux quittent les positions du décor et grandissent avec le contenu. Deux colonnes au-dessus de 750 px laissent environ 350 px par panneau au minimum. En dessous, les cinq panneaux se suivent dans l’ordre du document. Le stade utilise `background-match.png`, la réserve utilise `pack-coach.png` et les données restent celles du composant. La navigation de RESP-02 est inchangée.
+- **Authentification.** Les deux composants chargent `pages/auth-responsive.css` après leurs styles respectifs. Jusqu’à 760 px de large ou 600 px de haut, les marges intérieures et les bordures entrent dans la largeur des cartes. Les champs gardent une taille de texte de 16 px et les messages longs peuvent revenir à la ligne.
+
+**Recette.** Comparer les quatre pages à 1366 × 768 et 1920 × 1080 avec les mêmes polices et données. Sur téléphone, tester le menu, le lien du pack au toucher et avec Entrée, le changement de maillot, les erreurs des formulaires et le dernier lien du dashboard. Vérifier les stocks de zéro, un et trois packs, le rappel activé et les noms longs. Edge avec API simulées et polices de repli ne couvre pas le clavier logiciel, le rendu des polices distantes ni les interactions Safari sur appareil.
+
 ## Suivi RESP-02 · Navigation privée
 
 Les mesures et priorités de RESP-01 ci-dessous décrivent l’état initial. RESP-02 conserve les cinq liens de `PrivateNavbar` dans une seule balise `nav`. Les couleurs, routes et icônes restent communes. Les seuils correspondent à la place disponible pour les libellés, le logo et les actions, solde long compris.

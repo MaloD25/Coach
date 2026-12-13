@@ -1,0 +1,35 @@
+@media (max-width: 760px), (max-height: 600px) {
+  :host,
+  .login-page,
+  .register-page {
+    min-height: 100dvh;
+  }
+
+  .login-page,
+  .register-page {
+    box-sizing: border-box;
+    grid-template-columns: minmax(0, 1fr);
+    padding: calc(16px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right))
+      calc(16px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+  }
+
+  .login-card,
+  .register-card {
+    box-sizing: border-box;
+    padding: clamp(18px, 5vw, 32px);
+    overflow-wrap: anywhere;
+  }
+
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: 12px;
+  }
+
+  input {
+    min-width: 0;
+    font-size: 16px;
+    scroll-margin-block: 1.5rem;
+  }
+}
