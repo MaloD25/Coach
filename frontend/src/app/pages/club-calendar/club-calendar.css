@@ -27,12 +27,6 @@
     --coach-navbar-background: transparent;
 }
 
-/* Les règles internes de cette seule instance peuvent peindre leur propre fond. */
-:host ::ng-deep>app-private-navbar.locker-navbar> :first-child,
-:host ::ng-deep>app-private-navbar.locker-navbar :is(nav, [role='navigation']) {
-    background: transparent;
-}
-
 .calendar-page,
 .calendar-page * {
     box-sizing: border-box;

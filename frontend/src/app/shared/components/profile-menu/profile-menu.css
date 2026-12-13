@@ -12,18 +12,24 @@
 }
 
 .profile-trigger { width: 36px; height: 36px; }
+@media (max-width: 1250px), (pointer: coarse) {
+  .profile-trigger:not(.compact), .profile-close { min-width: 44px; min-height: 44px; }
+}
 .profile-trigger.compact { width: 100%; height: 100%; }
 .profile-trigger:hover { background: #dbe8df; }
 
 .profile-dialog {
+  --safe-y: max(env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px));
+  --safe-x: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  --dialog-gap: 1.5rem;
   --ink: #143b30;
   --muted: #4e675b;
   --rule: #d8ded3;
   --paper: #fffdf7;
   --deep: #0c362a;
   box-sizing: border-box;
-  width: min(45rem, calc(100% - 1.5rem));
-  max-height: min(45rem, calc(100dvh - 1.5rem));
+  width: min(45rem, 100% - var(--dialog-gap) - 2 * var(--safe-x));
+  max-height: min(45rem, 100dvh - var(--dialog-gap) - 2 * var(--safe-y));
   padding: 0;
   border: 1px solid #97a79a;
   border-radius: 1.25rem;
@@ -34,6 +40,11 @@
 }
 
 .profile-dialog[open] { display: flex; flex-direction: column; }
+/* En paysage court, les onglets et le pied de fenêtre occupent presque toute la hauteur. */
+@media (max-height: 480px) {
+  .profile-dialog[open] { display: block; overflow: auto; }
+  .profile-dialog .profile-content { overflow: visible; }
+}
 .profile-dialog::backdrop { background: #0e201ab5; }
 
 .profile-dialog :focus-visible, .profile-trigger:focus-visible {
@@ -265,7 +276,7 @@
 .profile-progress { color: var(--muted); background: #f2f1e7; }
 
 @media (max-width: 600px) {
-  .profile-dialog { width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); border-radius: 1rem; }
+  .profile-dialog { --dialog-gap: 1rem; border-radius: 1rem; }
   .profile-header, .profile-content, .profile-footer { padding: .8rem .9rem; }
   .profile-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .45rem .75rem; }
   .profile-tabs button { justify-content: start; padding-inline: .55rem; }

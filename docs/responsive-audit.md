@@ -1,5 +1,24 @@
 # Coach — RESP-01 · Audit responsive
 
+## Suivi RESP-02 · Navigation privée
+
+Les mesures et priorités de RESP-01 ci-dessous décrivent l’état initial. RESP-02 conserve les cinq liens de `PrivateNavbar` dans une seule balise `nav`. Les couleurs, routes et icônes restent communes. Les seuils correspondent à la place disponible pour les libellés, le logo et les actions, solde long compris.
+
+| Largeur CSS | Disposition retenue |
+|---|---|
+| Au-delà de 1250 px | Présentation desktop d’origine. |
+| De 1100 à 1250 px inclus | Réduction des marges et de la place du logo. Le menu reste sur une ligne, y compris à 1180 px. |
+| De 761 à 1099 px | Icônes au-dessus des libellés sur la même rangée que les actions. À 761 px, il reste environ 418 px pour les cinq liens avec un solde à 13 chiffres sous Edge. |
+| Jusqu’à 760 px | En-tête en flux et menu fixe en bas. Les liens se partagent la largeur selon leur libellé, avec au moins 44 px par cible. À 320 px la plus petite largeur mesurée est de 51 px. |
+
+`styles.css` réserve l’espace de la barre fixe avec `--coach-nav-bottom`, partagé entre le menu, le padding du document et le scroll-padding. Les quatre marges de sécurité sont prises en compte sur les pages privées. Les scènes à en-tête absolu ont une hauteur minimale en mode large. Le menu du calendrier peut désormais avoir un fond opaque. Le message de stade indisponible ne doit plus élargir la fenêtre mobile. Sur une hauteur de 480 px ou moins, le profil défile en entier.
+
+**Recette Edge 159.** Comparaison de captures avant/après sur les huit routes privées à 1366 × 768 et 1920 × 1080, sans différence dans les 16 paires. Contrôle du menu à 320 × 568, 390 × 844, 412 × 915, 820 × 1180, 1024 × 768, 1180 × 820 et en rotation. À 1180 px, la barre finit à 65 px et le premier panneau du dashboard commence à 87 px. API simulées, polices de repli, match en pause, boutique et bilan en erreur, stade indisponible. Les contenus internes restent à traiter dans les tickets suivants.
+
+**À rejouer sur appareil.** Avec une carrière de test, parcourir les cinq destinations, vérifier l’indicateur actif, atteindre la dernière action de chaque page, tourner l’écran avec le profil ouvert puis fermer avec Échap. Vérifier le retour du focus, le clavier virtuel, le zoom et les encoches sur Safari iOS. Contrôler aussi les pages publiques avec le nouveau `viewport-fit=cover`.
+
+## Diagnostic initial RESP-01
+
 **Priorité à la navigation privée.** Le menu passe sur une deuxième ligne sans que l’en-tête réserve sa hauteur. Corriger chaque page par une marge différente laisserait le problème dépendre du solde, de la police et de l’orientation. Le deuxième obstacle est la lisibilité de Vie du club.
 
 ## Recette initiale du 13 décembre 2026

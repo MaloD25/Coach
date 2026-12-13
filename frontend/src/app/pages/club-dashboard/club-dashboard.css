@@ -31,7 +31,8 @@
 
     width: 100%;
     height: 100dvh;
-    min-height: 0;
+    /* À 10,6 % de la scène, le premier panneau doit rester sous la barre. */
+    min-height: 640px;
 
     margin: 0;
     overflow: hidden;
@@ -1123,7 +1124,7 @@ a.calendar-event:hover {
 .dashboard-error {
     position: absolute;
 
-    top: 8%;
+    top: max(65px, 8%);
     left: 25%;
     right: 25%;
 

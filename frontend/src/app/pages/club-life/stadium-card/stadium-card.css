@@ -94,6 +94,7 @@
 
 .stadium-unavailable {
     display: grid;
+    overflow-wrap: anywhere;
 
     flex: 1;
 
@@ -103,6 +104,13 @@
 
     font-style: italic;
     text-align: center;
+}
+
+/* Un message trop large agrandit la fenêtre de mise en page et décale le menu fixe. */
+@media (max-width: 760px) {
+    .stadium-unavailable {
+        font-size: clamp(11px, 3cqw, 1rem);
+    }
 }
 
 /* =====================================
