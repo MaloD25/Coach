@@ -524,7 +524,7 @@ button {
 /* Bouton principal */
 
 
-.promote-player {
+.move-player {
   display: block;
   width: 100%;
   margin-top: 8px;
@@ -548,16 +548,16 @@ button {
 }
 
 
-.promote-player:hover:not(:disabled) {
+.move-player:hover:not(:disabled) {
   filter: brightness(1.08);
 }
 
-.promote-player:disabled {
+.move-player:disabled {
   opacity: 0.6;
   cursor: wait;
 }
 
-.promote-player:focus-visible {
+.move-player:focus-visible {
   outline: 3px solid #075735;
   outline-offset: 2px;
 }
@@ -1330,4 +1330,129 @@ button {
 .kit-selector-actions button:disabled {
     opacity: .6;
     cursor: not-allowed;
+}
+
+@media (max-width: 1199px) {
+  .locker-room { padding: 10px; }
+  .locker-layout {
+    grid-template-columns: minmax(0, 1.15fr) minmax(340px, 1fr);
+    gap: 12px;
+  }
+  .locker-tabs { border-radius: 24px; }
+  .locker-tabs button {
+    min-height: 44px;
+    border-radius: 22px;
+    font: 800 clamp(11px, 3vw, 14px) / 1.1 'Barlow Condensed', Arial, sans-serif;
+  }
+  .player-grid {
+    grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+    gap: 10px;
+  }
+  .roster > section, .selected-player-panel {
+    padding: 10px;
+    border-radius: 14px;
+    background: linear-gradient(125deg, #fff5df, #f8dfb2);
+    box-shadow: 0 2px 6px #41200233;
+  }
+  .section-title { margin-bottom: 12px; font-size: 17px; }
+  .tactics-board {
+    border: 0;
+    background: transparent;
+    padding: 0;
+  }
+  .tactics-board-heading {
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    padding: 4px 6px 0;
+    margin: 0;
+    background: #075735;
+    border-radius: 18px 18px 0 0;
+    border: 3px solid #fff2d6;
+    border-bottom: 0;
+  }
+  .tactics-board-heading h2 {
+    margin: 4px auto;
+    padding: 4px 12px;
+    font-size: clamp(15px, 4vw, 19px);
+    font-style: italic;
+    border-radius: 24px;
+    background: #fff2d6;
+  }
+  .kit-selector-trigger {
+    width: 44px;
+    height: 44px;
+    color: #fff2d6;
+    border: none;
+  }
+  .kit-selector-trigger:hover { color: #075735; }
+  .pitch {
+    aspect-ratio: auto;
+    max-height: none;
+    padding: 4px 6px 10px;
+    border: 3px solid #fff2d6;
+    border-top: 0;
+    border-radius: 0 0 18px 18px;
+    overflow: visible;
+    scroll-margin-block: 8px;
+    box-shadow: 0 4px 6px #41200244;
+  }
+  .pitch-player, .pitch-empty {
+    --pitch-kit-height: clamp(32px, 9vw, 42px);
+    min-height: 52px;
+    width: 100%;
+    padding: 3px 1px;
+    gap: 0;
+  }
+  .pitch-name { padding: 2px 3px; font-size: 11px; }
+  .pitch.is-choosing-replacement .move-target .pitch-name {
+    background: #ffdf86;
+  }
+  .pitch-player:focus-visible { outline-offset: -2px; }
+  .player-detail { padding-bottom: 5px; }
+  .player-detail h3 { font-size: 16px; }
+  .detail-rating { min-height: 38px; min-width: 42px; font-size: 20px; }
+  .player-detail-main { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
+  .player-detail h3, .player-detail .eyebrow { margin: 0; }
+  .player-detail .eyebrow { width: 100%; }
+  .selected-player-panel {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px;
+  }
+  .player-detail, .lineup-feedback { grid-column: 1 / -1; }
+  .player-actions { display: contents; }
+  .player-actions button, .move-player {
+    min-height: 46px;
+    margin: 0;
+    padding: 5px 2px;
+    border-radius: 8px;
+    font: 800 clamp(11px, 3vw, 13px) / 1.15 'Barlow Condensed', Arial, sans-serif;
+    letter-spacing: normal;
+    overflow-wrap: anywhere;
+  }
+  .move-player { background: #075735; border: 0; }
+  .selected-player-panel:not(:has(.move-player)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tactic-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); }
+  .tactic-choice-description { font-size: 14px; overflow-wrap: anywhere; }
+  .tactic-title strong { font-size: 14px; overflow-wrap: anywhere; }
+  .kit-selector-options { min-width: 0; }
+  .kit-selector-actions { flex-wrap: wrap; }
+  .kit-selector-actions button, .removal-actions button { min-height: 44px; }
+}
+
+@media (min-width: 761px) and (max-width: 1199px) and (min-height: 650px) {
+  .tactics-board { position: sticky; top: 8px; }
+  .page-heading h1 { font-size: 4vw; }
+}
+
+@media (max-width: 760px) {
+  .locker-room { padding: 8px; }
+  .locker-layout { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .page-heading { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .mobile-cards .player-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .formation-grid { grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); }
+}
+
+@media (max-width: 369px) {
+  .mobile-cards .player-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

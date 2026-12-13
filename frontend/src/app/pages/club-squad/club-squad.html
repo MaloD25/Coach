@@ -21,7 +21,7 @@
 
     } @else {
 
-    <div class="locker-layout">
+    <div class="locker-layout" (keydown.escape)="cancelMove()">
 
         <!-- PARTIE GAUCHE : EFFECTIF -->
 
@@ -38,74 +38,24 @@
             <div class="locker-tabs" role="group" aria-label="Sections du vestiaire">
 
                 <button type="button" [class.locker-tab-current]="activeTab() === 'squad'"
-                    [attr.aria-pressed]="activeTab() === 'squad'" (click)="activeTab.set('squad')">
+                    [attr.aria-pressed]="activeTab() === 'squad'" (click)="selectTab('squad')">
                     Mon effectif
                 </button>
 
                 <button type="button" [class.locker-tab-current]="activeTab() === 'formation'"
-                    [attr.aria-pressed]="activeTab() === 'formation'" (click)="activeTab.set('formation')">
+                    [attr.aria-pressed]="activeTab() === 'formation'" (click)="selectTab('formation')">
                     Formation
                 </button>
 
                 <button type="button" [class.locker-tab-current]="activeTab() === 'tactics'"
-                    [attr.aria-pressed]="activeTab() === 'tactics'" (click)="activeTab.set('tactics')">
+                    [attr.aria-pressed]="activeTab() === 'tactics'" (click)="selectTab('tactics')">
                     Tactiques
                 </button>
 
             </div>
 
-            @if (activeTab() === 'squad') {
-
-            <!-- TITULAIRES -->
-
-            <section aria-labelledby="starters-title">
-
-                <h2 class="section-title" id="starters-title">
-                    Titulaires
-                    <span>{{ starters().length }}</span>
-                </h2>
-
-                <div class="player-grid">
-
-                    @for (player of starters(); track player.id) {
-                    <ng-container [ngTemplateOutlet]="compactPlayerCard" [ngTemplateOutletContext]="{
-                            $implicit: player
-                        }" />
-                    }
-
-                </div>
-
-            </section>
-
-            <!-- REMPLAÇANTS -->
-
-            <section aria-labelledby="substitutes-title">
-
-                <h2 class="section-title" id="substitutes-title">
-                    Remplaçants
-                    <span>{{ substitutes().length }}</span>
-                </h2>
-
-                <div class="player-grid">
-
-                    @for (player of substitutes(); track player.id) {
-
-                    <ng-container [ngTemplateOutlet]="compactPlayerCard" [ngTemplateOutletContext]="{
-                            $implicit: player
-                        }" />
-
-                    } @empty {
-
-                    <p class="message">
-                        Aucun remplaçant disponible.
-                    </p>
-
-                    }
-
-                </div>
-
-            </section>
-
+            @if (activeTab() === 'squad' && !stacked()) {
+                <ng-container [ngTemplateOutlet]="rosterCards" />
             } @else if (activeTab() === 'formation') {
 
             <!-- FORMATIONS -->
@@ -178,7 +128,7 @@
 
             </section>
 
-            } @else {
+            } @else if (activeTab() === 'tactics') {
 
             <!-- TACTIQUES -->
 
@@ -354,10 +304,10 @@
 
             <!-- TERRAIN -->
 
-            <div class="pitch" role="group" [attr.aria-label]="'Composition en ' + formation().label"
+            <div #pitchElement class="pitch" role="group" tabindex="-1" [attr.aria-label]="'Composition en ' + formation().label"
                 [style.grid-template-rows]="'repeat(' + formation().lines.length + ', minmax(0, 1fr))'"
                 [class.is-choosing-replacement]="
-                            pendingSubstituteId() !== null
+                            pendingPlayerId() !== null
                         ">
 
                 <svg class="pitch-lines" viewBox="0 0 360 400" preserveAspectRatio="none" aria-hidden="true">
@@ -384,6 +334,7 @@
                     @if (slot.player; as player) {
 
                     <button type="button" class="pitch-player" [draggable]="!saving()"
+                        [class.move-target]="canMoveTo(player.id)"
                         [class.is-drop-target]="canDropOn(player.id)" (dragstart)="onPlayerDragStart($event, player.id)"
                         (dragover)="onPlayerDragOver($event, player.id)" (drop)="onPlayerDrop($event, player.id)"
                         (dragend)="onPlayerDragEnd()" [attr.aria-label]="
@@ -411,11 +362,12 @@
 
                     } @else {
 
-                    <span class="pitch-empty" [attr.aria-label]="
+                    <button class="pitch-empty" type="button" [disabled]="saving() || pendingPlayerId() === null"
+                        (click)="fillVacancy(slot.index)" [attr.aria-label]="
                                                 slot.position + ' vacant'
                                             ">
                         {{ slot.position }}
-                    </span>
+                    </button>
 
                     }
 
@@ -469,14 +421,15 @@
 
                 <!-- BOUTON TITULARISER -->
 
-                @if (!isStarter(player.id)) {
+                @if (!isStarter(player.id) || selectedId() !== null || stacked()) {
 
-                <button type="button" class="promote-player" [disabled]="saving()" (click)="startTitularization()">
+                <button type="button" [class.promote-player]="!isStarter(player.id)" class="move-player"
+                    [disabled]="saving() || savingConfiguration()" (click)="startMove()">
 
                     {{
-                    pendingSubstituteId() === player.id
+                    pendingPlayerId() === player.id
                     ? 'ANNULER'
-                    : 'TITULARISER ↑'
+                    : isStarter(player.id) ? 'CHANGER DE POSTE' : 'TITULARISER ↑'
                     }}
 
                 </button>
@@ -493,7 +446,7 @@
                     </button>
 
 
-                    <button type="button" class="remove-player"
+                    <button type="button" class="remove-player" aria-label="Retirer le joueur de l’effectif" aria-haspopup="dialog"
                         [disabled]="saving() || savingConfiguration() || removingPlayer()"
                         (click)="openRemovalConfirmation(player, removePlayerDialog)">
                         RETIRER LE JOUEUR
@@ -526,6 +479,65 @@
 
         </aside>
 
+        @if (stacked() && activeTab() === 'squad') {
+            <div class="roster mobile-cards">
+                <ng-container [ngTemplateOutlet]="rosterCards" />
+            </div>
+        }
+
+        <ng-template #rosterCards>
+            <!-- TITULAIRES -->
+
+            <section aria-labelledby="starters-title">
+
+                <h2 class="section-title" id="starters-title">
+                    Titulaires
+                    <span>{{ starters().length }}</span>
+                </h2>
+
+                <div class="player-grid">
+
+                    @for (player of starters(); track player.id) {
+                    <ng-container [ngTemplateOutlet]="compactPlayerCard" [ngTemplateOutletContext]="{
+                            $implicit: player
+                        }" />
+                    }
+
+                </div>
+
+            </section>
+
+            <!-- REMPLAÇANTS -->
+
+            <section aria-labelledby="substitutes-title">
+
+                <h2 class="section-title" id="substitutes-title">
+                    Remplaçants
+                    <span>{{ substitutes().length }}</span>
+                </h2>
+
+                <div class="player-grid">
+
+                    @for (player of substitutes(); track player.id) {
+
+                    <ng-container [ngTemplateOutlet]="compactPlayerCard" [ngTemplateOutletContext]="{
+                            $implicit: player
+                        }" />
+
+                    } @empty {
+
+                    <p class="message">
+                        Aucun remplaçant disponible.
+                    </p>
+
+                    }
+
+                </div>
+
+            </section>
+
+        </ng-template>
+
     </div>
 
     }
@@ -546,7 +558,7 @@
             [class.is-drop-target]="canDropOn(player.id)" (dragstart)="onPlayerDragStart($event, player.id)"
             (dragover)="onPlayerDragOver($event, player.id)" (drop)="onPlayerDrop($event, player.id)"
             (dragend)="onPlayerDragEnd()" [class.is-selected]="selectedPlayer()?.id === player.id"
-            [attr.aria-pressed]="selectedPlayer()?.id === player.id" (click)="selectPlayer(player.id)">
+            [attr.aria-pressed]="selectedPlayer()?.id === player.id" (click)="selectRosterPlayer(player.id, $event)">
 
             <app-player-card class="player-card-square" [player]="player" />
 

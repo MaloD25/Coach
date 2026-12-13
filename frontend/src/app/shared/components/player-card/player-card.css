@@ -205,6 +205,15 @@
   line-height: 1.12;
 }
 
+@media (max-width: 1199px) {
+  /* Laisser grandir la carte quand le nom occupe plusieurs lignes. */
+  :host(.player-card-square) .card {
+    aspect-ratio: auto;
+    min-height: 100cqi;
+    grid-template-rows: auto minmax(min-content, 1fr) auto auto;
+  }
+}
+
 /* Garder la police d’origine sur la note uniquement */
 .card-header,
 .card-position,

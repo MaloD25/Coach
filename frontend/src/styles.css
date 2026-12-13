@@ -19,6 +19,11 @@ html:has(app-private-navbar) {
   html:has(app-private-navbar) {
     --coach-nav-bottom: calc(max(64px, 4rem) + env(safe-area-inset-bottom, 0px));
   }
+
+  /* Packs déduit déjà la barre fixe de sa hauteur. Le body réserve le bas. */
+  app-root:has(> app-club-packs .packs-stage) {
+    min-height: 0;
+  }
 }
 
 body:has(app-private-navbar) {

@@ -16,7 +16,7 @@
                 <header class="review-header replacement-header">
                     <div>
                         <p class="replacement-eyebrow">Bilan du pack / Remplacements</p>
-                        <h1 id="pack-replacements-title">Choisir les remplacements</h1>
+                        <h1 #stageTitle tabindex="-1" id="pack-replacements-title">Choisir les remplacements</h1>
                     </div>
 
                     <p class="replacement-badge">
@@ -115,7 +115,7 @@
         } @else if (reviewing()) {
             <section class="pack-review pack-review--fit" aria-labelledby="pack-review-title">
                 <header class="review-header">
-                    <h1 id="pack-review-title">Bilan du pack</h1>
+                    <h1 #stageTitle tabindex="-1" id="pack-review-title">Bilan du pack</h1>
 
                     @if (squadLoading()) {
                         <p role="status">Chargement de ton effectif…</p>
@@ -228,7 +228,7 @@
                 </footer>
             </section>
         } @else if (currentCard(); as player) {
-            <p class="reveal-counter" role="status">Carte {{ cardIndex() + 1 }} sur {{ pack.cards.length }}</p>
+            <p #stageTitle tabindex="-1" class="reveal-counter" role="status">Carte {{ cardIndex() + 1 }} sur {{ pack.cards.length }}</p>
 
             <div class="packs-media">
                 @for (revealedPlayer of [player]; track revealedPlayer.id) {
@@ -273,7 +273,7 @@
     } @else {
         @let canOpenPack = !!availability()?.available && !loading() && !errorMessage() && !packActionPending();
 
-        <div class="pack-status">
+        <div #stageTitle tabindex="-1" class="pack-status">
             @if (errorMessage()) {
                 <p role="alert">{{ errorMessage() }}</p>
 

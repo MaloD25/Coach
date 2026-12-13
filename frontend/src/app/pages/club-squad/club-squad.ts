@@ -3,9 +3,11 @@ import {
     Component,
     computed,
     DestroyRef,
+    ElementRef,
     inject,
     OnInit,
     signal,
+    viewChild,
     InjectionToken,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -54,7 +56,10 @@ export class ClubSquad implements OnInit {
     private readonly clubApi = inject(ClubApi);
     private readonly currentClub = inject(CurrentClub);
     private readonly destroyRef = inject(DestroyRef);
-    private readonly selectedId = signal<number | null>(null);
+    protected readonly selectedId = signal<number | null>(null);
+    private readonly narrowScreen = globalThis.matchMedia?.('(max-width: 760px)');
+    protected readonly stacked = signal(this.narrowScreen?.matches ?? false);
+    private readonly pitchElement = viewChild<ElementRef<HTMLElement>>('pitchElement');
     private readonly loadKitImage = inject(CLUB_SQUAD_KIT_IMAGE_LOADER);
     readonly players = signal<SquadPlayerResponse[] | null>(null);
     readonly loading = signal(true);
@@ -77,7 +82,7 @@ export class ClubSquad implements OnInit {
     readonly playerToRemove = signal<SquadPlayerResponse | null>(null);
     readonly removingPlayer = signal(false);
     readonly removalError = signal('');
-    readonly pendingSubstituteId = signal<number | null>(null);
+    readonly pendingPlayerId = signal<number | null>(null);
     readonly lineupMessage = signal('');
     readonly lineupError = signal('');
     readonly draggedPlayerId = signal<number | null>(null);
@@ -93,9 +98,11 @@ export class ClubSquad implements OnInit {
         let slotIndex = 0;
 
         return this.formation().lines.map(line => line.map(position => {
-            const playerId = playersBySlot.get(slotIndex++);
+            const index = slotIndex++;
+            const playerId = playersBySlot.get(index);
 
             return {
+                index,
                 position,
                 player: playerId === undefined
                     ? null
@@ -136,6 +143,10 @@ export class ClubSquad implements OnInit {
     }));
 
     ngOnInit(): void {
+        const resize = (event: MediaQueryListEvent) => this.stacked.set(event.matches);
+        this.narrowScreen?.addEventListener('change', resize);
+        this.destroyRef.onDestroy(() => this.narrowScreen?.removeEventListener('change', resize));
+
         this.clubApi.getMyClub()
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
@@ -267,7 +278,29 @@ export class ClubSquad implements OnInit {
 
 
     selectPlayer(id: number): void {
+        if (this.saving()) return;
+        this.cancelMove();
         this.selectedId.set(id);
+    }
+
+    selectRosterPlayer(id: number, event: MouseEvent): void {
+        if (this.saving()) return;
+        this.selectPlayer(id);
+        if (this.stacked() || ('pointerType' in event && event.pointerType === 'touch')) {
+            this.startMove();
+        }
+    }
+
+    cancelMove(): void {
+        if (this.saving()) return;
+        this.pendingPlayerId.set(null);
+        this.lineupMessage.set('');
+        this.lineupError.set('');
+    }
+
+    selectTab(tab: 'squad' | 'formation' | 'tactics'): void {
+        this.cancelMove();
+        this.activeTab.set(tab);
     }
 
     openRemovalConfirmation(
@@ -319,7 +352,7 @@ export class ClubSquad implements OnInit {
 
                     // Réinitialiser la sélection.
                     this.selectedId.set(null);
-                    this.pendingSubstituteId.set(null);
+                    this.pendingPlayerId.set(null);
                     this.draggedPlayerId.set(null);
 
                     this.lineupMessage.set(
@@ -356,38 +389,50 @@ export class ClubSquad implements OnInit {
         return this.lineup().some(slot => slot.playerId === playerId);
     }
 
-    startTitularization(): void {
+    startMove(): void {
         const selected = this.selectedPlayer();
 
-        if (!selected || this.isStarter(selected.id) || this.saving()) {
+        if (!selected || this.saving() || this.savingConfiguration()) {
             return;
         }
 
-        if (this.pendingSubstituteId() === selected.id) {
-            this.pendingSubstituteId.set(null);
-            this.lineupMessage.set('');
+        if (this.pendingPlayerId() === selected.id) {
+            this.cancelMove();
             return;
         }
 
-        this.pendingSubstituteId.set(selected.id);
+        this.pendingPlayerId.set(selected.id);
         this.lineupError.set('');
-        this.lineupMessage.set(
-            'Clique sur le titulaire à remplacer sur le terrain.'
-        );
+        const prompt = this.isStarter(selected.id)
+            ? 'Choisis un autre titulaire pour échanger leurs postes.'
+            : 'Clique sur le titulaire à remplacer sur le terrain.';
+        this.lineupMessage.set(this.lineup().length === 10 ? 'Choisis le poste vacant.' : prompt);
+        const pitch = this.pitchElement()?.nativeElement;
+        pitch?.focus({ preventScroll: true });
+        pitch?.scrollIntoView?.({ block: 'center', behavior: 'instant' });
     }
 
 
     selectPitchPlayer(playerId: number): void {
-        const substituteId = this.pendingSubstituteId();
-
-        // Clic normal : afficher simplement les informations du joueur.
-        if (substituteId === null) {
+        if (this.saving()) return;
+        const sourceId = this.pendingPlayerId();
+        if (sourceId === null || sourceId === playerId) {
             this.selectPlayer(playerId);
             return;
         }
+        this.swapPlayers(sourceId, playerId);
+    }
 
-        // Clic après "Titulariser" : effectuer le remplacement.
-        this.swapPlayers(substituteId, playerId);
+    fillVacancy(index: number): void {
+        const player = this.selectedPlayer();
+        if (!player || this.saving() || this.pendingPlayerId() !== player.id) return;
+        const slots = this.lineup();
+        if (index < 0 || index > 10 || this.isStarter(player.id) || slots.length !== 10 ||
+            slots.some(slot => slot.slotIndex === index) || !this.canOccupy(player, index)) {
+            this.lineupError.set('Ce poste doit être complété par un remplaçant compatible.');
+            return;
+        }
+        this.saveLineup([...slots, { slotIndex: index, playerId: player.id }], player.id);
     }
 
     // -------------------------------------------------------
@@ -400,6 +445,7 @@ export class ClubSquad implements OnInit {
             return;
         }
 
+        this.cancelMove();
         this.draggedPlayerId.set(playerId);
 
         // Nécessaire pour activer le drag-and-drop natif.
@@ -447,12 +493,17 @@ export class ClubSquad implements OnInit {
         return sourceId !== null && this.canSwap(sourceId, targetId);
     }
 
+    canMoveTo(targetId: number): boolean {
+        const sourceId = this.pendingPlayerId();
+        return sourceId !== null && this.canSwap(sourceId, targetId);
+    }
+
     // -------------------------------------------------------
     // VALIDATION DE L'ÉCHANGE
     // -------------------------------------------------------
 
     private canSwap(sourceId: number, targetId: number): boolean {
-        if (this.saving() || sourceId === targetId) {
+        if (this.saving() || this.lineup().length !== 11 || sourceId === targetId) {
             return false;
         }
 
@@ -477,27 +528,12 @@ export class ClubSquad implements OnInit {
             return false;
         }
 
-        // Vérifier le poste que le joueur déplacé va occuper.
-        if (targetSlot) {
-            const goalkeeperSlot = targetSlot.slotIndex === 10;
-            const goalkeeperPlayer = source.position === 'G';
+        return (!targetSlot || this.canOccupy(source, targetSlot.slotIndex))
+            && (!sourceSlot || this.canOccupy(target, sourceSlot.slotIndex));
+    }
 
-            if (goalkeeperSlot !== goalkeeperPlayer) {
-                return false;
-            }
-        }
-
-        // Vérifier également le poste de l'autre joueur.
-        if (sourceSlot) {
-            const goalkeeperSlot = sourceSlot.slotIndex === 10;
-            const goalkeeperPlayer = target.position === 'G';
-
-            if (goalkeeperSlot !== goalkeeperPlayer) {
-                return false;
-            }
-        }
-
-        return true;
+    private canOccupy(player: SquadPlayerResponse, index: number): boolean {
+        return (index === 10) === (player.position === 'G');
     }
 
     // -------------------------------------------------------
@@ -533,6 +569,10 @@ export class ClubSquad implements OnInit {
             return slot;
         });
 
+        this.saveLineup(updated, targetSlot ? sourceId : targetId);
+    }
+
+    private saveLineup(updated: LineupSlot[], selectedId: number): void {
         this.saving.set(true);
         this.lineupError.set('');
         this.lineupMessage.set('Enregistrement de la composition…');
@@ -547,13 +587,9 @@ export class ClubSquad implements OnInit {
                     // Modifier le terrain uniquement après validation serveur.
                     this.lineup.set(updated);
 
-                    // Sélectionner le joueur qui vient de prendre la place.
-                    this.selectedId.set(
-                        targetSlot ? sourceId : targetId
-                    );
-
-                    this.pendingSubstituteId.set(null);
-                    this.lineupMessage.set('');
+                    this.selectedId.set(selectedId);
+                    this.pendingPlayerId.set(null);
+                    this.lineupMessage.set('Onze mis à jour.');
                     this.lineupError.set('');
                 },
                 error: () => {

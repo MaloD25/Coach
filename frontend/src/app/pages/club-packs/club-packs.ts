@@ -1,4 +1,7 @@
-import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import {
+    afterNextRender, Component, computed, DestroyRef, ElementRef,
+    inject, Injector, OnInit, signal, viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, forkJoin, interval, map, Observable, timer } from 'rxjs';
 
@@ -16,6 +19,8 @@ import { PrivateNavbar } from '../../shared/components/private-navbar/private-na
     styleUrl: './club-packs.css',
 })
 export class ClubPacks implements OnInit {
+    private readonly injector = inject(Injector);
+    private readonly stageTitle = viewChild<ElementRef<HTMLElement>>('stageTitle');
     private readonly packApi = inject(PackApi);
     private readonly settings = inject(ProfileSettings);
     private readonly clubApi = inject(ClubApi);
@@ -246,6 +251,8 @@ export class ClubPacks implements OnInit {
 
         if (this.cardIndex() + 1 < pack.cards.length) {
             this.cardIndex.update(index => index + 1);
+            // Une animation rare désactive temporairement le bouton qui avait le focus.
+            if (this.revealLocked()) this.focusStage();
             return;
         }
 
@@ -255,6 +262,7 @@ export class ClubPacks implements OnInit {
         this.departureIds.set([]);
         this.choosingReplacements.set(false);
         this.reviewing.set(true);
+        this.focusStage();
         this.loadSquadSize();
     }
 
@@ -329,6 +337,7 @@ export class ClubPacks implements OnInit {
         this.departureIds.set([]);
         this.confirmationError.set('');
         this.choosingReplacements.set(true);
+        this.focusStage();
     }
 
     backToReview(): void {
@@ -337,6 +346,7 @@ export class ClubPacks implements OnInit {
         this.departureIds.set([]);
         this.confirmationError.set('');
         this.choosingReplacements.set(false);
+        this.focusStage();
     }
 
     toggleDeparture(playerId: number): void {
@@ -392,6 +402,7 @@ export class ClubPacks implements OnInit {
                     this.squadSize.set(result.finalSquadSize);
                     this.opening.set({ ...pack, confirmed: true });
                     this.choosingReplacements.set(false);
+                    this.focusStage();
                     this.departureIds.set([]);
                 },
                 error: error => {
@@ -410,7 +421,16 @@ export class ClubPacks implements OnInit {
         this.reviewing.set(false);
         this.selectedIds.set([]);
         this.opening.set(null);
+        this.focusStage();
         this.refreshAvailability();
+    }
+
+    private focusStage(): void {
+        afterNextRender(() => {
+            const title = this.stageTitle()?.nativeElement;
+            title?.focus({ preventScroll: true });
+            title?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+        }, { injector: this.injector });
     }
 
     private revealPack(request: Observable<PackOpening>): void {
@@ -425,6 +445,7 @@ export class ClubPacks implements OnInit {
                 this.finishedRevealId.set(null);
                 this.cardIndex.set(0);
                 this.opening.set(pack);
+                this.focusStage();
             },
             error: () => {
                 this.packActionError.set('Impossible de charger les cartes du pack. Réessaie.');

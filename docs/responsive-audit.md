@@ -1,5 +1,14 @@
 # Coach — RESP-01 · Audit responsive
 
+## Suivi RESP-04 · Effectif, formation, tactiques et packs
+
+- **Effectif.** Jusqu’à 760 px, les onglets précèdent le terrain, les actions puis la liste. Angular place le même modèle de liste après le terrain pour conserver cet ordre au clavier. Trois colonnes à partir de 370 px laissent environ 100 px par carte, deux en dessous. Les cartes peuvent grandir avec le nom. Le terrain abrège les noms longs et le panneau de sélection les affiche en entier. De 761 à 1199 px, deux colonnes maintiennent au moins 340 px pour le terrain.
+- **Composition.** Toucher une carte ou l’activer sur petit écran place le focus sur le terrain. Choisir un poste compatible échange les titulaires ou renvoie le titulaire remplacé sur le banc. Depuis le terrain, sélectionner le joueur puis utiliser « Changer de poste ». Échap, « Annuler » ou un nouvel appui sur le titulaire source annulent le déplacement. Le glisser-déposer conserve la même validation et la même sauvegarde. Le serveur reçoit les onze couples de poste et joueur et conserve le calcul des malus.
+- **Poste vacant.** Le serveur initialise ou restaure normalement un onze complet. Le test d’un poste manquant injecte dix titulaires côté composant. Seul un remplaçant compatible peut alors compléter les onze postes. « Retirer le joueur » reste une sortie définitive de l’effectif avec confirmation.
+- **Packs.** Sous 1200 px, la réserve et la révélation utilisent le stade existant `background-match.png`. La hauteur disponible limite la taille du sachet. Jusqu’à 760 px, le bilan utilise deux colonnes et les groupes de départs se suivent verticalement. Le focus rejoint le titre aux changements d’étape et le compteur quand une animation verrouille le bouton suivant.
+
+**Recette.** Comparer les cinq vues à 1366 × 768 et 1920 × 1080 à focus égal. Tester à partir de 320 px un nom long, les lignes de cinq joueurs, un échange, un remplacement, l’annulation du retrait et la restauration après rechargement. Vérifier les stocks vide et plein, les révélations STAR et GOAT avec et sans réduction des animations, la relecture et les départs à 30 joueurs. Sur appareil, contrôler les gestes natifs, les zones sûres et la rotation pendant une sélection.
+
 ## Suivi RESP-03 · Accueil, authentification et dashboard
 
 Le périmètre validé pour RESP-03 inclut le dashboard. La création du club et la page privée Packs restent hors de ce ticket. Le découpage initial en fin de document est historique.
