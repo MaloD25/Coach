@@ -252,8 +252,19 @@ describe('ClubCalendar', () => {
         const panel = host.querySelector('.europe-panel');
 
         expect(panel?.classList.contains('competition-c3')).toBe(true);
-        expect(panel?.textContent).toContain('Ligue Europa');
         expect(panel?.textContent).toContain('Huitièmes de finale');
+
+        if (primary) {
+            expect(panel?.textContent).toContain('Ligue Europa');
+        } else {
+            const trophy = panel?.querySelector<HTMLImageElement>(
+                '.europe-preview-trophy'
+            );
+
+            expect(trophy).not.toBeNull();
+            expect(trophy?.getAttribute('alt')).toBe('Ligue Europa');
+            expect(panel?.textContent).not.toContain('Ligue Europa');
+        }
         if (primary) {
             expect(panel?.closest('.competition-primary')).not.toBeNull();
             const trigger = panel!.querySelector('.competition-open')!;
@@ -502,8 +513,10 @@ describe('ClubCalendar', () => {
         const cup = { ...match, competitionCode: 'NATIONAL_CUP', homeGoals: null, awayGoals: null };
         api.getNationalCup.mockReturnValue(of([
             { ...cup, matchId: 7, awayClubLogoId: 541, homeGoals: 0, awayGoals: 0, homePenalties: 3, awayPenalties: 4 },
-            { ...cup, matchId: 6, homeTeam: 'Club à domicile', awayTeam: 'Malo FC',
-                playerAtHome: false, playerAtAway: true, homeClubLogoId: 541 },
+            {
+                ...cup, matchId: 6, homeTeam: 'Club à domicile', awayTeam: 'Malo FC',
+                playerAtHome: false, playerAtAway: true, homeClubLogoId: 541
+            },
             { ...cup, matchId: 8, playerAtHome: false, playerAtAway: false },
         ]));
         vi.spyOn(TestBed.inject(ClubApi), 'getMyClub').mockReturnValue(of({
