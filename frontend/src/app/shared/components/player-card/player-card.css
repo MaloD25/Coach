@@ -310,6 +310,7 @@
   word-break: normal;
   overflow-wrap: normal;
 }
+
 /* =====================================
    CARTE DU MEILLEUR BUTEUR — VIE DU CLUB
 ===================================== */
@@ -332,4 +333,28 @@
   line-height: 1.05;
 
   overflow-wrap: anywhere;
+}
+
+/* ==========================================
+   CARTES DES TEMPS FORTS — MATCH EN DIRECT
+========================================== */
+
+:host(.highlight-card) .card {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 3cqi;
+  padding: 6cqi;
+}
+
+:host(.highlight-card) .card-header {
+  font-size: clamp(10px, 8cqi, 19px);
+}
+
+:host(.highlight-card) .card-name {
+  font-size: clamp(10px, 8cqi, 19px);
+  line-height: 1.1;
+  letter-spacing: 0;
+  text-align: center;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }

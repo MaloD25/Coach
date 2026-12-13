@@ -214,3 +214,38 @@ button.top-scorer {
     cursor: default;
     opacity: 1;
 }
+
+/* Typographie des statistiques historiques */
+
+.club-history {
+    font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+}
+
+.history-stat-value {
+    font-weight: 750;
+    font-style: normal;
+
+    text-shadow: none;
+}
+
+.history-stat-label {
+    font-weight: 400;
+}
+
+.top-scorer {
+    text-shadow: none;
+}
+
+.top-scorer-title {
+    font-weight: 600;
+    font-style: normal;
+}
+
+.top-scorer-goals {
+    font-weight: 800;
+    font-style: normal;
+}
+
+.top-scorer-empty span {
+    font-style: normal;
+}

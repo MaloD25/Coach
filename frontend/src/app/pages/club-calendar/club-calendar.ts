@@ -159,6 +159,31 @@ export class ClubCalendar implements OnInit {
     });
     readonly monthState = signal<MonthState>({ kind: 'loading' });
     readonly standingsState = signal<StandingsState>({ kind: 'loading' });
+    protected standingsPreview(
+        rows: CareerLeagueStanding[],
+        primary: boolean,
+    ): CareerLeagueStanding[] {
+
+        const visibleRows = primary ? 5 : 3;
+
+        const playerIndex = rows.findIndex(
+            row => row.playerControlled
+        );
+
+        if (playerIndex === -1) {
+            return rows.slice(0, visibleRows);
+        }
+
+        const start = Math.max(
+            0,
+            Math.min(
+                playerIndex - Math.floor(visibleRows / 2),
+                rows.length - visibleRows
+            )
+        );
+
+        return rows.slice(start, start + visibleRows);
+    }
     protected readonly cupState = signal<CupState>({ kind: 'idle' });
     protected readonly europeState = signal<EuropeState>({ kind: 'loading' });
     protected readonly europeName = computed(() => {

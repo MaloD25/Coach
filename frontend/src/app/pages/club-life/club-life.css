@@ -218,6 +218,60 @@
 
     width: 29.5%;
     height: 46.5%;
+
+    isolation: isolate;
+    overflow: visible;
+}
+
+/* Feuille principale */
+.club-life-journal::before {
+    content: '';
+
+    position: absolute;
+    inset: -2cqh -2.15cqw;
+
+    z-index: -2;
+
+    background:
+        radial-gradient(circle at 18% 14%, rgb(255 255 255 / 45%), transparent 28%),
+        radial-gradient(circle at 82% 84%, rgb(124 96 50 / 7%), transparent 34%),
+        repeating-linear-gradient(0deg,
+            rgb(126 98 54 / 2.2%) 0 1px,
+            transparent 1px 5px),
+        linear-gradient(125deg, #fff6e2, #f1e0be);
+
+    border: 1px solid #d0bd96;
+    border-radius: 2px;
+
+    box-shadow:
+        0 4px 12px rgb(64 45 20 / 14%),
+        inset 0 0 0 1px rgb(255 255 255 / 45%),
+        inset 0 0 18px rgb(113 87 47 / 5%);
+
+    pointer-events: none;
+}
+
+/* Petit coin de feuille replié */
+.club-life-journal::after {
+    content: '';
+
+    position: absolute;
+
+    right: -2.15cqw;
+    bottom: -2cqh;
+
+    width: 1.35cqw;
+    height: 2.25cqh;
+
+    z-index: -1;
+
+    background:
+        linear-gradient(135deg, #e4d1ad 0 48%, #c4ab81 49% 52%, #f9efd8 53% 100%);
+
+    clip-path: polygon(100% 0, 0 100%, 100% 100%);
+
+    box-shadow: -1px -1px 4px rgb(59 41 19 / 18%);
+    pointer-events: none;
 }
 
 /* =====================================
@@ -227,11 +281,11 @@
 .club-life-stadium {
     position: absolute;
 
-    top: 25%;
+    top: 23%;
     left: 79.3%;
 
-    width: 17.7%;
-    height: 40%;
+    width: 18.9%;
+    height: 42%;
 }
 
 /* =====================================
@@ -544,6 +598,7 @@
     font-size: 22px;
     font-weight: 900;
 }
+
 /* Édition papier du journal */
 .archives-dialog {
     background: linear-gradient(125deg, #fff5df, #f3e5c7);
@@ -579,4 +634,11 @@
 
 .archives-dialog .history-dialog-body {
     scrollbar-color: #a38d64 #f2e4c6;
+}
+
+.club-name {
+    font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+
+    font-weight: 700;
+    font-style: normal;
 }

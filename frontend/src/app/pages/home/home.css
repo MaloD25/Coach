@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;600;700&display=swap');
 /* ==========================================
    COACH — STYLE GLOBAL
 ========================================== */
@@ -343,6 +344,40 @@ button:disabled {
   cursor: pointer;
 }
 
+/* Indications visuelles du pack interactif */
+
+.hero-pack-hints {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+
+  width: 100%;
+  height: 100%;
+
+  pointer-events: none;
+  user-select: none;
+
+  color: #ffffff;
+}
+
+.hero-pack-hints path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pack-hint-label {
+  fill: currentColor;
+
+  font-family: 'Caveat', cursive;
+
+  font-size: 52px;
+  font-weight: 600;
+  font-style: normal;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hero-frame.is-current:not(:first-child) {
     visibility: hidden;
@@ -635,7 +670,10 @@ button:disabled {
 
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
 }
-.privacy-link { color: inherit; }
+
+.privacy-link {
+  color: inherit;
+}
 
 /* Fondu des fonds autour de la courbe. */
 .story {
@@ -711,7 +749,7 @@ button:disabled {
   background: #d7ba79;
 }
 
-.story-copy > p {
+.story-copy>p {
   max-width: 43ch;
   margin: 0;
   font-size: clamp(16px, 1.25vw, 20px);
@@ -731,7 +769,7 @@ button:disabled {
 }
 
 .story-packs .story-copy h2::after,
-.story-packs .story-copy > p {
+.story-packs .story-copy>p {
   margin-inline: auto;
 }
 
@@ -760,21 +798,39 @@ button:disabled {
   position: relative;
   flex: 0 0 21%;
   min-width: 0;
-  transform: translateY(calc(var(--drop) + var(--lift, 0px)))
-    rotate(var(--angle, var(--tilt))) scale(var(--zoom, 1));
+  transform: translateY(calc(var(--drop) + var(--lift, 0px))) rotate(var(--angle, var(--tilt))) scale(var(--zoom, 1));
   filter: drop-shadow(0 13px 15px #0009);
   transition: transform 230ms ease;
 }
 
-.pack-fan li + li {
+.pack-fan li+li {
   margin-inline-start: -3.1%;
 }
 
-.pack-fan li:nth-child(1) { --tilt: -14deg; --drop: 34px; }
-.pack-fan li:nth-child(2) { --tilt: -7deg; --drop: 12px; }
-.pack-fan li:nth-child(3) { z-index: 2; }
-.pack-fan li:nth-child(4) { --tilt: 7deg; --drop: 12px; }
-.pack-fan li:nth-child(5) { --tilt: 14deg; --drop: 34px; }
+.pack-fan li:nth-child(1) {
+  --tilt: -14deg;
+  --drop: 34px;
+}
+
+.pack-fan li:nth-child(2) {
+  --tilt: -7deg;
+  --drop: 12px;
+}
+
+.pack-fan li:nth-child(3) {
+  z-index: 2;
+}
+
+.pack-fan li:nth-child(4) {
+  --tilt: 7deg;
+  --drop: 12px;
+}
+
+.pack-fan li:nth-child(5) {
+  --tilt: 14deg;
+  --drop: 34px;
+}
+
 .pack-fan li:focus-within {
   --lift: -12px;
   --angle: 0deg;
@@ -894,7 +950,7 @@ figcaption {
   font-size: 13px;
 }
 
-.kit-controls > label,
+.kit-controls>label,
 .kit-controls legend {
   color: #e6cd97;
   font-weight: 700;
@@ -999,14 +1055,28 @@ figcaption {
       animation-range: entry var(--card-start, 3%) entry var(--card-end, 48%);
     }
 
-    .pack-fan li:nth-child(2n) { --card-start: 14%; --card-end: 65%; }
-    .pack-fan li:nth-child(3) { --card-start: 22%; --card-end: 78%; }
+    .pack-fan li:nth-child(2n) {
+      --card-start: 14%;
+      --card-end: 65%;
+    }
+
+    .pack-fan li:nth-child(3) {
+      --card-start: 22%;
+      --card-end: 78%;
+    }
   }
 }
 
 @keyframes home-enter {
-  from { opacity: 0.65; translate: 0 24px; }
-  to { opacity: 1; translate: 0 0; }
+  from {
+    opacity: 0.65;
+    translate: 0 24px;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
 }
 
 @media (min-width: 761px) {
@@ -1089,7 +1159,7 @@ figcaption {
     flex-basis: 26%;
   }
 
-  .pack-fan li + li {
+  .pack-fan li+li {
     margin-inline-start: -8.5%;
   }
 
@@ -1104,6 +1174,7 @@ figcaption {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .pack-fan li,
   .nav-links a,
   .btn {
