@@ -14,7 +14,7 @@ import { Auth } from '../../core/auth/auth';
   selector: 'app-register',
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './register.html',
-  styleUrl: './register.css',
+  styleUrls: ['./register.css', '../auth-responsive.css'],
 })
 export class Register {
   private readonly formBuilder = inject(FormBuilder);

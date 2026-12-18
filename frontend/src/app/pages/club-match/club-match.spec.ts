@@ -84,7 +84,7 @@ describe('ClubMatch', () => {
   };
 
   beforeEach(async () => {
-    vi.clearAllMocks();
+    for (const request of Object.values(live)) request.mockReset();
     calendar.getChampionsLeague.mockReset();
     calendar.getChampionsLeague.mockReturnValue(of(null));
 
@@ -157,6 +157,7 @@ describe('ClubMatch', () => {
       open();
       expect(fixture.nativeElement.querySelector('.skip-button')).toBeNull();
       expect(fixture.nativeElement.querySelector('.keeper app-player-card')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.shooter-card').textContent).toContain('Milo Laurent');
       expect(fixture.nativeElement.querySelector('.turn-status').textContent).toContain('À toi de tirer');
       aim(direction).click();
       aim(direction).click();
@@ -660,6 +661,21 @@ describe('ClubMatch', () => {
     expect(component.homeGoals()).toBe(1);
     expect(component.homeHighlight()?.text).toBe('Milo Laurent marque !');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Milo Laurent marque !');
+  });
+
+  it('rend le focus au bouton de remplacement au retour au direct', () => {
+    open();
+    const page = fixture.nativeElement as HTMLElement;
+    const trigger = page.querySelector<HTMLButtonElement>('.substitutions button')!;
+    trigger.click();
+    fixture.detectChanges();
+    const drawer = page.querySelector<HTMLElement>('#match-replacements')!;
+    expect(document.activeElement).toBe(drawer);
+    drawer.querySelector<HTMLButtonElement>('.compact-return')!.click();
+    fixture.detectChanges();
+    expect(drawer.hidden).toBe(true);
+    expect(document.activeElement).toBe(trigger);
+    expect(live.substitute).not.toHaveBeenCalled();
   });
 
   it('actualise le onze après un remplacement sans mettre le match en pause', () => {

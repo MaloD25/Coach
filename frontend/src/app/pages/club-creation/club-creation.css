@@ -375,8 +375,9 @@ input[type='color'] {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
   }
   .preview-caption { grid-column: 1 / -1; margin: 0; text-align: left; }
-  .preview-logo { --club-logo-size: clamp(62px, 18vw, 125px); }
-  .preview-club-name { font-size: clamp(18px, 6vw, 30px); }
+  .preview-identity { display: contents; }
+  .preview-logo { --club-logo-size: clamp(62px, 18vw, 125px); justify-self: center; }
+  .preview-club-name { grid-column: 1 / -1; grid-row: 3; text-align: center; font-size: clamp(18px, 5vw, 26px); }
   .preview-kit { margin: -8px 0 -10px; justify-self: center; width: min(265px, 100%); }
   .preview-footer { grid-column: 1 / -1; padding-top: 8px; }
   .identity-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -393,4 +394,34 @@ input[type='color'] {
   .customization-grid { grid-template-columns: 1fr; gap: 18px; margin-top: 18px; padding-top: 15px; }
   .customization-section + .customization-section { padding-inline-start: 0; border-inline-start: 0; }
   .swatches { gap: 8px; }
+}
+
+@media (max-width: 1199px) {
+  :host {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+    overflow-wrap: anywhere;
+  }
+  .creation-navbar-user { width: 44px; height: 44px; }
+  .creation-navbar { padding-inline: 8px; }
+  .identity-fields input, .identity-fields select { min-height: 44px; font-size: 16px; }
+  .identity-form :is(input, select, button) { scroll-margin-block: 16px; }
+  .customization-grid { grid-template-columns: minmax(0, 1fr); }
+  .customization-section + .customization-section { padding-inline-start: 0; border-inline-start: 0; }
+  .logo-grid { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); }
+  .choice, .kit-colors label { font-size: 12px; }
+  .crest-color-row { flex-wrap: wrap; margin-block: 8px; gap: 4px; font-size: 14px; }
+  .swatches { display: grid; width: 100%; max-width: 324px; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
+  .swatch, input[type='color'] { width: 100%; min-width: 0; height: 44px; }
+  .swatch::before { width: 25px; height: 25px; }
+  .kit-colors { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .form-actions, .preview-footer { flex-wrap: wrap; }
+}
+@media (max-width: 540px) {
+  .identity-fields { grid-template-columns: minmax(0, 1fr); }
+  .continue-button { width: 100%; }
+  .creation-coach-logo { width: 85px; }
+}
+@media (max-height: 650px) {
+  .preview-panel { position: static; min-height: 0; }
 }

@@ -258,7 +258,7 @@ progress {
   padding: 0.55rem 1rem;
 }
 
-@media (min-width: 961px) and (min-height: 480px) {
+@media (min-width: 1200px) and (min-height: 480px) {
   :host:has(.packs-stage--compact) {
     height: 100dvh;
   }
@@ -327,7 +327,7 @@ progress {
   padding: 0.65rem 1rem;
 }
 
-@media (min-width: 961px) and (min-height: 480px) {
+@media (min-width: 1200px) and (min-height: 480px) {
   :host:has(.packs-stage--review) {
     height: 100dvh;
   }
@@ -476,7 +476,7 @@ progress {
   opacity: 0.55;
 }
 
-@media (min-width: 961px) and (min-height: 480px) {
+@media (min-width: 1200px) and (min-height: 480px) {
   :host:has(.packs-stage--replacements) {
     height: 100dvh;
   }
@@ -934,7 +934,7 @@ progress {
   background: #064631;
 }
 
-@media (min-width: 961px) and (min-height: 480px) {
+@media (min-width: 1200px) and (min-height: 480px) {
   .packs-stage--compact .pack-art-button .pack-art {
     width: auto;
     height: min(100cqh, 29.5rem);
@@ -951,4 +951,101 @@ progress {
   .pack-art-button:not(:disabled):hover .pack-art:not(.pack-art--opening) {
     transform: none;
   }
+}
+
+@media (max-width: 1199px) {
+  :host {
+    min-height: calc(100dvh - var(--coach-nav-bottom, 0px));
+    --coach-navbar-background: #fff2db;
+  }
+
+  .packs-stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(12px, 2.6svh, 26px);
+    padding: 16px clamp(8px, 2vw, 24px);
+    overflow-wrap: anywhere;
+  }
+
+  .packs-stage--compact {
+    align-content: center;
+    color: #fff4dc;
+    background:
+      linear-gradient(#00191baa, #00191b33 38%, transparent 64%, #001e18e6),
+      url('/images/background-match.png') center / cover no-repeat;
+  }
+
+  .pack-status, .reveal-counter, .pack-opening-actions p {
+    text-shadow: 0 2px 6px #000;
+    font-size: 17px;
+  }
+
+  .pack-status .stock-label, .reveal-counter {
+    font: italic 900 clamp(19px, 5.3vw, 31px) / 1.1 'Barlow Condensed', 'Arial Narrow', sans-serif;
+    color: #fff4dc;
+    text-align: center;
+  }
+
+  .pack-status .stock-label strong {
+    border-radius: 6px;
+    text-shadow: none;
+    white-space: nowrap;
+  }
+
+  .stock-segments > span { background: #d3dddb77; }
+  .stock-segments > .stock-segment--filled { background: #ffcb4b; }
+  .status-label strong { font: 900 1.35rem 'Barlow Condensed', sans-serif; }
+  progress { height: 12px; accent-color: #ffbc23; }
+  .pack-art-button .pack-art {
+    width: min(57vw, 31svh, 285px);
+    max-height: none;
+    filter: drop-shadow(0 0 9px #ffe2a6aa) drop-shadow(0 9px 5px #05160ccc);
+  }
+
+  .open-pack-button--primary {
+    min-height: 52px;
+    background: linear-gradient(#fff0cc, #f8c56d);
+    color: #073b28;
+    font: italic 900 21px 'Barlow Condensed', sans-serif;
+    text-transform: uppercase;
+  }
+
+  .pack-opening-actions .review-pack-button, .reveal-actions .pack-card-details {
+    background: #004832;
+    border: 2px solid #efbc57;
+    border-radius: 24px;
+    color: #fff4dc;
+    font: 700 16px 'Barlow Condensed', sans-serif;
+    padding-inline: 20px;
+  }
+
+  .pack-opening-actions { gap: 14px; }
+  .pack-card-details, .retry-button, .open-pack-button { min-height: 44px; }
+  .packs-stage--compact button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+  .reveal-actions { flex-direction: column; }
+  .reveal-card { width: min(63vw, max(152px, 30svh), 260px); }
+  .pack-review { padding: clamp(10px, 2vw, 22px); }
+  .review-header h1 { font-size: clamp(22px, 5vw, 32px); }
+  .review-cards { gap: 10px; margin-block: 12px; }
+  .review-card-button { min-width: 0; padding: 4px; }
+  .review-card-button:disabled { opacity: 1; cursor: default; }
+  .pack-card-details { font-size: 14px; }
+  .pack-replacements .departure-option { min-height: 44px; cursor: pointer; }
+  .departure-option input { width: 20px; height: 20px; }
+  .replacement-mini-cards app-player-card { width: 98px; }
+  .replacement-actions, .review-actions { gap: 10px; }
+}
+
+@media (max-width: 760px) {
+  .pack-review .review-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .review-card-item:last-child:nth-child(odd) { grid-column: 1 / -1; width: 50%; justify-self: center; }
+  .review-actions, .replacement-actions { display: grid; width: 100%; }
+  .review-actions button, .replacement-actions button { width: 100%; }
+  .pack-review .departure-groups { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 760px) and (max-height: 650px) {
+  .packs-stage--compact { gap: 10px; padding-block: 10px; }
+  .pack-status { gap: 6px; }
+  .pack-art-button .pack-art { width: clamp(115px, 23svh, 150px); }
+  .pack-opening-actions { gap: 8px; }
 }

@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { ClubLogo } from '../club-logo/club-logo';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { CurrentClub } from '../../../core/club/current-club';
@@ -16,7 +18,11 @@ describe('PrivateNavbar', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [PrivateNavbar, Home],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([{ path: '**', component: Home }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(PrivateNavbar);
@@ -27,6 +33,41 @@ describe('PrivateNavbar', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('signale uniquement la destination courante après chaque navigation', async () => {
+    const router = TestBed.inject(Router);
+    const navbar: HTMLElement = fixture.nativeElement;
+    expect(navbar.querySelectorAll('nav')).toHaveLength(1);
+    for (const link of navbar.querySelectorAll<HTMLAnchorElement>('nav a')) {
+      await router.navigateByUrl(link.pathname);
+      await fixture.whenStable();
+      expect([...navbar.querySelectorAll('nav a.active')]).toEqual([link]);
+      expect([...navbar.querySelectorAll('nav a[aria-current="page"]')]).toEqual([link]);
+    }
+
+    await router.navigateByUrl('/club/match/42');
+    await fixture.whenStable();
+    expect(navbar.querySelector('nav .active, nav [aria-current]')).toBeNull();
+  });
+
+  it('conserve le blason personnalisé et l’accès au profil après une dépense', () => {
+    const logoPalette = { primaryColor: '#006341', secondaryColor: '#F6F0DC', detailColor: '#F4BB36' };
+    fixture.componentRef.setInput('clubIdentity', { logoId: 'lion', logoPalette });
+    fixture.componentRef.setInput('clubName', 'Coach FC');
+    club.load().subscribe();
+    http.expectOne('/api/clubs/me').flush({ balance: 150 });
+    fixture.detectChanges();
+
+    club.applyShopUpdate(club.club(), { balance: 50 });
+    fixture.detectChanges();
+    const logo: ClubLogo = fixture.debugElement.query(By.directive(ClubLogo)).componentInstance;
+    expect(logo.customLogoId()).toBe('lion');
+    expect(logo.storedPalette()).toEqual(logoPalette);
+    const navbar: HTMLElement = fixture.nativeElement;
+    expect(navbar.querySelector('.wallet')?.textContent?.trim()).toBe('50');
+    expect(navbar.querySelector('[aria-label="Blason de Coach FC"]')).toBeTruthy();
+    expect(navbar.querySelector('button[aria-label="Ouvrir mon profil"][aria-haspopup="dialog"]')).toBeTruthy();
+  });
 
   it('conserve les liens privés et ne charge pas elle-même le club', () => {
     expect(component).toBeTruthy();

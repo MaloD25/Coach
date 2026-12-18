@@ -152,3 +152,26 @@ ol {
     overflow: hidden;
     clip-path: inset(50%);
 }
+
+.scroll-hint { display: none; }
+
+@media (max-width: 1199px) {
+    :host {
+        container-type: inline-size;
+        scrollbar-color: var(--competition-accent) var(--competition-panel);
+    }
+    @container (max-width: 620px) {
+        .scroll-hint {
+            display: block;
+            position: sticky;
+            inset-inline-start: 0;
+            margin: 0 0 .45rem;
+            font-size: .8rem;
+        }
+    }
+    .round { flex-basis: 13rem; }
+    .slot { align-content: center; padding-block: .4rem; }
+    .clipped-name { white-space: normal; overflow-wrap: anywhere; }
+    .team-name:is(:hover, :focus-visible) .full-name { display: none; }
+    .tie-note { position: static; padding: .15rem .35rem; font-size: .8rem; }
+}

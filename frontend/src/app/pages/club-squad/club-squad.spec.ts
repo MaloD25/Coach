@@ -345,7 +345,7 @@ describe('ClubSquad', () => {
         promote!.click();
         fixture.detectChanges();
 
-        expect(fixture.componentInstance.pendingSubstituteId()).toBe(12);
+        expect(fixture.componentInstance.pendingPlayerId()).toBe(12);
 
         expect(page.textContent).toContain(
             'Clique sur le titulaire à remplacer'
@@ -471,6 +471,71 @@ describe('ClubSquad', () => {
 
         fixture.detectChanges();
     }
+
+    function tapCard(index: number): void {
+        const event = new MouseEvent('click', { bubbles: true });
+        Object.defineProperty(event, 'pointerType', { value: 'touch' });
+        page.querySelectorAll('.roster-card-button')[index].dispatchEvent(event);
+        fixture.detectChanges();
+    }
+
+    it('échange deux titulaires au toucher une seule fois après validation du serveur', () => {
+        respondWithClub();
+        respondWithSquad(makeSquad());
+        tapCard(0);
+        expect(document.activeElement).toBe(page.querySelector('.pitch'));
+        const target = page.querySelectorAll<HTMLButtonElement>('.pitch-player')[6];
+        target.click();
+        target.click();
+        expect(fixture.componentInstance.lineup()[0].playerId).toBe(1);
+        http.expectOne('/api/auth/csrf').flush(null);
+        const put = http.expectOne({ method: 'PUT', url: '/api/clubs/me/lineup' });
+        expect(put.request.body[0]).toEqual({ slotIndex: 0, playerId: 7 });
+        expect(put.request.body[6]).toEqual({ slotIndex: 6, playerId: 1 });
+        put.flush(null, { status: 204, statusText: 'No Content' });
+        fixture.detectChanges();
+        expect(fixture.componentInstance.lineup()[0].playerId).toBe(7);
+        expect(fixture.componentInstance.pendingPlayerId()).toBeNull();
+        expect(page.textContent).toContain('Onze mis à jour.');
+    });
+
+    it('refuse un gardien dans le champ et permet d’annuler au clavier sans écriture', () => {
+        respondWithClub();
+        respondWithSquad(makeSquad());
+        tapCard(10);
+        const target = page.querySelector<HTMLButtonElement>('.pitch-player')!;
+        target.click();
+        fixture.detectChanges();
+        expect(page.querySelector('[role="alert"]')?.textContent).toContain('Échange impossible');
+        target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
+        expect(fixture.componentInstance.pendingPlayerId()).toBeNull();
+        expect(fixture.componentInstance.lineupError()).toBe('');
+    });
+
+    it('complète un unique poste vide avec un remplaçant et conserve la composition sur erreur', () => {
+        respondWithClub();
+        respondWithSquad(makeSquad());
+        fixture.componentInstance.lineup.update(slots => slots.slice(1));
+        fixture.detectChanges();
+        tapCard(11);
+        page.querySelector<HTMLButtonElement>('.pitch-empty')!.click();
+        http.expectOne('/api/auth/csrf').flush(null);
+        const put = http.expectOne({ method: 'PUT', url: '/api/clubs/me/lineup' });
+        expect(put.request.body).toHaveLength(11);
+        expect(put.request.body).toContainEqual({ slotIndex: 0, playerId: 12 });
+        put.flush(null, { status: 500, statusText: 'Server Error' });
+        expect(fixture.componentInstance.lineup()).toHaveLength(10);
+        expect(fixture.componentInstance.lineupError()).toContain('Impossible');
+
+        fixture.detectChanges();
+        page.querySelector<HTMLButtonElement>('.pitch-empty')!.click();
+        http.expectOne('/api/auth/csrf').flush(null);
+        http.expectOne({ method: 'PUT', url: '/api/clubs/me/lineup' })
+            .flush(null, { status: 204, statusText: 'No Content' });
+        expect(fixture.componentInstance.lineup()).toHaveLength(11);
+        expect(fixture.componentInstance.lineup()).toContainEqual({ slotIndex: 0, playerId: 12 });
+        expect(fixture.componentInstance.lineupError()).toBe('');
+    });
 
     it('permet de glisser un remplaçant sur un titulaire', () => {
         respondWithClub();

@@ -5,19 +5,19 @@
 /* BARRE PRINCIPALE */
 
 .private-navbar {
-    min-height: 80px;
-    padding: 0 16px;
+    min-height: 64px;
+    padding: 0 14px;
 
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
 
     background: var(--coach-navbar-background, #f6f4ed);
     border-bottom: 1px solid rgba(7, 62, 44, 0.15);
 
     color: #101a17;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: 'Inter', Arial, sans-serif;
 }
 
 /* LOGO */
@@ -27,8 +27,8 @@
     align-items: center;
     justify-content: center;
 
-    width: 175px;
-    height: 80px;
+    width: 145px;
+    height: 64px;
 
     flex-shrink: 0;
     text-decoration: none;
@@ -36,8 +36,8 @@
 
 .coach-logo {
     display: block;
-    width: 175px;
-    height: 70px;
+    width: 140px;
+    height: 58px;
     object-fit: contain;
 }
 
@@ -49,7 +49,7 @@
     justify-content: flex-start;
 
     flex: 1;
-    min-height: 80px;
+    min-height: 64px;
     min-width: 0;
 }
 
@@ -59,15 +59,16 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
+    gap: 9px;
+    letter-spacing: -0.3px;
 
     min-width: 0;
-    padding: 0 20px;
+    padding: 0 12px;
     flex: 0 0 auto;
 
     color: #101a17;
     text-decoration: none;
-    font-size: 17px;
+    font-size: 15px;
     font-weight: 600;
 
     transition: color 0.2s ease;
@@ -89,24 +90,10 @@
     left: 12%;
     right: 12%;
 
-    height: 5px;
+    height: 4px;
     border-radius: 5px 5px 0 0;
 
     background: #005c35;
-}
-
-.nav-icon {
-    font-size: 28px;
-    line-height: 1;
-}
-
-.nav-placeholder {
-    opacity: 0.75;
-    cursor: default;
-}
-
-.nav-placeholder:hover {
-    color: #101a17;
 }
 
 /* SOLDE ET PROFIL */
@@ -114,7 +101,7 @@
 .navbar-actions {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     flex-shrink: 0;
     margin-left: auto;
 }
@@ -124,14 +111,16 @@
     align-items: center;
     gap: 12px;
 
-    padding: 9px 16px;
+    padding: 6px 12px;
 
     border: 1px solid #c7d1c9;
     border-radius: 30px;
 
     background: #f1f0e8;
 
-    font-size: 17px;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    color: #004b2a;
     font-weight: 700;
     white-space: nowrap;
 }
@@ -140,76 +129,6 @@
     width: 21px;
     height: 21px;
     flex-shrink: 0;
-}
-
-.profile-placeholder {
-    width: 44px;
-    height: 44px;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    border: 2px solid #101a17;
-    border-radius: 50%;
-
-    font-size: 27px;
-}
-
-/* RESPONSIVE */
-
-@media (max-width: 1250px) {
-    .private-navbar {
-        flex-wrap: wrap;
-        padding-top: 12px;
-    }
-
-    .navbar-menu {
-        order: 3;
-        flex-basis: 100%;
-        min-height: 60px;
-    }
-
-    .nav-item {
-        min-width: auto;
-        flex: 1;
-        padding: 12px;
-    }
-}
-
-@media (max-width: 650px) {
-    .navbar-brand span {
-        font-size: 26px;
-    }
-
-    .navbar-brand img {
-        width: 42px;
-        height: 42px;
-    }
-
-    .wallet {
-        font-size: 13px;
-        padding: 8px;
-    }
-
-    .navbar-actions {
-        gap: 10px;
-    }
-
-    .navbar-menu {
-        overflow-x: auto;
-        justify-content: flex-start;
-    }
-
-    .nav-item {
-        flex-shrink: 0;
-        font-size: 13px;
-        gap: 5px;
-    }
-
-    .nav-icon {
-        font-size: 20px;
-    }
 }
 
 .nav-item:not(:last-child)::before {
@@ -225,57 +144,6 @@
     background: #b8c6bd;
 }
 
-/* =====================================
-   NAVBAR COMPACTE
-===================================== */
-
-.private-navbar {
-  height: 64px;
-  min-height: 64px;
-  padding: 0 14px;
-  gap: 10px;
-}
-
-.navbar-brand {
-  height: 64px;
-  width: 145px;
-}
-
-.coach-logo {
-  width: 140px;
-  height: 58px;
-}
-
-.navbar-menu {
-  min-height: 64px;
-}
-
-.nav-item {
-  font-size: 15px;
-  gap: 9px;
-  padding: 0 12px;
-}
-
-.nav-item lucide-icon {
-  width: 22px;
-  height: 22px;
-}
-
-.navbar-actions {
-  gap: 10px;
-}
-
-.wallet {
-  padding: 6px 12px;
-  font-size: 15px;
-}
-
-.nav-item.active::after {
-  height: 4px;
-}
-
-/* BLASON DU CLUB DANS LA NAVBAR */
-
 .navbar-club-logo {
     display: block;
     width: 45px;
@@ -289,61 +157,123 @@
     filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.15));
 }
 
-@media (max-width: 650px) {
-    .navbar-club-logo {
-        width: 34px;
-        height: 34px;
+.nav-item lucide-icon {
+    width: 22px;
+    height: 22px;
+}
+
+.nav-item:focus-visible,
+.navbar-brand:focus-visible {
+    outline: 3px solid #005c35;
+    outline-offset: -4px;
+}
+
+/* Économiser les marges avant de séparer les icônes de leurs libellés. */
+@media (max-width: 1250px) {
+    .private-navbar {
+        padding-inline: 8px;
+        gap: 6px;
     }
-}
 
-/* =====================================
-   COACH — TYPOGRAPHIE NAVBAR
-===================================== */
+    .navbar-brand,
+    .coach-logo {
+        width: 64px;
+    }
 
-.private-navbar {
-    font-family: 'Inter', Arial, sans-serif;
-}
+    .nav-item {
+        gap: 5px;
+        padding-inline: 8px;
+    }
 
-.nav-item {
-    font-weight: 600;
-    letter-spacing: -0.3px;
-}
+    .navbar-actions {
+        gap: 6px;
+    }
 
-.wallet {
-    font-family: 'Inter', Arial, sans-serif;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    color: #004b2a;
-}
-
-@media (max-width: 650px) {
     .wallet {
         gap: 5px;
         padding-inline: 8px;
+        font-size: 14px;
+    }
+}
+
+@media (max-width: 1099px) {
+    .navbar-menu {
+        justify-content: space-evenly;
+    }
+
+    .nav-item {
+        flex-direction: column;
+        flex: 1 0 auto;
+        padding-inline: 3px;
+        font-size: 12px;
+    }
+
+    .nav-item span {
+        text-transform: lowercase;
+    }
+
+    .nav-item span::first-letter {
+        text-transform: uppercase;
+    }
+
+    .navbar-club-logo {
+        width: 36px;
+        height: 36px;
+    }
+
+    .navbar-brand,
+    .coach-logo {
+        width: 44px;
+        height: 44px;
+    }
+}
+
+/* Une seule liste de liens, ancrée au bas de la fenêtre sur téléphone. */
+@media (max-width: 760px) {
+    .private-navbar {
+        min-height: 56px;
+        background: #f6f4ed;
+    }
+
+    .navbar-menu {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 20;
+        box-sizing: border-box;
+        height: var(--coach-nav-bottom);
+        padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+            env(safe-area-inset-left, 0px);
+        background: #f6f4ed;
+        box-shadow: 0 -2px 8px rgb(7 62 44 / 15%);
+    }
+
+    .nav-item {
+        min-width: 44px;
+        padding: 0;
+        font-size: clamp(11px, 3.2vw, 14px);
+        letter-spacing: normal;
+    }
+
+    .nav-item.active::after {
+        top: 0;
+        bottom: auto;
+        border-radius: 0 0 5px 5px;
+    }
+
+    .navbar-actions,
+    .wallet {
+        min-width: 0;
+        flex-shrink: 1;
+    }
+
+    .wallet {
         font-size: 13px;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
 
     .wallet-icon {
         width: 18px;
         height: 18px;
-    }
-}
-@media (min-width: 961px) and (max-width: 1250px) {
-    :host(.locker-navbar) .private-navbar {
-        flex-wrap: nowrap;
-    }
-
-    :host(.locker-navbar) .navbar-brand {
-        width: 110px;
-    }
-
-    :host(.locker-navbar) .navbar-menu {
-        order: 0;
-        flex: 1 1 auto;
-    }
-
-    :host(.locker-navbar) .nav-item {
-        flex: 0 0 auto;
-        padding-inline: 9px;
     }
 }

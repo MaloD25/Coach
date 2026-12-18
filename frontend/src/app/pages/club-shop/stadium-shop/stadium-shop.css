@@ -277,7 +277,7 @@
    PLEIN ÉCRAN — ORDINATEUR
 ===================================== */
 
-@media (min-width: 1001px) {
+@media (min-width: 1200px) {
 
   :host {
     height: 100%;
@@ -358,4 +358,17 @@
   .stadium-shop-details {
     padding: 20px;
   }
+}
+
+@media (max-width: 1199px) {
+    .stadium-shop-panel { min-height: 0; padding: 12px; gap: 12px; }
+    .stadium-shop-details { padding: 4px; gap: 16px; overflow-wrap: anywhere; }
+    .stadium-shop-image { max-height: 45dvh; object-fit: contain; }
+    .stadium-shop-header h2 { font-size: clamp(22px, 5vw, 32px); }
+    .stadium-buy-button, .stadium-secondary-button { font-size: 18px; min-height: 44px; }
+    .stadium-secondary-button { width: 100%; }
+    .capacity-box strong { font-size: clamp(18px, 5vw, 26px); }
+}
+@media (max-width: 1000px) {
+    .stadium-shop-panel { grid-template-columns: minmax(0, 1fr); }
 }

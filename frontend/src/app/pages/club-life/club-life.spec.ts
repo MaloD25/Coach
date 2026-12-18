@@ -317,6 +317,20 @@ describe('ClubLife', () => {
     // HISTORIQUE DU CLUB
     // =====================================
 
+    it('regroupe le palmarès et l’historique avant le journal, le stade et la boutique', () => {
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+        const scene = page.querySelector('.club-life-scene')!;
+        expect(Array.from(scene.children, child => child.localName)).toEqual([
+            'header', 'div', 'app-club-journal', 'app-stadium-card', 'app-shop-preview',
+        ]);
+        const showcase = scene.querySelector('.club-showcase')!;
+        expect(showcase.querySelectorAll('.trophy-slot')).toHaveLength(4);
+        expect(showcase.querySelectorAll('.history-stat')).toHaveLength(4);
+        expect(showcase.querySelector('.history-player app-player-card')).not.toBeNull();
+    });
+
     it('affiche les véritables statistiques et trophées', () => {
 
         fixture.detectChanges();

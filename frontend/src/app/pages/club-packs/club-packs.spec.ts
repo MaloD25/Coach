@@ -302,6 +302,7 @@ describe('ClubPacks', () => {
             fixture.detectChanges();
 
             expect(page.textContent).toContain('Carte 1 sur 5');
+            expect(document.activeElement).toBe(page.querySelector('.reveal-counter'));
             expect(page.querySelector('app-player-card')?.textContent).toContain('Carte une');
             expect(page.textContent).not.toContain('Carte deux');
 
@@ -345,6 +346,7 @@ describe('ClubPacks', () => {
             fixture.detectChanges();
 
             expect(page.textContent).toContain('Bilan du pack');
+            expect(document.activeElement).toBe(page.querySelector('#pack-review-title'));
             expect(page.textContent).toContain('28/30');
             expect(page.querySelectorAll('app-player-card')).toHaveLength(5);
 

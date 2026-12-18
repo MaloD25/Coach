@@ -159,6 +159,31 @@ describe('ClubCalendar', () => {
         expect(!!page.querySelector('.next-match-panel .play-match-button')).toBe(code !== null);
     });
 
+    it('place un seul ticket avant les panneaux sur mobile et conserve le mois à la rotation', () => {
+        const media = new EventTarget();
+        vi.stubGlobal('matchMedia', () => Object.assign(media, { matches: true }));
+        try {
+            api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
+            const fixture = TestBed.createComponent(ClubCalendar);
+            fixture.detectChanges();
+            const page: HTMLElement = fixture.nativeElement;
+            const sidebar = page.querySelector('.calendar-sidebar')!;
+            expect(sidebar.firstElementChild).toBe(page.querySelector('.next-match-panel'));
+            expect(page.querySelectorAll('.play-match-button')).toHaveLength(1);
+            page.querySelector<HTMLButtonElement>('.month-next')!.click();
+            fixture.detectChanges();
+            const month = page.querySelector('#month-title')!.textContent;
+            media.dispatchEvent(Object.assign(new Event('change'), { matches: false }));
+            fixture.detectChanges();
+            expect(sidebar.lastElementChild).toBe(page.querySelector('.next-match-panel'));
+            expect(page.querySelectorAll('.play-match-button')).toHaveLength(1);
+            expect(page.querySelector('#month-title')!.textContent).toBe(month);
+            expect(api.getSeasonOverview).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     it('distingue la C1 désactivée d’une saison sans compétition européenne', () => {
         api.getSeasonOverview.mockReturnValue(of(seasonWith(match)));
         const fixture = TestBed.createComponent(ClubCalendar);
@@ -419,6 +444,9 @@ describe('ClubCalendar', () => {
         const c3Button = day.querySelector<HTMLButtonElement>('.calendar-match.competition-c3')!;
         expect(c1Button.querySelector('.calendar-match-score.is-won')?.textContent).toContain('2 – 0');
         expect(c3Button.classList.contains('is-next')).toBe(true);
+        expect(c3Button.getAttribute('aria-label')).toContain('15/08/2026 · Ligue Europa');
+        expect(c3Button.getAttribute('aria-label')).toContain('prochain match');
+        expect(c1Button.getAttribute('aria-label')).toContain('score 2 à 0');
         expect(c3Button.querySelector('.calendar-match-score.is-pending')).not.toBeNull();
 
         c3Button.click();

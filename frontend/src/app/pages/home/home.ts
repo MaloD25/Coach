@@ -21,6 +21,21 @@ export class Home {
   );
   protected readonly packFrame = signal(0);
 
+  protected readonly menuOpen = signal(false);
+
+  protected closeMenu(toggle: HTMLButtonElement): void {
+    if (!this.menuOpen()) return;
+    this.menuOpen.set(false);
+    toggle.focus();
+  }
+
+  protected onMenuFocusOut(event: FocusEvent): void {
+    const header = event.currentTarget as HTMLElement;
+    if (!(event.relatedTarget instanceof Node && header.contains(event.relatedTarget))) {
+      this.menuOpen.set(false);
+    }
+  }
+
   private packFramesReady = false;
   private packTarget = 0;
   private packTimer: number | undefined;

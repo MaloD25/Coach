@@ -405,3 +405,29 @@
 .club-life-journal {
   filter: saturate(.98) contrast(1.01);
 }
+
+@media (max-width: 1199px) {
+    .club-journal { gap: 12px; height: auto; grid-template-rows: auto auto; }
+    .journal-main, .journal-main:has(.journal-score), .journal-main.journal-award {
+        grid-template-rows: auto; gap: 10px; padding: 0;
+    }
+    .journal-copy, .journal-description-space { container-type: normal; grid-template-rows: auto; }
+    .journal-headline, .journal-description, .journal-news-title, .journal-team {
+        display: block;
+        max-block-size: none;
+        overflow: visible;
+        -webkit-line-clamp: unset;
+    }
+    .journal-headline { font-size: clamp(23px, 7cqw, 36px); }
+    .journal-description { font-size: clamp(16px, 4.5cqw, 21px); line-height: 1.36; }
+    .journal-date { flex-wrap: wrap; gap: 6px; font-size: 14px; }
+    .journal-action, .journal-action.journal-award-action { font-size: 14px; min-height: 44px; }
+    .journal-news { gap: 8px; padding: 8px 0; min-height: 46px; }
+    .journal-news-title { font-size: 15px; padding-left: 8px; }
+    .journal-news-date { font-size: 12px; padding: 4px; }
+    .journal-news-arrow { font-size: 20px; }
+    .journal-team { font-size: 13px; }
+    .journal-score-value { font-size: 21px; }
+    .journal-empty h2 { font-size: 22px; }
+    .journal-empty p, .journal-empty span { font-size: 15px; }
+}

@@ -140,3 +140,11 @@ button:focus-visible { outline: 2px solid #fff8eb; outline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) {
     .reveal-animated { animation: none; }
 }
+
+@media (max-width: 540px) {
+    .ceremony { padding: 14px 10px; }
+    h2 { font-size: 1.95rem; }
+    .podium { gap: 7px; }
+    .podium li { font-size: .85rem; }
+    .stats div { min-width: 0; }
+}

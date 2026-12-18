@@ -762,15 +762,6 @@
 }
 
 @media (max-width: 1000px) {
-  .scoreboard {
-    grid-template-columns: 1fr auto;
-  }
-
-  .score-center {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
   .match-grid {
     grid-template-columns: minmax(115px, 1fr) minmax(0, 2.4fr) minmax(115px, 1fr);
   }
@@ -785,14 +776,6 @@
 }
 
 @media (max-width: 670px) {
-  .match-page {
-    padding-inline: 14px;
-  }
-
-  .scoreboard {
-    gap: 10px;
-  }
-
   .score-team {
     flex-direction: column;
     align-items: center;
@@ -827,33 +810,10 @@
     grid-column: auto;
     text-align: left;
   }
-
-  .match-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: 'feed feed' 'home away';
-    gap: 14px;
-  }
-
-  .match-feed {
-    min-height: 130px;
-    max-height: 215px;
-  }
-
-  .highlight-stage {
-    min-height: 190px;
-  }
-
-  .highlight-card {
-    width: min(58%, 112px);
-  }
-
-  .feed-item {
-    gap: 2px 9px;
-  }
 }
 
 /* Le direct prend la place restante sous la vraie navbar, pas une hauteur fixe en pixels. */
-@media (min-width: 900px) and (min-height: 540px) {
+@media (min-width: 1200px) and (min-height: 540px) {
   :host(.match-live) .match-frame {
     display: flex;
     flex-direction: column;
@@ -878,23 +838,11 @@
     flex: none;
   }
 
-  :host(.match-live) .scoreboard {
-    padding-block: clamp(6px, 1.4vh, 14px);
-  }
-
-  :host(.match-live) .control-bar {
-    padding-block: clamp(6px, 1.4vh, 13px);
-  }
-
-  :host(.match-live) .score-numbers {
-    font-size: clamp(2rem, min(4.1vw, 7.4vh), 4rem);
-  }
-
   :host(.match-live) .match-grid {
     flex: 1 1 0;
     min-block-size: 0;
     grid-template-rows: minmax(0, 1fr);
-    padding-block: clamp(8px, 2vh, 24px) 0;
+    padding-block: 8px 4px;
   }
 
   :host(.match-live) :is(.match-center, .team-stage) {
@@ -918,12 +866,8 @@
     flex: 1 1 0;
     min-block-size: 0;
     grid-template-rows: minmax(0, 1fr);
-    padding-top: 6px;
+    padding-top: 0;
     container-type: size;
-  }
-
-  :host(.match-live) .highlight-card {
-    width: min(84%, 205px, max(57px, calc((100cqh - 46px) * .53)));
   }
 
   :host(.match-live) .swap-cards {
@@ -1130,7 +1074,6 @@
 
 @media (max-width: 600px) {
   .opponent-field {
-    --player-gap: 4px;
     padding-inline: 5px;
   }
 }
@@ -1234,26 +1177,16 @@
 
 /* Optimisation de la hauteur du match en direct */
 
-@media (min-width: 900px) and (min-height: 540px) {
+@media (min-width: 1200px) and (min-height: 540px) {
 
   /* Tableau des scores plus compact */
 
-  :host(.match-live) .scoreboard {
+  :host(.match-live) :is(.scoreboard, .control-bar) {
     padding-block: 6px;
   }
 
   :host(.match-live) .scoreboard .club-logo {
     width: clamp(36px, 7dvh, 68px);
-  }
-
-  :host(.match-live) .control-bar {
-    padding-block: 6px;
-  }
-
-  /* Récupérer de la hauteur pour le match */
-
-  :host(.match-live) .match-grid {
-    padding-block: 8px 4px;
   }
 
   :host(.match-live) .feed-header {
@@ -1285,7 +1218,4 @@
     padding-block: 5px;
   }
 
-  :host(.match-live) .highlight-stage {
-    padding-top: 0;
-  }
 }

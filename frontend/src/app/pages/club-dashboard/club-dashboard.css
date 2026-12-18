@@ -31,7 +31,8 @@
 
     width: 100%;
     height: 100dvh;
-    min-height: 0;
+    /* À 10,6 % de la scène, le premier panneau doit rester sous la barre. */
+    min-height: 640px;
 
     margin: 0;
     overflow: hidden;
@@ -1110,7 +1111,7 @@ a.calendar-event:hover {
     color: #087448;
 }
 
-@media (min-width: 1101px) and (max-height: 800px) {
+@media (min-width: 1200px) and (max-height: 800px) {
     .club-news-description {
         display: none;
     }
@@ -1123,7 +1124,7 @@ a.calendar-event:hover {
 .dashboard-error {
     position: absolute;
 
-    top: 8%;
+    top: max(65px, 8%);
     left: 25%;
     right: 25%;
 
@@ -1192,174 +1193,162 @@ a.calendar-event:hover {
 
 /*
  * On conserve la scène plein écran sur PC.
- * En dessous de 1100px, les cartes passent
+ * En dessous de 1200px, les cartes passent
  * à une disposition classique.
  */
 
-@media (max-width: 1100px) {
-
+@media (max-width: 1199px) {
     .dashboard-scene {
         height: auto;
         min-height: 100dvh;
-
         overflow: visible;
-
+        background-image: linear-gradient(#9b55249c, #ad662cbf), url('/images/background-dashboard-v2.png');
         background-size: cover;
         background-position: center top;
     }
 
-    .dashboard-navbar {
-        position: relative;
-    }
-
-    .dashboard-content {
+    .dashboard-navbar, .dashboard-content, .dashboard-error {
         position: relative;
         inset: auto;
+    }
 
+    .dashboard-content, .dashboard-top, .dashboard-bottom {
         display: grid;
         gap: 14px;
-
-        padding: 16px;
-
         pointer-events: auto;
     }
 
-    .dashboard-top,
-    .dashboard-bottom {
-        position: static;
+    .dashboard-content { padding: clamp(8px, 2vw, 20px); }
+    .dashboard-error { margin: 12px 16px 0; }
 
+    .dashboard-top, .dashboard-bottom {
+        position: static;
         width: 100%;
         height: auto;
-
-        display: grid;
-        grid-template-columns:
-            repeat(2, minmax(0, 1fr));
-
-        gap: 14px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .next-match-card,
-    .next-pack-card,
-    .dashboard-panel {
-        min-height: 290px;
-
-        border: 1px solid #dac49c;
-        border-radius: 16px;
+    .next-match-card, .next-pack-card, .dashboard-panel {
+        border: 2px solid #f5dab0;
+        border-radius: 20px;
+        background: linear-gradient(125deg, #fff5df, #f8dfb2);
+        box-shadow: 0 3px 6px #37190359, inset 0 0 0 1px #fff9;
+        overflow-wrap: anywhere;
     }
 
     .next-match-card {
-        background:
-            linear-gradient(#00191e44, #00191e44),
+        background: linear-gradient(#00191e33, #00191e33),
             url('/images/background-match.png') center / cover no-repeat;
     }
 
-    .next-pack-card,
-    .dashboard-panel {
-        background: #fff2dbed;
+    .match-overlay {
+        padding: 16px 12px 20px;
+        gap: 14px;
+    }
+
+    .match-teams { width: 100%; align-items: start; }
+    .match-versus { margin-top: clamp(14px, 4vw, 21px); }
+    .dashboard-top h2 { font-size: clamp(18px, 5.7vw, 26px); }
+    .dashboard-top h2::before, .dashboard-top h2::after { flex-shrink: 1; }
+    .team-emblem { width: clamp(54px, 14vw, 72px); }
+    .team h3 { font-size: clamp(15px, 4.4vw, 17px); }
+    .match-details p { font-size: 14px; }
+
+    .team h3, .match-button, .pack-button, .panel-action,
+    .calendar-team, .club-banner, .dashboard-content h2 {
+        white-space: normal;
+        overflow: visible;
+    }
+
+    .match-button, .pack-button, .panel-action, .calendar-event {
+        min-height: 44px;
+        max-width: 100%;
+    }
+
+    .next-pack-card {
+        display: grid;
+        grid-template-rows: auto 1fr;
+        padding: 12px;
+        gap: 10px;
     }
 
     .next-pack-card h2 {
         position: static;
         transform: none;
-
-        width: 100%;
+        width: fit-content;
+        max-width: 100%;
+        margin: auto;
         height: auto;
-
-        padding: 12px;
-
-        color: #075735;
-        text-shadow: none;
+        padding: 6px 14px;
+        border-radius: 24px;
+        border: 1px solid #bf8d36;
+        background: #005332;
     }
 
     .pack-layout {
-        position: relative;
-        inset: auto;
+        position: static;
+        display: grid;
+        grid-template-columns: minmax(0, 4fr) minmax(145px, 5fr);
+        align-items: center;
+        gap: 6px;
+        padding: 8px;
+        border-radius: 14px;
+        background: #ffdfa9;
+        box-shadow: inset 0 3px 12px #89440666, 0 1px 3px #fff;
+    }
 
-        height: 210px;
+    .pack-layout::before {
+        content: "";
+        width: min(100%, 122px);
+        aspect-ratio: 2 / 3;
+        justify-self: center;
+        background: url('/images/pack-coach.png') center / contain no-repeat;
+        filter: drop-shadow(2px 4px 4px #52260055);
     }
 
     .pack-information {
         position: static;
         transform: none;
-
-        width: 65%;
-        height: 100%;
-
-        margin-left: auto;
-        padding: 12px;
-
-        border-radius: 12px;
-        background: #f8dfb2;
+        width: auto;
+        height: auto;
+        padding-top: 10px;
+        border-radius: 10px;
+        background: #fff1d2;
+        box-shadow: 0 3px 6px #5e300344;
     }
 
+    .pack-timer { font-size: clamp(32px, 9vw, 46px); }
+    .pack-information p { font-size: 13px; padding-inline: 5px; }
+
     .pack-button {
+        margin-top: 6px;
+        border-top: 3px dotted #e6ba72;
+        border-radius: 0 0 10px 10px;
+        font-size: 15px;
         background: #005332;
     }
 
-    .dashboard-panel {
-        padding: 16px;
-    }
-
-    .dashboard-bottom .club-panel {
-        grid-column: 1 / -1;
-    }
-
-    app-player-card.featured-player-card {
-        width: min(100%, 110px);
-    }
-
-    .club-shirt-preview app-kit-preview {
-        width: min(100%, 145px);
-    }
-
-    .dashboard-error {
-        position: relative;
-
-        top: auto;
-        left: auto;
-        right: auto;
-
-        margin: 12px 16px 0;
-    }
+    .dashboard-panel { padding: 16px 12px 10px; gap: 14px; }
+    .dashboard-panel h2 { font-size: clamp(21px, 5.8vw, 28px); }
+    .dashboard-bottom .club-panel { grid-column: 1 / -1; }
+    .squad-content, .calendar-content, .club-content { flex: auto; }
+    .squad-content { min-height: 180px; }
+    .mini-pitch { height: 165px; }
+    app-player-card.featured-player-card { width: min(95%, 110px); }
+    .squad-panel .panel-action { align-self: center; margin-left: 0; }
+    .calendar-content { grid-template-rows: repeat(3, auto); }
+    .calendar-team { font-size: 15px; }
+    .calendar-date { font-size: 12px; }
+    .club-shirt-preview app-kit-preview { width: min(100%, 145px); }
+    .club-news-card { grid-area: 1 / 2 / 3; }
+    .club-news-card h3, .club-news-card .club-news-description { display: block; }
+    .club-banner { position: static; max-width: 100%; font-size: 13px; text-align: center; }
 }
 
 @media (max-width: 750px) {
-
-    .dashboard-top,
-    .dashboard-bottom {
-        grid-template-columns: 1fr;
-    }
-
-    .dashboard-bottom .club-panel {
-        grid-column: auto;
-    }
-
-    .match-overlay {
-        padding: 16px 12px;
-    }
-
-    .team h3 {
-        white-space: normal;
-    }
-
-    .dashboard-panel h2 {
-        font-size: 28px;
-    }
-
-    .squad-content {
-        min-height: 190px;
-    }
-
-    .mini-pitch {
-        height: 180px;
-    }
-
-    .calendar-team {
-        font-size: 17px;
-    }
-
-    .squad-panel .panel-action {
-        align-self: center;
-        margin-left: 0;
-    }
+    .dashboard-top, .dashboard-bottom { grid-template-columns: minmax(0, 1fr); }
+    .match-overlay { min-height: clamp(280px, 76vw, 350px); }
+    .next-pack-card { padding: 10px; }
+    .pack-layout { grid-template-columns: minmax(0, 4fr) minmax(145px, 6fr); }
+    .pack-button { font-size: clamp(12px, 3.8vw, 16px); }
 }

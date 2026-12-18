@@ -9,6 +9,28 @@ body {
   margin: 0;
 }
 
+/* La barre fixe et le document réservent exactement le même espace. */
+html:has(app-private-navbar) {
+  --coach-nav-bottom: 0px;
+  scroll-padding-bottom: var(--coach-nav-bottom);
+}
+
+@media (max-width: 760px) {
+  html:has(app-private-navbar) {
+    --coach-nav-bottom: calc(max(64px, 4rem) + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Packs déduit déjà la barre fixe de sa hauteur. Le body réserve le bas. */
+  app-root:has(> app-club-packs .packs-stage) {
+    min-height: 0;
+  }
+}
+
+body:has(app-private-navbar) {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    max(var(--coach-nav-bottom), env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px);
+}
+
 html:has(app-club-match) {
   scrollbar-gutter: stable;
 }

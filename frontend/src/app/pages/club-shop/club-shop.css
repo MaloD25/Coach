@@ -304,7 +304,7 @@
    BOUTIQUE DES STADES — PLEIN ÉCRAN
 ===================================== */
 
-@media (min-width: 1001px) {
+@media (min-width: 1200px) {
 
   .club-shop-page.stadium-mode {
     display: grid;
@@ -356,4 +356,29 @@
     padding: .7dvh 22px;
     font-size: min(1.5vw, 2.7dvh);
   }
+}
+
+@media (max-width: 1199px) {
+  .shop-main { padding: 12px clamp(8px, 2vw, 24px) 24px; }
+  .shop-page-header { gap: 4px; text-align: center; }
+  .shop-page-header h1 { font-size: clamp(22px, 5vw, 32px); }
+  .shop-tabs a, .shop-back { display: inline-flex; align-items: center; min-height: 44px; }
+  .kit-shop-panel { grid-template-columns: minmax(0, 1.7fr) minmax(255px, 1fr); padding: 12px; }
+  .kit-list { grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 9px; }
+  .kit-price { font-size: 12px; }
+  .kit-option-name { font-size: 14px; }
+  .kit-customization { padding: 10px; scroll-margin-block: 10px; overflow-wrap: anywhere; }
+  .color-option input { width: 100%; max-width: 64px; height: 44px; }
+  .kit-customization button, .kit-detail-link, .kit-secondary-button { min-height: 44px; }
+  .kit-main-preview app-kit-preview { width: min(100%, 250px); }
+}
+@media (min-width: 761px) and (max-width: 1199px) and (min-height: 630px) {
+  .kit-customization { position: sticky; top: 10px; }
+}
+@media (max-width: 760px) {
+  .shop-page-header { flex-direction: column; }
+  .shop-back { position: static; }
+  .kit-shop-panel { grid-template-columns: minmax(0, 1fr); }
+  .kit-detail-link { display: block; width: 100%; margin-top: 10px; }
+  .kit-thumbnail { width: min(96px, 100%); }
 }

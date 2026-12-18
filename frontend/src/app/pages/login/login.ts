@@ -12,7 +12,7 @@ import { ClubApi } from '../../core/club/club-api';
   selector: 'app-login',
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './login.html',
-  styleUrl: './login.css',
+  styleUrls: ['./login.css', '../auth-responsive.css'],
 })
 export class Login {
   private readonly formBuilder = inject(FormBuilder);

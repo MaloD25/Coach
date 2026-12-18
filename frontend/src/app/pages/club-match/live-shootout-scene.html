@@ -27,6 +27,9 @@
 
   @if (players(); as current) {
     <div class="turn">
+      @if (current.shooter; as shooter) {
+        <app-player-card class="shooter-card match-mini" [player]="shooter" aria-hidden="true" />
+      }
       <div class="turn-player">
         <span class="turn-role">Tireur · {{ current.shootingTeam }}</span>
         @if (current.shooter; as shooter) {
@@ -49,6 +52,7 @@
     @if (next() || animation()) {
       @let motion = trajectory();
       <div class="shootout-pitch" [class.in-motion]="motion" [attr.data-outcome]="animation()?.outcome"
+        [style.--dive-offset]="motion?.diveOffset" [style.--catch-offset]="motion?.catchOffset"
         [style.--shot-x.%]="motion?.x" [style.--shot-y.%]="motion?.y"
         [style.--dive-x.cqw]="motion?.diveX" [style.--dive-y.cqw]="motion?.diveY"
         [style.--catch-x.cqw]="motion?.catchX" [style.--catch-y.cqw]="motion?.catchY">
@@ -65,7 +69,7 @@
           }
           <div class="keeper">
             @if (current.keeper; as keeper) {
-              <app-player-card [player]="keeper" />
+              <app-player-card class="match-mini" [player]="keeper" />
             }
           </div>
           <span class="ball" aria-hidden="true"></span>

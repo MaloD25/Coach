@@ -464,126 +464,12 @@ button:disabled {
    RESPONSIVE — MOBILE
 ========================================== */
 
-@media (max-width: 700px) {
-
-  .app-container {
-    --nav-height: 72px;
-  }
-
-  .navbar {
-    padding: 0 5%;
-  }
-
-  .brand {
-    gap: 6px;
-  }
-
-  .brand-name {
-    font-size: 27px;
-  }
-
-  .brand-icon {
-    width: 48px;
-    height: 40px;
-  }
-
-  .brand-icon img {
-    width: 48px;
-  }
-
-  .nav-links {
-    gap: 0;
-  }
-
-  .nav-links .active {
-    display: none;
-  }
-
-  .nav-links a {
-    font-size: 12px;
-    white-space: nowrap;
-  }
-
-  .nav-cta {
-    min-width: auto;
-
-    min-height: 42px;
-
-    padding: 10px 14px;
-
-    font-size: 12px;
-  }
-
-  .hero {
-    min-height: 0;
-    grid-template-columns: 1fr;
-    padding: 34px 0 0;
-  }
-
-  .hero-content {
-    max-width: 100%;
-    padding-inline: 6%;
-  }
-
-  .hero-stage {
-    position: relative;
-    inset: auto;
-    height: clamp(260px, 50vw, 365px);
-  }
-
-  .hero-stage::after {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto;
-    height: 36px;
-    background: linear-gradient(#061b16, transparent);
-    pointer-events: none;
-  }
-
-  .hero-scene {
-    position: absolute;
-    inset: 0 0 auto auto;
-    width: max(100%, 560px);
-    margin: 0;
-  }
-
-  .eyebrow {
-    font-size: 10px;
-    letter-spacing: 3px;
-  }
-
-  .hero h1 {
-    font-size: clamp(46px, 10vw, 64px);
-    letter-spacing: -2px;
-  }
-
-  .hero-description {
-    max-width: 330px;
-
-    font-size: 15px;
-  }
-
-  .hero-actions {
-    align-items: flex-start;
-    flex-direction: column;
-
-    gap: 12px;
-  }
-
-  .hero-cta,
-  .btn-outline {
-    min-width: 230px;
-  }
-
+@media (max-width: 760px) {
   .footer {
     flex-direction: column;
     text-align: center;
   }
 }
-
-/* ==========================================
-   BOUTONS NAVBAR
-========================================== */
 
 .nav-actions {
   display: flex;
@@ -630,32 +516,6 @@ button:disabled {
     min-width: 160px;
   }
 }
-
-/* MOBILE */
-
-@media (max-width: 700px) {
-  .nav-actions {
-    gap: 6px;
-  }
-
-  .btn-login {
-    min-width: auto;
-    min-height: 42px;
-    padding: 10px;
-    font-size: 11px;
-  }
-
-  .nav-cta {
-    min-width: auto;
-    min-height: 42px;
-    padding: 10px;
-    font-size: 11px;
-  }
-}
-
-/* ==========================================
-   DESCRIPTION SOUS LE SLOGAN
-========================================== */
 
 .hero-description {
   margin-top: 55px;
@@ -1110,7 +970,7 @@ figcaption {
 
   .story {
     min-height: 0;
-    padding-block: 100px 95px;
+    padding: 54px 5%;
   }
 
   .story::before {
@@ -1119,53 +979,9 @@ figcaption {
 }
 
 @media (max-width: 520px) {
-  .navbar {
-    padding-inline: 3%;
-    gap: 7px;
-  }
-
-  .nav-actions {
-    margin-left: auto;
-  }
-
-  .nav-cta {
-    gap: 5px;
-  }
-
-  .brand-name {
-    font-size: clamp(18px, 6vw, 27px);
-  }
-
-  .brand-icon,
-  .brand-icon img {
-    width: 38px;
-  }
-
-  .brand-icon {
-    height: 32px;
-  }
-
-  .hero-description {
-    margin-top: 30px;
-    font-size: 16px;
-  }
-
   .pack-fan,
   .fan-placeholder {
     min-height: 244px;
-  }
-
-  .pack-fan li {
-    flex-basis: 26%;
-  }
-
-  .pack-fan li+li {
-    margin-inline-start: -8.5%;
-  }
-
-  .pack-fan li:nth-child(1),
-  .pack-fan li:nth-child(5) {
-    --drop: 23px;
   }
 
   .stadium-demo figure {
@@ -1180,4 +996,197 @@ figcaption {
   .btn {
     transition: none;
   }
+}
+
+#public-menu {
+  display: contents;
+}
+
+.menu-toggle,
+.nav-links .section-link {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .app-container {
+    --nav-height: calc(68px + env(safe-area-inset-top));
+  }
+
+  .navbar {
+    padding: env(safe-area-inset-top) max(5%, env(safe-area-inset-right)) 0 max(5%, env(safe-area-inset-left));
+    background: #041711dd;
+  }
+
+  .brand { gap: 7px; }
+  .brand-icon, .brand-icon img { width: 52px; }
+  .brand-icon { height: 40px; }
+  .brand-name { font-size: 30px; }
+
+  .menu-toggle {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border: 0;
+    background: transparent;
+    color: white;
+    cursor: pointer;
+  }
+
+  .menu-toggle:focus-visible { outline: 2px solid #d7ba79; }
+
+  #public-menu { display: none; }
+
+  #public-menu.is-open {
+    display: grid;
+    gap: 12px;
+    position: absolute;
+    top: 100%;
+    right: env(safe-area-inset-right);
+    width: min(100%, 360px);
+    max-height: calc(100dvh - var(--nav-height) - env(safe-area-inset-bottom));
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 8px 20px 20px;
+    background: #06261e;
+    box-shadow: 0 16px 30px #0006;
+    border-radius: 0 0 16px 16px;
+  }
+
+  .nav-links, .nav-actions {
+    display: grid;
+    margin: 0;
+    gap: 6px;
+  }
+
+  #public-menu a {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    padding: 10px 14px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 1199px) {
+  .hero {
+    min-height: 0;
+    padding: clamp(26px, 5svh, 52px) 0 0;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    background: linear-gradient(#00171599, #061b16 30vw), url('/images/background-match.png') center top / 100% auto no-repeat;
+  }
+
+  .hero-content {
+    text-align: center;
+    max-width: 690px;
+    padding-inline: 3%;
+  }
+
+  .hero h1 {
+    color: #bdd9ae;
+    font-size: clamp(26px, 8.45vw, 56px);
+    letter-spacing: -.045em;
+    line-height: 1.09;
+  }
+
+  .hero h1 br:not(:nth-child(2)) { display: none; }
+  .hero h1::first-line { color: #fff; }
+
+  .hero-description {
+    margin: 18px auto 0;
+    max-width: 35ch;
+    font-size: clamp(16px, 4.3vw, 21px);
+    line-height: 1.45;
+    text-wrap: balance;
+  }
+
+  .hero-actions {
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    margin-top: 20px;
+  }
+
+  .hero-cta {
+    min-width: min(100%, 260px);
+    font-size: 18px;
+    background: #087343;
+  }
+
+  .btn-outline {
+    background: transparent;
+    color: #fff7e6;
+    border: none;
+    min-height: 44px;
+    padding: 8px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .btn-outline:hover { color: #061b16; }
+
+  .hero-stage {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: min(108vw, 52svh, 590px);
+  }
+
+  /* Le sachet est centré aux trois quarts de chaque image. Le lien et le SVG suivent le même cadrage. */
+  .hero-scene {
+    position: absolute;
+    inset: 0 auto auto 50%;
+    width: min(260vw, 126svh, 1420px);
+    transform: translate(-75%, -8%);
+    margin: 0;
+    mask-image: linear-gradient(transparent, black 12%);
+  }
+
+  .masthead::after { height: 45px; }
+  .pack-hint-right text, .pack-hint-right path:last-child, .pack-hint-left path { display: none; }
+  .pack-hint-right { transform: translate(10px, 46px); }
+  .pack-hint-left { transform: translate(350px, -245px); }
+  .pack-hint-label { font-size: 32px; }
+}
+
+@media (min-width: 761px) and (max-width: 1199px) {
+  .hero {
+    grid-template-columns: 53% 47%;
+    padding: 42px 3%;
+  }
+
+  .hero-content { padding-inline: 0; }
+  .btn-outline { text-shadow: 0 1px 5px #000; background: #041711aa; }
+  .btn-outline:hover { text-shadow: none; }
+  .hero h1 { font-size: 4.65vw; }
+  .hero-stage { height: 48vw; }
+  .hero-scene { width: 120vw; }
+  .story-club .story-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 760px) {
+  .story-copy { text-align: center; }
+  .pack-fan {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 8px 0;
+  }
+  .pack-fan li {
+    flex-basis: clamp(104px, 30%, 138px);
+    transform: none;
+  }
+  .pack-fan li+li { margin-inline-start: 0; }
+  .pack-fan li:focus-within { transform: scale(1.05); }
+  .story-copy h2 { font-size: clamp(32px, 8vw, 44px); }
+  .story-copy h2::after, .story-copy>p, .kit-demo { margin-inline: auto; }
+  .kit-controls { text-align: left; }
+  .kit-controls select { min-height: 44px; font-size: 16px; }
+  .kit-controls input { width: 44px; height: 44px; }
+  .demo-line li { text-align: center; }
+  .footer { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 760px) and (hover: hover) {
+  .pack-fan li:hover { transform: scale(1.05); }
 }

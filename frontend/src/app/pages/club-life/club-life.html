@@ -48,13 +48,16 @@
 
             <!-- ARMOIRE À TROPHÉES -->
 
-            <app-trophy-cabinet class="club-life-cabinet" [country]="currentClub.country" [logoId]="currentClub.logoId"
-                [counts]="trophyCounts()" (trophySelected)="openTrophy($event)" />
+            <div class="club-showcase">
+                <app-trophy-cabinet class="club-life-cabinet" [country]="currentClub.country" [logoId]="currentClub.logoId"
+                    [counts]="trophyCounts()" (trophySelected)="openTrophy($event)" />
 
-            <!-- STATISTIQUES ET MEILLEUR BUTEUR -->
+                <!-- STATISTIQUES ET MEILLEUR BUTEUR -->
 
-            <app-club-history class="club-life-history" [stats]="historyStats()" [topScorer]="topScorer()"
-                (scorersRequested)="openScorers()" />
+                <app-club-history class="club-life-history" [stats]="historyStats()" [topScorer]="topScorer()"
+                    (scorersRequested)="openScorers()" />
+            </div>
+
             <!-- JOURNAL DU CLUB -->
 
             <app-club-journal class="club-life-journal" [articles]="journalArticles()"

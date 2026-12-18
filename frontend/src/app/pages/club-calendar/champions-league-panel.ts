@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, input, signal } from '@angular/core';
+import { afterRenderEffect, Component, computed, ElementRef, input, signal, viewChild } from '@angular/core';
 import {
     KNOCKOUT_ROUNDS,
     type ChampionsLeagueView,
@@ -25,6 +25,21 @@ import type { CareerLeagueStanding } from '../../core/calendar/career-calendar-a
     styleUrl: './champions-league-panel.css',
 })
 export class ChampionsLeaguePanel {
+    private readonly leagueScroll = viewChild<ElementRef<HTMLElement>>('leagueScroll');
+
+    constructor() {
+        afterRenderEffect(() => {
+            const area = this.leagueScroll()?.nativeElement;
+            if (!area || !this.playerStanding() || this.previewTab() !== 'league' ||
+                !globalThis.matchMedia?.('(max-width: 1199px)').matches) return;
+            const row = area.querySelector('.europe-player');
+            if (!row) return;
+            // Centrer uniquement la liste, sans déplacer la page ni le focus.
+            area.scrollTop += row.getBoundingClientRect().top - area.getBoundingClientRect().top
+                - (area.clientHeight - row.clientHeight) / 2;
+        });
+    }
+
     readonly view = input.required<
         ChampionsLeagueView | EuropaLeagueView
     >();

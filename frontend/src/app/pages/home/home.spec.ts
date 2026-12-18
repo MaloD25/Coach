@@ -40,6 +40,38 @@ describe('Home', () => {
     expect(component).toBeTruthy();
   });
 
+  it('donne accès aux sections et aux comptes puis rend le focus sur Échap', () => {
+    const page: HTMLElement = fixture.nativeElement;
+    const toggle = page.querySelector<HTMLButtonElement>('.menu-toggle')!;
+    const menu = page.querySelector<HTMLElement>('#public-menu')!;
+    expect(toggle.getAttribute('aria-controls')).toBe(menu.id);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(menu.classList.contains('is-open')).toBe(true);
+    const links = [...menu.querySelectorAll('a')];
+    expect(links.map(link => link.getAttribute('href'))).toEqual([
+      '#accueil', '#fonctionnalites', '#effectif', '#club', '/login', '/register',
+    ]);
+    links[1].focus();
+    links[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(menu.classList.contains('is-open')).toBe(false);
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('referme le menu quand le focus rejoint le contenu de la page', () => {
+    const page: HTMLElement = fixture.nativeElement;
+    const toggle = page.querySelector<HTMLButtonElement>('.menu-toggle')!;
+    toggle.focus();
+    toggle.click();
+    fixture.detectChanges();
+    page.querySelector<HTMLAnchorElement>('.hero-cta')!.focus();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('doit afficher le slogan Coach', () => {
     const element: HTMLElement = fixture.nativeElement;
     const titre = element.querySelector('h1');

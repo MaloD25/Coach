@@ -13,10 +13,12 @@
 
 .club-life-page {
     position: relative;
+    --club-decor: url('/images/club-life/background-club-life.webp');
     isolation: isolate;
 
     width: 100%;
     height: 100dvh;
+    min-height: 600px;
 
     overflow: hidden;
 
@@ -54,8 +56,7 @@
     width: 100%;
     height: 100%;
 
-    background-image:
-        url('/images/club-life/background-club-life.webp');
+    background-image: var(--club-decor);
 
     background-size: 100% 100%;
     background-position: center;
@@ -140,26 +141,7 @@
    PETITS ÉCRANS
 ===================================== */
 
-@media (max-width: 960px) {
-    .club-life-page {
-        height: auto;
-        min-height: 100dvh;
-        overflow: visible;
-    }
-
-    .club-life-navbar {
-        position: relative;
-    }
-
-    .club-life-main {
-        position: relative;
-    }
-
-    .club-life-scene {
-        height: auto;
-        aspect-ratio: 1646 / 928;
-    }
-}
+.club-showcase { display: contents; }
 
 .club-life-header h1 {
     display: flex;
@@ -345,6 +327,8 @@
     background: #081c14a6;
     backdrop-filter: blur(3px);
 }
+
+
 
 .history-dialog-content {
     display: flex;
@@ -641,4 +625,108 @@
 
     font-weight: 700;
     font-style: normal;
+}
+
+@media (max-width: 760px), (max-height: 540px) {
+    .history-dialog {
+        --top: max(8px, env(safe-area-inset-top));
+        --bottom: max(8px, var(--coach-nav-bottom), env(safe-area-inset-bottom));
+        inset: var(--top) env(safe-area-inset-right) var(--bottom) env(safe-area-inset-left);
+        width: min(540px, 92vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+        max-height: none;
+        overflow-wrap: anywhere;
+    }
+
+    .history-dialog .history-dialog-content {
+        max-height: calc(100dvh - var(--top) - var(--bottom) - 2px);
+    }
+
+    .history-dialog .history-dialog-header,
+    .history-dialog .history-dialog-body { padding: 12px; }
+    .history-dialog .history-dialog-header h2 { font-size: 1.25rem; }
+    .history-dialog .history-dialog-close { width: 44px; height: 44px; }
+    .history-dialog .trophy-season-row { flex-wrap: wrap; padding: 12px; }
+    .history-dialog .scorers-table :is(th, td) { padding-inline: 4px; white-space: nowrap; }
+    .history-dialog .scorer-name { white-space: normal; }
+    .history-dialog .scorer-rank { width: auto; }
+}
+
+@media (max-width: 1199px) {
+    .club-life-page {
+        height: auto;
+        min-height: calc(100dvh - var(--coach-nav-bottom));
+        overflow: visible;
+        background: linear-gradient(110deg, #efd1a1, #ffedcb 40%, #efc793);
+    }
+    .club-life-navbar, .club-life-main { position: relative; inset: auto; }
+    .club-life-navbar {
+        --coach-navbar-background: #fff3dc;
+        box-shadow: 0 2px 6px #55320c40;
+    }
+    .club-life-scene {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: clamp(12px, 2vw, 22px);
+        padding: 14px clamp(6px, 2vw, 24px) 20px;
+        margin-inline: auto;
+        max-width: 690px;
+        height: auto;
+        container-type: normal;
+        background: none;
+    }
+    .club-life-scene > * {
+        position: relative;
+        inset: auto;
+        width: 100%;
+        height: auto;
+        min-width: 0;
+    }
+    .club-life-header {
+        transform: none;
+        flex-wrap: wrap;
+        justify-content: space-around;
+        gap: 8px;
+    }
+    .club-life-header h1 { font-size: clamp(20px, 6vw, 34px); gap: 7px; line-height: 1.2; }
+    .club-name {
+        font-size: clamp(12px, 3.2vw, 17px);
+        padding: 6px 12px;
+        text-align: center;
+        max-width: 100%;
+    }
+    .club-life-demo-label { width: 100%; text-align: center; font-size: .9rem; }
+
+    /* Recadrage du WebP 1672 x 941 : de (30, 102) au bas du tiroir. */
+    .club-showcase {
+        display: block;
+        align-self: start;
+        container-type: inline-size;
+        aspect-ratio: 698 / 826;
+        background-image: var(--club-decor);
+        background-size: calc(100% * 1672 / 698) auto;
+        background-position: calc(100% * 30 / 974) calc(100% * 102 / 115);
+        background-repeat: no-repeat;
+        box-shadow: 0 5px 8px #50230070;
+    }
+    .club-life-cabinet { inset: 5% 5% auto; width: 90%; height: 64%; }
+    .club-life-history { inset: 70.7% 5% auto; width: 90%; height: 23%; }
+    .club-life-journal, .club-life-shop, .club-life-stadium {
+        padding: clamp(12px, 2.4vw, 22px);
+        container-type: inline-size;
+    }
+    .club-life-journal::before { inset: 0; border-radius: 6px; }
+    .club-life-journal::after { right: 0; bottom: 0; width: 14px; height: 14px; }
+    .club-life-shop, .club-life-stadium {
+        background: linear-gradient(125deg, #fff5dd, #f8dfb0);
+        border: 1px solid #c49450;
+        border-radius: 16px;
+        box-shadow: inset 0 0 0 2px #fff3d6, 0 3px 6px #40210025;
+    }
+}
+
+@media (min-width: 780px) and (max-width: 1199px) {
+    .club-life-scene { max-width: 1150px; grid-template-columns: 1.15fr 1fr; }
+    .club-life-header, .club-life-shop, .club-life-notice { grid-column: 1 / -1; }
+    .club-life-header { justify-content: center; gap: 24px; }
+    .club-showcase { grid-row: span 2; }
 }
