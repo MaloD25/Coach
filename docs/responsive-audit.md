@@ -1,5 +1,14 @@
 # Coach — RESP-01 · Audit responsive
 
+## Suivi RESP-07 · Match en direct et tirs au but
+
+Le périmètre actuel de RESP-07 couvre le direct, les remplacements, le résultat et les tirs au but. Le tableau de découpage en fin d’audit reste historique.
+
+- À partir de 1200 px, la composition de référence conserve la hauteur disponible sous la navigation. En dessous, la page défile naturellement. Jusqu’à 860 px, les commandes et l’accès aux remplacements précèdent les temps forts côte à côte et le fil de commentaires. Le fil conserve son propre défilement et ses identifiants d’événements. Jusqu’à 520 px, les listes de remplacement se superposent verticalement. Le retour au direct rend le focus au bouton d’ouverture.
+- Le tableau de score, le terrain adverse et les résultats utilisent les données existantes. Le contrat `LiveMatchEvent` ne fournit pas de passeur décisif. Aucun indicateur de passe ou panneau statistique n’est déduit des commentaires.
+- La séance réutilise les cinq directions de `LiveShootoutScene`. Sous 1200 px, les décalages verticaux du gardien utilisent la hauteur intérieure réelle de la cage en `cqh`, y compris quand sa hauteur minimale s’applique. Le ballon garde ses coordonnées en pourcentage. En paysage entre 500 et 1199 px avec au plus 480 px de hauteur, le tour et la carte du tireur passent à côté du but. Aucun nouvel asset graphique ni écouteur de redimensionnement.
+- Sur une carrière isolée, tester un match en cours puis en pause, faire défiler d’anciens commentaires, ouvrir la composition et confirmer un remplacement. Tourner l’appareil en pleine séance, tester un double appui et une interruption réseau puis reprendre depuis la progression serveur. Contrôler le retour d’arrière-plan, les zones sûres et le défilement au toucher sous Safari iOS et Android. Les simulations Edge avec API fictive ne valident pas la persistance réelle.
+
 ## Suivi RESP-06 · Vie du club et personnalisation
 
 Sous 780 px, le flux suit l’ordre titre et nom, armoire complète, journal et archives, stade et supporters, boutique. De 780 à 1199 px, le journal et le stade se placent à droite de l’armoire, la boutique en dessous. Dès 1200 px, `.club-showcase` utilise `display: contents` pour conserver les positions historiques dans la scène desktop.

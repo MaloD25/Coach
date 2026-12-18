@@ -21,6 +21,7 @@
     <section class="scoreboard" aria-label="Tableau d’affichage">
       <div class="fixture-meta">
         <h1 class="sr-only">Match en direct</h1>
+        <span class="eyebrow competition-name" aria-hidden="true">{{ match.competitionName }}</span>
         <p class="eyebrow fixture-title">
           <img [src]="competitionImage(match.competitionCode)" [alt]="match.competitionName" width="32" height="38" />
           {{ matchRoundLabel(match) }}
@@ -140,7 +141,10 @@
 
             @if (slot.player; as player) {
             <div class="opponent-player" [class.opponent-player--dismissed]="slot.dismissed">
-              <app-player-card class="player-card-pack-mini" [player]="player" />
+              <app-player-card class="player-card-pack-mini match-mini" [player]="player" />
+              @if (player.name.length > 7) {
+              <span class="opponent-full-name" aria-hidden="true">{{ player.name }}</span>
+              }
               @if (slot.dismissed) {
               <span class="opponent-player-booking opponent-player-booking--red" title="Carton rouge"
                 aria-label="Carton rouge" role="img"></span>
@@ -262,7 +266,7 @@
           <span class="feed-label">{{ finished() ? 'Récapitulatif' : paused() ? 'En pause' : 'En direct' }}</span>
         </header>
 
-        <ol class="match-feed" aria-live="polite" aria-relevant="additions">
+        <ol class="match-feed" tabindex="0" aria-labelledby="live-commentary" aria-live="polite" aria-relevant="additions">
           @for (event of commentary(); track event.id) {
           <li class="feed-item" [attr.data-kind]="event.kind">
             <span class="event-minute">{{ formatMatchMinute(event.minute) }}</span> <span class="sr-only">{{ ' · '
@@ -286,7 +290,7 @@
 
         @if (!regulationFinished()) {
         <div class="substitutions">
-          <button class="button button--solid" type="button" aria-controls="match-replacements"
+          <button #replacementTrigger class="button button--solid" type="button" aria-controls="match-replacements"
             [attr.aria-expanded]="replacementsOpen()" (click)="toggleReplacements()">
             Remplacements
             <span aria-hidden="true">{{ replacementsOpen() ? '↑' : '↓' }}</span>
@@ -316,11 +320,11 @@
             <div class="swap-cards">
               <div class="swap-card swap-card--out">
                 <span class="swap-label">↙ Sortant</span>
-                <app-player-card class="player-card-pack-mini" [player]="event.outgoing" />
+                <app-player-card class="player-card-pack-mini match-mini" [player]="event.outgoing" />
               </div>
               <div class="swap-card swap-card--in">
                 <span class="swap-label">↗ Entrant</span>
-                <app-player-card class="player-card-pack-mini" [player]="event.incoming" />
+                <app-player-card class="player-card-pack-mini match-mini" [player]="event.incoming" />
               </div>
             </div>
           </div>
@@ -332,7 +336,7 @@
               {{ eventLabels[event.kind] }} · {{ formatMatchMinute(event.minute) }}
             </p>
 
-            <app-player-card class="highlight-card" [player]="event.player" />
+            <app-player-card class="highlight-card match-mini" [player]="event.player" />
 
             @if (event.kind === 'yellow-card'
             || event.kind === 'second-yellow-card'
@@ -364,10 +368,11 @@
 </div>
 
 @if (view.kind === 'ready' && !regulationFinished()) {
-<section #replacementDrawer id="match-replacements" class="replacement-drawer" aria-label="Remplacements"
+<section #replacementDrawer tabindex="-1" id="match-replacements" class="replacement-drawer" aria-label="Remplacements"
   [hidden]="!replacementsOpen()">
   <div class="replacement-panel">
     <header class="replacement-header">
+      <button type="button" class="button button--paper compact-return" (click)="toggleReplacements()">Retour au direct</button>
       <div>
         <span class="replacement-kicker">Gestion de l’effectif</span>
         <h3>Effectuer un changement</h3>

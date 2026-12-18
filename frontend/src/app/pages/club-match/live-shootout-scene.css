@@ -229,10 +229,53 @@
   .attempt-row { grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 1fr) max-content; }
   .attempt { width: .95rem; height: .95rem; font-size: .66rem; }
   .attempt-row ol { gap: .13rem; }
-  .shootout-pitch { padding-inline: 8%; }
-  .keeper { width: 5.8rem; }
-  .keeper app-player-card { transform: scale(.66); }
 }
 @media (prefers-reduced-motion: reduce) {
   :is(.ball, .keeper, .net, .aim) { animation: none; transition: none; }
+}
+
+.shooter-card { display: none; }
+
+@media (max-width: 1199px) {
+  .shootout { margin-block: 8px; padding: clamp(7px, 2vw, 18px); overflow-wrap: anywhere; }
+  .shootout-header { gap: 8px; padding-bottom: 8px; }
+  .turn { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 8px; margin: 8px 0; }
+  .shooter-card { display: block; width: clamp(56px, 12vw, 76px); }
+  .shootout-pitch { padding-inline: 5%; }
+  .goal { container-type: size; }
+  /* La hauteur minimale de la cage change son ratio sur les petits ecrans. */
+  .keeper {
+    --dive-y: calc(var(--dive-offset) * 1cqh);
+    --catch-y: calc(var(--catch-offset) * 1cqh);
+    width: clamp(58px, 18cqw, 88px);
+  }
+  .aim span { font-size: clamp(10px, 2.5cqw, 12px); }
+  .aim[data-direction='CENTER']:focus-visible { background: transparent; color: var(--chalk); }
+  @media (hover: none) {
+    .aim:hover:not([aria-disabled='true']):not(:focus-visible) {
+      background: #132d21bc;
+      color: #fff7db;
+      box-shadow: none;
+    }
+  }
+  .aim[data-direction='CENTER'] span { inset: auto auto auto calc(100% + 3px); }
+}
+@media (max-width: 620px) {
+  .shootout-header > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .shootout-header h2 { font-size: 1.28rem; }
+  .shootout-header p { margin: 0; }
+  .attempt-row { padding: 5px; gap: 4px; }
+  .shootout-pitch { padding-block: 18px 52px; }
+  .turn-status strong { font-size: .94rem; }
+}
+@media (min-width: 500px) and (max-width: 1199px) and (max-height: 480px) {
+  .shootout { display: grid; grid-template-columns: minmax(125px, 1fr) minmax(0, 2fr); gap: 6px; }
+  .shootout-header, .last-kick { grid-column: 1 / -1; }
+  .turn { grid-template-columns: auto 1fr; margin: 0; align-content: center; scroll-margin-block: 4px; }
+  .turn-status { grid-column: 1 / -1; text-align: left; }
+  .shooter-card { width: 54px; }
+  .keeper-caption { grid-column: 2; margin: 0; }
+
+  .shootout-pitch { padding-block: 22px 56px; }
+  .goal { width: min(100%, 380px); }
 }

@@ -102,7 +102,7 @@ const BENCH_POSITION_ORDER: Readonly<Partial<Record<string, number>>> = {
   selector: 'app-club-match',
   imports: [ClubLogo, PlayerCard, PrivateNavbar, RouterLink, LiveShootoutScene],
   templateUrl: './club-match.html',
-  styleUrls: ['./club-match.css', './match-replacements.css'],
+  styleUrls: ['./club-match.css', './match-replacements.css', './match-compact.css'],
   host: {
     '[class]': 'matchTheme()',
     '[class.match-live]': "state().kind === 'ready' && !finished() && !liveShootout()",
@@ -117,6 +117,7 @@ export class ClubMatch implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly finalStatus = viewChild<ElementRef<HTMLElement>>('finalStatus');
+  private readonly replacementTrigger = viewChild<ElementRef<HTMLButtonElement>>('replacementTrigger');
   private readonly replacementDrawer =
     viewChild<ElementRef<HTMLElement>>('replacementDrawer');
 
@@ -688,11 +689,15 @@ export class ClubMatch implements OnInit {
       afterNextRender(() => {
         if (!this.replacementsOpen()) return;
 
-        this.replacementDrawer()?.nativeElement.scrollIntoView?.({
+        const drawer = this.replacementDrawer()?.nativeElement;
+        drawer?.focus({ preventScroll: true });
+        drawer?.scrollIntoView?.({
           behavior: this.settings.reducedMotion() ? 'instant' : 'smooth',
           block: 'start',
         });
       }, { injector: this.injector });
+    } else {
+      this.replacementTrigger()?.nativeElement.focus();
     }
   }
 

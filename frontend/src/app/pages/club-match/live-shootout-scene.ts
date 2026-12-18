@@ -72,6 +72,8 @@ export class LiveShootoutScene {
     const y = kick.outcome === 'MISS' && shot.x === 50 ? -12 : shot.y;
     return {
       x, y,
+      diveOffset: dive.y - 50,
+      catchOffset: shot.y - 50,
       diveX: dive.x - 50,
       diveY: (dive.y - 50) * 0.46,
       catchX: shot.x - 50,
