@@ -156,6 +156,10 @@ Pour les modifications visuelles importantes, vérifier si possible le rendu ré
 
 ## 11. Tests et qualité
 
+Pour la refonte graphique, suivre [le plan d’intégration](docs/design/integration/01-plan.md) et [le protocole de validation](docs/design/integration/04-validation.md). Justifier dans chaque mission toute évolution métier, HTTP ou SQL. Préserver les données et les parcours existants, contrôler les performances et les régressions hors périmètre. Attendre la validation du lot avant le suivant.
+
+Exécuter les tests ciblés et les diagnostics techniques. Regrouper les opérations longues et simples pour exécution manuelle par le responsable (suites complètes, builds, sauvegardes et contrôles Git convenus). Fournir le répertoire, les prérequis, les commandes PowerShell, le résultat attendu et les éléments anonymisés à transmettre. Tant que les résultats ne sont pas reçus, signaler les validations en attente. Ne jamais utiliser la base de développement pour les tests.
+
 Toute évolution significative du comportement doit être accompagnée de tests adaptés.
 
 Privilégier les tests ciblés pendant le développement.
