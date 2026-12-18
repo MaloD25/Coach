@@ -367,3 +367,25 @@
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
+
+@media (max-width: 1199px) {
+  :host(.match-mini) .card-rating { top: 38%; }
+  :host(.match-mini) .card { --card-position-bottom: 29%; }
+  :host(.match-mini) .card-name { top: 74%; bottom: 3%; padding-top: 2cqi; line-height: 1.05; }
+
+  :host(:is(.history-player-card, .match-mini)) .card { aspect-ratio: 2 / 3; border-radius: 6px; }
+  :host(:is(.history-player-card, .match-mini)) .card-header {
+    padding-right: 0;
+    font-size: 15cqi;
+    letter-spacing: 0;
+    text-align: left;
+  }
+  :host(:is(.history-player-card, .match-mini)) .pitch-corner { display: none; }
+  :host(:is(.history-player-card, .match-mini)) .card-position { font-size: 16cqi; padding: 1px 3cqi; }
+  :host(:is(.history-player-card, .match-mini)) .card-name {
+    font-size: clamp(8px, 14cqi, 13px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

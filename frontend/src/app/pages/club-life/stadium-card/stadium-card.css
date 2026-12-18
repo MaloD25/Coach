@@ -238,3 +238,17 @@
     font-weight: 500;
     font-style: normal;
 }
+
+@media (max-width: 1199px) {
+    .stadium-card { grid-template-rows: auto auto; height: auto; gap: 12px; }
+    .stadium-upper { gap: 10px; grid-template-rows: auto auto; }
+    .stadium-header { padding: 0; }
+    .stadium-name { font-size: clamp(18px, 6cqw, 27px); }
+    .stadium-image { aspect-ratio: 16 / 9; height: auto; border-radius: 8px; }
+    .stadium-unavailable { color: #103b25; font-size: 16px; }
+    .stadium-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; }
+    .stadium-stat { flex-direction: column; border: 0; gap: 2px; }
+    .stadium-stat + .stadium-stat { border-left: 1px solid #ad9569; }
+    .stadium-stat strong { font-size: clamp(18px, 6cqw, 25px); }
+    .stadium-stat span { font-size: 14px; }
+}

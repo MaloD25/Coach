@@ -278,3 +278,24 @@
 
     background: #10492d;
 }
+
+@media (max-width: 1199px) {
+    .shop-preview { height: auto; gap: 14px; grid-template-rows: auto auto; }
+    .shop-header { gap: 12px; }
+    .shop-header h2 { font-size: clamp(21px, 5cqw, 30px); }
+    .shop-products { gap: 14px; }
+    .shop-product { grid-template-columns: 35% minmax(0, 1fr); gap: 10px; padding: 0; }
+    .shop-product-stadium { padding-left: 12px; }
+    .shop-product-content { gap: 6px; }
+    .shop-product h3 { font-size: 17px; }
+    .shop-product p, .shop-capacity { font-size: 14px; }
+    .shop-capacity { padding: 3px 6px; }
+    .shop-button { min-height: 44px; font-size: 14px; padding: 6px; gap: 6px; }
+    .shop-product-image { height: auto; }
+    .shop-stadium-image { height: auto; }
+    .shop-kit app-kit-preview { width: 100%; }
+    @container (max-width: 640px) {
+        .shop-products { grid-template-columns: minmax(0, 1fr); }
+        .shop-product-stadium { border-left: 0; border-top: 1px solid #ad9569; padding: 14px 0 0; }
+    }
+}

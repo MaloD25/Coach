@@ -75,6 +75,9 @@ describe('ClubHistory', () => {
     const element =
       fixture.nativeElement as HTMLElement;
 
+    expect(element.querySelector('.history-player')?.getAttribute('aria-label'))
+      .toContain('Erling Haaland, 68 buts');
+
     expect(
       element.querySelector('app-player-card')
     ).not.toBeNull();

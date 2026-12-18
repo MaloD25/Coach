@@ -1,5 +1,15 @@
 # Coach — RESP-01 · Audit responsive
 
+## Suivi RESP-06 · Vie du club et personnalisation
+
+Sous 780 px, le flux suit l’ordre titre et nom, armoire complète, journal et archives, stade et supporters, boutique. De 780 à 1199 px, le journal et le stade se placent à droite de l’armoire, la boutique en dessous. Dès 1200 px, `.club-showcase` utilise `display: contents` pour conserver les positions historiques dans la scène desktop.
+
+Le recadrage CSS de `club-life/background-club-life.webp` (1672 × 941, 61 572 octets) utilise le rectangle de 698 × 826 px à partir de (30, 102). Le rapport est fixe. Les étagères et le compartiment inférieur restent solidaires, avec les statistiques et la véritable carte du buteur dans le meuble. Cette décision remplace l’option initiale de statistiques séparées. Aucun fichier graphique dérivé. Les autres cadres utilisent du CSS et le journal peut grandir avec le texte.
+
+Le catalogue des maillots et la personnalisation se superposent verticalement jusqu’à 760 px. La création conserve le choix des blasons et les restrictions de palette des anciens modèles. Les deux boutiques existantes restent celles des maillots et des stades.
+
+Pour la recette, utiliser une carrière de test, vérifier à 320 px les compteurs élevés et le palmarès vide, puis ouvrir et fermer les historiques et les archives au clavier. Vérifier les confirmations et annulations au-dessus de la barre basse. Tester aussi la rotation, les champs en bas du formulaire et les sélecteurs de couleurs avec le clavier natif sur iOS et Android. Les simulations Edge avec API fictive ne valident ni la persistance ni les comportements natifs.
+
 ## Suivi RESP-05 · Calendrier et compétitions
 
 Le périmètre actuel de RESP-05 couvre le calendrier, les détails des compétitions, les fenêtres d’historique des titres et buteurs, le bilan et la cérémonie. Le découpage initial en fin de document est historique.
