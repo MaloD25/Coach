@@ -34,10 +34,28 @@ describe('PrivateNavbar', () => {
 
   afterEach(() => http.verify());
 
+  it('déplace le biseau depuis la position visible de l’onglet précédent', async () => {
+    const router = TestBed.inject(Router);
+    const navbar: HTMLElement = fixture.nativeElement;
+    await router.navigateByUrl('/club');
+    await fixture.whenStable();
+    const [home, squad] = navbar.querySelectorAll<HTMLElement>('.nav-marker');
+    home.getBoundingClientRect = () => new DOMRect(10, 0, 60, 44);
+    squad.getBoundingClientRect = () => new DOMRect(70, 0, 80, 44);
+    await router.navigateByUrl('/club/squad');
+    await fixture.whenStable();
+    expect(squad.classList.contains('moving')).toBe(true);
+    expect(squad.style.getPropertyValue('--from-x')).toBe('-60px');
+    expect(squad.style.getPropertyValue('--from-scale')).toBe('0.75');
+  });
+
   it('signale uniquement la destination courante après chaque navigation', async () => {
     const router = TestBed.inject(Router);
     const navbar: HTMLElement = fixture.nativeElement;
+    expect(navbar.querySelector('.coach-logo')?.getAttribute('src')).toBe('/images/coach/mark-light.svg');
     expect(navbar.querySelectorAll('nav')).toHaveLength(1);
+    expect(navbar.getAttribute('data-coach-theme')).toBe('master');
+    expect(navbar.querySelectorAll('nav .nav-marker')).toHaveLength(5);
     for (const link of navbar.querySelectorAll<HTMLAnchorElement>('nav a')) {
       await router.navigateByUrl(link.pathname);
       await fixture.whenStable();

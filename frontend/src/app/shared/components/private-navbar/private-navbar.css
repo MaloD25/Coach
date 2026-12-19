@@ -1,279 +1,108 @@
-:host {
-    display: block;
-}
-
-/* BARRE PRINCIPALE */
+:host { display: block; }
 
 .private-navbar {
-    min-height: 64px;
-    padding: 0 14px;
-
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-
-    background: var(--coach-navbar-background, #f6f4ed);
-    border-bottom: 1px solid rgba(7, 62, 44, 0.15);
-
-    color: #101a17;
-    font-family: 'Inter', Arial, sans-serif;
+  display: flex;
+  align-items: center;
+  min-height: var(--coach-nav-desktop);
+  padding-inline: 3.25%;
+  gap: 4.5%;
+  color: var(--coach-game-ink);
+  background: var(--coach-game-base);
+  font: 700 20px/1.1 var(--coach-font-body);
 }
 
-/* LOGO */
-
-.navbar-brand {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    width: 145px;
-    height: 64px;
-
-    flex-shrink: 0;
-    text-decoration: none;
+.navbar-brand, .navbar-actions, .wallet, .nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.coach-logo {
-    display: block;
-    width: 140px;
-    height: 58px;
-    object-fit: contain;
-}
-
-/* NAVIGATION */
+.navbar-brand { min-width: 44px; min-height: 44px; }
+.coach-logo { width: 53px; height: auto; }
+.navbar-actions { margin-left: auto; gap: 24px; min-width: 0; }
+.navbar-club-logo { flex: none; --club-logo-size: 46px; }
+.wallet { min-width: 0; gap: 7px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.wallet-icon { flex: none; width: 22px; height: 22px; }
 
 .navbar-menu {
-    display: flex;
-    align-items: stretch;
-    justify-content: flex-start;
-
-    flex: 1;
-    min-height: 64px;
-    min-width: 0;
+  display: grid;
+  grid-template-columns: 1.2fr 1.23fr 1fr 1.59fr .94fr;
+  width: min(52vw, 710px);
+  flex: none;
 }
 
 .nav-item {
-    position: relative;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    letter-spacing: -0.3px;
-
-    min-width: 0;
-    padding: 0 12px;
-    flex: 0 0 auto;
-
-    color: #101a17;
-    text-decoration: none;
-    font-size: 15px;
-    font-weight: 600;
-
-    transition: color 0.2s ease;
+  position: relative;
+  min-height: 54px;
+  color: inherit;
+  text-decoration: none;
+  font: italic 900 clamp(18px, 1.8vw, 26px)/1 var(--coach-font-display);
 }
 
-.nav-item:hover {
-    color: #005c35;
+.nav-marker {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--coach-game-selection);
+  clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%);
+  display: none;
+  transform-origin: left center;
 }
 
-.nav-item.active {
-    color: #004b2a;
+.nav-item:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  height: 62%;
+  border-right: 1px solid #fff4;
+  transform: skew(-10deg);
 }
 
-.nav-item.active::after {
-    content: "";
-
-    position: absolute;
-    bottom: 0;
-    left: 12%;
-    right: 12%;
-
-    height: 4px;
-    border-radius: 5px 5px 0 0;
-
-    background: #005c35;
+.nav-item:not(.active):hover { color: var(--coach-game-selection); }
+.nav-item.active .nav-marker { display: block; }
+.navbar-menu { isolation: isolate; }
+.nav-marker.moving { animation: slide-marker var(--coach-nav-duration) var(--coach-ease-out); }
+@keyframes slide-marker {
+  from { transform: translateX(var(--from-x)) scaleX(var(--from-scale)); }
+  to { transform: translateX(0) scaleX(1); }
 }
+.nav-item.active { color: var(--coach-game-base); }
+a:focus-visible { outline: 3px solid var(--coach-game-balance); outline-offset: 1px; }
 
-/* SOLDE ET PROFIL */
-
-.navbar-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-shrink: 0;
-    margin-left: auto;
-}
-
-.wallet {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-
-    padding: 6px 12px;
-
-    border: 1px solid #c7d1c9;
-    border-radius: 30px;
-
-    background: #f1f0e8;
-
-    font-size: 15px;
-    font-variant-numeric: tabular-nums;
-    color: #004b2a;
-    font-weight: 700;
-    white-space: nowrap;
-}
-
-.wallet-icon {
-    width: 21px;
-    height: 21px;
-    flex-shrink: 0;
-}
-
-.nav-item:not(:last-child)::before {
-    content: "";
-    position: absolute;
-
-    right: 0;
-    top: 25%;
-
-    width: 1px;
-    height: 50%;
-
-    background: #b8c6bd;
-}
-
-.navbar-club-logo {
-    display: block;
-    width: 45px;
-    height: 45px;
-    flex-shrink: 0;
-
-    object-fit: contain;
-    background: transparent;
-    border: none;
-
-    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.15));
-}
-
-.nav-item lucide-icon {
-    width: 22px;
-    height: 22px;
-}
-
-.nav-item:focus-visible,
-.navbar-brand:focus-visible {
-    outline: 3px solid #005c35;
-    outline-offset: -4px;
-}
-
-/* Économiser les marges avant de séparer les icônes de leurs libellés. */
 @media (max-width: 1250px) {
-    .private-navbar {
-        padding-inline: 8px;
-        gap: 6px;
-    }
-
-    .navbar-brand,
-    .coach-logo {
-        width: 64px;
-    }
-
-    .nav-item {
-        gap: 5px;
-        padding-inline: 8px;
-    }
-
-    .navbar-actions {
-        gap: 6px;
-    }
-
-    .wallet {
-        gap: 5px;
-        padding-inline: 8px;
-        font-size: 14px;
-    }
+  .private-navbar { padding-inline: 2%; gap: 2%; min-height: var(--coach-nav-tablet); font-size: 16px; }
+  .navbar-actions { gap: 10px; }
+  .navbar-club-logo { --club-logo-size: 36px; }
+  .coach-logo { width: 42px; }
+  .nav-item { min-height: 46px; }
 }
 
-@media (max-width: 1099px) {
-    .navbar-menu {
-        justify-content: space-evenly;
-    }
-
-    .nav-item {
-        flex-direction: column;
-        flex: 1 0 auto;
-        padding-inline: 3px;
-        font-size: 12px;
-    }
-
-    .nav-item span {
-        text-transform: lowercase;
-    }
-
-    .nav-item span::first-letter {
-        text-transform: uppercase;
-    }
-
-    .navbar-club-logo {
-        width: 36px;
-        height: 36px;
-    }
-
-    .navbar-brand,
-    .coach-logo {
-        width: 44px;
-        height: 44px;
-    }
+/* La première zone de ces deux scènes reste positionnée sous la barre en absolu. */
+@media (min-width: 1200px) and (max-height: 759px) {
+  :host(.dashboard-navbar) .private-navbar,
+  :host(.club-life-navbar) .private-navbar { min-height: 64px; }
 }
 
-/* Une seule liste de liens, ancrée au bas de la fenêtre sur téléphone. */
 @media (max-width: 760px) {
-    .private-navbar {
-        min-height: 56px;
-        background: #f6f4ed;
-    }
+  .private-navbar { min-height: var(--coach-header-mobile); padding-inline: 10px; }
+  .coach-logo { width: 38px; }
+  .navbar-menu {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    width: auto;
+    box-sizing: border-box;
+    height: var(--coach-nav-bottom);
+    align-items: center;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: var(--coach-game-base);
+    border-top: 1px solid #fff3;
+  }
+  .nav-item { min-height: var(--coach-touch-min); font-size: clamp(13px, 3.85vw, 19px); }
+  .nav-item:focus-visible { outline-offset: -2px; }
+  .wallet-icon { width: 18px; height: 18px; }
+}
 
-    .navbar-menu {
-        position: fixed;
-        inset: auto 0 0;
-        z-index: 20;
-        box-sizing: border-box;
-        height: var(--coach-nav-bottom);
-        padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
-            env(safe-area-inset-left, 0px);
-        background: #f6f4ed;
-        box-shadow: 0 -2px 8px rgb(7 62 44 / 15%);
-    }
-
-    .nav-item {
-        min-width: 44px;
-        padding: 0;
-        font-size: clamp(11px, 3.2vw, 14px);
-        letter-spacing: normal;
-    }
-
-    .nav-item.active::after {
-        top: 0;
-        bottom: auto;
-        border-radius: 0 0 5px 5px;
-    }
-
-    .navbar-actions,
-    .wallet {
-        min-width: 0;
-        flex-shrink: 1;
-    }
-
-    .wallet {
-        font-size: 13px;
-        white-space: normal;
-        overflow-wrap: anywhere;
-    }
-
-    .wallet-icon {
-        width: 18px;
-        height: 18px;
-    }
+@media (prefers-reduced-motion: reduce) {
+  .nav-marker.moving { animation: none; }
 }

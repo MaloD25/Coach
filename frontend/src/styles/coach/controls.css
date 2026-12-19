@@ -1,0 +1,105 @@
+/* Primitives opt-in sur les éléments natifs des vues migrées. */
+:where([data-coach-theme="master"]) .coach-button {
+  --surface: var(--coach-account-action);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--coach-space-8);
+  min-height: var(--coach-touch-min);
+  min-width: var(--coach-touch-min);
+  padding: 8px 24px;
+  box-sizing: border-box;
+  background: transparent;
+  border: none;
+  color: var(--coach-game-ink);
+  font: italic 900 1.25rem/1.2 var(--coach-font-display);
+  cursor: pointer;
+}
+
+.coach-button::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--surface);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+.coach-button.public {
+  --surface: var(--coach-public-action);
+  font: italic 800 1.25rem/1.2 var(--coach-font-body);
+}
+.coach-button.public::before, .coach-button.icon::before { clip-path: none; border-radius: 99px; }
+.coach-button.icon { padding: 8px; }
+.coach-button:hover { --surface: #0c6347; }
+.coach-button:active { --surface: #003724; }
+.coach-button.danger { --surface: #a32936; }
+.coach-button[aria-pressed="true"] { --surface: var(--coach-game-selection); color: var(--coach-game-base); }
+.coach-button:is(:disabled, [aria-busy="true"]) {
+  --surface: #d7dfd8;
+  color: var(--coach-game-base);
+  cursor: not-allowed;
+}
+
+.coach-field {
+  min-height: var(--coach-touch-min);
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--coach-account-action);
+  background: var(--coach-public-field);
+  color: var(--coach-public-ink);
+  font: 500 1rem/1.3 var(--coach-font-body);
+}
+.coach-field[aria-invalid="true"] { border: 2px solid #aa2131; }
+.coach-field:disabled { background: #e4e6df; }
+:is(.coach-field, .coach-button):focus-visible {
+  outline: 3px solid var(--coach-game-balance);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--coach-game-base);
+}
+
+.coach-dialog {
+  box-sizing: border-box;
+  width: min(28rem, 94vw);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 24px;
+  border: none;
+  background: var(--coach-account-paper);
+  color: var(--coach-account-banner);
+  font-family: var(--coach-font-body);
+}
+.coach-dialog.panel {
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: 100dvh;
+}
+.coach-dialog::backdrop { background: #041912b3; }
+.coach-message {
+  padding: 14px;
+  background: #e4ebdb;
+  color: var(--coach-account-banner);
+  font: 600 1rem/1.4 var(--coach-font-body);
+  overflow-wrap: anywhere;
+}
+.coach-message.success { background: #d4f1db; }
+.coach-message[role="alert"] { color: #901c2b; background: #ffe4d8; }
+.coach-message[aria-busy="true"]::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 1em;
+  height: 1em;
+  margin-right: .5em;
+  border: 2px solid;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coach-message[aria-busy="true"]::before { animation: coach-loading 1s linear infinite; }
+}
+@keyframes coach-loading { to { transform: rotate(1turn); } }
+.profile-reduced-motion .coach-message[aria-busy="true"]::before { animation: none; }

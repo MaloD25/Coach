@@ -1,4 +1,4 @@
-﻿:host { display: inline-flex; flex: none; }
+:host { display: inline-flex; flex: none; }
 
 .profile-trigger, .profile-close {
   display: grid;
@@ -282,4 +282,23 @@
   .profile-tabs button { justify-content: start; padding-inline: .55rem; }
   .profile-facts { grid-template-columns: 1fr; }
   .account-card, .settings-card, .speed-card, .contact-card, .profile-copy { padding-inline: .85rem; }
+}
+
+:host(.navigation-profile) .profile-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 44px;
+  height: 44px;
+  width: auto;
+  font: inherit;
+}
+:host(.navigation-profile) .profile-trigger:hover {
+  background: transparent;
+  color: var(--coach-game-selection);
+}
+:host(.navigation-profile) .profile-trigger:focus-visible { outline-color: var(--coach-game-balance); }
+@media (min-width: 1251px) {
+  :host(.navigation-profile) .profile-trigger::after { content: 'Profil'; }
 }

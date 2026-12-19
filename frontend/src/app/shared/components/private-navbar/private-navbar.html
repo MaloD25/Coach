@@ -1,36 +1,33 @@
 <header class="private-navbar">
     <a class="navbar-brand" routerLink="/club" aria-label="Accueil Coach">
-        <img src="/images/logo-coach.png" alt="Coach" class="coach-logo" />
+        <img src="/images/coach/mark-light.svg" alt="Coach" class="coach-logo" />
     </a>
 
     <nav class="navbar-menu" aria-label="Navigation du jeu">
         <a class="nav-item" routerLink="/club" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
-            ariaCurrentWhenActive="page">
-            <lucide-icon [img]="House" [size]="25" [strokeWidth]="2" aria-hidden="true" />
+            (isActiveChange)="moveMarker($event)" ariaCurrentWhenActive="page">
+            <span class="nav-marker" aria-hidden="true"></span>
             <span>ACCUEIL</span>
         </a>
 
-        <a class="nav-item" routerLink="/club/squad" routerLinkActive="active" ariaCurrentWhenActive="page">
-            <lucide-icon [img]="UsersRound" [size]="25" [strokeWidth]="2" aria-hidden="true" />
+        <a class="nav-item" routerLink="/club/squad" routerLinkActive="active" (isActiveChange)="moveMarker($event)" ariaCurrentWhenActive="page">
+            <span class="nav-marker" aria-hidden="true"></span>
             <span>EFFECTIF</span>
         </a>
 
-        <a class="nav-item" routerLink="/club/packs" routerLinkActive="active" ariaCurrentWhenActive="page">
-            <lucide-icon [img]="Layers3" [size]="25" [strokeWidth]="2" aria-hidden="true" />
+        <a class="nav-item" routerLink="/club/packs" routerLinkActive="active" (isActiveChange)="moveMarker($event)" ariaCurrentWhenActive="page">
+            <span class="nav-marker" aria-hidden="true"></span>
             <span>PACKS</span>
         </a>
 
-        <a class="nav-item" routerLink="/club/calendar" routerLinkActive="active" ariaCurrentWhenActive="page">
-            <lucide-icon [img]="CalendarDays" [size]="25" [strokeWidth]="2" aria-hidden="true" />
+        <a class="nav-item" routerLink="/club/calendar" routerLinkActive="active" (isActiveChange)="moveMarker($event)" ariaCurrentWhenActive="page">
+            <span class="nav-marker" aria-hidden="true"></span>
             <span>CALENDRIER</span>
         </a>
 
-        <a class="nav-item" routerLink="/club/life" routerLinkActive="active" ariaCurrentWhenActive="page">
-
-            <lucide-icon [img]="Shield" [size]="25" [strokeWidth]="2" aria-hidden="true" />
-
+        <a class="nav-item" routerLink="/club/life" routerLinkActive="active" (isActiveChange)="moveMarker($event)" ariaCurrentWhenActive="page">
+            <span class="nav-marker" aria-hidden="true"></span>
             <span>CLUB</span>
-
         </a>
     </nav>
 
@@ -52,6 +49,6 @@
             role="img" [attr.aria-label]="'Blason de ' + clubName()" [title]="clubName()" />
         }
 
-        <app-profile-menu />
+        <app-profile-menu class="navigation-profile" />
     </div>
 </header>
