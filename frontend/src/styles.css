@@ -2,6 +2,7 @@
 @import './competition-themes.css';
 @import './styles/coach/fonts.css';
 @import './styles/coach/tokens.css';
+@import './styles/coach/controls.css';
 
 html {
   scroll-behavior: smooth;
@@ -19,7 +20,7 @@ html:has(app-private-navbar) {
 
 @media (max-width: 760px) {
   html:has(app-private-navbar) {
-    --coach-nav-bottom: calc(max(64px, 4rem) + env(safe-area-inset-bottom, 0px));
+    --coach-nav-bottom: calc(max(72px, 4.5rem) + env(safe-area-inset-bottom, 0px));
   }
 
   /* Packs déduit déjà la barre fixe de sa hauteur. Le body réserve le bas. */

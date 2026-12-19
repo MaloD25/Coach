@@ -2,7 +2,7 @@
 
 ## Avancement de la refonte
 
-PR responsive nº 61 intégrée à main. Le responsable a validé [INT-01 — Ressources et socle](INT-01.md) localement. Le [manifeste actuel](INT-01-manifest.csv) complète la matrice historique DESIGN-17E. INT-02 attend la confirmation de la fusion d’INT-01 dans main.
+Les PR nº 61 (responsive) et nº 62 ([INT-01 — Ressources et socle](INT-01.md)) sont intégrées à main. Le [manifeste INT-01](INT-01-manifest.csv) décrit la base avant les quatre SVG de [INT-02 — Composants communs](INT-02.md). Le responsable a validé le rendu et confirmé la réussite de la suite Angular d’INT-02. INT-03 débutera après confirmation de la fusion d’INT-02 dans main.
 
 ## Résultats communiqués pour PRE-INT-02
 

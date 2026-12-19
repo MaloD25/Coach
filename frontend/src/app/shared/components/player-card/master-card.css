@@ -1,0 +1,84 @@
+:host([data-coach-theme="master"]) .card {
+  aspect-ratio: 4 / 7;
+  display: block;
+  background: var(--paper);
+  border-radius: 2.5cqi;
+  font: italic 900 10cqi/1 var(--coach-font-display);
+}
+
+:host([data-coach-theme="master"]) .card[data-tier="TKT"] {
+  --paper: var(--coach-tkt-base);
+  --ink: var(--coach-tkt-ink);
+}
+:host([data-coach-theme="master"]) .card[data-tier="ROOKIE"] {
+  --paper: var(--coach-rookie-base);
+  --ink: var(--coach-rookie-ink);
+}
+:host([data-coach-theme="master"]) .card[data-tier="TITULAIRE"] {
+  --paper: var(--coach-titulaire-base);
+  --ink: var(--coach-titulaire-ink);
+}
+:host([data-coach-theme="master"]) .card[data-tier="STAR"] {
+  --paper: var(--coach-star-base);
+  --ink: var(--coach-star-ink);
+}
+:host([data-coach-theme="master"]) .card[data-tier="GOAT"] {
+  --paper: var(--coach-goat-base);
+  --ink: var(--coach-goat-ink);
+}
+
+:host([data-coach-theme="master"]) .card::before {
+  content: "";
+  position: absolute;
+  inset: 30cqi 0 auto auto;
+  width: 41%;
+  aspect-ratio: 127 / 264;
+  mask: url('/images/coach/ball.svg') center / contain no-repeat;
+  background: var(--ink);
+  opacity: .065;
+}
+:host([data-coach-theme="master"]) .card[data-tier="STAR"]::before { opacity: .07; }
+:host([data-coach-theme="master"]) .card-header {
+  position: relative;
+  padding: 0 0 3cqi;
+  font-size: 10cqi;
+  border-bottom: max(1px, .65cqi) solid;
+}
+:host([data-coach-theme="master"]) .pitch-corner { display: none; }
+:host([data-coach-theme="master"]) .card-header::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 24cqi;
+  height: 21cqi;
+  background: currentColor;
+  mask: url('/images/coach/corner.svg') bottom / contain no-repeat;
+}
+:host([data-coach-theme="master"]) .card-rating {
+  position: absolute;
+  inset: 28% auto auto 7.5%;
+  font: 900 54cqi/1 var(--coach-font-display);
+}
+:host([data-coach-theme="master"]) .card-position {
+  position: absolute;
+  inset: 73% auto auto 7.5%;
+  padding: 1cqi 5cqi;
+  font-size: 9cqi;
+  transform: skew(-10deg);
+}
+:host([data-coach-theme="master"]) .card-club-logo {
+  inset: 73% 8% auto auto;
+  transform: none;
+  --club-logo-size: 12cqi;
+}
+:host([data-coach-theme="master"]) .card-name {
+  position: absolute;
+  inset: 82% 7.5% auto;
+  padding-top: 4cqi;
+  border-top: max(1px, .65cqi) solid;
+  font: 700 10cqi/1.05 var(--coach-font-body);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
