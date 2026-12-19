@@ -971,7 +971,7 @@ progress {
     color: #fff4dc;
     background:
       linear-gradient(#00191baa, #00191b33 38%, transparent 64%, #001e18e6),
-      url('/images/background-match.png') center / cover no-repeat;
+      url('/images/background-match.jpg') center / cover no-repeat;
   }
 
   .pack-status, .reveal-counter, .pack-opening-actions p {

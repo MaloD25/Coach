@@ -1,5 +1,7 @@
 /* You can add global styles to this file, and also import other style files */
 @import './competition-themes.css';
+@import './styles/coach/fonts.css';
+@import './styles/coach/tokens.css';
 
 html {
   scroll-behavior: smooth;

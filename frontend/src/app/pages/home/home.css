@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;600;700&display=swap');
 /* ==========================================
    COACH — STYLE GLOBAL
 ========================================== */
@@ -1074,7 +1073,7 @@ figcaption {
     padding: clamp(26px, 5svh, 52px) 0 0;
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
-    background: linear-gradient(#00171599, #061b16 30vw), url('/images/background-match.png') center top / 100% auto no-repeat;
+    background: linear-gradient(#00171599, #061b16 30vw), url('/images/background-match.jpg') center top / 100% auto no-repeat;
   }
 
   .hero-content {

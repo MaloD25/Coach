@@ -17,7 +17,7 @@ export class Home {
   private readonly packFrameImages = viewChildren<ElementRef<HTMLImageElement>>('packFrameImage');
 
   protected readonly packFrames = [1, 2, 3, 4, 5].map(
-    frame => `/images/home/pack-animation/coach-pack-0${frame}.webp`,
+    frame => `/images/home/pack-animation/coach-pack-0${frame}.png`,
   );
   protected readonly packFrame = signal(0);
 

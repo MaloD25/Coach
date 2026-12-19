@@ -1,5 +1,9 @@
 ﻿# PRE-INT-01 — État de référence
 
+## Avancement de la refonte
+
+PR responsive nº 61 intégrée à main. Le responsable a validé [INT-01 — Ressources et socle](INT-01.md) localement. Le [manifeste actuel](INT-01-manifest.csv) complète la matrice historique DESIGN-17E. INT-02 attend la confirmation de la fusion d’INT-01 dans main.
+
 ## Résultats communiqués pour PRE-INT-02
 
 Le responsable a confirmé le succès des suites frontend et backend et du build Angular sous PowerShell 7.7.1, Node.js 24.13.1, npm 11.8.0 et Java 25.0.1. Les totaux des suites complètes et les éventuels avertissements du build ne sont pas renseignés. Les trois suites ciblées ClubMatch, ClubLife et ClubHistory avaient déjà réussi (76 tests).
