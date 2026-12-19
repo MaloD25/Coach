@@ -1238,7 +1238,7 @@ a.calendar-event:hover {
 
     .next-match-card {
         background: linear-gradient(#00191e33, #00191e33),
-            url('/images/background-match.png') center / cover no-repeat;
+            url('/images/background-match.jpg') center / cover no-repeat;
     }
 
     .match-overlay {

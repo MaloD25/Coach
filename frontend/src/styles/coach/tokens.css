@@ -1,0 +1,72 @@
+/* Page 28 • 04, 06 et 08. Activation locale par vue migrée. */
+:where([data-coach-theme="master"]) {
+  --coach-public-paper: #FFF1DC;
+  --coach-public-ink: #073F27;
+  --coach-public-action: #004B2A;
+  --coach-public-field: #FCF9F1;
+  --coach-game-base: #08251E;
+  --coach-game-selection: #8CE0AD;
+  --coach-game-ink: #FFF9EE;
+  --coach-game-balance: #F3C45D;
+  --coach-account-paper: #F8F0DC;
+  --coach-account-banner: #093628;
+  --coach-account-action: #06442F;
+  --coach-account-accent: #84E2AC;
+  --coach-journal-paper: #F6ECD7;
+  --coach-journal-ink: #17251E;
+  --coach-eleven-base: #100F0D;
+  --coach-eleven-gold: #E8C379;
+
+  --coach-league-team: #205057;
+  --coach-league-score: #FFD36C;
+  --coach-cup-team: #175240;
+  --coach-cup-score: #89E6B4;
+  --coach-champions-team: #15377B;
+  --coach-champions-score: #68ADFF;
+  --coach-europa-team: #743414;
+  --coach-europa-score: #FF963E;
+  --coach-champions-team-desktop: #102E78;
+  --coach-score-ink: #061328;
+  --coach-team-ink: #FFF9EE;
+
+  --coach-tkt-base: #101B2B;
+  --coach-tkt-ink: #FFF6DF;
+  --coach-rookie-base: #F4C20D;
+  --coach-rookie-ink: #171B20;
+  --coach-titulaire-base: #0846A6;
+  --coach-titulaire-ink: #FFF6DF;
+  --coach-star-base: #BD1D2D;
+  --coach-star-ink: #FFF6DF;
+  --coach-goat-base: #F8F0DC;
+  --coach-goat-ink: #77551A;
+
+  --coach-font-body: Barlow, Arial, sans-serif;
+  --coach-font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --coach-font-journal: "Libre Baskerville", Georgia, serif;
+  --coach-font-award: Georgia, "Times New Roman", serif;
+
+  --coach-space-4: 4px;
+  --coach-space-8: 8px;
+  --coach-space-10: 10px;
+  --coach-space-14: 14px;
+  --coach-space-20: 20px;
+  --coach-touch-min: 44px;
+  --coach-header-mobile: 60px;
+  --coach-nav-mobile: calc(72px + env(safe-area-inset-bottom, 0px));
+  --coach-nav-tablet: 72px;
+  --coach-nav-desktop: 80px;
+  --coach-pitch-border: 0.48px;
+  --coach-pitch-radius: 13.43px;
+  --coach-pack-shadow: 0 6.86px 8.82px rgb(48 34 13 / 25.5%), 0 1.47px 2.45px rgb(48 34 13 / 25.5%);
+
+  --coach-ease-out: ease-out;
+  --coach-nav-duration: 360ms;
+  --coach-panel-expand: 180ms;
+  --coach-panel-reveal: 220ms;
+  --coach-card-fast: 220ms;
+  --coach-card-medium: 300ms;
+  --coach-card-slow: 420ms;
+  --coach-trophy-enter: 320ms;
+  --coach-trophy-reveal: 420ms;
+  --coach-trophy-count: 260ms;
+}
