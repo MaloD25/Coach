@@ -23,9 +23,11 @@ export interface HistoricalPlayerCardData extends Omit<PlayerCardData, 'overallR
   selector: 'app-player-card',
   imports: [ClubLogo],
   templateUrl: './player-card.html',
-  styleUrl: './player-card.css',
+  styleUrls: ['./player-card.css', './master-card.css'],
+  host: { '[attr.data-coach-theme]': "master() ? 'master' : null" },
 })
 export class PlayerCard {
+  readonly master = input(false);
   readonly player = input.required<HistoricalPlayerCardData>();
   readonly clubLogoSrc = input<string>();
 }

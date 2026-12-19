@@ -26,6 +26,10 @@ describe('PlayerCard', () => {
     fixture.detectChanges();
 
     const page: HTMLElement = fixture.nativeElement;
+    expect(page.hasAttribute('data-coach-theme')).toBe(false);
+    fixture.componentRef.setInput('master', true);
+    fixture.detectChanges();
+    expect(page.getAttribute('data-coach-theme')).toBe('master');
     expect(page.querySelector('.card')?.getAttribute('data-tier')).toBe(cardTier);
     expect(page.querySelector('.card-position')?.textContent?.trim()).toBe('MDC');
     expect(page.querySelector('.card-name')?.textContent?.trim()).toBe('Joueur');
