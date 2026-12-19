@@ -138,7 +138,9 @@ Respecter les conventions Angular et TypeScript existantes.
 - Vérifier le rendu des textes longs et des données dynamiques.
 - Ne pas augmenter arbitrairement les budgets Angular pour masquer une augmentation de taille du bundle.
 
-Pour les modifications visuelles importantes, vérifier si possible le rendu réel dans un navigateur.
+Pour toute modification visuelle importante, contrôler les véritables pages Angular concernées dans un navigateur, sur ordinateur, tablette et téléphone. Utiliser une session de développement autorisée pour les pages privées. Le banc de composants complète cette recette.
+
+Avant la recette, vérifier le port et la version réellement distribuée par le serveur. Comparer un élément modifié du code avec le DOM, les styles calculés et les ressources reçues après rechargement sans cache. En cas d’écart, identifier le serveur concerné, corriger la cause et refaire les contrôles avant de valider. Documenter les pages, les dimensions et les vérifications impossibles.
 
 ## 10. Sécurité
 
