@@ -1,4 +1,3 @@
-
 import { Component, Input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -22,6 +21,7 @@ import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
   template: ''
 })
 class KitPreviewStub {
+  @Input() resolution = 1024;
   @Input() primary = '';
   @Input() secondary = '';
   @Input() details = '';
@@ -72,18 +72,27 @@ describe('ClubCreation', () => {
     component.stadiumName = 'Stade de la Rivière';
     component.city = 'Montpellier';
     component.country = 'France';
-    component.supportersName = 'Les Riviérois';
 
     component.selectedLogo = 'montagne';
     component.primaryColor = '#123456';
     component.secondaryColor = '#FFFFFF';
     component.accentColor = '#D4AF37';
 
+    fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
+  }
+
+  function advance(): void {
+    component.continue();
+    fixture.detectChanges();
+    httpMock.expectNone('/api/auth/csrf');
+    httpMock.expectNone('/api/clubs');
   }
 
   // Lance la création et simule le jeton CSRF.
   function startCreation() {
+    if (component.step() === 0) advance();
+    if (component.step() === 1) advance();
     component.continue();
 
     const csrfRequest = httpMock.expectOne('/api/auth/csrf');
@@ -97,6 +106,38 @@ describe('ClubCreation', () => {
 
     return httpMock.expectOne('/api/clubs');
   }
+
+  it('conserve les choix au retour et attend la confirmation finale après un rejet', async () => {
+    featuresRequest.flush({ championsLeagueEnabled: true });
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('#supportersName')).toBeNull();
+    fillValidForm();
+    advance();
+    component.selectedLogo = 'wolf';
+    component.chooseColor('#123456');
+    advance();
+    component.selectedKit = 'rayures';
+    component.chooseColor('#bb4455');
+    component.previous();
+    fixture.detectChanges();
+    expect(component.color('primary')).toBe('#123456');
+    component.previous();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(page.querySelector<HTMLInputElement>('#clubName')?.value).toBe('FC Rivière');
+    const request = startCreation();
+    expect(request.request.body).toMatchObject({
+      logoId: 'wolf', homeKitId: 'rayures', primaryColor: '#bb4455', supportersName: null
+    });
+    request.flush({ error: 'Réessaie' }, { status: 400, statusText: 'Bad Request' });
+    expect(component.step()).toBe(2);
+    expect(component.loading()).toBe(false);
+    expect(component.errorMessage()).toBe('Réessaie');
+    const retry = startCreation();
+    expect(retry.request.body).toEqual(request.request.body);
+    retry.error(new ProgressEvent('error'));
+    expect(component.errorMessage()).toContain('Impossible de contacter');
+  });
 
   it('doit créer le composant', () => {
     expect(component).toBeTruthy();
@@ -234,7 +275,7 @@ describe('ClubCreation', () => {
       stadiumName: 'Stade de la Rivière',
       city: 'Montpellier',
       country: 'France',
-      supportersName: 'Les Riviérois',
+      supportersName: null,
       logoId: 'montagne',
       homeKitId: 'classique',
       primaryColor: '#123456',
@@ -262,12 +303,16 @@ describe('ClubCreation', () => {
     featuresRequest.flush({ championsLeagueEnabled: false });
     await fixture.whenStable();
     const page: HTMLElement = fixture.nativeElement;
+    fillValidForm();
+    component.selectedLogo = 'lion';
+    advance();
     expect(page.querySelectorAll('input[name="logoId"]')).toHaveLength(12);
-    expect(page.querySelectorAll('input[name="homeKitId"]')).toHaveLength(3);
     expect(page.querySelector<HTMLInputElement>('input[name="logoId"]:checked')?.value).toBe('lion');
-    expect(page.querySelector('#logo-color-primary')).toBeNull();
+    expect(page.querySelector('.color-row')).toBeNull();
     expect(page.querySelector('.selection-note')?.textContent).toContain('couleurs d’origine');
 
+    advance();
+    expect(page.querySelectorAll('input[name="homeKitId"]')).toHaveLength(3);
     const thumbnails = fixture.debugElement.queryAll(By.css('.kit-choice app-kit-preview'));
     expect(thumbnails.map(tile => (tile.componentInstance as KitPreviewStub).kitStyle))
       .toEqual(['classique', 'rayures', 'diagonale']);
@@ -279,16 +324,26 @@ describe('ClubCreation', () => {
     fillValidForm();
     await fixture.whenStable();
     const page: HTMLElement = fixture.nativeElement;
+    advance();
     page.querySelector<HTMLInputElement>('input[name="logoId"][value="wolf"]')!.click();
-    page.querySelector<HTMLInputElement>('input[name="homeKitId"][value="rayures"]')!.click();
     fixture.detectChanges();
 
-    page.querySelector<HTMLButtonElement>('.crest-color-row button[aria-label="Bleu marine"]')!.click();
-    const secondary = page.querySelector<HTMLInputElement>('#logo-color-secondary')!;
+    const dialog = page.querySelector('dialog')!;
+    dialog.showModal = vi.fn();
+    dialog.close = vi.fn();
+    page.querySelector<HTMLButtonElement>('.color-row')!.click();
+    expect(dialog.showModal).toHaveBeenCalledOnce();
+    page.querySelector<HTMLButtonElement>('dialog button[aria-label="Bleu marine"]')!.click();
+    component.activeChannel.set('secondary');
+    fixture.detectChanges();
+    const secondary = page.querySelector<HTMLInputElement>('input[type=color]')!;
     secondary.value = '#ee33aa';
     secondary.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
+    advance();
+    page.querySelector<HTMLInputElement>('input[name="homeKitId"][value="rayures"]')!.click();
+    fixture.detectChanges();
     const preview = fixture.debugElement.query(By.css('.preview-kit')).componentInstance as KitPreviewStub;
     expect(preview.kitStyle).toBe('rayures');
     expect(preview.logoId).toBe('wolf');
@@ -313,14 +368,20 @@ describe('ClubCreation', () => {
     fillValidForm();
     await fixture.whenStable();
     const page: HTMLElement = fixture.nativeElement;
+    advance();
     page.querySelector<HTMLInputElement>('input[name="logoId"][value="eagle"]')!.click();
     fixture.detectChanges();
-    expect(page.querySelector('#logo-color-primary')).toBeTruthy();
-    page.querySelector<HTMLButtonElement>('.crest-color-row button[aria-label="Bleu marine"]')!.click();
+    expect(page.querySelector('.color-row')).toBeTruthy();
+    const dialog = page.querySelector('dialog')!;
+    dialog.showModal = vi.fn();
+    dialog.close = vi.fn();
+    page.querySelector<HTMLButtonElement>('.color-row')!.click();
+    expect(dialog.showModal).toHaveBeenCalledOnce();
+    page.querySelector<HTMLButtonElement>('dialog button[aria-label="Bleu marine"]')!.click();
 
     page.querySelector<HTMLInputElement>('input[name="logoId"][value="tour"]')!.click();
     fixture.detectChanges();
-    expect(page.querySelector('#logo-color-primary')).toBeNull();
+    expect(page.querySelector('.color-row')).toBeNull();
     const request = startCreation();
     expect(request.request.body).not.toHaveProperty('logoPalette');
     request.flush({ id: 1 });
@@ -394,6 +455,8 @@ describe('ClubCreation', () => {
 
     fillValidForm();
 
+    advance();
+    advance();
     // L'utilisateur clique deux fois rapidement.
     component.continue();
     component.continue();

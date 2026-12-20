@@ -1,5 +1,4 @@
-
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { afterNextRender, Component, DestroyRef, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
@@ -35,6 +34,7 @@ const LOGO_NAMES = {
 
 @Component({
   selector: 'app-club-creation',
+  host: { 'data-coach-theme': 'master' },
   imports: [FormsModule, KitPreview, ClubLogo, ProfileMenu],
   templateUrl: './club-creation.html',
   styleUrl: './club-creation.css',
@@ -44,7 +44,7 @@ export class ClubCreation implements OnInit {
   stadiumName = '';
   city = '';
   country = 'France';
-  supportersName = '';
+
   europeanChoice:
     | 'NONE'
     | 'CHAMPIONS_LEAGUE'
@@ -52,6 +52,16 @@ export class ClubCreation implements OnInit {
   primaryColor = '#006341';
   secondaryColor = '#f6f0dc';
   accentColor = '#f4bb36';
+
+  readonly steps = [
+    { label: 'Identité', title: 'Donne vie à ton club' },
+    { label: 'Blason', title: 'Choisis ton blason' },
+    { label: 'Maillot', title: 'Crée ton maillot' },
+  ] as const;
+  readonly step = signal(0);
+  readonly activeChannel = signal<keyof ClubPalette>('primary');
+  private readonly injector = inject(Injector);
+  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
   private readonly clubApi = inject(ClubApi);
   private readonly auth = inject(Auth);
@@ -110,6 +120,10 @@ export class ClubCreation implements OnInit {
     { name: 'Or', color: '#c9a24e' },
     { name: 'Bleu marine', color: '#243c67' },
     { name: 'Rouge bordeaux', color: '#922e36' },
+    { name: 'Vert club', color: '#006341' },
+    { name: 'Ivoire', color: '#f6f0dc' },
+    { name: 'Jaune', color: '#f4bb36' },
+    { name: 'Anthracite', color: '#181b23' },
   ];
 
   readonly logoPalette = signal<ClubPalette>({
@@ -139,6 +153,39 @@ export class ClubCreation implements OnInit {
     }
   }
 
+  get channelLabel(): string {
+    return this.logoColors.find(slot => slot.channel === this.activeChannel())?.label ?? '';
+  }
+
+  color(channel: keyof ClubPalette): string {
+    if (this.step() === 1) return this.logoPalette()[channel];
+    return { primary: this.primaryColor, secondary: this.secondaryColor, details: this.accentColor }[channel];
+  }
+
+  chooseColor(value: string): void {
+    if (!isClubColor(value) || this.loading()) return;
+    const channel = this.activeChannel();
+    if (this.step() === 1) {
+      this.setLogoColor(channel, value);
+    } else if (channel === 'primary') {
+      this.primaryColor = value;
+    } else if (channel === 'secondary') {
+      this.secondaryColor = value;
+    } else {
+      this.accentColor = value;
+    }
+  }
+
+  previous(): void {
+    if (!this.loading() && this.step() > 0) this.changeStep(this.step() - 1);
+  }
+
+  private changeStep(index: number): void {
+    this.errorMessage.set('');
+    this.step.set(index);
+    afterNextRender(() => this.heading().nativeElement.focus(), { injector: this.injector });
+  }
+
   continue(): void {
     if (this.loading()) {
       return;
@@ -155,6 +202,15 @@ export class ClubCreation implements OnInit {
       );
       return;
     }
+    if (!this.clubName.trim() || !this.stadiumName.trim() || !this.city.trim() || !this.country.trim()) {
+      this.errorMessage.set('Complète tous les champs obligatoires.');
+      return;
+    }
+
+    if (this.step() < this.steps.length - 1) {
+      this.changeStep(this.step() + 1);
+      return;
+    }
     const logoPalette = this.selectedLogoPalette;
     if (!this.logos.some(logo => logo.id === this.selectedLogo)
       || !this.starterKits.some(kit => kit.id === this.selectedKit)
@@ -169,7 +225,7 @@ export class ClubCreation implements OnInit {
       stadiumName: this.stadiumName.trim(),
       city: this.city.trim(),
       country: this.country.trim(),
-      supportersName: this.supportersName.trim() || null,
+      supportersName: null,
       logoId: this.selectedLogo,
       homeKitId: this.selectedKit,
       ...(logoPalette ? { logoPalette: {
@@ -184,11 +240,6 @@ export class ClubCreation implements OnInit {
         ? { europeanChoice: this.europeanChoice }
         : {}),
     };
-
-    if (!data.name || !data.stadiumName || !data.city || !data.country) {
-      this.errorMessage.set('Complète tous les champs obligatoires.');
-      return;
-    }
 
     this.errorMessage.set('');
     this.loading.set(true);

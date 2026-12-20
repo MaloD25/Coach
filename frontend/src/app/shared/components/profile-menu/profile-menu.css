@@ -1,5 +1,23 @@
 :host { display: inline-flex; flex: none; }
 
+:host(.creation-profile) .profile-trigger {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 46px;
+  border-radius: 9px;
+  color: var(--coach-game-ink);
+  background: var(--coach-account-action);
+  font: 500 16px var(--coach-font-body);
+}
+:host(.creation-profile) .profile-trigger:hover { background: #0c6347; }
+@media (min-width: 601px) {
+  :host(.creation-profile) .profile-trigger { min-width: 90px; }
+  :host(.creation-profile) .profile-trigger::after { content: 'Profil'; }
+}
+
 .profile-trigger, .profile-close {
   display: grid;
   place-items: center;
