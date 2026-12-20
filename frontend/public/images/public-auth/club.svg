@@ -1,0 +1,13 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="1440" height="810" viewBox="0 0 1440 810" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="DESIGN-05B / Motifs" clip-path="url(#clip0_0_76)">
+<path id="Vert clair" opacity="0.0675" d="M0 390L470 810H0V390Z" fill="#004B2A"/>
+<path id="Vert pastel" opacity="0.09558" d="M0 560L277 810H0V560Z" fill="#004B2A"/>
+<path id="Vert clair_2" opacity="0.0675" d="M880 0H1078L1440 320V508L880 0Z" fill="#004B2A"/>
+<path id="Vert pastel_2" opacity="0.1566" d="M1259 160L1440 21V320L1259 160Z" fill="#004B2A"/>
+</g>
+<defs>
+<clipPath id="clip0_0_76">
+<rect width="1440" height="810" fill="white"/>
+</clipPath>
+</defs>
+</svg>

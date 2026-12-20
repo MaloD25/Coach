@@ -1,25 +1,24 @@
-import { afterNextRender, Component, DestroyRef, ElementRef, inject, signal, viewChildren } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { stadiumImage } from '../../core/club/stadium-catalog';
 import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
-import { PlayerCard, type PlayerCardData } from '../../shared/components/player-card/player-card';
+import type { PlayerCardData } from '../../shared/components/player-card/player-card';
 import { isKitStyle, type KitStyle } from '../../shared/kit/kit-renderer';
 import { FORMATION_LAYOUTS } from '../club-squad/formation-layouts';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, PlayerCard, KitPreview],
+  imports: [RouterLink, KitPreview],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })
 export class Home {
   private readonly destroyRef = inject(DestroyRef);
-  private readonly packFrameImages = viewChildren<ElementRef<HTMLImageElement>>('packFrameImage');
+  private stopScroll?: () => void;
 
-  protected readonly packFrames = [1, 2, 3, 4, 5].map(
-    frame => `/images/home/pack-animation/coach-pack-0${frame}.png`,
-  );
-  protected readonly packFrame = signal(0);
+  constructor() {
+    this.destroyRef.onDestroy(() => this.stopScroll?.());
+  }
 
   protected readonly menuOpen = signal(false);
 
@@ -36,17 +35,13 @@ export class Home {
     }
   }
 
-  private packFramesReady = false;
-  private packTarget = 0;
-  private packTimer: number | undefined;
-
   // Notes et postes du catalogue Coach. Les logos sont servis avec les ressources de l'accueil.
-  protected readonly pack: readonly (PlayerCardData & { readonly club: string })[] = [
-    { name: 'Sacha Boey', position: 'DD', overallRating: 77, cardTier: 'ROOKIE', club: 'bayern-munich' },
-    { name: 'Ferran Torres', position: 'BU', overallRating: 86, cardTier: 'STAR', club: 'paris-saint-germain' },
-    { name: 'Mbappé', position: 'BU', overallRating: 94, cardTier: 'GOAT', club: 'real-madrid' },
-    { name: 'Dembélé', position: 'BU', overallRating: 90, cardTier: 'STAR', club: 'paris-saint-germain' },
-    { name: 'Jérémy Jacquet', position: 'DC', overallRating: 80, cardTier: 'TITULAIRE', club: 'liverpool' },
+  protected readonly pack: readonly (PlayerCardData & { readonly image: string })[] = [
+    { name: 'Sacha Boey', position: 'DD', overallRating: 77, cardTier: 'ROOKIE', image: 'boey' },
+    { name: 'Ferran Torres', position: 'BU', overallRating: 86, cardTier: 'STAR', image: 'torres' },
+    { name: 'Mbappé', position: 'BU', overallRating: 94, cardTier: 'GOAT', image: 'mbappe' },
+    { name: 'Dembélé', position: 'BU', overallRating: 90, cardTier: 'STAR', image: 'dembele' },
+    { name: 'Jérémy Jacquet', position: 'DC', overallRating: 80, cardTier: 'TITULAIRE', image: 'jacquet' },
   ];
 
   protected readonly formation = FORMATION_LAYOUTS.F433;
@@ -63,63 +58,51 @@ export class Home {
   protected readonly secondary = signal('#f3ede0');
   protected readonly details = signal('#d7ba79');
 
-  constructor() {
-    this.destroyRef.onDestroy(() => this.stopPackAnimation());
-    afterNextRender(async () => {
-      try {
-        await Promise.all(this.packFrameImages().map(async ({ nativeElement }) => nativeElement.decode()));
-      } catch {
-        // Keep the resting frame and the link available if a frame fails to load.
-        return;
-      }
-
-      if (this.destroyRef.destroyed) return;
-      this.packFramesReady = true;
-      this.updatePackAnimation();
-    });
-  }
-
-  protected setPackHovered(event: PointerEvent, hovered: boolean): void {
-    if (event.pointerType !== 'mouse') return;
-
-    this.packTarget = hovered && !this.prefersReducedMotion() ? this.packFrames.length - 1 : 0;
-    this.updatePackAnimation();
-  }
-
-  private updatePackAnimation(): void {
-    if (this.packFrame() === this.packTarget) {
-      this.stopPackAnimation();
-    } else if (this.packFramesReady && this.packTimer === undefined) {
-      this.packTimer = window.setInterval(() => {
-        this.packFrame.update(frame => frame + Math.sign(this.packTarget - frame));
-        if (this.packFrame() === this.packTarget) this.stopPackAnimation();
-      }, 40);
-    }
-  }
-
-  private stopPackAnimation(): void {
-    window.clearInterval(this.packTimer);
-    this.packTimer = undefined;
-  }
-
   protected openPack(event: MouseEvent, destination: HTMLElement): void {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 
     event.preventDefault();
-    this.goToPacks(destination, this.prefersReducedMotion() ? 'instant' : 'smooth');
+    this.goToPacks(destination);
   }
 
   private prefersReducedMotion(): boolean {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  private goToPacks(destination: HTMLElement, behavior: ScrollBehavior): void {
+  private goToPacks(destination: HTMLElement): void {
+    this.stopScroll?.();
     const hash = '#' + destination.id;
     if (window.location.hash !== hash) {
       window.history.pushState(null, '', hash);
     }
     destination.focus({ preventScroll: true });
-    destination.scrollIntoView({ behavior });
+    const distance = destination.getBoundingClientRect().top;
+    if (this.prefersReducedMotion() || !distance) {
+      destination.scrollIntoView({ behavior: 'instant' });
+      return;
+    }
+
+    const origin = window.scrollY;
+    const start = performance.now();
+    const events = new AbortController();
+    let frame: number;
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      events.abort();
+      this.stopScroll = undefined;
+    };
+    this.stopScroll = stop;
+    for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) {
+      window.addEventListener(type, stop, { passive: true, signal: events.signal });
+    }
+    const advance = (now: number) => {
+      const progress = Math.min(1, Math.max(0, now - start) / 450);
+      const eased = 1 - (1 - progress) ** 2;
+      window.scrollTo({ top: origin + distance * eased, behavior: 'instant' });
+      if (progress === 1) stop();
+      else frame = requestAnimationFrame(advance);
+    };
+    frame = requestAnimationFrame(advance);
   }
 
   protected chooseKit(value: string): void {

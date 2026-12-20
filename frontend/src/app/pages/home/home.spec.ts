@@ -8,14 +8,7 @@ import { provideRouter } from '@angular/router';
 describe('Home', () => {
   let component: Home;
   let fixture: ComponentFixture<Home>;
-  const imagePrototype = HTMLImageElement.prototype;
-  const originalDecode = Object.getOwnPropertyDescriptor(imagePrototype, 'decode');
-
   beforeEach(async () => {
-    Object.defineProperty(imagePrototype, 'decode', {
-      configurable: true,
-      value: () => Promise.resolve(),
-    });
     await TestBed.configureTestingModule({
       imports: [Home],
       deferBlockBehavior: DeferBlockBehavior.Manual,
@@ -26,14 +19,6 @@ describe('Home', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
     await fixture.whenStable();
-  });
-
-  afterEach(() => {
-    if (originalDecode) {
-      Object.defineProperty(imagePrototype, 'decode', originalDecode);
-    } else {
-      Reflect.deleteProperty(imagePrototype, 'decode');
-    }
   });
 
   it('doit créer le composant Home', () => {
@@ -72,19 +57,20 @@ describe('Home', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('doit afficher le slogan Coach', () => {
+  it('affiche le titre et conserve le slogan en pied de page', () => {
     const element: HTMLElement = fixture.nativeElement;
     const titre = element.querySelector('h1');
 
     expect(titre).not.toBeNull();
     expect(titre?.textContent?.replace(/\s+/g, ' ').trim())
-      .toContain('Ton prochain pack. Ta prochaine légende.');
+      .toBe('Coach');
+    expect(element.querySelector('footer')?.textContent).toContain('Ton prochain pack. Ta prochaine légende.');
   });
 
   it('doit afficher le logo Coach', () => {
     const element: HTMLElement = fixture.nativeElement;
     const logo = element.querySelector(
-      'img[src="/images/logo-coach.png"]'
+      'img[src="/images/coach/mark.svg"]'
     );
 
     expect(logo).not.toBeNull();
@@ -110,11 +96,7 @@ describe('Home', () => {
 
     expect(registerLinks.length).toBe(2);
 
-    expect(
-      registerLinks.every(link =>
-        link.textContent?.includes('Créer mon club')
-      )
-    ).toBe(true);
+    expect(registerLinks.map(link => link.textContent?.trim().replace(/\s+/g, ' '))).toEqual(['Créer mon club →', 'Jouer']);
   });
 
   it('relie les accès au jeu à la première section et conserve la confidentialité', () => {
@@ -122,7 +104,7 @@ describe('Home', () => {
     const anchors = [...element.querySelectorAll('a[href="#fonctionnalites"]')];
 
     expect(anchors.map(link => link.getAttribute('aria-label') ?? link.textContent?.trim()))
-      .toEqual(['Le jeu', 'Découvrir le jeu', 'Ouvrir le pack']);
+      .toEqual(['Jeu', 'Ouvrir le pack', 'Découvrir', 'Découvrir le jeu']);
     expect(element.querySelector('.hero-pack')?.textContent?.trim()).toBe('');
     expect(element.querySelector('#fonctionnalites')?.getAttribute('aria-labelledby')).toBe('packs-title');
     expect(element.querySelector('a[routerLink="/confidentialite"]')).not.toBeNull();
@@ -133,18 +115,13 @@ describe('Home', () => {
     await pack.render(DeferBlockState.Complete);
 
     const element: HTMLElement = fixture.nativeElement;
-    expect(element.querySelectorAll('.pack-fan app-player-card[tabindex="0"]')).toHaveLength(5);
-    const cards = [...element.querySelectorAll('.pack-fan app-player-card')];
-    expect(cards.map(card => [
-      card.querySelector('.card-name')?.textContent?.trim(),
-      card.querySelector('.card-rating')?.lastChild?.textContent?.trim(),
-      card.querySelector('app-club-logo img')?.getAttribute('src'),
-    ])).toEqual([
-      ['Sacha Boey', '77', '/images/home/clubs/bayern-munich.webp'],
-      ['Ferran Torres', '86', '/images/home/clubs/paris-saint-germain.webp'],
-      ['Mbappé', '94', '/images/home/clubs/real-madrid.webp'],
-      ['Dembélé', '90', '/images/home/clubs/paris-saint-germain.webp'],
-      ['Jérémy Jacquet', '80', '/images/home/clubs/liverpool.webp'],
+    const cards = [...element.querySelectorAll<HTMLImageElement>('.pack-fan img[tabindex="0"]')];
+    expect(cards.map(card => [card.alt, card.getAttribute('src')])).toEqual([
+      ['Sacha Boey · DD · 77 · ROOKIE', '/images/public-auth/boey.png'],
+      ['Ferran Torres · BU · 86 · STAR', '/images/public-auth/torres.png'],
+      ['Mbappé · BU · 94 · GOAT', '/images/public-auth/mbappe.png'],
+      ['Dembélé · BU · 90 · STAR', '/images/public-auth/dembele.png'],
+      ['Jérémy Jacquet · DC · 80 · TITULAIRE', '/images/public-auth/jacquet.png'],
     ]);
     expect(element.querySelectorAll('.demo-line .demo-shirt')).toHaveLength(11);
     expect(element.querySelectorAll('.demo-line img[src="/images/home/maillot-noir.webp"]')).toHaveLength(11);
@@ -155,56 +132,13 @@ describe('Home', () => {
       ]);
   });
 
-  it('inverse la lecture des frames depuis la position courante et arrête le timer', () => {
-    try {
-      const element: HTMLElement = fixture.nativeElement;
-      const link = element.querySelector<HTMLAnchorElement>('.hero-pack')!;
-      const currentFrame = () => element.querySelector('.hero-frame.is-current')?.getAttribute('src');
-      const hover = (inside: boolean) => link.dispatchEvent(
-        new PointerEvent(inside ? 'pointerenter' : 'pointerleave', { pointerType: 'mouse' }),
-      );
-      const advance = (ms: number) => {
-        vi.advanceTimersByTime(ms);
-        fixture.detectChanges();
-      };
-
-      vi.stubGlobal('matchMedia', () => ({ matches: false }));
-      vi.stubGlobal('IntersectionObserver', class {
-        observe(): void {}
-        unobserve(): void {}
-        disconnect(): void {}
-      });
-      vi.useFakeTimers();
-      expect(element.querySelectorAll('.hero-frame')).toHaveLength(5);
-      expect(currentFrame()).toContain('coach-pack-01.png');
-      hover(true);
-      advance(80);
-      expect(currentFrame()).toContain('coach-pack-03.png');
-      hover(false);
-      expect(currentFrame()).toContain('coach-pack-03.png');
-      advance(40);
-      expect(currentFrame()).toContain('coach-pack-02.png');
-      hover(true);
-      advance(120);
-      expect(currentFrame()).toContain('coach-pack-05.png');
-      advance(200);
-      expect(currentFrame()).toContain('coach-pack-05.png');
-      hover(false);
-      advance(160);
-      expect(currentFrame()).toContain('coach-pack-01.png');
-
-      const setInterval = vi.spyOn(window, 'setInterval');
-      const clearInterval = vi.spyOn(window, 'clearInterval');
-      hover(true);
-      expect(setInterval).toHaveBeenCalledTimes(1);
-      const timer = setInterval.mock.results[0].value;
-      fixture.destroy();
-      expect(clearInterval).toHaveBeenCalledWith(timer);
-    } finally {
-      vi.restoreAllMocks();
-      vi.unstubAllGlobals();
-      vi.useRealTimers();
-    }
+  it('anime les trois calques du pack sans timer ni séquence de frames', () => {
+    const element: HTMLElement = fixture.nativeElement;
+    const layers = [...element.querySelectorAll('.hero-pack img')];
+    expect(layers.map(img => img.getAttribute('src'))).toEqual([
+      '/images/public-auth/kane.png', '/images/public-auth/olise.png', '/images/public-auth/pack.png',
+    ]);
+    expect(element.querySelector('.hero-pack')?.getAttribute('href')).toBe('#fonctionnalites');
   });
 
   it.each([false, true])('ouvre le pack et rejoint les cartes (mouvement réduit = %s)', reduced => {
@@ -215,15 +149,33 @@ describe('Home', () => {
     const historyState = window.history.state;
     const scroll = vi.fn();
     destination.scrollIntoView = scroll;
+    destination.getBoundingClientRect = () => new DOMRect(0, 800, 390, 728);
+    const scrollTo = vi.fn();
+    vi.useFakeTimers();
+    vi.stubGlobal('scrollTo', scrollTo);
 
     vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
     try {
       link.click();
-      expect(scroll).toHaveBeenCalledExactlyOnceWith({ behavior: reduced ? 'instant' : 'smooth' });
+      vi.advanceTimersByTime(224);
+      if (reduced) {
+        expect(scroll).toHaveBeenCalledExactlyOnceWith({ behavior: 'instant' });
+        expect(scrollTo).not.toHaveBeenCalled();
+      } else {
+        const halfway = scrollTo.mock.lastCall?.[0].top;
+        expect(halfway).toBeGreaterThan(550);
+        expect(halfway).toBeLessThan(610);
+        vi.advanceTimersByTime(250);
+        expect(scrollTo).toHaveBeenLastCalledWith({ top: 800, behavior: 'instant' });
+        const completed = scrollTo.mock.calls.length;
+        vi.advanceTimersByTime(100);
+        expect(scrollTo).toHaveBeenCalledTimes(completed);
+      }
       expect(document.activeElement).toBe(destination);
       expect(window.location.hash).toBe('#fonctionnalites');
     } finally {
       window.history.replaceState(historyState, '', originalUrl);
+      vi.useRealTimers();
       vi.unstubAllGlobals();
     }
   });
@@ -233,10 +185,9 @@ describe('Home', () => {
     await kit.render(DeferBlockState.Complete);
 
     const element: HTMLElement = fixture.nativeElement;
-    const model = element.querySelector<HTMLSelectElement>('#home-kit-model')!;
+    const model = element.querySelector<HTMLButtonElement>('#home-kit-model button:nth-child(2)')!;
     const primary = element.querySelector<HTMLInputElement>('input[type="color"]')!;
-    model.value = 'rayures';
-    model.dispatchEvent(new Event('change'));
+    model.click();
     primary.value = '#74233a';
     primary.dispatchEvent(new Event('input'));
     fixture.detectChanges();
