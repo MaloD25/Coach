@@ -2,7 +2,9 @@
 
 ## Avancement de la refonte
 
-Les PR nº 61 (responsive) et nº 62 ([INT-01 — Ressources et socle](INT-01.md)) sont intégrées à main. Le [manifeste INT-01](INT-01-manifest.csv) décrit la base avant les quatre SVG de [INT-02 — Composants communs](INT-02.md). Le responsable a validé le rendu et confirmé la réussite de la suite Angular d’INT-02. INT-03 débutera après confirmation de la fusion d’INT-02 dans main.
+Les PR nº 61 (responsive), nº 62 ([INT-01 — Ressources et socle](INT-01.md)) et nº 63 ([INT-02 — Composants communs](INT-02.md)) sont intégrées à main. Le [manifeste INT-01](INT-01-manifest.csv) décrit la base avant les quatre SVG d’INT-02. La dernière correction locale de hauteur de la barre privée est absente de la PR nº 63 et conservée séparément.
+
+Le responsable a validé [INT-03 — Accueil public et authentification](INT-03.md), la suite frontend et le build de production. INT-04 commencera après confirmation de la fusion d’INT-03 dans main. Les [critères responsive par interface](04-validation.md#critères-responsive-par-interface) s’appliquent à chaque lot.
 
 ## Résultats communiqués pour PRE-INT-02
 

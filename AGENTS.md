@@ -140,6 +140,10 @@ Respecter les conventions Angular et TypeScript existantes.
 
 Pour toute modification visuelle importante, contrôler les véritables pages Angular concernées dans un navigateur, sur ordinateur, tablette et téléphone. Utiliser une session de développement autorisée pour les pages privées. Le banc de composants complète cette recette.
 
+Pour chaque mission INT, appliquer les [critères responsive par interface](docs/design/integration/04-validation.md#critères-responsive-par-interface). Dimensionner les interfaces selon la largeur **et** la hauteur disponibles dans le navigateur. Les écrans principaux du jeu doivent rester utilisables sans défilement global lorsque la place le permet, au zoom choisi par l’utilisateur. Adapter progressivement disposition, illustrations, espacements et commandes avec les mécanismes CSS natifs. Préserver la lisibilité, les cibles tactiles, le clavier et le focus. Ne jamais masquer de contenu, imposer un zoom ou réduire globalement la page par transformation. Laisser défiler naturellement lorsque nécessaire.
+
+Inclure dans les critères d’acceptation de chaque mission INT le contrôle sur les routes Angular réelles de fenêtres larges et basses, portables, tablettes, téléphones et formats intermédiaires. Redimensionner la fenêtre sans recharger en faisant varier chaque axe. Vérifier les débordements horizontaux et verticaux, les actions principales, les erreurs, le zoom et le clavier virtuel lorsqu’il y a saisie. Consigner les résultats et les limites dans la documentation du lot.
+
 Avant la recette, vérifier le port et la version réellement distribuée par le serveur. Comparer un élément modifié du code avec le DOM, les styles calculés et les ressources reçues après rechargement sans cache. En cas d’écart, identifier le serveur concerné, corriger la cause et refaire les contrôles avant de valider. Documenter les pages, les dimensions et les vérifications impossibles.
 
 ## 10. Sécurité

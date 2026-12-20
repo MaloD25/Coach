@@ -9,6 +9,29 @@ feature/responsive-ui à 7a7da3b, cinq commits devant main local a3321d5, zéro 
 3. Après intégration approuvée de cette base, une branche courte par lot, par exemple feature/int-01-socle, puis feature/int-02-navigation. Branches fonctionnelles indépendantes pour F1 à F4. Un commit atomique par changement vérifiable, tests associés. PR par lot avec captures, contrats, poids, risques et procédure de retour. Pour les lots longs, sous-PR 09a/b/c. Éviter les chaînes de branches non validées. Aucun commit, publication ou fusion automatique.
 4. Retour arrière après autorisation par correction isolée ou inversion du lot. Pour les données, déployer d’abord le contrat compatible, puis le client, conserver les colonnes durant un retour client. Nouvelle migration corrective si nécessaire, jamais de modification d’une migration appliquée.
 
+## Critères responsive par interface
+
+Pour chaque lot INT, vérifier que les écrans principaux sont utilisables dès l’ouverture sans défilement vertical du document lorsque la place le permet. La référence est la zone visible du navigateur à la taille et au zoom choisis par l’utilisateur. Adapter les proportions aux deux axes avec des dispositions fluides, des espacements et des tailles bornées. Les dimensions de test servent à la recette et ne constituent pas une liste de résolutions à cibler dans le code.
+
+| Interface | Critère d’acceptation |
+|---|---|
+| Accueil public | Chaque section principale tient dans la fenêtre si possible, y compris les liens de découverte. |
+| Connexion et inscription | Tous les champs, le bouton et les liens sont visibles ensemble si possible. Les messages peuvent agrandir le formulaire. |
+| Création du club | Une étape complète avec ses actions par écran si possible. |
+| Accueil du jeu et vie du club | L’écran principal et ses actions restent entièrement visibles si possible. |
+| Effectif | Le terrain reste visible pendant le défilement interne de la liste des joueurs. |
+| Packs | L’ouverture et ses commandes tiennent dans la fenêtre si possible. |
+| Calendrier | Garder le calendrier visible et faire défiler ses listes indépendamment. |
+| Match en direct | Maintenir score et commandes visibles pendant le défilement indépendant des commentaires. |
+| Journal, historique, boutique et bilan de saison | Adapter le défilement à la longueur du contenu et préserver l’accès aux actions. |
+
+### Contrôles de chaque lot INT
+
+1. Sur les véritables routes Angular, comparer les formats du protocole à des fenêtres larges mais basses, des portables, des tablettes, des téléphones et des dimensions intermédiaires. Varier largeur puis hauteur sans rechargement et revenir au format initial.
+2. Relever les débordements du document et des zones internes sur chaque axe. Vérifier la visibilité des actions dès l’ouverture, après redimensionnement, avec textes longs, erreurs et données dynamiques. Un contenu masqué, un zoom CSS ou une transformation globale ne valident jamais un écran.
+3. Vérifier les cibles tactiles, le parcours clavier dans les deux sens, le focus visible, le zoom utilisateur et le clavier virtuel. Chaque zone interne doit pouvoir défiler au clavier et au toucher. En espace réduit, accepter le défilement naturel nécessaire pour préserver le contenu et la lisibilité.
+4. Documenter les tailles, les actions vérifiées, les captures de fenêtre et les limites. Distinguer une hauteur réduite en simulation du contrôle du clavier sur appareil physique.
+
 ## Protocole reproductible
 
 Avant chaque lot, conserver la référence Git, les versions, les tests ciblés existants, les mesures et captures de départ sur données locales fixes. Relever les défauts déjà présents. Utiliser mêmes données, polices chargées, zoom 100 %, mêmes navigateurs et densité. Comparer à la fois au MASTER pour les vues touchées et à la base pour les autres.
