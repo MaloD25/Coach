@@ -1,12 +1,12 @@
-<div class="app-container">
+<div class="app-container" data-coach-theme="master">
   <header class="navbar" (keydown.escape)="closeMenu(menuToggle)"
     (focusout)="onMenuFocusOut($event)">
 
     <a class="brand" href="/" aria-label="Accueil Coach">
       <span class="brand-icon">
-        <img src="/images/logo-coach.png" alt="">
+        <img src="/images/coach/mark.svg" alt="">
       </span>
-      <span class="brand-name">COACH</span>
+
     </a>
 
     <button #menuToggle class="menu-toggle" type="button" aria-controls="public-menu"
@@ -20,8 +20,8 @@
     <div id="public-menu" [class.is-open]="menuOpen()">
       <nav class="nav-links" aria-label="Navigation principale">
         <a (click)="menuOpen.set(false)" class="active" href="#accueil">Accueil</a>
-        <a (click)="menuOpen.set(false)" href="#fonctionnalites">Le jeu</a>
-        <a class="section-link" href="#effectif" (click)="menuOpen.set(false)">Effectif</a>
+        <a (click)="menuOpen.set(false)" href="#fonctionnalites">Jeu</a>
+        <a href="#effectif" (click)="menuOpen.set(false)">Fonctionnalités</a>
         <a class="section-link" href="#club" (click)="menuOpen.set(false)">Maillots et stades</a>
       </nav>
 
@@ -40,84 +40,25 @@
     </div>
   </header>
   <main>
-    <div class="masthead" id="accueil">
-      <section class="hero">
-
-        <div class="hero-content">
-
-          <h1>
-            Ton prochain <br>
-            pack.<br>
-            Ta prochaine <br>
-            légende.
-          </h1>
-
-          <p class="hero-description">
-            Ouvre tes packs, découvre tes joueurs
-            et construis ton équipe de rêve.
-          </p>
-
-          <div class="hero-actions">
-
-            <a class="btn btn-primary hero-cta" routerLink="/register">
-              Créer mon club
-              <span aria-hidden="true">→</span>
-            </a>
-
-            <a class="btn btn-outline" href="#fonctionnalites">
-              Découvrir le jeu
-            </a>
-
-          </div>
-
+    <section class="hero" id="accueil">
+      <div class="hero-inner">
+        <h1>Coach</h1>
+        <p>Ouvre des packs, compose ton équipe, et mène ton club vers les trophées.</p>
+        <a class="hero-pack" href="#fonctionnalites" aria-label="Ouvrir le pack"
+           (click)="openPack($event, packsSection)">
+          <img class="kane" src="/images/public-auth/kane.png" alt="">
+          <img class="olise" src="/images/public-auth/olise.png" alt="">
+          <img class="pack" src="/images/public-auth/pack.png" alt="" fetchpriority="high">
+        </a>
+        <div class="hero-actions">
+          <a class="coach-button public hero-cta" routerLink="/register">Jouer</a>
+          <a class="outline" href="#fonctionnalites" (click)="openPack($event, packsSection)">Découvrir</a>
         </div>
-
-        <div class="hero-stage">
-          <div class="hero-scene">
-            @for (frame of packFrames; track frame; let index = $index) {
-            <img #packFrameImage class="hero-frame" [class.is-current]="packFrame() === index" [src]="frame"
-              [attr.fetchpriority]="index === 0 ? 'high' : 'low'" alt="" width="1295" height="1214">
-            }
-            <svg class="hero-pack-hints" viewBox="0 0 1295 1214" aria-hidden="true" focusable="false">
-              <!-- Flèche supérieure droite -->
-              <g class="pack-hint-right">
-                <text x="1105" y="205" transform="rotate(-12 1105 205)" class="pack-hint-label">Clique</text>
-
-                <path d="M1160 223
-             C1148 253 1118 275 1082 270" />
-
-                <path d="M1100 258 L1082 270 L1098 283" />
-
-                <!-- Trois petits traits au-dessus du mot -->
-                <path d="M1197 155 L1202 139
-             M1210 161 L1222 147
-             M1218 174 L1234 169" />
-              </g>
-
-              <!-- Flèche inférieure gauche -->
-              <g class="pack-hint-left">
-                <text x="730" y="492" transform="rotate(-10 730 492)" class="pack-hint-label">Ouvre !</text>
-
-                <path d="M778 451
-             C802 460 834 425 812 416
-             C790 410 806 451 846 410
-             L868 394" />
-
-                <path d="M848 390 L868 394 L860 414" />
-              </g>
-            </svg>
-            <a class="hero-pack" href="#fonctionnalites" aria-label="Ouvrir le pack"
-              (pointerenter)="setPackHovered($event, true)" (pointerleave)="setPackHovered($event, false)"
-              (click)="openPack($event, packsSection)"></a>
-          </div>
-        </div>
-
-      </section>
-
-    </div>
+        <a class="discover" href="#fonctionnalites" (click)="openPack($event, packsSection)">Découvrir le jeu</a>
+      </div>
+    </section>
 
     <section class="story story-packs" id="fonctionnalites" #packsSection tabindex="-1" aria-labelledby="packs-title">
-      <img class="story-background" src="/images/home/home-packs-bg.webp" alt="" loading="lazy" decoding="async">
       <div class="story-inner">
         <div class="story-copy reveal">
           <h2 id="packs-title">À l’ouverture du pack</h2>
@@ -129,8 +70,8 @@
         <ul class="pack-fan reveal" aria-label="Exemple de cinq cartes dans un pack">
           @for (player of pack; track player.name) {
           <li>
-            <app-player-card tabindex="0" [player]="player"
-              [clubLogoSrc]="'/images/home/clubs/' + player.club + '.webp'" />
+            <img tabindex="0" [src]="'/images/public-auth/' + player.image + '.png'"
+              [alt]="player.name + ' · ' + player.position + ' · ' + player.overallRating + ' · ' + player.cardTier" />
           </li>
           }
         </ul>
@@ -141,7 +82,6 @@
     </section>
 
     <section class="story story-squad" id="effectif" tabindex="-1" aria-labelledby="squad-title">
-      <img class="story-background" src="/images/home/home-squad-bg.webp" alt="" loading="lazy" decoding="async">
       <div class="story-inner">
         <div class="story-copy reveal">
           <h2 id="squad-title">L’effectif</h2>
@@ -151,16 +91,11 @@
 
         <figure class="squad-demo reveal">
           <div class="demo-pitch">
-            <svg class="pitch-lines" viewBox="0 0 360 400" preserveAspectRatio="none" aria-hidden="true">
-              <rect x="12" y="12" width="336" height="376" rx="5" />
-              <path d="M12 200H348 M90 12V63H270V12 M90 388V337H270V388
-                       M132 12V34H228V12 M132 388V366H228V388" />
-              <circle cx="180" cy="200" r="38" />
-            </svg>
+
             @for (line of formation.lines; track $index; let row = $index) {
             <ul class="demo-line">
               @for (position of line; track $index) {
-              <li>
+              <li [style.--order]="row * 4 + $index">
                 <img class="demo-shirt" src="/images/home/maillot-noir.webp" alt="" width="180" height="178"
                   loading="lazy" decoding="async">
                 <span>{{ squad[row][$index] }}</span>
@@ -174,7 +109,6 @@
     </section>
 
     <section class="story story-club" id="club" tabindex="-1" aria-labelledby="club-title">
-      <img class="story-background" src="/images/home/home-club-bg.webp" alt="" loading="lazy" decoding="async">
       <div class="story-inner">
         <div class="story-copy reveal">
           <h2 id="club-title">Ton club à domicile</h2>
@@ -186,12 +120,12 @@
             <app-kit-preview [kitStyle]="kitStyle()" [primary]="primary()" [secondary]="secondary()"
               [details]="details()" />
             <div class="kit-controls">
-              <label for="home-kit-model">Modèle du maillot</label>
-              <select id="home-kit-model" #model (change)="chooseKit(model.value)">
-                <option value="classique">Classique</option>
-                <option value="rayures">Rayures</option>
-                <option value="diagonale">Diagonale</option>
-              </select>
+              <strong>Modèle du maillot</strong>
+              <div id="home-kit-model" role="group" aria-label="Modèle du maillot">
+                @for (style of ['classique', 'rayures', 'diagonale']; track style) {
+                  <button type="button" [attr.aria-pressed]="kitStyle() === style" (click)="chooseKit(style)">{{ style }}</button>
+                }
+              </div>
               <fieldset>
                 <legend>Couleurs de l’aperçu</legend>
                 <label>Principale <input type="color" [value]="primary()" #base
