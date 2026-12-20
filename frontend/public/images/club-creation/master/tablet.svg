@@ -1,0 +1,21 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="768" height="1024" viewBox="0 0 768 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Fond" clip-path="url(#clip0_0_1136)">
+<rect width="768" height="1024" fill="url(#paint0_linear_0_1136)"/>
+<path id="D&#195;&#169;coupe" opacity="0.09" d="M565.56 0H740.56L305.56 1024H130.56L565.56 0Z" fill="#FAF0DA"/>
+<path id="D&#195;&#169;coupe_2" opacity="0.09" d="M730.56 0H905.56L470.56 1024H295.56L730.56 0Z" fill="#FAF0DA"/>
+<path id="D&#195;&#169;coupe_3" opacity="0.09" d="M895.56 0H1070.56L635.56 1024H460.56L895.56 0Z" fill="#FAF0DA"/>
+<rect id="Contraste" opacity="0.86" y="107" width="768" height="1024" fill="#FAF0DA"/>
+<rect id="Bandeau" opacity="0.62" width="768" height="107" fill="#06442F"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_1136" x1="0" y1="512" x2="768" y2="512" gradientUnits="userSpaceOnUse">
+<stop stop-color="#063828"/>
+<stop offset="0.29" stop-color="#40775A"/>
+<stop offset="0.55" stop-color="#DDEACF"/>
+<stop offset="1" stop-color="#FFF3DC"/>
+</linearGradient>
+<clipPath id="clip0_0_1136">
+<rect width="768" height="1024" fill="white"/>
+</clipPath>
+</defs>
+</svg>
