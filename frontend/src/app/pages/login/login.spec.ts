@@ -90,6 +90,20 @@ describe('Login', () => {
     loginRequest.flush(user);
   }
 
+  it('garde le champ suivant visible après insertion d’une erreur', async () => {
+    const page: HTMLElement = fixture.nativeElement;
+    const email = page.querySelector<HTMLInputElement>('#email')!;
+    const password = page.querySelector<HTMLInputElement>('#password')!;
+    password.getBoundingClientRect = () => new DOMRect(0, window.innerHeight - 10, 200, 44);
+    password.scrollIntoView = vi.fn();
+    email.focus();
+    password.focus();
+    await fixture.whenStable();
+    expect(page.querySelector('.error')).not.toBeNull();
+    expect(document.activeElement).toBe(password);
+    expect(password.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', behavior: 'instant' });
+  });
+
   it('doit créer le composant', () => {
     expect(component).toBeTruthy();
   });

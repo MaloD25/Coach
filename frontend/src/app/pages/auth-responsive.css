@@ -1,35 +1,80 @@
-@media (max-width: 760px), (max-height: 600px) {
-  :host,
-  .login-page,
-  .register-page {
-    min-height: 100dvh;
+main {
+  /* L'espace entre les lignes varie avec la fenêtre, le contenu peut grandir. */
+  --row-gap: clamp(6px, 3.2dvh - 10px, 16px);
+  --logo-size: clamp(44px, 19dvh - 48px, 106px);
+  min-height: 100dvh;
+  box-sizing: border-box;
+  background: var(--coach-public-paper) url('/images/public-auth/auth.svg') center / 100% 100% no-repeat;
+  color: var(--coach-public-action);
+  padding: calc(2.25 * var(--row-gap)) 24px calc(1.125 * var(--row-gap));
+  font: 500 clamp(16px, 2.6dvh, 21px)/1.3 var(--coach-font-body);
+  text-align: center;
+}
+section { max-width: 660px; margin: auto; }
+a { color: inherit; }
+.back-link { position: absolute; top: calc(2.875 * var(--row-gap)); left: 3.33%; text-decoration: none; }
+.back-link:hover { text-decoration: underline; }
+.brand { display: block; margin: auto; width: var(--logo-size); height: var(--logo-size); }
+h1 {
+  margin: calc(.5 * var(--row-gap)) max(-15%, calc(50% - 48vw)) 0;
+  font: italic 900 clamp(40px, min(7vw, 10.4dvh), 84px)/1.09 var(--coach-font-display);
+}
+p { margin: 0; }
+h1 + p { font: 400 clamp(17px, 3dvh, 24px)/1.4 var(--coach-font-body); }
+form { display: grid; gap: var(--row-gap) 20px; text-align: left; }
+label { display: block; margin-bottom: clamp(2px, var(--row-gap) / 4, 4px); font-weight: 700; }
+input.coach-field {
+  width: 100%;
+  min-width: 0;
+  min-height: clamp(var(--coach-touch-min), 7.2dvh, 58px);
+  padding-inline: 23px;
+  border: 1.4px solid #46846e;
+  border-radius: 12px;
+  background: var(--coach-public-field);
+  font: 400 clamp(16px, 2.6dvh, 21px) var(--coach-font-body);
+  scroll-margin-block: clamp(32px, 10dvh, 80px);
+}
+input::placeholder { color: #497660; opacity: 1; }
+input.ng-invalid.ng-touched { border-color: #942525; }
+.error,.server-error { color: #942525; }
+.server-success,.server-error,small { overflow-wrap: anywhere; font-size: 17px; }
+.form-field { min-width: 0; }
+.submit-button.coach-button.public {
+  margin-top: calc(1.25 * var(--row-gap));
+  min-height: clamp(48px, 8.7dvh, 70px);
+  border-radius: 99px;
+  font-size: clamp(20px, 3.5dvh, 28px);
+  color: var(--coach-public-paper);
+}
+.submit-button:disabled { background: var(--coach-public-action); cursor: not-allowed; }
+.submit-button:disabled::before { background: transparent; }
+button:not(:disabled):hover { filter: brightness(1.15); }
+button:not(:disabled):active { transform: scale(.98); }
+.logout-button { min-height: 44px; cursor: pointer; font: inherit; }
+form + p { margin-top: calc(1.625 * var(--row-gap)); }
+a:focus-visible,button:focus-visible { outline: 3px solid #08663d; outline-offset: 4px; }
+@media (max-width: 700px) {
+  main {
+    --row-gap: clamp(6px, 7svh - 37px, 22px);
+    --logo-size: clamp(44px, 12svh - 29px, 72px);
+    min-height: 100svh;
+    padding: max(10px, .9 * var(--row-gap)) min(6.15vw,24px) max(env(safe-area-inset-bottom), 1.4 * var(--row-gap));
+    font-size: clamp(16px, 2.1svh, 17px);
+    background-image: url('/images/public-auth/auth-mobile.svg');
   }
-
-  .login-page,
-  .register-page {
-    box-sizing: border-box;
-    grid-template-columns: minmax(0, 1fr);
-    padding: calc(16px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right))
-      calc(16px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+  .back-link { position: static; display: block; text-align: left; font-size: 16px; }
+  .brand { margin-top: calc(.8 * var(--row-gap)); }
+  h1 { margin: calc(.8 * var(--row-gap)) max(-4%, -16px) calc(.45 * var(--row-gap)); }
+  h1 + p { font-size: clamp(16px, 2.2svh, 18px); }
+  input.coach-field { min-height: clamp(var(--coach-touch-min), 6.1svh, 51px); font-size: inherit; }
+  .submit-button.coach-button.public {
+    margin-top: calc(.32 * var(--row-gap));
+    min-height: clamp(48px, 6.7svh, 56px);
+    padding-inline: 8px;
+    font-size: clamp(20px, 2.8svh, 23px);
   }
-
-  .login-card,
-  .register-card {
-    box-sizing: border-box;
-    padding: clamp(18px, 5vw, 32px);
-    overflow-wrap: anywhere;
-  }
-
-  .back-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    margin-bottom: 12px;
-  }
-
-  input {
-    min-width: 0;
-    font-size: 16px;
-    scroll-margin-block: 1.5rem;
-  }
+  form + p { margin-top: calc(1.18 * var(--row-gap)); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  button { transition: transform 160ms ease-out,filter 160ms ease-out; }
 }

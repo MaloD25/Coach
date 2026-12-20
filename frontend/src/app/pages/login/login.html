@@ -1,16 +1,16 @@
-<main class="login-page">
+<main data-coach-theme="master" class="login-page">
     <section class="login-card">
         <a class="back-link" routerLink="/">← Retour à l'accueil</a>
 
-        <span class="login-brand">COACH</span>
+        <img class="brand" src="/images/coach/mark.svg" alt="Coach" width="106" height="106">
 
         <h1>Bon retour sur le terrain.</h1>
-        <p>Connecte-toi pour retrouver ton club et tes joueurs.</p>
+        <p>Retrouve ton club et tes joueurs.</p>
 
         <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
             <div class="form-field">
                 <label for="email">Adresse email</label>
-                <input id="email" type="email" formControlName="email" autocomplete="email"
+                <input class="coach-field" id="email" type="email" formControlName="email" autocomplete="email"
                     placeholder="ton@email.com" />
 
                 @if (emailInvalid) {
@@ -20,8 +20,8 @@
 
             <div class="form-field">
                 <label for="password">Mot de passe</label>
-                <input id="password" type="password" formControlName="password" autocomplete="current-password"
-                    placeholder="Ton mot de passe" />
+                <input class="coach-field" id="password" type="password" formControlName="password" autocomplete="current-password"
+                    placeholder="••••••••" />
 
                 @if (passwordInvalid) {
                 <small class="error">Le mot de passe est obligatoire.</small>
@@ -49,13 +49,13 @@
                 </button>
             }
 
-            <button class="submit-button" type="submit" [disabled]="loginForm.invalid || loading()">
+            <button class="submit-button coach-button public" type="submit" [disabled]="loginForm.invalid || loading()">
                 {{ loading() ? 'Connexion en cours...' : 'Se connecter' }}
             </button>
         </form>
 
         <p class="register-link">
-            Tu n'as pas encore de compte ?
+            Pas encore de compte ?
             <a routerLink="/register">Créer mon club</a>
         </p>
     </section>

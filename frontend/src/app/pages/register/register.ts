@@ -9,9 +9,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { finalize, switchMap, tap } from 'rxjs';
 
 import { Auth } from '../../core/auth/auth';
+import { AuthFormFocus } from '../auth-form-focus';
 
 @Component({
   selector: 'app-register',
+  hostDirectives: [AuthFormFocus],
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './register.html',
   styleUrls: ['./register.css', '../auth-responsive.css'],

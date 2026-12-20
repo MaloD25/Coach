@@ -7,9 +7,11 @@ import { switchMap, finalize } from 'rxjs';
 
 import { Auth } from '../../core/auth/auth';
 import { ClubApi } from '../../core/club/club-api';
+import { AuthFormFocus } from '../auth-form-focus';
 
 @Component({
   selector: 'app-login',
+  hostDirectives: [AuthFormFocus],
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './login.html',
   styleUrls: ['./login.css', '../auth-responsive.css'],

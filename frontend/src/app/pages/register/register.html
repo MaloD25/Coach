@@ -1,18 +1,15 @@
-<main class="register-page">
+<main data-coach-theme="master" class="register-page">
     <section class="register-card">
 
         <a class="back-link" routerLink="/">
             ← Retour à l'accueil
         </a>
 
-        <span class="register-brand">COACH</span>
+        <img class="brand" src="/images/coach/mark.svg" alt="Coach" width="106" height="106">
 
         <h1>Entre dans le jeu.</h1>
 
-        <p>
-            Crée ton compte et commence à construire
-            ton équipe de rêve.
-        </p>
+        <p>Crée ton compte pour lancer ta carrière.</p>
 
         <form [formGroup]="registerForm" (ngSubmit)="onSubmit()">
 
@@ -20,7 +17,7 @@
             <div class="form-field">
                 <label for="username">Pseudo</label>
 
-                <input id="username" type="text" formControlName="username" autocomplete="username"
+                <input class="coach-field" id="username" type="text" formControlName="username" autocomplete="username"
                     placeholder="Ton pseudo" />
 
                 @if (
@@ -37,7 +34,7 @@
             <div class="form-field">
                 <label for="email">Adresse email</label>
 
-                <input id="email" type="email" formControlName="email" autocomplete="email"
+                <input class="coach-field" id="email" type="email" formControlName="email" autocomplete="email"
                     placeholder="ton@email.com" />
 
                 @if (
@@ -54,8 +51,8 @@
             <div class="form-field">
                 <label for="password">Mot de passe</label>
 
-                <input id="password" type="password" formControlName="password" autocomplete="new-password"
-                    placeholder="Choisis un mot de passe" />
+                <input class="coach-field" id="password" type="password" formControlName="password" autocomplete="new-password"
+                    placeholder="••••••••" />
 
                 @if (
                 registerForm.controls.password.invalid &&
@@ -73,8 +70,8 @@
                     Confirmer le mot de passe
                 </label>
 
-                <input id="confirmPassword" type="password" formControlName="confirmPassword"
-                    autocomplete="new-password" placeholder="Confirme ton mot de passe" />
+                <input class="coach-field" id="confirmPassword" type="password" formControlName="confirmPassword"
+                    autocomplete="new-password" placeholder="••••••••" />
 
                 @if (
                 registerForm.controls.confirmPassword.touched &&
@@ -99,14 +96,14 @@
             </p>
             }
             <!-- Inscription -->
-            <button class="submit-button" type="submit" [disabled]="!canSubmit">
+            <button class="submit-button coach-button public" type="submit" [disabled]="!canSubmit">
                 {{ loading() ? 'Inscription en cours...' : 'Créer mon compte' }}
             </button>
 
         </form>
 
         <p class="login-link">
-            Tu as déjà un compte ?
+            Déjà un compte ?
             <a routerLink="/login">Se connecter</a>
         </p>
         <p class="login-link"><a routerLink="/confidentialite">Confidentialité</a></p>
