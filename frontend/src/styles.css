@@ -14,6 +14,8 @@ body {
 
 /* La barre fixe et le document réservent exactement le même espace. */
 html:has(app-private-navbar) {
+  /* Même largeur utile lors du passage d'une page courte à une page défilante. */
+  scrollbar-gutter: stable;
   --coach-nav-bottom: 0px;
   scroll-padding-bottom: var(--coach-nav-bottom);
 }
