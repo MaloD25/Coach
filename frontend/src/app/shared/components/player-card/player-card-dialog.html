@@ -1,13 +1,19 @@
 @let player = displayedCard();
-
-<dialog #dialog class="player-card-dialog" [attr.aria-label]="player ? 'Carte de ' + player.name : 'Carte du joueur'"
+<dialog #dialog class="player-card-dialog" [class.master]="master()" [attr.aria-label]="player ? 'Carte de ' + player.name : 'Carte du joueur'"
     aria-description="Appuyez sur Échap ou cliquez en dehors de la fenêtre pour la fermer."
     (click)="closeOnBackdrop($event)" (cancel)="closeOnCancel($event)" (close)="reset()">
+    @if (master()) {
+        <button type="button" class="close-card" (click)="close()">Fermer</button>
+    }
     @if (player) {
         <div class="dialog-content">
-            <app-player-card [player]="player" />
+            <app-player-card [master]="master()" [player]="player" />
 
             <div class="catalog-panel">
+                @if (master()) {
+                    <h2>{{ player.name }}</h2>
+                    <ng-content select="[cardSummary]" />
+                }
                 @let catalog = details();
                 @if (catalog === 'loading') {
                     <p class="catalog-message" role="status">Chargement des informations du joueur…</p>
@@ -32,6 +38,7 @@
                         </div>
                     </dl>
                 }
+                <ng-content select="[cardActions]" />
             </div>
         </div>
     }

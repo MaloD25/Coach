@@ -21,9 +21,6 @@ import { finalize, interval } from 'rxjs';
 import {
   ClubApi,
   ClubResponse,
-  ClubMatchConfiguration,
-  ClubNewsArticle,
-  SquadPlayerResponse,
 } from '../../core/club/club-api';
 
 import {
@@ -40,22 +37,8 @@ import {
   PackAvailability,
 } from '../../core/pack/pack-api';
 
-import { FORMATION_LAYOUTS } from '../club-squad/formation-layouts';
-
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
-import { PlayerCard } from '../../shared/components/player-card/player-card';
-import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
 import { ProfileSettings } from '../../core/profile/profile-settings';
-
-const NEWS_DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', {
-  dateStyle: 'long',
-  timeZone: 'UTC',
-});
-
-interface PitchMarker {
-  readonly left: number;
-  readonly top: number;
-}
 
 @Component({
   selector: 'app-club-dashboard',
@@ -64,8 +47,6 @@ interface PitchMarker {
     PrivateNavbar,
     DatePipe,
     RouterLink,
-    PlayerCard,
-    KitPreview,
   ],
   templateUrl: './club-dashboard.html',
   styleUrl: './club-dashboard.css',
@@ -100,15 +81,6 @@ export class ClubDashboard implements OnInit {
   readonly loading = signal(true);
   readonly errorMessage = signal('');
 
-  protected readonly latestNews = signal<ClubNewsArticle | null>(null);
-  protected readonly latestNewsDate = computed(() => {
-    const article = this.latestNews();
-    return article ? NEWS_DATE_FORMAT.format(new Date(article.date + 'T00:00:00Z')) : '';
-  });
-  protected readonly newsLoading = signal(true);
-  protected readonly newsError = signal(false);
-
-
   // =====================================
   // PROCHAIN MATCH
   // =====================================
@@ -121,82 +93,6 @@ export class ClubDashboard implements OnInit {
   protected readonly seasonCompleted = signal(false);
   protected readonly neutralRoundsPending = signal(false);
   protected readonly playerMatchScheduled = signal(false);
-
-  // =====================================
-  // EFFECTIF
-  // =====================================
-
-  readonly squad = signal<readonly SquadPlayerResponse[]>([]);
-
-  readonly squadLoading = signal(true);
-  readonly squadError = signal('');
-
-  // Joueur possédant la plus haute note générale.
-  // En cas d'égalité, on conserve le premier joueur.
-
-  readonly bestPlayer = computed<SquadPlayerResponse | null>(() => {
-
-    const players = this.squad();
-
-    if (players.length === 0) {
-      return null;
-    }
-
-    return players.reduce((best, player) =>
-      player.overallRating > best.overallRating
-        ? player
-        : best
-    );
-  });
-
-  // =====================================
-  // FORMATION
-  // =====================================
-
-  readonly matchConfiguration =
-    signal<ClubMatchConfiguration | null>(null);
-
-  readonly formationError = signal('');
-
-  readonly formation = computed(() => {
-
-    const code =
-      this.matchConfiguration()?.formationCode ?? 'F433';
-
-    return FORMATION_LAYOUTS[code];
-  });
-
-  // Positions des 11 points du terrain.
-  // Les lignes sont ordonnées de l'attaque vers le gardien.
-
-  readonly miniPitchMarkers = computed<readonly PitchMarker[]>(() => {
-
-    const lines = this.formation().lines;
-
-    const markers: PitchMarker[] = [];
-
-    const lastLine = lines.length - 1;
-
-    lines.forEach((line, lineIndex) => {
-
-      const top = lastLine === 0
-        ? 50
-        : 18 + (72 * lineIndex) / lastLine;
-
-      line.forEach((_, playerIndex) => {
-
-        const left =
-          (100 * (playerIndex + 1)) / (line.length + 1);
-
-        markers.push({
-          left,
-          top,
-        });
-      });
-    });
-
-    return markers;
-  });
 
   // =====================================
   // PACKS
@@ -282,21 +178,7 @@ export class ClubDashboard implements OnInit {
   ngOnInit(): void {
 
     this.loadClub();
-    this.clubApi.getMyNews(1)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.newsLoading.set(false)),
-      )
-      .subscribe({
-        next: articles => this.latestNews.set(articles[0] ?? null),
-        error: () => this.newsError.set(true),
-      });
-
     this.loadNextMatch();
-
-    this.loadSquad();
-
-    this.loadFormation();
 
     this.refreshPackAvailability();
 
@@ -401,54 +283,6 @@ export class ClubDashboard implements OnInit {
         error: () => {
           this.matchError.set(
             'Impossible de charger le prochain match.'
-          );
-        },
-      });
-  }
-
-  // =====================================
-  // CHARGEMENT DE L'EFFECTIF
-  // =====================================
-
-  private loadSquad(): void {
-
-    this.clubApi.getMySquad()
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.squadLoading.set(false))
-      )
-      .subscribe({
-
-        next: players => {
-          this.squad.set(players ?? []);
-        },
-
-        error: () => {
-          this.squadError.set(
-            'Impossible de charger ton effectif.'
-          );
-        },
-      });
-  }
-
-  // =====================================
-  // CHARGEMENT DE LA FORMATION
-  // =====================================
-
-  private loadFormation(): void {
-
-    this.clubApi.getMyMatchConfiguration()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-
-        next: configuration => {
-          this.matchConfiguration.set(configuration);
-          this.formationError.set('');
-        },
-
-        error: () => {
-          this.formationError.set(
-            'Impossible de charger la formation.'
           );
         },
       });
