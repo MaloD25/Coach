@@ -76,7 +76,6 @@ describe('ClubDashboard', () => {
   };
 
   let calendarApiMock: {
-    getNextMatch: ReturnType<typeof vi.fn>;
     getSeasonOverview: ReturnType<typeof vi.fn>;
   };
 
@@ -174,9 +173,6 @@ describe('ClubDashboard', () => {
 
     calendarApiMock = {
       getSeasonOverview: vi.fn().mockReturnValue(of(null)),
-      getNextMatch: vi.fn().mockReturnValue(
-        of(null)
-      ),
     };
 
     packApiMock = {
@@ -220,6 +216,52 @@ describe('ClubDashboard', () => {
     component = fixture.componentInstance;
   });
 
+  it.each([
+    [true, '/club/season-report', 'La saison est terminée'],
+    [false, '/club/calendar', 'rencontres adverses'],
+  ])('préserve la destination sans match, saison terminée %s', (completed, href, message) => {
+    calendarApiMock.getSeasonOverview.mockReturnValue(of({
+      startsOn: '2029-08-01', completed, nextMatch: null, sportingFormat: 'FULL_18',
+    }));
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('.location')?.textContent).toContain('Saison 2029/30');
+    expect(page.querySelector('.match-button')?.getAttribute('href')).toBe(href);
+    expect(page.querySelector('.match-details')?.textContent).toContain(message);
+    expect(page.querySelector('.pack-button')?.getAttribute('href')).toBe('/club/packs');
+  });
+
+  it('affiche la coupe et le bon blason sans attribuer le club à un duel neutre', () => {
+    calendarApiMock.getSeasonOverview.mockReturnValue(of({
+      nextMatch: { ...nextMatch, competitionCode: 'NATIONAL_CUP', competitionName: 'Coupe',
+        playerAtHome: false, playerAtAway: false, homeClubLogoId: 541, awayClubLogoId: 85 },
+    }));
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const teams = page.querySelectorAll('.competition-cup .team img');
+    expect([...teams].map(image => image.getAttribute('src'))).toEqual([
+      '/api/club-logos/541.png?size=64', '/api/club-logos/85.png?size=64',
+    ]);
+  });
+
+  it('arrête le compteur au départ et limite les appels après expiration', () => {
+    vi.useFakeTimers();
+    try {
+      packApiMock.getAvailability.mockReturnValue(of({
+        availablePacks: 1, nextRefillAt: new Date(Date.now() + 1000).toISOString(),
+      }));
+      fixture.detectChanges();
+      expect(component.packStatusText()).toBe('1 pack disponible');
+      vi.advanceTimersByTime(4000);
+      expect(packApiMock.getAvailability).toHaveBeenCalledTimes(2);
+      fixture.destroy();
+      vi.advanceTimersByTime(10000);
+      expect(packApiMock.getAvailability).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('affiche le rappel de disponibilité sans remplacer les informations de réserve', () => {
     const settings = TestBed.inject(ProfileSettings);
     vi.spyOn(settings, 'value').mockReturnValue({ ...settings.value(), packNotifications: true });
@@ -248,7 +290,7 @@ describe('ClubDashboard', () => {
     expect(clubApiMock.getMyMatchConfiguration)
       .toHaveBeenCalledTimes(1);
 
-    expect(calendarApiMock.getNextMatch)
+    expect(calendarApiMock.getSeasonOverview)
       .toHaveBeenCalledTimes(1);
 
     expect(packApiMock.getAvailability)
@@ -335,8 +377,8 @@ describe('ClubDashboard', () => {
 
   it('affiche le prochain match dans le bon ordre', () => {
 
-    calendarApiMock.getNextMatch.mockReturnValue(
-      of({ ...nextMatch, homeClubLogoId: 541 })
+    calendarApiMock.getSeasonOverview.mockReturnValue(
+      of({ startsOn: '2026-08-01', nextMatch: { ...nextMatch, homeClubLogoId: 541 } })
     );
 
     fixture.detectChanges();
@@ -425,7 +467,7 @@ describe('ClubDashboard', () => {
 
   it('garde le club visible si le calendrier échoue', () => {
 
-    calendarApiMock.getNextMatch.mockReturnValue(
+    calendarApiMock.getSeasonOverview.mockReturnValue(
       throwError(() =>
         new HttpErrorResponse({ status: 500 })
       )
@@ -698,13 +740,13 @@ describe('ClubDashboard', () => {
     'affiche correctement une finale de $competitionName',
     ({ competitionCode, competitionName, image }) => {
 
-      calendarApiMock.getNextMatch.mockReturnValue(
-        of({
+      calendarApiMock.getSeasonOverview.mockReturnValue(
+        of({ nextMatch: {
           ...nextMatch,
           competitionCode,
           competitionName,
           round: 13,
-        })
+        } })
       );
 
       fixture.detectChanges();

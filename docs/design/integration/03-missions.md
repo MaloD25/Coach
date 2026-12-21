@@ -54,6 +54,8 @@ Vérifier payload nul pour supportersName, création unique, reprise après reje
 
 ## INT-05 — Accueil privé
 
+[Suivi INT-05 et mesures de navigation](INT-05.md) · Implémentation locale en attente de validation.
+
 **/club   ·   ClubDashboard** — Socle privé et blason géant selon logoPalette. Icônes Lucide. Duel en tête sur téléphone. Barre basse jusqu’à 760 px. Composition D sur tablette. Marqueur B en 360 ms, dernière destination prioritaire. Survol du pack et accès aux cinq rubriques. Pack indisponible, reprise, noms sur deux lignes et changement de club.
 
 Tester compte à rebours, rappel désactivé, reprise du prochain match et nom long.

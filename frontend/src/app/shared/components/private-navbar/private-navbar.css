@@ -77,10 +77,9 @@ a:focus-visible { outline: 3px solid var(--coach-game-balance); outline-offset: 
   .nav-item { min-height: 46px; }
 }
 
-/* La première zone de ces deux scènes reste positionnée sous la barre en absolu. */
+/* La hauteur compacte dépend de la fenêtre, quelle que soit la route. */
 @media (min-width: 1200px) and (max-height: 759px) {
-  :host(.dashboard-navbar) .private-navbar,
-  :host(.club-life-navbar) .private-navbar { min-height: 64px; }
+  .private-navbar { min-height: 64px; }
 }
 
 @media (max-width: 760px) {

@@ -1,247 +1,128 @@
-<div class="dashboard-scene">
+<app-private-navbar class="dashboard-navbar" [clubIdentity]="club()" [clubName]="club()?.name ?? 'Mon club'" />
+<main [style.--identity]="identityColor()">
+  <div class="decor" aria-hidden="true">
+    @if (club(); as current) {
+      <div class="crest">
+        <app-club-logo [customLogoId]="current.logoId" [storedPalette]="current.logoPalette" />
+      </div>
+    }
+  </div>
+  <section class="identity" aria-label="Mon club">
+    @if (errorMessage()) { <p class="dashboard-error" role="alert">{{ errorMessage() }}</p> }
+    @if (club(); as current) {
+      <p class="location">{{ seasonLabel() }}　/　{{ current.country }}</p>
+    }
+    <h1 [class.long]="(club()?.name?.length ?? 0) > 12">{{ club()?.name ?? (loading() ? 'Chargement…' : 'Club indisponible') }}</h1>
+    <nav aria-label="Gestion du club">
+      <a routerLink="/club/squad">Gérer mon effectif <span aria-hidden="true">→</span></a>
+      <a routerLink="/club/calendar">Voir le calendrier <span aria-hidden="true">→</span></a>
+      <a routerLink="/club/life">Vie du club <span aria-hidden="true">→</span></a>
+    </nav>
+  </section>
 
-  <!-- =====================================
-       BARRE DE NAVIGATION
-  ===================================== -->
+  <section class="packs" aria-label="Réserve de packs">
+    <a class="pack-button" routerLink="/club/packs" aria-label="Ouvrir mes packs">
+      <span class="art">
+        <img class="left" src="/images/public-auth/kane.png" alt="">
+        <img class="right" src="/images/public-auth/olise.png" alt="">
+        <span class="wrapper"><img src="/images/public-auth/pack.png" alt=""></span>
+      </span>
+    </a>
+    <p class="pack-description">{{ packStatusText() }}</p>
+    <p class="countdown">
+      @if (packAvailability()?.nextRefillAt && (packAvailability()?.availablePacks ?? 0) < 3) { Prochain pack dans }
+      <span class="pack-timer" role="timer">{{ packCountdown() }}</span>
+    </p>
+    @if (showPackReminder()) {
+      <p class="pack-description reminder" role="status">Tu peux ouvrir un pack dès maintenant.</p>
+    }
+    @if (packError()) { <p class="pack-feedback" role="alert">{{ packError() }}</p> }
+  </section>
 
-  <app-private-navbar class="dashboard-navbar" [clubIdentity]="club()" [clubName]="club()?.name ?? 'Mon club'" />
-
-  @if (errorMessage()) {
-  <p class="dashboard-error" role="alert">
-    {{ errorMessage() }}
-  </p>
-  }
-
-  <main class="dashboard-content">
-
-    <!-- =====================================
-         PARTIE SUPÉRIEURE
-    ===================================== -->
-
-    <section class="dashboard-top" aria-label="Prochain match et prochain pack">
-
-      <!-- PROCHAIN MATCH -->
-
-      <article class="next-match-card">
-
-        <div class="match-overlay">
-
-          <h2>PROCHAIN MATCH</h2>
-
-          @let match = nextMatch();
-
-          <div class="match-teams" [class.match-teams-empty]="!match">
-
-            @for (side of ['home', 'away']; track side) {
-
-            @let isHome = side === 'home';
-            @let isClubTeam = match
-            ? match.playerAtHome === isHome
-            : isHome;
-
-            @if (match && !isHome) {
-            <span class="match-versus">VS</span>
-            }
-            @if (match || isHome) {
-            <div class="team">
-
-              <div class="team-emblem club-team-emblem">
-                <app-club-logo class="dashboard-club-logo" [customLogoId]="isClubTeam ? club()?.logoId : null"
-                  [clubLogoId]="isHome ? match?.homeClubLogoId : match?.awayClubLogoId" />
-              </div>
-
-              <h3>
-                @if (match) {
-                {{ isHome ? match.homeTeam : match.awayTeam }}
-                } @else if (isClubTeam) {
-                {{ club()?.name ?? (loading() ? 'Chargement…' : 'Club indisponible') }}
-                } @else {
-                —
-                }
-              </h3>
-
+  @let match = nextMatch();
+  <article class="next-match-card" [class]="competitionTheme(match?.competitionCode)">
+    <div class="match-teams" [class.long]="match && (match.homeTeam.length > 18 || match.awayTeam.length > 18)">
+      @for (side of ['home', 'away']; track side) {
+        @let isHome = side === 'home';
+        @let isClubTeam = match
+        ? isHome ? match.playerAtHome : (match.playerAtAway ?? !match.playerAtHome)
+        : isHome;
+        @if (match && !isHome) {
+          <span class="match-versus">VS</span>
+        }
+        @if (match || isHome) {
+          <div class="team">
+            <div class="team-emblem">
+              <app-club-logo class="dashboard-club-logo" [customLogoId]="isClubTeam ? club()?.logoId : null"
+                [storedPalette]="isClubTeam ? club()?.logoPalette : null" [clubLogoId]="isHome ? match?.homeClubLogoId : match?.awayClubLogoId" />
             </div>
-
-            }
-
-            }
-
+            <h3>{{ match ? (isHome ? match.homeTeam : match.awayTeam)
+              : club()?.name ?? (loading() ? 'Chargement…' : 'Club indisponible') }}</h3>
           </div>
-
-          <!-- INFORMATIONS DU MATCH -->
-
-          <div class="match-details">
-
-            @if (matchLoading()) {
-
-            <p role="status">
-              Chargement du prochain match…
-            </p>
-
-            } @else if (matchError()) {
-
-            <p role="alert">
-              {{ matchError() }}
-            </p>
-
-            } @else if (match) {
-
-            <p>
-              @if (competitionImage(match.competitionCode); as image) {
-              <img [src]="image" alt="" width="18" height="24" />
-              }
-              {{ match.competitionName }}
-              ·
-              {{ matchRoundLabel(match) }}
-            </p>
-
-            <p>
-              {{ match.scheduledOn | date:'dd/MM/yyyy' }}
-              ·
-              {{ matchVenueLabel(match) }}
-            </p>
-
-            } @else if (seasonCompleted()) {
-            <p>La saison est terminée.</p>
-            } @else if (neutralRoundsPending()) {
-            <p>{{ playerMatchScheduled()
-              ? 'Des rencontres adverses précèdent le prochain match de ton club.'
-              : 'Aucun autre match de ton club n’est programmé. Des rencontres adverses restent à régler.' }}</p>
-            } @else {
-
-            <p>Aucun prochain match programmé.</p>
-
-            }
-
-          </div>
-
-          <!-- BOUTON DU MATCH -->
-
-          @if (match) {
-
-          <a class="match-button" [routerLink]="['/club/match', match.matchId]">
-            PROCHAIN MATCH
-            <span aria-hidden="true">→</span>
-          </a>
-
-          } @else if (seasonCompleted()) {
-          <a class="match-button" routerLink="/club/season-report">VOIR LE BILAN DE SAISON</a>
-          } @else {
-
-          <a class="match-button" routerLink="/club/calendar">
-            {{ neutralRoundsPending() ? 'POURSUIVRE LA SAISON' : 'VOIR LE CALENDRIER' }}
-            <span aria-hidden="true">→</span>
-          </a>
-
+        }
+      }
+    </div>
+    <div class="match-details">
+      <h2>Prochain match</h2>
+      @if (matchLoading()) {
+        <p role="status">
+          Chargement du prochain match…
+        </p>
+      } @else if (matchError()) {
+        <p role="alert">
+          {{ matchError() }}
+        </p>
+      } @else if (match) {
+        <p>
+          @if (competitionImage(match.competitionCode); as image) {
+          <img [src]="image" alt="" width="18" height="24" />
           }
-
-        </div>
-
-      </article>
-
-      <!-- =====================================
-           PROCHAIN PACK
-      ===================================== -->
-
-      <article class="next-pack-card">
-
-        <h2>PROCHAIN PACK</h2>
-
-        <div class="pack-layout">
-
-          <div class="pack-information">
-
-            <!-- VRAI CHRONOMÈTRE -->
-
-            @if (packLoading() && !packAvailability()) {
-
-            <div class="pack-timer" role="status">
-              --:--
-            </div>
-
-            } @else if (packError() && !packAvailability()) {
-
-            <div class="pack-timer pack-timer-error">
-              --:--
-            </div>
-
-            } @else {
-
-            <div class="pack-timer" role="timer" [attr.aria-label]="'État des packs : ' + packCountdown()">
-              {{ packCountdown() }}
-            </div>
-
-            }
-
-            <!-- INFORMATIONS -->
-
-            <p class="pack-description">
-              {{ packStatusText() }}
-            </p>
-            @if (showPackReminder()) {
-              <p class="pack-description" role="status">Tu peux ouvrir un pack dès maintenant.</p>
-            }
-
-            @if (packError()) {
-            <p class="pack-feedback" role="alert">
-              {{ packError() }}
-            </p>
-            }
-
-            <!-- ACCÈS À LA PAGE PACKS -->
-
-            <a class="pack-button" routerLink="/club/packs">
-              OUVRIR MES PACKS
-            </a>
-
-          </div>
-
-        </div>
-
-      </article>
-
-    </section>
-
-    <!-- =====================================
-         PARTIE INFÉRIEURE
-    ===================================== -->
-
+          {{ match.competitionName }}
+          ·
+          {{ matchRoundLabel(match) }}
+        </p>
+        <p>
+          {{ match.scheduledOn | date:'dd/MM/yyyy' }}
+          ·
+          {{ matchVenueLabel(match) }}
+        </p>
+      } @else if (seasonCompleted()) {
+        <p>La saison est terminée.</p>
+      } @else if (neutralRoundsPending()) {
+        <p>{{ playerMatchScheduled()
+          ? 'Des rencontres adverses précèdent le prochain match de ton club.'
+          : 'Aucun autre match de ton club n’est programmé. Des rencontres adverses restent à régler.' }}</p>
+      } @else {
+        <p>Aucun prochain match programmé.</p>
+      }
+    </div>
+    @if (match) {
+      <a class="match-button" [routerLink]="['/club/match', match.matchId]">Voir le match →</a>
+    } @else if (seasonCompleted()) {
+      <a class="match-button" routerLink="/club/season-report">Voir le bilan de saison →</a>
+    } @else {
+      <a class="match-button" routerLink="/club/calendar">
+        {{ neutralRoundsPending() ? 'Poursuivre la saison' : 'Voir le calendrier' }} →
+      </a>
+    }
+  </article>
+  <a class="mobile-action coach-button" routerLink="/club/squad">Préparer mon onze →</a>
+  <details>
+    <summary>Journal du club · Effectif · Calendrier</summary>
     <section class="dashboard-bottom" aria-label="Gestion de mon club">
-
-      <!-- =====================================
-           MON EFFECTIF
-      ===================================== -->
-
       <article class="dashboard-panel squad-panel">
-
         <h2>MON EFFECTIF</h2>
-
         <div class="squad-content">
-
-          <!-- MINI-TERRAIN DYNAMIQUE -->
-
           <div class="mini-pitch" [attr.aria-label]="'Illustration de la formation ' + formation().label">
-
             <div class="pitch-center"></div>
-
             @for (marker of miniPitchMarkers(); track $index) {
-
             <span class="player" [style.left.%]="marker.left" [style.top.%]="marker.top" aria-hidden="true"></span>
-
             }
-
           </div>
-
-          <!-- MEILLEUR JOUEUR DU CLUB -->
-
           @if (bestPlayer(); as player) {
-
           <app-player-card class="featured-player-card" [player]="player" />
-
           } @else {
-
           <div class="featured-player-placeholder">
-
             @if (squadLoading()) {
             <span>Chargement…</span>
             } @else if (squadError()) {
@@ -249,73 +130,45 @@
             } @else {
             <span>Aucun joueur</span>
             }
-
           </div>
-
           }
-
-          <!-- INFORMATIONS DE L'EFFECTIF -->
-
           <div class="squad-information">
-
             <strong class="formation">
               {{ formation().label }}
             </strong>
-
             @if (squadLoading()) {
-
             <p class="squad-count-value">
               -- / 30
               <span>joueurs</span>
             </p>
-
             } @else if (squadError()) {
-
             <p class="squad-count-value">
               —
               <span>Indisponible</span>
             </p>
-
             } @else {
-
             <p class="squad-count-value">
               {{ squad().length }} / 30
               <span>joueurs</span>
             </p>
-
             }
-
           </div>
-
         </div>
-
         @if (squadError()) {
         <p class="squad-feedback" role="alert">
           {{ squadError() }}
         </p>
         }
-
         <a class="panel-action" routerLink="/club/squad">
           GÉRER L'ÉQUIPE
           <span aria-hidden="true">→</span>
         </a>
-
       </article>
-
-      <!-- =====================================
-           CALENDRIER
-      ===================================== -->
-
       <article class="dashboard-panel calendar-panel">
-
         <h2>CALENDRIER</h2>
-
         <div class="calendar-content">
-
           @if (nextMatch(); as calendarMatch) {
-
           <a class="calendar-event" [routerLink]="['/club/match', calendarMatch.matchId]">
-
             <span class="calendar-round">
               @if (competitionImage(calendarMatch.competitionCode); as image) {
               <img [src]="image" [alt]="calendarMatch.competitionName" width="14" height="18" />
@@ -323,7 +176,6 @@
               {{ calendarMatch.competitionCode === 'NATIONAL_CUP' ? '🏆' : 'J' + calendarMatch.round }}
               }
             </span>
-
             <span class="calendar-team">
               <app-club-logo
                 [clubLogoId]="calendarMatch.playerAtHome ? calendarMatch.awayClubLogoId : calendarMatch.homeClubLogoId" />
@@ -331,106 +183,63 @@
               ? calendarMatch.awayTeam
               : calendarMatch.homeTeam }}
             </span>
-
             <span class="calendar-date">
               {{ calendarMatch.scheduledOn | date:'dd/MM' }}
             </span>
-
           </a>
-
           } @else {
-
           <div class="calendar-event">
-
             <span class="calendar-round">—</span>
-
             <span class="calendar-team">
               {{ matchLoading()
               ? 'Chargement du calendrier…'
               : 'Aucun match programmé' }}
             </span>
-
             <span class="calendar-date">—</span>
-
           </div>
-
           }
-
-          <!-- ACCÈS AU CHAMPIONNAT -->
-
           <a class="calendar-event" routerLink="/club/calendar">
-
             <span class="calendar-round">
               ⚽
             </span>
-
             <span class="calendar-team">
               Programme du championnat
             </span>
-
             <span class="calendar-date">
               VOIR
             </span>
-
           </a>
-
-          <!-- ACCÈS À LA COUPE -->
-
           <a class="calendar-event" routerLink="/club/calendar">
-
             <span class="calendar-round">
               🏆
             </span>
-
             <span class="calendar-team">
               Coupe nationale
             </span>
-
             <span class="calendar-date">
               VOIR
             </span>
-
           </a>
-
         </div>
-
         <a class="panel-action" routerLink="/club/calendar">
           VOIR LE CALENDRIER
           <span aria-hidden="true">→</span>
         </a>
-
       </article>
-
-      <!-- =====================================
-           VIE DU CLUB
-      ===================================== -->
-
       <article class="dashboard-panel club-panel">
-
         <h2>VIE DU CLUB</h2>
-
         <div class="club-content">
-
-          <!-- VÉRITABLE MAILLOT DU CLUB -->
-
           <div class="club-shirt-preview">
-
             @if (club(); as currentClub) {
-
             <app-kit-preview [kitStyle]="currentClub.homeKitId" [primary]="currentClub.primaryColor"
               [secondary]="currentClub.secondaryColor" [details]="currentClub.detailColor"
               [logoId]="currentClub.logoId" [storedLogoPalette]="currentClub.logoPalette" />
-
             } @else {
-
             <div class="club-shirt-placeholder">
               <span aria-hidden="true">👕</span>
             </div>
-
             }
-
           </div>
-
           <div class="club-news-card" aria-live="polite">
             @if (newsLoading()) {
               <p>Chargement du journal…</p>
@@ -447,21 +256,15 @@
               <p>Aucune actualité publiée.</p>
             }
           </div>
-
           <div class="club-banner">
             {{ club()?.name ?? (loading() ? 'Chargement...' : 'Club indisponible') }}
           </div>
         </div>
-
         <a class="panel-action" routerLink="/club/life">
           Gérer le club
           <span aria-hidden="true">→</span>
         </a>
-
       </article>
-
     </section>
-
-  </main>
-
-</div>
+  </details>
+</main>

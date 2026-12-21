@@ -14,6 +14,8 @@ body {
 
 /* La barre fixe et le document réservent exactement le même espace. */
 html:has(app-private-navbar) {
+  /* Même largeur utile lors du passage d'une page courte à une page défilante. */
+  scrollbar-gutter: stable;
   --coach-nav-bottom: 0px;
   scroll-padding-bottom: var(--coach-nav-bottom);
 }
@@ -23,8 +25,8 @@ html:has(app-private-navbar) {
     --coach-nav-bottom: calc(max(72px, 4.5rem) + env(safe-area-inset-bottom, 0px));
   }
 
-  /* Packs déduit déjà la barre fixe de sa hauteur. Le body réserve le bas. */
-  app-root:has(> app-club-packs .packs-stage) {
+  /* Ces vues déduisent déjà la barre fixe. Le body réserve le bas. */
+  app-root:has(> app-club-dashboard, > app-club-packs .packs-stage) {
     min-height: 0;
   }
 }

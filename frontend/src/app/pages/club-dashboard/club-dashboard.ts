@@ -1,3 +1,5 @@
+import { competitionTheme } from '../../core/calendar/competition-theme';
+import { isClubColor } from '../../shared/kit/club-palette';
 import { ClubLogo } from '../../shared/components/club-logo/club-logo';
 
 import {
@@ -14,7 +16,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, interval, map, of, switchMap } from 'rxjs';
+import { finalize, interval } from 'rxjs';
 
 import {
   ClubApi,
@@ -57,6 +59,7 @@ interface PitchMarker {
 
 @Component({
   selector: 'app-club-dashboard',
+  host: { 'data-coach-theme': 'master' },
   imports: [ClubLogo,
     PrivateNavbar,
     DatePipe,
@@ -68,6 +71,11 @@ interface PitchMarker {
   styleUrl: './club-dashboard.css',
 })
 export class ClubDashboard implements OnInit {
+  protected readonly competitionTheme = competitionTheme;
+  protected readonly identityColor = computed(() => {
+    const color = this.club()?.logoPalette?.primaryColor;
+    return isClubColor(color) ? color : null;
+  });
   protected readonly matchRoundLabel = matchRoundLabel;
   protected readonly matchVenueLabel = matchVenueLabel;
   protected readonly competitionImage =
@@ -105,6 +113,7 @@ export class ClubDashboard implements OnInit {
   // PROCHAIN MATCH
   // =====================================
 
+  protected readonly seasonLabel = signal('Saison en cours');
   readonly nextMatch = signal<CareerNextMatch | null>(null);
 
   readonly matchLoading = signal(true);
@@ -256,14 +265,14 @@ export class ClubDashboard implements OnInit {
     const status = this.packAvailability();
 
     if (!status) {
-      return 'Un pack toutes les 20 min';
+      return this.packLoading() ? 'Chargement des packs…' : 'Réserve indisponible';
     }
 
     if (status.availablePacks >= 3) {
       return 'Réserve pleine · 3 packs disponibles';
     }
 
-    return 'Un pack toutes les 20 min';
+    return status.availablePacks === 1 ? '1 pack disponible' : status.availablePacks + ' packs disponibles';
   });
 
   // =====================================
@@ -369,26 +378,24 @@ export class ClubDashboard implements OnInit {
 
   private loadNextMatch(): void {
 
-    this.careerCalendarApi.getNextMatch()
+    // Le résumé expose le même prochain match ainsi que les dates et états de saison.
+    this.careerCalendarApi.getSeasonOverview()
       .pipe(
-        switchMap(match => match
-          ? of({ match, completed: false, pending: false, playerMatchScheduled: true })
-          : this.careerCalendarApi.getSeasonOverview().pipe(map(season => ({
-              match: season?.nextMatch ?? null,
-              completed: season?.completed ?? false,
-              pending: !!season && season.sportingFormat !== 'LEGACY' && !season.completed && !season.nextMatch,
-              playerMatchScheduled: season?.playerMatchScheduled ?? false,
-            })))),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.matchLoading.set(false))
       )
       .subscribe({
 
-        next: ({ match, completed, pending, playerMatchScheduled }) => {
-          this.nextMatch.set(match);
-          this.seasonCompleted.set(completed);
-          this.neutralRoundsPending.set(pending);
-          this.playerMatchScheduled.set(playerMatchScheduled);
+        next: season => {
+          const year = season?.startsOn?.slice(0, 4);
+          if (year && /^\d{4}$/.test(year)) {
+            this.seasonLabel.set(`Saison ${year}/${String(Number(year) + 1).slice(-2)}`);
+          }
+          this.nextMatch.set(season?.nextMatch ?? null);
+          this.seasonCompleted.set(season?.completed ?? false);
+          this.neutralRoundsPending.set(!!season && season.sportingFormat !== 'LEGACY'
+            && !season.completed && !season.nextMatch);
+          this.playerMatchScheduled.set(season?.playerMatchScheduled ?? false);
         },
 
         error: () => {

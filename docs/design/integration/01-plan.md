@@ -1,6 +1,8 @@
 ﻿# Coach — DESIGN-17E • Dossier de décision
 
-Préparation uniquement. Emplacement durable proposé après accord : docs/design/integration/ avec liens relatifs. Conserver les sources Figma comme références visuelles, pas de copie des images du jeu dans la documentation.
+Le dossier de référence est conservé dans `docs/design/integration/`. Conserver les sources Figma comme références visuelles, pas de copie des images du jeu dans la documentation.
+
+Les lots INT-01 à INT-04 sont intégrés dans main. [INT-05 — Accueil connecté](INT-05.md) réunit la correction de la navigation privée et le dashboard dans une seule PR à préparer après recette. Voir le [suivi des validations et la répartition des opérations](README.md).
 
 [MASTER](https://www.figma.com/design/kuVBBWkbi8Ptbcv2DB5DnB/Coach?node-id=309-10983) · [Correspondance](https://www.figma.com/design/kuVBBWkbi8Ptbcv2DB5DnB/Coach?node-id=312-54041) · [Registre](https://www.figma.com/design/kuVBBWkbi8Ptbcv2DB5DnB/Coach?node-id=307-4609) · [Design system](https://www.figma.com/design/kuVBBWkbi8Ptbcv2DB5DnB/Coach?node-id=307-4790)
 

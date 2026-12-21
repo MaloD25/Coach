@@ -97,7 +97,7 @@ describe('PrivateNavbar', () => {
     http.expectNone('/api/clubs/me');
   });
 
-  it.each([[0, '0'], [1234567, '1\u202f234\u202f567']])(
+  it.each([[0, '0'], [1234567, '1\u202f234\u202f567'], [123456789012, '123\u202f456\u202f789\u202f012']])(
     'affiche le solde %s avec un intitulé accessible',
     (balance, formatted) => {
       club.load().subscribe();
