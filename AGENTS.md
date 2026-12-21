@@ -69,6 +69,8 @@ Si elle empêche réellement la mission d'aboutir, expliquer le problème avant 
 
 Le responsable du projet conserve le contrôle de l'historique Git.
 
+Pour toutes les missions Coach, Codex consulte librement l’état, le diff et l’historique. Par défaut, le responsable exécute fetch, pull, création et changement de branche, indexation, commits, push, création des PR et fusion. Fournir les commandes PowerShell adaptées aux fichiers réellement concernés. Une autorisation ponctuelle reste limitée aux opérations demandées.
+
 Sans autorisation explicite, ne pas :
 
 - Créer ou changer de branche.
@@ -202,6 +204,8 @@ Depuis `frontend/` :
 `npm run build`
 
 Adapter les commandes à l'environnement d'exécution si nécessaire.
+
+Codex assure l’analyse, l’architecture, l’intégration Figma, le développement, les tests ciblés, les compilations de développement nécessaires, les diagnostics, la recette navigateur, la sécurité, les performances, la non-régression et la documentation. Le responsable réalise les suites complètes pertinentes, les builds finaux, la validation graphique complémentaire et les contrôles GitHub Actions et SonarQube. Ne pas répéter ces opérations sans justification.
 
 Exécuter les vérifications pertinentes après les dernières modifications de code.
 
