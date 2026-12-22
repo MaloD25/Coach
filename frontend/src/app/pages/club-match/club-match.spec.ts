@@ -148,30 +148,38 @@ describe('ClubMatch', () => {
     return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`[data-direction="${direction}"]`)!;
   }
 
-  it.each<KickDirection>(['TOP_LEFT', 'TOP_RIGHT', 'BOTTOM_LEFT', 'BOTTOM_RIGHT', 'CENTER'])(
-    'poste la zone %s, bloque le double clic et suit le prochain tour serveur', direction => {
+  describe('Choix de la zone de tir', () => {
+    let request: Subject<LiveMatchProgress>;
+
+    // Le premier rendu charge les styles du match dans jsdom avant les interactions.
+    beforeEach(() => {
       vi.spyOn(TestBed.inject(ProfileSettings), 'reducedMotion').mockReturnValue(true);
       live.getProgress.mockReturnValueOnce(of(penalties()));
-      const request = new Subject<LiveMatchProgress>();
+      request = new Subject<LiveMatchProgress>();
       live.playKick.mockReturnValueOnce(request);
       open();
-      expect(fixture.nativeElement.querySelector('.skip-button')).toBeNull();
-      expect(fixture.nativeElement.querySelector('.keeper app-player-card')).not.toBeNull();
-      expect(fixture.nativeElement.querySelector('.shooter-card').textContent).toContain('Milo Laurent');
-      expect(fixture.nativeElement.querySelector('.turn-status').textContent).toContain('À toi de tirer');
-      aim(direction).click();
-      aim(direction).click();
-      expect(live.playKick).toHaveBeenCalledExactlyOnceWith(42, 0, direction);
-      request.next(penalties([kick(0, direction)]));
-      request.complete();
-      fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('.turn-status').textContent).toContain('À toi de plonger');
-      expect(fixture.nativeElement.querySelector('.in-motion')).toBeNull();
-      expect(fixture.nativeElement.querySelector('.last-kick').textContent).toContain('But');
-      expect(live.advance).not.toHaveBeenCalled();
-      expect(live.finish).not.toHaveBeenCalled();
-    },
-  );
+    });
+
+    it.each<KickDirection>(['TOP_LEFT', 'TOP_RIGHT', 'BOTTOM_LEFT', 'BOTTOM_RIGHT', 'CENTER'])(
+      'poste la zone %s, bloque le double clic et suit le prochain tour serveur', direction => {
+        expect(fixture.nativeElement.querySelector('.skip-button')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.keeper app-player-card')).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('.shooter-card').textContent).toContain('Milo Laurent');
+        expect(fixture.nativeElement.querySelector('.turn-status').textContent).toContain('À toi de tirer');
+        aim(direction).click();
+        aim(direction).click();
+        expect(live.playKick).toHaveBeenCalledExactlyOnceWith(42, 0, direction);
+        request.next(penalties([kick(0, direction)]));
+        request.complete();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.turn-status').textContent).toContain('À toi de plonger');
+        expect(fixture.nativeElement.querySelector('.in-motion')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.last-kick').textContent).toContain('But');
+        expect(live.advance).not.toHaveBeenCalled();
+        expect(live.finish).not.toHaveBeenCalled();
+      },
+    );
+  });
 
   it('arrête le passage au résultat au début de la séance', () => {
     live.advance.mockReturnValueOnce(of(penalties()));

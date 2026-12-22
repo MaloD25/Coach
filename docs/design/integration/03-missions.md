@@ -62,13 +62,15 @@ Tester compte à rebours, rappel désactivé, reprise du prochain match et nom l
 
 ## INT-06 — Gestion du onze
 
-[Suivi INT-06 et vérifications](INT-06.md) · Recette locale en attente de validation.
+[Suivi INT-06 et vérifications](INT-06.md) · Validation graphique acquise. PR commune avec INT-07.
 
 **/club/squad   ·   ClubSquad** — Motifs tactiques du club, terrain et onze fixes. 390 vers 320 et 430 en quatre colonnes. Liste seule défilante. Sept colonnes sur tablette, six sur bureau. Compteur près de Titulaires. Sélection, permutation, formations, tactiques et choix de tenue. Poste vacant, retrait, gardien incompatible. Mes maillots dès deux modèles possédés.
 
 Tester 30 cartes, permutation, poste incompatible, remplacement annulé, changement de tactique et tenue déjà équipée.
 
 ## INT-07 — Packs
+
+[Suivi INT-07 et vérifications](INT-07.md) · Recette locale sur `feature/int-06-squad`.
 
 **/club/packs   ·   ClubPacks** — Sachet latéral, fond du club et couleurs de rareté conservées. Adapter 390 aux deux autres téléphones et 768 au paysage. Cinq cartes, bilan défilant. Lever, déchirure et révélation. 220 / 300 / 420 ms selon rareté. Vol après confirmation uniquement. Réserve vide ou pleine, départs, erreur et dernier pack. Tester verrou et mouvement réduit.
 
