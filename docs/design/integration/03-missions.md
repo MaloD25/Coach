@@ -54,13 +54,15 @@ Vérifier payload nul pour supportersName, création unique, reprise après reje
 
 ## INT-05 — Accueil privé
 
-[Suivi INT-05 et mesures de navigation](INT-05.md) · Implémentation locale en attente de validation.
+[Suivi INT-05 et mesures de navigation](INT-05.md) · PR nº 66 fusionnée.
 
 **/club   ·   ClubDashboard** — Socle privé et blason géant selon logoPalette. Icônes Lucide. Duel en tête sur téléphone. Barre basse jusqu’à 760 px. Composition D sur tablette. Marqueur B en 360 ms, dernière destination prioritaire. Survol du pack et accès aux cinq rubriques. Pack indisponible, reprise, noms sur deux lignes et changement de club.
 
 Tester compte à rebours, rappel désactivé, reprise du prochain match et nom long.
 
 ## INT-06 — Gestion du onze
+
+[Suivi INT-06 et vérifications](INT-06.md) · Recette locale en attente de validation.
 
 **/club/squad   ·   ClubSquad** — Motifs tactiques du club, terrain et onze fixes. 390 vers 320 et 430 en quatre colonnes. Liste seule défilante. Sept colonnes sur tablette, six sur bureau. Compteur près de Titulaires. Sélection, permutation, formations, tactiques et choix de tenue. Poste vacant, retrait, gardien incompatible. Mes maillots dès deux modèles possédés.
 

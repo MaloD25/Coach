@@ -8,7 +8,7 @@ Codex assure analyse, architecture, intégration Figma, développement, tests ci
 
 Les PR nº 61 (responsive), nº 62 ([INT-01 — Ressources et socle](INT-01.md)) et nº 63 ([INT-02 — Composants communs](INT-02.md)) sont intégrées à main. Le [manifeste INT-01](INT-01-manifest.csv) décrit la base avant les quatre SVG d’INT-02. La dernière correction locale de hauteur de la barre privée est absente de la PR nº 63 et conservée séparément.
 
-Le responsable a validé [INT-03 — Accueil public et authentification](INT-03.md) et [INT-04 — Création du club](INT-04.md), leurs suites Angular et builds. Les PR nº 64 et 65 sont fusionnées dans main. [INT-05 — Accueil connecté](INT-05.md) reprend la correction de navigation et attend la validation du responsable. Les [critères responsive par interface](04-validation.md#critères-responsive-par-interface) s’appliquent à chaque lot.
+Le responsable a validé [INT-03 — Accueil public et authentification](INT-03.md), [INT-04 — Création du club](INT-04.md) et [INT-05 — Accueil connecté](INT-05.md). Les PR nº 64 à 66 sont fusionnées dans main. [INT-06 — Effectif](INT-06.md) attend la validation graphique, la suite Angular et le build de production. Les [critères responsive par interface](04-validation.md#critères-responsive-par-interface) s’appliquent à chaque lot.
 
 ## Résultats communiqués pour PRE-INT-02
 

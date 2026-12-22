@@ -79,6 +79,8 @@ describe('ClubPacks', () => {
             dialog.dispatchEvent(new Event('close'));
         };
         httpMock.expectNone('/api/players/1');
+        page.querySelector('.reveal-stack app-player-card')!.dispatchEvent(new Event('animationend'));
+        fixture.detectChanges();
         page.querySelector<HTMLButtonElement>('.reveal-actions .pack-card-details')!.click();
         httpMock.expectOne({ method: 'GET', url: '/api/players/1' }).flush({
             nationality: null,
@@ -268,6 +270,76 @@ describe('ClubPacks', () => {
         expect(alert?.textContent).toContain('Impossible de vérifier la disponibilité du pack.');
     });
 
+    it('abandonne une réponse lente au départ et arrête le contrôle de recharge', () => {
+        vi.useFakeTimers();
+        const fixture = TestBed.createComponent(ClubPacks);
+        try {
+            fixture.detectChanges();
+            flushAvailability({
+                available: true, availablePacks: 1, packNumber: 1,
+                nextAvailableAt: null, nextRefillAt: new Date(Date.now() + 1000).toISOString(),
+            });
+            const page = fixture.nativeElement as HTMLElement;
+            fixture.detectChanges();
+            page.querySelector<HTMLButtonElement>('.pack-art-button')!.click();
+            httpMock.expectOne('/api/auth/csrf').flush(null);
+            const pending = httpMock.expectOne({ method: 'POST', url: '/api/clubs/me/packs/1/open' });
+            vi.advanceTimersByTime(2000);
+            fixture.componentInstance.openPack();
+            expect(fixture.componentInstance.packActionPending()).toBe(true);
+            expect(fixture.componentInstance.opening()).toBeNull();
+            fixture.destroy();
+            expect(pending.cancelled).toBe(true);
+            vi.advanceTimersByTime(6000);
+            httpMock.expectNone(url);
+        } finally {
+            if (!fixture.componentRef.hostView.destroyed) fixture.destroy();
+            vi.useRealTimers();
+        }
+    });
+
+    it('libère le verrou après échec sans rejouer automatiquement une ouverture', () => {
+        const fixture = TestBed.createComponent(ClubPacks);
+        fixture.detectChanges();
+        flushAvailability({
+            available: true, availablePacks: 3, packNumber: 1, nextAvailableAt: null, nextRefillAt: null,
+        });
+        fixture.componentInstance.openPack();
+        httpMock.expectOne('/api/auth/csrf').flush(null);
+        httpMock.expectOne('/api/clubs/me/packs/1/open').flush(null, { status: 500, statusText: 'Error' });
+        fixture.detectChanges();
+        expect(fixture.componentInstance.packActionPending()).toBe(false);
+        expect(fixture.componentInstance.animatingPack()).toBe(false);
+        expect(fixture.componentInstance.opening()).toBeNull();
+        expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Impossible');
+    });
+
+    it('attend le retournement de chaque carte MASTER sans raccourci ni nouvelle ouverture', () => {
+        const fixture = TestBed.createComponent(ClubPacks);
+        fixture.componentInstance.opening.set(openedPack);
+        fixture.detectChanges();
+        flushAvailability({
+            available: false, availablePacks: 0, packNumber: 2, nextAvailableAt: null, nextRefillAt: null,
+        });
+        const page = fixture.nativeElement as HTMLElement;
+        expect(page.textContent).not.toContain('Accélérer');
+        expect(page.querySelectorAll('.fan app-player-card')).toHaveLength(3);
+        for (const card of openedPack.cards) {
+            fixture.componentInstance.advanceReveal();
+            expect(fixture.componentInstance.currentCard()?.id).toBe(card.id);
+            expect(fixture.componentInstance.reviewing()).toBe(false);
+            page.querySelector('.reveal-stack app-player-card')!.dispatchEvent(new Event('animationend'));
+            fixture.componentInstance.advanceReveal();
+            fixture.detectChanges();
+        }
+        httpMock.expectOne('/api/clubs/me/squad').flush([]);
+        fixture.detectChanges();
+        const cards = page.querySelectorAll('.review-cards app-player-card[data-coach-theme="master"] .card');
+        expect(Array.from(cards, card => card.getAttribute('data-tier'))).toEqual(openedPack.cards.map(c => c.cardTier));
+        expect(fixture.componentInstance.selectedIds()).toEqual([]);
+        httpMock.expectNone('/api/auth/csrf');
+    });
+
     it('ignore un double clic et révèle les cartes une par une', () => {
         vi.useFakeTimers();
 
@@ -298,35 +370,32 @@ describe('ClubPacks', () => {
                 url: '/api/clubs/me/packs/1/open',
             }).flush(openedPack);
 
-            vi.advanceTimersByTime(260);
+            vi.advanceTimersByTime(869);
+            expect(fixture.componentInstance.opening()).toBeNull();
+            vi.advanceTimersByTime(1);
             fixture.detectChanges();
 
             expect(page.textContent).toContain('Carte 1 sur 5');
             expect(document.activeElement).toBe(page.querySelector('.reveal-counter'));
-            expect(page.querySelector('app-player-card')?.textContent).toContain('Carte une');
+            expect(page.querySelector('.reveal-stack app-player-card')?.textContent).toContain('Carte une');
             expect(page.textContent).not.toContain('Carte deux');
 
+            page.querySelector('.reveal-stack app-player-card')!.dispatchEvent(new Event('animationend'));
+            fixture.detectChanges();
             page.querySelector<HTMLButtonElement>('.open-pack-button')!.click();
             fixture.detectChanges();
 
             expect(page.textContent).toContain('Carte 2 sur 5');
-            expect(page.querySelector('app-player-card')?.textContent).toContain('Carte deux');
+            expect(page.querySelector('.reveal-stack app-player-card')?.textContent).toContain('Carte deux');
             expect(page.textContent).not.toContain('Carte une');
 
             for (let index = 0; index < 4; index++) {
                 const button = page.querySelector<HTMLButtonElement>('.open-pack-button')!;
                 const stack = page.querySelector<HTMLElement>('.reveal-stack');
-                const tier = stack?.getAttribute('data-reveal-tier');
-
-                if (tier === 'STAR' || tier === 'GOAT') {
-                    expect(button.disabled).toBe(true);
-
-                    stack!.querySelector('app-player-card')!
-                        .dispatchEvent(new Event('animationend'));
-                    fixture.detectChanges();
-
-                    expect(button.disabled).toBe(false);
-                }
+                expect(button.disabled).toBe(true);
+                stack!.querySelector('app-player-card')!.dispatchEvent(new Event('animationend'));
+                fixture.detectChanges();
+                expect(button.disabled).toBe(false);
 
                 button.click();
                 fixture.detectChanges();
@@ -348,7 +417,7 @@ describe('ClubPacks', () => {
             expect(page.textContent).toContain('Bilan du pack');
             expect(document.activeElement).toBe(page.querySelector('#pack-review-title'));
             expect(page.textContent).toContain('28/30');
-            expect(page.querySelectorAll('app-player-card')).toHaveLength(5);
+            expect(page.querySelectorAll('.review-cards app-player-card')).toHaveLength(5);
 
             const choices = page.querySelectorAll<HTMLButtonElement>('.review-card-button');
 
@@ -439,7 +508,7 @@ describe('ClubPacks', () => {
         fixture.detectChanges();
 
         expect(page.textContent).toContain('Carte 1 sur 5');
-        expect(page.querySelector('app-player-card')?.textContent).toContain('Carte une');
+        expect(page.querySelector('.reveal-stack app-player-card')?.textContent).toContain('Carte une');
         httpMock.expectNone({ method: 'POST', url: '/api/clubs/me/packs/1/open' });
     });
 
@@ -472,17 +541,10 @@ describe('ClubPacks', () => {
         for (let index = 0; index < 5; index++) {
             const button = page.querySelector<HTMLButtonElement>('.open-pack-button')!;
             const stack = page.querySelector<HTMLElement>('.reveal-stack');
-            const tier = stack?.getAttribute('data-reveal-tier');
-
-            if (tier === 'STAR' || tier === 'GOAT') {
-                expect(button.disabled).toBe(true);
-
-                stack!.querySelector('app-player-card')!
-                    .dispatchEvent(new Event('animationend'));
-                fixture.detectChanges();
-
-                expect(button.disabled).toBe(false);
-            }
+            expect(button.disabled).toBe(true);
+            stack!.querySelector('app-player-card')!.dispatchEvent(new Event('animationend'));
+            fixture.detectChanges();
+            expect(button.disabled).toBe(false);
 
             button.click();
             fixture.detectChanges();
@@ -530,6 +592,10 @@ describe('ClubPacks', () => {
 
         expect(confirmButton.disabled).toBe(false);
         confirmButton.click();
+        fixture.detectChanges();
+        httpMock.expectNone('/api/auth/csrf');
+        expect(page.textContent).toContain('Départs définitifs');
+        page.querySelector<HTMLButtonElement>('.confirm-exchanges')!.click();
 
         httpMock.expectOne({ method: 'GET', url: '/api/auth/csrf' }).flush(null);
 

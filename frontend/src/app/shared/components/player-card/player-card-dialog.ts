@@ -1,6 +1,6 @@
 import { ClubLogo } from '../club-logo/club-logo';
 import { HttpClient } from '@angular/common/http';
-import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { Subscription } from 'rxjs';
 import { clubLabel, leagueLabel, nationalityLabel } from '../../../core/catalog/catalog-labels';
@@ -22,6 +22,7 @@ interface PlayerCatalogDetails {
   styleUrl: './player-card-dialog.css',
 })
 export class PlayerCardDialog {
+  readonly master = input(false);
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
@@ -41,6 +42,9 @@ export class PlayerCardDialog {
     this.card.set(card);
     this.loadDetails();
     this.dialog().nativeElement.showModal();
+  }
+  close(): void {
+    this.dialog().nativeElement.close();
   }
 
   protected loadDetails(): void {

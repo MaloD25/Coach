@@ -180,6 +180,7 @@ describe('ClubSquad', () => {
 
         const card = page.querySelector('.player-card app-player-card');
 
+        expect(card?.getAttribute('data-coach-theme')).toBe('master');
         expect(card?.querySelector('.card-name')?.textContent?.trim()).toBe('Michael Olise');
         expect(card?.querySelector('.card-position')?.textContent?.trim()).toBe('AD');
         expect(card?.querySelector('.card-rating')?.textContent?.trim())
@@ -479,6 +480,18 @@ describe('ClubSquad', () => {
         fixture.detectChanges();
     }
 
+    it('retrouve les actions du joueur sélectionné sur le terrain depuis les tactiques', () => {
+        respondWithClub();
+        respondWithSquad(makeSquad());
+        fixture.componentInstance.selectTab('tactics');
+        fixture.detectChanges();
+        page.querySelector<HTMLButtonElement>('.pitch-player')!.click();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.activeTab()).toBe('squad');
+        expect(page.querySelector('.move-player')).not.toBeNull();
+        http.expectNone('/api/auth/csrf');
+    });
+
     it('échange deux titulaires au toucher une seule fois après validation du serveur', () => {
         respondWithClub();
         respondWithSquad(makeSquad());
@@ -535,6 +548,27 @@ describe('ClubSquad', () => {
         expect(fixture.componentInstance.lineup()).toHaveLength(11);
         expect(fixture.componentInstance.lineup()).toContainEqual({ slotIndex: 0, playerId: 12 });
         expect(fixture.componentInstance.lineupError()).toBe('');
+    });
+
+    it('accepte uniquement un remplaçant compatible sur le poste vacant par glissement', () => {
+        respondWithClub();
+        respondWithSquad(makeSquad());
+        const component = fixture.componentInstance;
+        component.lineup.update(slots => slots.slice(1));
+        fixture.detectChanges();
+        const empty = page.querySelector('.pitch-empty')!;
+        dragPlayer(page.querySelector('.pitch-player')!, empty);
+        http.expectNone('/api/auth/csrf');
+        expect(component.lineup()).toHaveLength(10);
+
+        const reserve = page.querySelectorAll('section[aria-labelledby="substitutes-title"] .player-card');
+        dragPlayer(reserve[1], empty);
+        http.expectOne('/api/auth/csrf').flush(null);
+        const put = http.expectOne({ method: 'PUT', url: '/api/clubs/me/lineup' });
+        expect(put.request.body).toContainEqual({ slotIndex: 0, playerId: 12 });
+        expect(component.lineup()).toHaveLength(10);
+        put.flush(null, { status: 204, statusText: 'No Content' });
+        expect(new Set(component.lineup().map(slot => slot.playerId)).size).toBe(11);
     });
 
     it('permet de glisser un remplaçant sur un titulaire', () => {
@@ -847,6 +881,8 @@ describe('ClubSquad', () => {
     it('annule le retrait sans supprimer le joueur', () => {
         respondWithClub();
         respondWithSquad(makeSquad());
+        page.querySelector<HTMLButtonElement>('.pitch-player')!.click();
+        fixture.detectChanges();
 
         const dialog = page.querySelector<HTMLDialogElement>(
             '.remove-player-dialog'
@@ -865,6 +901,14 @@ describe('ClubSquad', () => {
         Object.defineProperty(dialog, 'close', {
             value: close,
         });
+
+        const info = page.querySelector<HTMLDialogElement>('.player-card-dialog')!;
+        info.showModal = vi.fn();
+        info.close = vi.fn();
+        page.querySelector<HTMLButtonElement>('.view-player-card')!.click();
+        fixture.detectChanges();
+        http.expectOne('/api/players/' + fixture.componentInstance.selectedPlayer()!.id).flush({});
+        expect(info.querySelector('app-player-card')?.getAttribute('data-coach-theme')).toBe('master');
 
         // Ouvrir la confirmation.
         page.querySelector<HTMLButtonElement>(
@@ -922,6 +966,14 @@ describe('ClubSquad', () => {
         Object.defineProperty(dialog, 'close', {
             value: close,
         });
+
+        const info = page.querySelector<HTMLDialogElement>('.player-card-dialog')!;
+        info.showModal = vi.fn();
+        info.close = vi.fn();
+        page.querySelector<HTMLButtonElement>('.view-player-card')!.click();
+        fixture.detectChanges();
+        http.expectOne('/api/players/' + fixture.componentInstance.selectedPlayer()!.id).flush({});
+        expect(info.querySelector('app-player-card')?.getAttribute('data-coach-theme')).toBe('master');
 
         // Ouvrir la confirmation.
         page.querySelector<HTMLButtonElement>(

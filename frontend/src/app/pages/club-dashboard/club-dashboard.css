@@ -9,7 +9,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 h1, h2, h3, p { margin: 0; }
 a { color: inherit; text-decoration: none; }
-a:focus-visible, summary:focus-visible { outline: 3px solid #ffc855; outline-offset: 2px; }
+a:focus-visible { outline: 3px solid #ffc855; outline-offset: 2px; }
 main {
   --mint: var(--coach-game-selection);
   position: relative;
@@ -17,10 +17,10 @@ main {
   flex: 1;
   display: grid;
   grid-template-columns: 55% 45%;
-  grid-template-rows: 1fr auto auto;
-  grid-template-areas: "identity packs" "ticket ticket" "extra extra";
+  grid-template-rows: 1fr auto;
+  grid-template-areas: "identity packs" "ticket ticket";
   align-items: center;
-  padding: clamp(8px,2dvh,26px) 3.9% 2px;
+  padding: clamp(8px,2dvh,26px) 3.9%;
   overflow-wrap: anywhere;
 }
 .decor {
@@ -110,7 +110,7 @@ nav a {
   border-bottom: 1px solid #fff3;
   font: italic 800 clamp(18px,2vw,34px)/1.1 var(--coach-font-body);
 }
-nav a:hover, summary:hover, .dashboard-panel a:hover { color: var(--mint); }
+nav a:hover { color: var(--mint); }
 .packs { grid-area: packs; text-align: center; padding-block: 4px; }
 .pack-button { display: block; width: min(100%, clamp(215px, 85dvh - 116px, 74dvh)); margin: 0 auto; }
 .art { display: block; position: relative; aspect-ratio: 582/433; }
@@ -130,6 +130,7 @@ nav a:hover, summary:hover, .dashboard-panel a:hover { color: var(--mint); }
 .reminder, .pack-feedback { font: 500 1rem var(--coach-font-body); }
 .next-match-card {
   grid-area: ticket;
+  cursor: pointer;
   display: grid;
   grid-template-columns: 26% 1fr 21%;
   padding: 10px 2%;
@@ -152,22 +153,12 @@ h2 { font-size: clamp(20px,2.1vw,36px); }
 .team-emblem { --club-logo-size: clamp(40px,5vw,86px); flex: none; }
 .team h3, .match-versus { font-size: clamp(17px,1.9vw,34px); }
 .match-button { justify-self: end; padding-block: 13px; font-size: clamp(16px,1.4vw,24px); font-weight: 700; }
-.match-button:focus-visible { outline-color: currentColor; }
-.match-button:hover { text-decoration: underline; }
+.next-match-card:focus-visible { outline-offset: -5px; outline-color: currentColor; }
+@media (hover: hover) {
+  .next-match-card:hover { box-shadow: inset 0 0 0 3px currentColor; }
+  .next-match-card:hover .match-button { text-decoration: underline; }
+}
 .mobile-action { display: none; }
-details { grid-area: extra; }
-summary { cursor: pointer; min-height: 44px; padding-block: 12px; }
-.dashboard-bottom { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,340px),1fr)); gap: 20px; padding-block: 16px; }
-.dashboard-panel { background: #051d18cb; padding: 16px; }
-.dashboard-panel a { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-.calendar-date, .calendar-round { flex: none; }
-.calendar-team { min-width: 0; }
-.squad-content { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-.featured-player-card, .mini-pitch { width: 110px; }
-.mini-pitch { position: relative; height: 150px; border: 1px solid; background: #165539; }
-.player { position: absolute; width: 9px; height: 9px; border-radius: 50%; background: ivory; translate: -50% -50%; }
-.club-panel app-kit-preview { display: block; width: 140px; }
-.club-news-meta { display: flex; flex-wrap: wrap; gap: 10px; color: var(--mint); }
 .dashboard-error { padding: 8px; background: #732635; }
 @media (prefers-reduced-motion: no-preference) {
   .art > * { transition: transform 180ms ease-out; }
@@ -206,7 +197,7 @@ summary { cursor: pointer; min-height: 44px; padding-block: 12px; }
   .countdown { font-size: 19px; }
 }
 @media (max-width:760px) {
-  main { grid-template-areas: "identity" "ticket" "packs" "action" "extra"; grid-template-columns: 100%; grid-template-rows: auto auto 1fr auto auto; padding: 6px 4.1% 0; }
+  main { grid-template-areas: "identity" "ticket" "packs" "action"; grid-template-columns: 100%; grid-template-rows: auto auto 1fr auto; padding: 6px 4.1% 0; }
   .identity { padding: 0; }
   .identity h1 { margin-top: 5px; }
   .location { font-size: 14px; }
@@ -223,5 +214,4 @@ summary { cursor: pointer; min-height: 44px; padding-block: 12px; }
   .mobile-action { display: flex; grid-area: action; --surface: var(--mint); }
   .mobile-action:focus-visible { outline: none; box-shadow: inset 0 0 0 4px #08251e; text-decoration: underline; }
   .crest { top: 78%; width: 60%; }
-  summary { font-size: 14px; }
 }

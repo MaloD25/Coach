@@ -79,3 +79,39 @@
     margin-inline: auto;
   }
 }
+.master {
+  width: min(640px, 94vw);
+  padding: clamp(10px, 2dvh, 18px);
+  background: var(--coach-game-base);
+  color: var(--coach-game-ink);
+  font-family: var(--coach-font-body);
+  border: none;
+  border-radius: 0;
+}
+.master::backdrop { background: #041712d9; }
+.master .catalog-panel { background: transparent; padding: 4px; font-size: 1rem; }
+.master h2 { font: italic 900 28px var(--coach-font-display); margin: 0; overflow-wrap: anywhere; }
+.master .dialog-button { color: #08251e; min-height: 44px; }
+.close-card {
+  display: block;
+  margin: 0 0 8px auto;
+  border: none;
+  border-left: 3px solid var(--coach-game-selection);
+  color: inherit;
+  background: #ffffff10;
+  font: italic 800 17px var(--coach-font-body);
+  min-height: 44px;
+  padding-inline: 16px;
+  cursor: pointer;
+}
+
+@media (min-width: 561px) {
+  .master .dialog-content {
+    grid-template-columns: min(210px, 34vw, max(130px, 40dvh)) minmax(0, 1fr);
+    gap: clamp(10px, 2vw, 22px);
+  }
+}
+@media (max-width: 560px) {
+  .master app-player-card { width: clamp(110px, min(42vw, 22dvh), 168px); }
+  .master .dialog-content { gap: 5px; }
+}

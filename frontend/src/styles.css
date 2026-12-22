@@ -26,7 +26,7 @@ html:has(app-private-navbar) {
   }
 
   /* Ces vues déduisent déjà la barre fixe. Le body réserve le bas. */
-  app-root:has(> app-club-dashboard, > app-club-packs .packs-stage) {
+  app-root:has(> app-club-dashboard, > app-club-squad, > app-club-packs .packs-stage) {
     min-height: 0;
   }
 }

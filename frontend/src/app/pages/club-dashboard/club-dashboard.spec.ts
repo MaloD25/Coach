@@ -1,10 +1,6 @@
 import { ProfileSettings } from '../../core/profile/profile-settings';
 
 import {
-  Component,
-  Input,
-} from '@angular/core';
-import {
   CHAMPIONS_LEAGUE_IMAGE,
   EUROPA_LEAGUE_IMAGE,
 } from '../../core/calendar/champions-league';
@@ -15,7 +11,6 @@ import {
   TestBed,
 } from '@angular/core/testing';
 
-import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { of, throwError } from 'rxjs';
@@ -29,7 +24,6 @@ import {
 import {
   ClubApi,
   ClubResponse,
-  SquadPlayerResponse,
 } from '../../core/club/club-api';
 
 import {
@@ -37,31 +31,7 @@ import {
   PackAvailability,
 } from '../../core/pack/pack-api';
 
-import {
-  KitPreview,
-} from '../../shared/components/kit-preview/kit-preview';
-
 import { ClubDashboard } from './club-dashboard';
-
-/*
- * Remplacement du rendu graphique du maillot.
- * Nous vérifions les données transmises sans
- * charger les images ni utiliser le canvas.
- */
-
-@Component({
-  selector: 'app-kit-preview',
-  template: '',
-})
-class KitPreviewStub {
-  @Input() storedLogoPalette?: unknown;
-  @Input() kitStyle = 'classique';
-
-  @Input() primary = '';
-  @Input() secondary = '';
-  @Input() details = '';
-  @Input() logoId = '';
-}
 
 describe('ClubDashboard', () => {
 
@@ -69,10 +39,7 @@ describe('ClubDashboard', () => {
   let fixture: ComponentFixture<ClubDashboard>;
 
   let clubApiMock: {
-    getMyNews: ReturnType<typeof vi.fn>;
     getMyClub: ReturnType<typeof vi.fn>;
-    getMySquad: ReturnType<typeof vi.fn>;
-    getMyMatchConfiguration: ReturnType<typeof vi.fn>;
   };
 
   let calendarApiMock: {
@@ -104,30 +71,6 @@ describe('ClubDashboard', () => {
     stadiumLevel: 1,
   };
 
-  const testSquad: SquadPlayerResponse[] = [
-    {
-      id: 1,
-      name: 'Joueur A',
-      position: 'MC',
-      overallRating: 80,
-      cardTier: 'TITULAIRE',
-    },
-    {
-      id: 2,
-      name: 'Kylian Mbappé',
-      position: 'BU',
-      overallRating: 94,
-      cardTier: 'GOAT',
-    },
-    {
-      id: 3,
-      name: 'Joueur B',
-      position: 'AD',
-      overallRating: 89,
-      cardTier: 'STAR',
-    },
-  ];
-
   const fullPackReserve: PackAvailability = {
     available: true,
     nextAvailableAt: null,
@@ -154,20 +97,8 @@ describe('ClubDashboard', () => {
   beforeEach(async () => {
 
     clubApiMock = {
-      getMyNews: vi.fn().mockReturnValue(of([])),
       getMyClub: vi.fn().mockReturnValue(
         of(testClub)
-      ),
-
-      getMySquad: vi.fn().mockReturnValue(
-        of(testSquad)
-      ),
-
-      getMyMatchConfiguration: vi.fn().mockReturnValue(
-        of({
-          formationCode: 'F433',
-          tacticCode: 'BALANCED',
-        })
       ),
     };
 
@@ -202,14 +133,6 @@ describe('ClubDashboard', () => {
         },
       ],
     })
-      .overrideComponent(ClubDashboard, {
-        remove: {
-          imports: [KitPreview],
-        },
-        add: {
-          imports: [KitPreviewStub],
-        },
-      })
       .compileComponents();
 
     fixture = TestBed.createComponent(ClubDashboard);
@@ -226,7 +149,7 @@ describe('ClubDashboard', () => {
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
     expect(page.querySelector('.location')?.textContent).toContain('Saison 2029/30');
-    expect(page.querySelector('.match-button')?.getAttribute('href')).toBe(href);
+    expect(page.querySelector('.next-match-card')?.getAttribute('href')).toBe(href);
     expect(page.querySelector('.match-details')?.textContent).toContain(message);
     expect(page.querySelector('.pack-button')?.getAttribute('href')).toBe('/club/packs');
   });
@@ -284,12 +207,6 @@ describe('ClubDashboard', () => {
     expect(clubApiMock.getMyClub)
       .toHaveBeenCalledTimes(1);
 
-    expect(clubApiMock.getMySquad)
-      .toHaveBeenCalledTimes(1);
-
-    expect(clubApiMock.getMyMatchConfiguration)
-      .toHaveBeenCalledTimes(1);
-
     expect(calendarApiMock.getSeasonOverview)
       .toHaveBeenCalledTimes(1);
 
@@ -332,24 +249,6 @@ describe('ClubDashboard', () => {
     expect(component.loading()).toBe(false);
   });
 
-  it('transmet les couleurs et le logo au maillot', () => {
-
-    fixture.detectChanges();
-
-    const kitDebug = fixture.debugElement.query(
-      By.directive(KitPreviewStub)
-    );
-
-    expect(kitDebug).not.toBeNull();
-
-    const kit = kitDebug.componentInstance as KitPreviewStub;
-
-    expect(kit.primary).toBe('#006341');
-    expect(kit.secondary).toBe('#F6F0DC');
-    expect(kit.details).toBe('#F4BB36');
-    expect(kit.logoId).toBe('lion');
-  });
-
   it('affiche une erreur si le chargement du club échoue', () => {
 
     clubApiMock.getMyClub.mockReturnValue(
@@ -388,6 +287,11 @@ describe('ClubDashboard', () => {
     const card =
       html.querySelector('.next-match-card')!;
 
+    expect(card.matches('a.next-match-card')).toBe(true);
+    expect(card.querySelector('a, button')).toBeNull();
+    expect(html.querySelector('details')).toBeNull();
+    expect(html.querySelector('nav a[href="/club/life"]')).not.toBeNull();
+
     const names = Array.from(
       card.querySelectorAll('.team h3'),
       element => element.textContent?.trim()
@@ -419,9 +323,8 @@ describe('ClubDashboard', () => {
       .toContain('À l’extérieur');
 
     expect(
-      card.querySelector('a.match-button')
-        ?.getAttribute('href')
-    ).toBe('/club/match/2');
+      card.getAttribute('href')
+    ).toBe('/club/calendar');
   });
 
   it('affiche un état vide sans prochain match', () => {
@@ -437,32 +340,8 @@ describe('ClubDashboard', () => {
       .toContain('Aucun prochain match programmé.');
 
     expect(
-      card.querySelector('a.match-button')
-        ?.getAttribute('href')
+      card.getAttribute('href')
     ).toBe('/club/calendar');
-  });
-
-  it('affiche la dernière actualité et donne accès à Vie du club', () => {
-    clubApiMock.getMyNews.mockReturnValue(of([{
-      id: '2', date: '2026-08-16', category: 'MATCH',
-      title: 'Une victoire pour Montpellier', description: 'Un premier succès.',
-    }]));
-    fixture.detectChanges();
-
-    const panel: HTMLElement = fixture.nativeElement.querySelector('.club-panel');
-    expect(clubApiMock.getMyNews).toHaveBeenCalledExactlyOnceWith(1);
-    expect(panel.querySelector('app-kit-preview')).not.toBeNull();
-    expect(panel.querySelector('h3')?.textContent).toContain('Une victoire pour Montpellier');
-    expect(panel.querySelector('time')?.textContent).toContain('16 août 2026');
-    expect(panel.querySelector('.club-news-meta span')?.textContent).toBe('Journal du jour');
-    expect(panel.querySelector('a.panel-action')?.getAttribute('href')).toBe('/club/life');
-  });
-
-  it('affiche un journal vide pour un club sans actualité', () => {
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('.club-news-card').textContent)
-      .toContain('Aucune actualité publiée.');
   });
 
   it('garde le club visible si le calendrier échoue', () => {
@@ -488,160 +367,8 @@ describe('ClubDashboard', () => {
     ).not.toBeNull();
 
     expect(
-      html.querySelector('.club-banner')?.textContent
+      html.querySelector('.identity')?.textContent
     ).toContain('FC Montpellier');
-  });
-
-  // =====================================
-  // MEILLEUR JOUEUR
-  // =====================================
-
-  it('sélectionne automatiquement le joueur le mieux noté', () => {
-
-    fixture.detectChanges();
-
-    const bestPlayer = component.bestPlayer();
-
-    expect(bestPlayer).not.toBeNull();
-
-    expect(bestPlayer?.id).toBe(2);
-    expect(bestPlayer?.name).toBe('Kylian Mbappé');
-    expect(bestPlayer?.overallRating).toBe(94);
-
-    const html = fixture.nativeElement as HTMLElement;
-
-    const card = html.querySelector(
-      '.featured-player-card'
-    );
-
-    expect(card).not.toBeNull();
-
-    expect(card?.textContent).toContain('94');
-    expect(card?.textContent).toContain('Kylian Mbappé');
-  });
-
-  it('affiche un autre joueur si sa note est meilleure', () => {
-
-    clubApiMock.getMySquad.mockReturnValue(
-      of([
-        ...testSquad,
-        {
-          id: 4,
-          name: 'Nouveau champion',
-          position: 'BU',
-          overallRating: 97,
-          cardTier: 'GOAT',
-        },
-      ])
-    );
-
-    fixture.detectChanges();
-
-    expect(component.bestPlayer()?.name)
-      .toBe('Nouveau champion');
-
-    expect(component.bestPlayer()?.overallRating)
-      .toBe(97);
-
-    const html = fixture.nativeElement as HTMLElement;
-
-    expect(
-      html.querySelector('.featured-player-card')
-        ?.textContent
-    ).toContain('Nouveau champion');
-  });
-
-  it('gère correctement un effectif vide', () => {
-
-    clubApiMock.getMySquad.mockReturnValue(
-      of([])
-    );
-
-    fixture.detectChanges();
-
-    const html = fixture.nativeElement as HTMLElement;
-
-    expect(component.bestPlayer()).toBeNull();
-
-    expect(
-      html.querySelector('.featured-player-card')
-    ).toBeNull();
-
-    expect(
-      html.querySelector('.featured-player-placeholder')
-    ).not.toBeNull();
-
-    expect(
-      html.querySelector('.squad-count-value')
-        ?.textContent
-    ).toContain('0 / 30');
-  });
-
-  it('isole une erreur de chargement de l effectif', () => {
-
-    clubApiMock.getMySquad.mockReturnValue(
-      throwError(() =>
-        new HttpErrorResponse({ status: 500 })
-      )
-    );
-
-    fixture.detectChanges();
-
-    const html = fixture.nativeElement as HTMLElement;
-
-    expect(component.squadError()).not.toBe('');
-
-    expect(component.bestPlayer()).toBeNull();
-
-    // Les autres parties du dashboard fonctionnent.
-    expect(component.club()?.name)
-      .toBe('FC Montpellier');
-
-    expect(component.packCountdown()).toBe('3/3');
-
-    expect(
-      html.querySelector('.squad-feedback[role="alert"]')
-    ).not.toBeNull();
-  });
-
-  // =====================================
-  // FORMATION DYNAMIQUE
-  // =====================================
-
-  it('affiche la formation réellement enregistrée', () => {
-
-    clubApiMock.getMyMatchConfiguration.mockReturnValue(
-      of({
-        formationCode: 'F352',
-        tacticCode: 'FAST_COUNTER',
-      })
-    );
-
-    fixture.detectChanges();
-
-    const html = fixture.nativeElement as HTMLElement;
-
-    expect(component.formation().label)
-      .toBe('3-5-2');
-
-    expect(
-      html.querySelector('.formation')?.textContent?.trim()
-    ).toBe('3-5-2');
-
-    const markers = component.miniPitchMarkers();
-
-    expect(markers).toHaveLength(11);
-
-    // Deux attaquants en première ligne.
-    expect(markers[0].top).toBe(18);
-    expect(markers[1].top).toBe(18);
-
-    // Le gardien est toujours le dernier.
-    expect(markers[10].top).toBe(90);
-
-    expect(
-      html.querySelectorAll('.mini-pitch .player')
-    ).toHaveLength(11);
   });
 
   // =====================================
@@ -722,8 +449,6 @@ describe('ClubDashboard', () => {
     expect(component.club()?.name)
       .toBe('FC Montpellier');
 
-    expect(component.bestPlayer()?.overallRating)
-      .toBe(94);
   });
   it.each([
     {
@@ -770,14 +495,8 @@ describe('ClubDashboard', () => {
       ).toBe(image);
 
       expect(
-        html.querySelector('.calendar-round img')
-          ?.getAttribute('src')
-      ).toBe(image);
-
-      expect(
-        card.querySelector('a.match-button')
-          ?.getAttribute('href')
-      ).toBe('/club/match/2');
+        card.getAttribute('href')
+      ).toBe('/club/calendar');
     }
   );
 });

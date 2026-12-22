@@ -48,6 +48,7 @@ export const CLUB_SQUAD_KIT_IMAGE_LOADER = new InjectionToken<typeof loadKitImag
 
 @Component({
     selector: 'app-club-squad',
+    host: { 'data-coach-theme': 'master' },
     imports: [PrivateNavbar, NgTemplateOutlet, PlayerCard, PlayerCardDialog, KitPreview],
     templateUrl: './club-squad.html',
     styleUrl: './club-squad.css',
@@ -133,7 +134,13 @@ export class ClubSquad implements OnInit {
     readonly activeTab = signal<'squad' | 'formation' | 'tactics'>('squad');
     readonly savingConfiguration = signal(false);
     readonly configurationError = signal('');
-    readonly tacticOptions = TACTIC_OPTIONS;
+    readonly tacticOptions = [
+        ...TACTIC_OPTIONS.filter(option => option.code === 'BALANCED'),
+        ...TACTIC_OPTIONS.filter(option => option.code !== 'BALANCED'),
+    ];
+    readonly activeTactic = computed(() =>
+        this.tacticOptions.find(option => option.code === this.matchConfiguration()?.tacticCode)
+    );
     readonly formationOptions = (
         Object.keys(FORMATION_LAYOUTS) as FormationCode[]
     ).map(code => ({
@@ -293,6 +300,7 @@ export class ClubSquad implements OnInit {
 
     cancelMove(): void {
         if (this.saving()) return;
+        this.draggedPlayerId.set(null);
         this.pendingPlayerId.set(null);
         this.lineupMessage.set('');
         this.lineupError.set('');
@@ -417,6 +425,7 @@ export class ClubSquad implements OnInit {
         if (this.saving()) return;
         const sourceId = this.pendingPlayerId();
         if (sourceId === null || sourceId === playerId) {
+            this.activeTab.set('squad');
             this.selectPlayer(playerId);
             return;
         }
@@ -424,15 +433,36 @@ export class ClubSquad implements OnInit {
     }
 
     fillVacancy(index: number): void {
-        const player = this.selectedPlayer();
-        if (!player || this.saving() || this.pendingPlayerId() !== player.id) return;
-        const slots = this.lineup();
-        if (index < 0 || index > 10 || this.isStarter(player.id) || slots.length !== 10 ||
-            slots.some(slot => slot.slotIndex === index) || !this.canOccupy(player, index)) {
+        const id = this.pendingPlayerId();
+        if (id !== null && this.selectedPlayer()?.id === id) this.completeLineup(index, id);
+    }
+
+    allowVacancyDrop(event: DragEvent, index: number): void {
+        const id = this.draggedPlayerId();
+        if (id !== null && this.canFill(index, id)) event.preventDefault();
+    }
+
+    dropOnVacancy(event: DragEvent, index: number): void {
+        const id = this.draggedPlayerId();
+        if (id === null) return;
+        event.preventDefault();
+        this.draggedPlayerId.set(null);
+        this.completeLineup(index, id);
+    }
+
+    private canFill(index: number, id: number): boolean {
+        const player = this.players()?.find(candidate => candidate.id === id);
+        return !!player && !this.saving() && index >= 0 && index <= 10
+            && !this.isStarter(id) && this.lineup().length === 10
+            && !this.lineup().some(slot => slot.slotIndex === index) && this.canOccupy(player, index);
+    }
+
+    private completeLineup(index: number, id: number): void {
+        if (!this.canFill(index, id)) {
             this.lineupError.set('Ce poste doit être complété par un remplaçant compatible.');
             return;
         }
-        this.saveLineup([...slots, { slotIndex: index, playerId: player.id }], player.id);
+        this.saveLineup([...this.lineup(), { slotIndex: index, playerId: id }], id);
     }
 
     // -------------------------------------------------------

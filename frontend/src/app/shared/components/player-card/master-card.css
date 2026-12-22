@@ -30,13 +30,19 @@
 :host([data-coach-theme="master"]) .card::before {
   content: "";
   position: absolute;
-  inset: 30cqi 0 auto auto;
-  width: 41%;
-  aspect-ratio: 127 / 264;
-  mask: url('/images/coach/ball.svg') center / contain no-repeat;
+  inset: 30cqi auto auto 59.03%;
+  width: 83.87%;
+  aspect-ratio: 197.456 / 199.916;
+  mask-image: url('/images/coach/ball.svg');
+  mask-mode: luminance;
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  pointer-events: none;
   background: var(--ink);
   opacity: .065;
 }
+:host([data-coach-theme="master"]) .card:is([data-tier="ROOKIE"], [data-tier="TITULAIRE"])::before { opacity: .085; }
+:host([data-coach-theme="master"]) .card[data-tier="GOAT"]::before { opacity: .073; }
 :host([data-coach-theme="master"]) .card[data-tier="STAR"]::before { opacity: .07; }
 :host([data-coach-theme="master"]) .card-header {
   position: relative;

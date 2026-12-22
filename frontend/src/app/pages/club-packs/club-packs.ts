@@ -1,5 +1,5 @@
 import {
-    afterNextRender, Component, computed, DestroyRef, ElementRef,
+    afterNextRender, Component, computed, DestroyRef, effect, ElementRef,
     inject, Injector, OnInit, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -8,17 +8,31 @@ import { finalize, forkJoin, interval, map, Observable, timer } from 'rxjs';
 import { ClubApi, type ClubResponse, type SquadPlayerResponse } from '../../core/club/club-api';
 import { PackApi, PackAvailability, PackConfirmation, PackOpening } from '../../core/pack/pack-api';
 import { ProfileSettings } from '../../core/profile/profile-settings';
-import { PlayerCard } from '../../shared/components/player-card/player-card';
+import { PlayerCard, type PlayerCardData } from '../../shared/components/player-card/player-card';
 import { PlayerCardDialog } from '../../shared/components/player-card/player-card-dialog';
 import { PrivateNavbar } from '../../shared/components/private-navbar/private-navbar';
 
 @Component({
     selector: 'app-club-packs',
+    host: {
+        'data-coach-theme': 'master',
+        '[class.reduced]': 'reducedMotion()',
+        '(window:resize)': 'cancelFlights()',
+    },
     imports: [PrivateNavbar, PlayerCard, PlayerCardDialog],
     templateUrl: './club-packs.html',
     styleUrl: './club-packs.css',
 })
 export class ClubPacks implements OnInit {
+    // Illustration uniquement. Les résultats d’ouverture viennent de PackApi.
+    protected readonly decoration: readonly PlayerCardData[] = [
+        { name: 'Leny Yoro', overallRating: 75, position: 'DC', cardTier: 'ROOKIE', clubLogoId: 33 },
+        { name: 'Nico Williams', overallRating: 83, position: 'AG', cardTier: 'TITULAIRE', clubLogoId: 531 },
+        { name: 'Jude Bellingham', overallRating: 91, position: 'MOC', cardTier: 'STAR', clubLogoId: 541 },
+    ];
+
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly flights = new Set<Animation>();
     private readonly injector = inject(Injector);
     private readonly stageTitle = viewChild<ElementRef<HTMLElement>>('stageTitle');
     private readonly packApi = inject(PackApi);
@@ -26,8 +40,10 @@ export class ClubPacks implements OnInit {
     private readonly clubApi = inject(ClubApi);
     private readonly destroyRef = inject(DestroyRef);
     private readonly now = signal(Date.now());
-    private readonly club = signal<ClubResponse | null>(null);
+    protected readonly club = signal<ClubResponse | null>(null);
     private readonly finishedRevealId = signal<number | null>(null);
+    protected readonly reducedMotion = this.settings.reducedMotion;
+    protected readonly verifying = signal(false);
     private recheckAfter = 0;
 
     readonly maxPacks = 3;
@@ -71,15 +87,7 @@ export class ClubPacks implements OnInit {
     readonly revealLocked = computed(() => {
         const card = this.currentCard();
 
-        if (!card || (card.cardTier !== 'STAR' && card.cardTier !== 'GOAT')) {
-            return false;
-        }
-
-        if (this.settings.reducedMotion()) {
-            return false;
-        }
-
-        return this.finishedRevealId() !== card.id;
+        return !!card && !this.reducedMotion() && this.finishedRevealId() !== card.id;
     });
 
     readonly secondsRemaining = computed(() => {
@@ -148,6 +156,12 @@ export class ClubPacks implements OnInit {
             .filter(group => group.players.length > 0);
     });
 
+    constructor() {
+        effect(onCleanup => {
+            if (!this.reducedMotion()) onCleanup(() => this.cancelFlights());
+        });
+    }
+
     ngOnInit(): void {
         this.clubApi.getMyClub()
             .pipe(takeUntilDestroyed(this.destroyRef))
@@ -165,6 +179,7 @@ export class ClubPacks implements OnInit {
                 this.now.set(now);
 
                 if (
+                    !this.opening() && !this.packActionPending() &&
                     this.availability()?.nextRefillAt &&
                     this.secondsRemaining() === 0 &&
                     !this.loading() &&
@@ -206,22 +221,22 @@ export class ClubPacks implements OnInit {
     openPack(): void {
         const status = this.availability();
 
-        if (!status?.available || this.loading() || this.packActionPending() || this.opening()) {
+        if (!status?.available || this.errorMessage() || this.loading() || this.packActionPending() || this.opening()) {
             return;
         }
 
         const request = this.packApi.openPack(status.packNumber);
-            const reduceMotion = this.settings.reducedMotion();
-
-        if (reduceMotion) {
+        if (this.reducedMotion()) {
             this.revealPack(request);
             return;
         }
 
+        // Même séquence que les animations lift et tear, en parallèle de la requête.
+        const openingDuration = 140 + 230 + 180 + 320;
         this.animatingPack.set(true);
 
         this.revealPack(
-            forkJoin([request, timer(260)]).pipe(
+            forkJoin([request, timer(openingDuration)]).pipe(
                 map(([pack]) => pack),
                 finalize(() => this.animatingPack.set(false)),
             ),
@@ -232,7 +247,7 @@ export class ClubPacks implements OnInit {
         const status = this.availability();
 
         if (
-            !status ||
+            !status || this.errorMessage() ||
             status.packNumber <= 1 ||
             this.loading() ||
             this.packActionPending() ||
@@ -251,7 +266,7 @@ export class ClubPacks implements OnInit {
 
         if (this.cardIndex() + 1 < pack.cards.length) {
             this.cardIndex.update(index => index + 1);
-            // Une animation rare désactive temporairement le bouton qui avait le focus.
+            // Le retournement désactive temporairement le bouton qui avait le focus.
             if (this.revealLocked()) this.focusStage();
             return;
         }
@@ -370,6 +385,13 @@ export class ClubPacks implements OnInit {
         });
     }
 
+    protected verifyDepartures(visible: boolean): void {
+        if (this.confirming() || !this.choosingReplacements()) return;
+        this.verifying.set(visible);
+        this.confirmationError.set('');
+        this.focusStage();
+    }
+
     confirmRecruitment(): void {
         const pack = this.opening();
         const required = this.replacementsNeeded();
@@ -398,12 +420,16 @@ export class ClubPacks implements OnInit {
             )
             .subscribe({
                 next: result => {
+                    this.verifying.set(false);
                     this.confirmation.set(result);
                     this.squadSize.set(result.finalSquadSize);
                     this.opening.set({ ...pack, confirmed: true });
                     this.choosingReplacements.set(false);
                     this.focusStage();
                     this.departureIds.set([]);
+                    if (result.recruitIds.length && !this.reducedMotion()) {
+                        afterNextRender(() => this.flyRecruits(result), { injector: this.injector });
+                    }
                 },
                 error: error => {
                     this.confirmationError.set(error.status === 409
@@ -416,6 +442,7 @@ export class ClubPacks implements OnInit {
     returnToPacks(): void {
         if (this.confirming()) return;
 
+        this.cancelFlights();
         this.confirmation.set(null);
         this.confirmationError.set('');
         this.reviewing.set(false);
@@ -423,6 +450,45 @@ export class ClubPacks implements OnInit {
         this.opening.set(null);
         this.focusStage();
         this.refreshAvailability();
+    }
+
+    private flyRecruits(result: PackConfirmation): void {
+        if (this.destroyRef.destroyed || this.confirmation() !== result || this.reducedMotion()) return;
+        const page = this.host.nativeElement;
+        const tab = page.querySelector<HTMLElement>('app-private-navbar a[href$="/club/squad"]');
+        if (!tab?.animate) return;
+
+        const target = tab.getBoundingClientRect();
+        const cards = page.querySelectorAll<HTMLElement>('.recruited app-player-card');
+        cards.forEach((card, index) => {
+            const start = card.getBoundingClientRect();
+            const dx = target.left + target.width / 2 - start.left - start.width / 2;
+            const dy = target.top + target.height / 2 - start.top - start.height / 2;
+            const flight = card.animate([
+                { transform: 'translate(0, 0) scale(1)', opacity: 1, zIndex: '21' },
+                { transform: 'translateY(-10%) scale(1.04)', offset: 0.16 },
+                { opacity: 1, offset: 0.8 },
+                { transform: `translate(${dx}px, ${dy}px) scale(.05)`, opacity: 0, zIndex: '21' },
+            ], { duration: 740, delay: index * 110, easing: 'cubic-bezier(.36,0,.32,1)' });
+            this.flights.add(flight);
+            flight.onfinish = () => {
+                this.flights.delete(flight);
+                if (this.reducedMotion()) return;
+                const pulse = tab.animate([
+                    { scale: '1' }, { scale: '1.07', filter: 'brightness(1.35)' }, { scale: '1' },
+                ], { duration: 220, easing: 'ease-out' });
+                this.flights.add(pulse);
+                pulse.onfinish = () => this.flights.delete(pulse);
+            };
+        });
+    }
+
+    protected cancelFlights(): void {
+        for (const animation of this.flights) {
+            animation.onfinish = null;
+            animation.cancel();
+        }
+        this.flights.clear();
     }
 
     private focusStage(): void {
