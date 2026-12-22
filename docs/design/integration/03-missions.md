@@ -78,13 +78,15 @@ Couvrir cinq révélations, réserve pleine, départs multiples, double appui, r
 
 ## INT-08 — Compétitions
 
-[Suivi INT-08 et vérifications](INT-08.md) · Recette graphique et technique en attente.
+[Suivi INT-08 et vérifications](INT-08.md) · Intégré dans main.
 
 **/club/calendar   ·   ClubCalendar** — Socle seul, ticket, trophées et quatre identités de compétition. A sur téléphone, mois puis ticket. Marges de 10 px à 320. Fenêtre de 690 px maximum en portrait tablette. Mois voisins, classement, buteurs, phase de ligue et tableau. Retour au même mois. Résultat, tour absent, archives. Le serveur décide de la rencontre jouable.
 
 Tester mois précédent/suivant, tours neutres, phases absentes, quatre codes buteurs, retour au mois initial. Archives étendues après F3.
 
 ## INT-09 — Direct
+
+[Suivi des trois volets et recette](INT-09.md) · Validation graphique et technique en attente.
 
 **/club/match/:matchId   ·   ClubMatch** — Retransmission sportive. Championnat, coupe, C1 avec trophée en filigrane, Europa. B compact sur téléphone. Score surélevé, chrono centré. Fil central dès 360 px utiles en paysage. BUUUT !, blason et carte du buteur. Vitesses ×1, ×2, ×4, pause et accès par le bandeau adverse. But extérieur, tir, carton, arrêt. Utiliser les événements reçus sans inventer de passeur.
 
