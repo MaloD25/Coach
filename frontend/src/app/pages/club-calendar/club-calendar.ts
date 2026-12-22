@@ -1,3 +1,4 @@
+import { LEAGUE_TROPHIES } from '../../core/calendar/league-trophies';
 import { ClubLogo } from '../../shared/components/club-logo/club-logo';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
@@ -102,10 +103,14 @@ function cupRounds(format: SportingSeasonFormat) {
 
 @Component({
     selector: 'app-club-calendar',
+    host: { 'data-coach-theme': 'master' },
     imports: [ClubLogo, DatePipe, NgTemplateOutlet, PrivateNavbar, RouterLink, ChampionsLeaguePanel,
         CompetitionDialog, CompetitionBracket, CompetitionScorersPanel],
     templateUrl: './club-calendar.html',
-    styleUrl: './club-calendar.css',
+    styleUrls: [
+        './club-calendar.css',
+        './match-ticket.css',
+    ],
 })
 export class ClubCalendar implements OnInit {
     readonly matchRoundLabel = matchRoundLabel;
@@ -117,6 +122,10 @@ export class ClubCalendar implements OnInit {
 
     protected readonly competitionImage = europeanCompetitionImage;
     protected readonly competitionTheme = competitionTheme;
+    protected readonly leagueTrophy = computed(() => {
+        const image = LEAGUE_TROPHIES[this.club()?.country ?? ''];
+        return image ? '/images/club-life/' + image : null;
+    });
     protected readonly leagueTheme = competitionTheme('PILOT_LEAGUE');
     protected readonly cupTheme = competitionTheme('NATIONAL_CUP');
 
@@ -163,10 +172,9 @@ export class ClubCalendar implements OnInit {
     readonly standingsState = signal<StandingsState>({ kind: 'loading' });
     protected standingsPreview(
         rows: CareerLeagueStanding[],
-        primary: boolean,
     ): CareerLeagueStanding[] {
 
-        const visibleRows = primary ? 5 : 3;
+        const visibleRows = 9;
 
         const playerIndex = rows.findIndex(
             row => row.playerControlled
@@ -244,8 +252,14 @@ export class ClubCalendar implements OnInit {
             };
         });
     });
+    protected readonly currentCupRound = computed(() => {
+        const round = this.cupPreview()?.round;
+        const index = cupRounds(this.sportingFormat()).findIndex(item => item.round === round);
+        return this.cupBracket()[index];
+    });
+
     protected readonly leagueName = computed(() => this.leagueRounds()[0]?.matches[0]?.competitionName
-        ?? 'Classement du championnat');
+        ?? 'Championnat');
 
     protected readonly europeanPreview = computed<CareerNextMatch | null>(() => {
         const state = this.europeState();

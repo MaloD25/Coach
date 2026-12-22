@@ -12,8 +12,8 @@
 .europe-fixture { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
 .europe-status { margin-block: .4rem; }
 .europe-tabs { display: flex; gap: .5rem; margin-block: .75rem; }
-.europe-tabs button { padding: .5rem .75rem; border: 1px solid var(--competition-border, #849a7b); border-radius: 6px;
-    background: var(--competition-panel, #edf1e6); color: var(--competition-ink, #203d2a); font: inherit; cursor: pointer; }
+.europe-tabs button { padding: .5rem .75rem; border: 1px solid var(--competition-border, #849a7b); min-height: 44px; font-weight: 700;
+    background: var(--competition-panel, #edf1e6); color: var(--competition-ink, #203d2a); font-family: inherit; cursor: pointer; }
 .europe-tabs button[aria-pressed="true"] {
     background: var(--competition-accent, #285d3b); color: var(--competition-on-accent, white);
 }
@@ -38,7 +38,7 @@ td, th { padding: .4rem; text-align: center; border-bottom: 1px solid var(--comp
 th:nth-child(2) { text-align: start; }
 .europe-top { background: var(--competition-panel, #edf2e8); }
 .europe-top:has(+ tr:not(.europe-top)) { border-bottom: 2px solid #548264; }
-.europe-player { background: #d3e6cf; color: #203d2a; font-weight: 800; }
+.europe-player { background: var(--coach-game-selection); color: #08251e; font-weight: 800; }
 app-club-logo { display: inline-block; inline-size: 1.15rem; vertical-align: middle; }
 .europe-fixture { padding-bottom: .35rem; border-bottom: 1px solid var(--competition-border, #d5decc); }
 

@@ -1,1358 +1,470 @@
 :host {
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
-    min-block-size: 100dvh;
-    color: #142e1d;
-    font-family: 'Segoe UI', system-ui, sans-serif;
-    background-color: #dfecd7;
-    background-image: url('/images/calendar-background.png');
-    background-position: center;
-    background-size: cover;
-    background-repeat: no-repeat;
-    --calendar-ink: #09351f;
-    --calendar-paper: #f9f7edf5;
-    --calendar-line: #b9c6aa;
-    --calendar-green: linear-gradient(155deg, #077640, #005326 55%, #053c20);
-    --calendar-selection: #24603d;
-    --calendar-shadow: 0 5px 14px #183e2726;
-    --coach-navbar-background: transparent;
+  --base: #08251e;
+  --paper: #faecd8;
+  --green: #043c2d;
+  --mint: var(--coach-game-selection);
+  --display: var(--coach-font-display);
+  --gap: clamp(6px, 1dvh, 12px);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+  min-height: calc(100dvh - var(--coach-nav-bottom));
+  background: var(--base);
+  color: var(--coach-game-ink);
+  font: 500 1rem/1.2 var(--coach-font-body);
 }
-
-/* Le papier peint est sur le composant entier, derrière la navbar et la grille. */
-:host>.locker-navbar {
-    display: block;
-    flex: none;
-    background: transparent;
-    --coach-navbar-background: transparent;
+*, *::before, *::after { box-sizing: border-box; }
+h1, h2, p, ul { margin: 0; }
+button:where(:not(.coach-close)), .calendar-button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+button:disabled { opacity: .7; cursor: wait; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
+.scene {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: clip;
+  z-index: -1;
+  background-image: radial-gradient(ellipse at 0% 80%, #35755475, transparent 48%),
+    radial-gradient(ellipse at 100% 80%, #35755473, transparent 44%);
 }
-
-.calendar-page,
-.calendar-page * {
-    box-sizing: border-box;
+.scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: .46;
+  background-image:
+    url('/images/dashboard/courbe1.svg'),
+    url('/images/dashboard/courbe2.svg'),
+    url('/images/dashboard/courbe3.svg'),
+    url('/images/dashboard/courbe4.svg'),
+    url('/images/dashboard/courbe5.svg'),
+    url('/images/dashboard/courbe6.svg'),
+    url('/images/dashboard/courbe7.svg'),
+    url('/images/dashboard/courbe8.svg'),
+    url('/images/dashboard/courbe9.svg'),
+    url('/images/dashboard/courbe10.svg'),
+    url('/images/dashboard/courbe11.svg'),
+    url('/images/dashboard/archachure.svg'),
+    url('/images/dashboard/ballondupackfiligrane3.svg');
+  background-position:
+    2.50% -3.95%,
+    7.63% -3.39%,
+    22.83% -6.33%,
+    29.41% 34.48%,
+    37.06% 34.48%,
+    43.95% 34.48%,
+    48.88% 34.48%,
+    61.20% 132.40%,
+    70.69% 34.48%,
+    88.39% 125.68%,
+    100.78% 31.30%,
+    971.25% 223.32%,
+    -16.61% 140.30%;
+  background-size:
+    13.82% 68.77%,
+    19.93% 63.58%,
+    12.08% 80.49%,
+    17.36% 103.58%,
+    21.67% 103.58%,
+    20.83% 103.58%,
+    28.82% 103.58%,
+    20.23% 92.76%,
+    23.87% 103.58%,
+    10.27% 90.86%,
+    19.51% 35.31%,
+    94.44% 162.47%,
+    33.13% 59.26%;
+  background-repeat: no-repeat;
 }
 
 .calendar-page {
-    flex: 1 0 auto;
-    min-inline-size: 0;
-    padding: clamp(9px, 2dvh, 24px) clamp(10px, 3.2vw, 55px);
+  display: grid;
+  flex: 1;
+  width: min(96%, 1920px);
+  margin: 0 auto;
+  padding-block: var(--gap) calc(3 * var(--gap));
 }
-
-.calendar-layout {
-    display: grid;
-    gap: clamp(10px, 1.6vw, 25px);
-    max-inline-size: 1700px;
-    margin-inline: auto;
+.calendar-layout, .calendar-main, .month-panel, .calendar-sidebar, .competition-primary,
+.competition-grid, .competition-primary .calendar-panel { display: grid; min-width: 0; min-height: 0; }
+.calendar-layout:not(.has-season) { place-items: center; text-align: center; }
+.calendar-layout.has-season {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-rows: 1fr auto;
+  gap: var(--gap) 2.1vw;
 }
-
-.calendar-main,
-.calendar-sidebar {
-    display: grid;
-    min-inline-size: 0;
-    align-content: start;
-    gap: clamp(7px, 1.35dvh, 14px);
-}
-
-.calendar-heading {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: clamp(5px, 1.2vw, 18px);
-}
-
-.calendar-title,
-.calendar-panel-heading,
-.season-badge,
-#month-title {
-    color: var(--calendar-ink);
-    font-family: 'Arial Narrow', 'Segoe UI', system-ui, sans-serif;
-    font-weight: 900;
-    font-style: italic;
-    text-transform: uppercase;
-}
-
-.calendar-title {
-    display: flex;
-    align-items: center;
-    gap: clamp(6px, 1.3vw, 20px);
-    margin: 0;
-    font-size: clamp(1.6rem, min(4.2vw, 6.6dvh), 3.8rem);
-    line-height: 1.04;
-    letter-spacing: -.035em;
-}
-
-.calendar-title::before,
-.calendar-title::after,
-.standings-panel .calendar-panel-heading::before,
-.standings-panel .calendar-panel-heading::after {
-    flex: none;
-    inline-size: clamp(12px, 3vw, 46px);
-    block-size: 5px;
-    border-block: 1px solid currentColor;
-    content: '';
-}
-
-.season-badge {
-    padding: .34em .75em;
-    border-radius: 999px;
-    background: var(--calendar-paper);
-    box-shadow: var(--calendar-shadow);
-    font-size: clamp(.68rem, 1.2vw, 1rem);
-    white-space: nowrap;
-}
-
-.calendar-panel {
-    min-inline-size: 0;
-    padding: clamp(7px, 1.45dvh, 15px);
-    border: 1px solid #ffffffa8;
-    border-radius: clamp(9px, 1.25vw, 20px);
-    background: var(--calendar-paper);
-    box-shadow: var(--calendar-shadow);
-}
-
-.calendar-panel-heading {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: min(1vw, 12px);
-    margin: 0 0 .35em;
-    font-size: clamp(.92rem, min(1.85vw, 3.5dvh), 1.7rem);
-    line-height: 1.12;
-    text-align: center;
-}
-
-.calendar-panel p {
-    margin: .35em 0;
-}
-
-.calendar-feedback {
-    margin: 0;
-    font-size: .8rem;
-}
-
-.calendar-page [role='alert'] {
-    color: #84281f;
-}
-
-.calendar-button {
-    padding: .42em .75em;
-    border: 1px solid #b5c7ad;
-    border-radius: 9px;
-    background: linear-gradient(#fffdf5, #eff0e2);
-    color: var(--calendar-ink);
-    font: inherit;
-    font-weight: 750;
-    cursor: pointer;
-}
-
-.calendar-page button:not(:disabled, .calendar-match):hover {
-    filter: brightness(1.06);
-}
-
-.calendar-page button:focus-visible,
-.competition-detail:focus-visible {
-    outline: 2px solid var(--competition-accent, #0d8245);
-    outline-offset: -2px;
-}
-
-.calendar-button:disabled {
-    opacity: .58;
-    cursor: wait;
-}
-
-.month-panel {
-    display: grid;
-    min-inline-size: 0;
-    gap: clamp(5px, 1.05dvh, 10px);
-}
-
+.calendar-sidebar { display: contents; }
+.next-match-panel { grid-area: 2 / 1; }
+.competition-primary { grid-area: 1 / 2; }
+.competition-grid { grid-area: 2 / 2; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1vw; align-self: end; }
+.calendar-main { grid-template-rows: 1fr auto; }
+.month-panel { grid-template-rows: auto 1fr; gap: var(--gap); }
 .month-navigation {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: clamp(5px, 1vw, 13px);
-    inline-size: min(100%, 530px);
-    margin-inline: auto;
+  display: grid;
+  grid-template-columns: 12% 1fr 12%;
+  align-items: stretch;
+  text-align: center;
+  background: var(--paper);
+  color: var(--green);
+  border-radius: 9px;
+  text-transform: uppercase;
+  font-size: clamp(12px, 2dvh, 20px);
+  font-weight: 750;
 }
-
-.month-navigation button {
-    inline-size: clamp(31px, 3.5vw, 48px);
-    padding: 0;
-    font-size: clamp(1.25rem, 2.4vw, 1.85rem);
-    line-height: 1;
-    box-shadow: var(--calendar-shadow);
+.month-navigation div { padding: .35em 0; }
+h1, h2, .weekday, thead, .ticket-competition, .ticket-action, .ticket-teams {
+  font: italic 900 clamp(22px, min(2.5vw, 4.5dvh), 52px)/1.15 var(--display);
+  text-transform: uppercase;
 }
-
-#month-title {
-    display: grid;
-    min-block-size: clamp(30px, 5.6dvh, 50px);
-    place-items: center;
-    margin: 0;
-    padding: 2px 4px;
-    border-radius: 10px;
-    background: var(--calendar-green);
-    color: #fffdf3;
-    font-size: clamp(.92rem, min(2.2vw, 4.4dvh), 1.85rem);
-    text-align: center;
-    box-shadow: var(--calendar-shadow);
-}
-
+#month-title { font-size: clamp(25px, min(3vw, 5dvh), 55px); }
+.month-navigation button { font-size: 2rem; font-weight: 800; border-radius: inherit; }
+.month-navigation button:hover { background: var(--mint); }
 .month-grid {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    grid-template-rows: auto;
-    grid-auto-rows: minmax(58px, auto);
-    min-inline-size: 0;
-    min-block-size: 0;
-    gap: 1px;
-    overflow: hidden;
-    border: 1px solid #ffffffa8;
-    border-radius: clamp(8px, 1.2vw, 18px);
-    background: var(--calendar-line);
-    box-shadow: var(--calendar-shadow);
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: auto;
+  grid-auto-rows: minmax(44px, 1fr);
+  border-radius: 9px;
+  overflow: clip;
+  background: #797e70;
+  gap: 1px;
 }
-
-.weekday,
-.calendar-day {
-    min-inline-size: 0;
-    min-block-size: 0;
-    background: var(--calendar-paper);
-}
-
 .weekday {
-    align-content: center;
-    padding: .35em 0;
-    color: var(--calendar-ink);
-    font-size: clamp(.64rem, 1.25vw, .92rem);
-    font-weight: 850;
-    font-style: italic;
-    text-align: center;
-    text-transform: uppercase;
+  text-align: center;
+  background: var(--green);
+  color: var(--paper);
+  font-size: clamp(14px, 2.7dvh, 27px);
+  padding: .18em;
+  margin-right: -1px;
 }
-
 .calendar-day {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: clamp(3px, .58dvh, 6px);
-    background: var(--competition-cell-fill, var(--calendar-paper));
-    box-shadow: var(--competition-cell-outline, none);
+  position: relative;
+  background: var(--paper);
+  color: #10291d;
+  font-size: clamp(12px, 2.15dvh, 22px);
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
 }
-
-.calendar-day.outside-month {
-    background: var(--competition-cell-fill, #e9eddf);
-    color: #65715e;
+.outside-month { background: #dad7c7; }
+.calendar-day-number { position: absolute; inset: 2px auto auto 4px; pointer-events: none; z-index: 1; }
+.competition-league { --fill: var(--paper); --cell: #e3eccc; --ink: var(--green); }
+.competition-cup { --fill: #fbc45e; --ink: var(--green); }
+.competition-c1 { --fill: #112e56; --ink: #fff9ee; }
+.competition-c3 { --fill: #24292d; --cell: #fc7c15; --ink: #fc7c15; }
+.calendar-day:has(button) { background: var(--cell, var(--fill, var(--paper))); }
+.calendar-day.competition-c1 { color: #fff9ee; }
+.calendar-day.has-next-match {
+  color: var(--base);
+  background: #a1f0bb;
+  box-shadow: inset 0 0 0 3px var(--green);
 }
-
-.calendar-day.has-next-match .calendar-day-number {
-    color: #05663a;
-    font-weight: 900;
-}
-
-.calendar-day-number {
-    flex: none;
-    font-size: clamp(.69rem, min(1.48vw, 2.55dvh), 1.12rem);
-    font-weight: 850;
-    line-height: 1;
-}
-
-/* Les matchs se posent directement dans la case, sans carte autour. */
 .calendar-match {
-    display: grid;
-    align-content: center;
-    flex: none;
-    min-inline-size: 0;
-    gap: 1px;
-    justify-items: center;
-    padding: 1px 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--calendar-ink);
-    box-shadow: none;
-    font: inherit;
-    line-height: 1;
-    text-align: center;
-    cursor: pointer;
-}
-
-.calendar-match-competition {
-    display: block;
-    max-inline-size: 100%;
-    overflow: hidden;
-    color: var(--competition-cell-ink, var(--calendar-ink));
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
-}
-
-.calendar-match.is-next .calendar-match-competition {
-    color: var(--competition-cell-ink, #05663a);
-    font-weight: 900;
-}
-
-/* On marque le jour sélectionné, pas le libellé de la compétition. */
-.calendar-day:has(.calendar-match.is-selected) {
-    box-shadow: inset 0 0 0 2px var(--calendar-selection);
-}
-
-.calendar-day:has(.calendar-match:focus-visible):not(:has(.calendar-match.is-selected)) {
-    outline: 1px dashed var(--calendar-selection);
-    outline-offset: -2px;
-}
-
-.calendar-page .calendar-match:focus-visible {
-    outline: none;
-}
-
-@media (forced-colors: active) {
-    .calendar-day:has(.calendar-match:is(.is-selected, :focus-visible)) {
-        outline: 2px solid Highlight;
-        outline-offset: -2px;
-    }
-}
-
-.calendar-match-score {
-    padding: 2px 4px;
-    border-radius: 4px;
-    background: #485b45;
-    color: #fff;
-    font-size: clamp(.57rem, min(.98vw, 1.9dvh), .84rem);
-    font-weight: 850;
-    white-space: nowrap;
-}
-
-.calendar-match-score.is-won {
-    background: #08713b;
-}
-
-.calendar-match-score.is-drawn {
-    background: #855713;
-}
-
-.calendar-match-score.is-lost {
-    background: #a32e25;
-}
-
-.calendar-match-score.is-pending {
-    padding-inline: 2px;
-    background: transparent;
-    color: #5b6f58;
-}
-
-.calendar-legend {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 3px clamp(8px, 1.6vw, 25px);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: clamp(.67rem, .98vw, .85rem);
-    font-weight: 650;
-}
-
-.calendar-legend li {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.legend-swatch {
-    inline-size: 1em;
-    block-size: .8em;
-    border: 1px solid #60845c;
-    border-radius: 3px;
-}
-
-.legend-swatch--scheduled {
-    background: transparent;
-}
-
-.legend-swatch--played {
-    background: #485b45;
-}
-
-.legend-swatch--next {
-    background: var(--calendar-green);
-}
-
-.legend-swatch--competition {
-    background: var(--competition-marker);
-    border-color: var(--competition-border);
-}
-
-.standings-panel {
-    display: flex;
-    min-block-size: 0;
-    flex-direction: column;
-}
-
-.standings-scroll {
-    min-block-size: 0;
-    overflow: auto;
-}
-
-.standings-table {
-    inline-size: 100%;
-    border-spacing: 0;
-    table-layout: fixed;
-    font-size: clamp(.71rem, min(1.18vw, 2.25dvh), .97rem);
-    line-height: 1.1;
-}
-
-.standings-table :is(th, td) {
-    padding: clamp(3px, .62dvh, 7px) clamp(3px, .55vw, 8px);
-    border-block-end: 1px solid #c5cbb8;
-    text-align: center;
-}
-
-.standings-table thead th {
-    font-size: .86em;
-    text-transform: uppercase;
-}
-
-.standings-table thead th:first-child {
-    inline-size: 9%;
-}
-
-.standings-table thead th:nth-child(n + 3) {
-    inline-size: 13%;
-}
-
-.standings-table :is(thead th:nth-child(2), tbody th) {
-    text-align: start;
-}
-
-.standings-table tbody tr:last-child :is(th, td) {
-    border-block-end: 0;
-}
-
-.standings-player :is(th, td) {
-    background: #d9edc3;
-    color: var(--calendar-ink);
-}
-
-.standings-player td:first-child {
-    border-radius: 7px 0 0 7px;
-}
-
-.standings-player td:last-child {
-    border-radius: 0 7px 7px 0;
-}
-
-.standing-points {
-    font-weight: 850;
-}
-
-.standings-club {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-}
-
-.standings-club>span {
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.standings-club-logo {
-    flex: none;
-    inline-size: clamp(15px, 2.8dvh, 24px);
-    block-size: auto;
-}
-
-.competition-primary {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr);
-    min-inline-size: 0;
-    min-block-size: clamp(12rem, 31dvh, 19rem);
-    contain: size;
-}
-
-.competition-primary>.calendar-panel {
-    min-block-size: 0;
-}
-
-.competition-grid {
-    display: grid;
-
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: clamp(9rem, 19dvh, 10.5rem);
-
-    gap: clamp(6px, .85vw, 13px);
-
-    align-items: stretch;
-}
-
-.competition-panel {
-    display: flex;
-    flex-direction: column;
-}
-
-.competition-panel .calendar-panel-heading,
-.competition-grid .standings-panel .calendar-panel-heading {
-    font-size: clamp(.78rem, min(1.45vw, 2.8dvh), 1.3rem);
-}
-
-.competition-grid .standings-panel .calendar-panel-heading::before,
-.competition-grid .standings-panel .calendar-panel-heading::after {
-    content: none;
-}
-
-.competition-grid .standings-table :is(th, td) {
-    padding: 3px;
-}
-
-.competition-grid .standings-table thead th:last-child {
-    inline-size: 1.75rem;
-}
-
-.competition-grid .standings-club-logo {
-    inline-size: 1.1rem;
-}
-
-.competition-card-body {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-
-    flex: 1;
-    min-block-size: 0;
-    min-inline-size: 0;
-
-    align-content: center;
-    justify-items: center;
-
-    gap: 5px;
-    padding: 4px 2px 6px;
-
-    border: none;
-    border-radius: 0;
-    background: transparent;
-
-    font-size: clamp(.67rem, min(1.05vw, 1.94dvh), .9rem);
-    line-height: 1.18;
-    text-align: center;
-}
-
-.competition-card-body p {
-    margin-block: 0 .15rem;
-}
-
-.competition-empty {
-    color: #4d614c;
-}
-
-/* Billet du prochain match. Les encoches laissent voir le fond. */
-.next-match-panel {
-    min-inline-size: 0;
-}
-
-.next-match-panel .calendar-feedback {
-    margin-block-start: 5px;
-}
-
-.play-match-button {
-    display: block;
-    inline-size: 100%;
-    padding: 0;
-    border: 0;
-    border-radius: 12px;
-    background: transparent;
-    color: #103b25;
-    text-align: center;
-    cursor: pointer;
-}
-
-.play-match-button:disabled {
-    opacity: .6;
-    cursor: wait;
-}
-
-.match-ticket {
-    display: grid;
-    grid-template-columns: minmax(48px, .68fr) minmax(0, 1.9fr) minmax(66px, 1.13fr);
-    min-block-size: clamp(80px, 16dvh, 128px);
-    overflow: hidden;
-    border: 1px solid #d2a259;
-    border-radius: 13px;
-    background: #fbf1dc;
-    mask-image:
-        radial-gradient(circle at 0 50%, transparent 0 6px, #000 7px),
-        radial-gradient(circle at 100% 50%, transparent 0 6px, #000 7px);
-    mask-composite: intersect;
-    transition: transform 160ms ease;
-}
-
-.ticket-date,
-.ticket-fixture,
-.ticket-action {
-    min-inline-size: 0;
-}
-
-.ticket-date {
-    display: grid;
-    place-content: center;
-    gap: 2px;
-    padding: 5px 7px;
-    background: linear-gradient(155deg, #e8bd75, #f2d399);
-    font: italic 850 clamp(.72rem, 1.35vw, 1rem) / 1.05 'Arial Narrow', 'Segoe UI', sans-serif;
-    text-transform: uppercase;
-}
-
-.ticket-date strong {
-    font-size: clamp(1.8rem, min(4.8vw, 8dvh), 3.9rem);
-}
-
-.ticket-fixture {
-    display: grid;
-    align-content: center;
-    justify-items: center;
-    gap: 3px;
-    padding: 5px 7px;
-    border-inline: 1px dashed #49624b;
-    background: linear-gradient(145deg, #fff8e9, #faefd6);
-}
-
-.ticket-competition {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font: italic 700 clamp(.64rem, min(1.05vw, 2.2dvh), .91rem) / 1.1 Georgia, serif;
-}
-
-.ticket-competition::before,
-.ticket-competition::after {
-    inline-size: clamp(6px, 2vw, 22px);
-    border-block-start: 1px solid #63826b;
-    content: '';
-}
-
-.ticket-teams {
-    display: grid;
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    justify-items: center;
-    gap: 3px;
-    font: 700 clamp(.78rem, min(1.62vw, 3.35dvh), 1.45rem) / 1.05 Georgia, serif;
-}
-
-.ticket-teams span:not(.ticket-team-rule) {
-    display: block;
-    max-inline-size: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.ticket-team-rule {
-    inline-size: 54%;
-    block-size: 1px;
-    background: #dfbd82;
-}
-
-.ticket-venue {
-    padding: 1px 7px;
-    border-radius: 4px;
-    background: #efdab1;
-    color: #3b4834;
-    font: 650 clamp(.58rem, min(.87vw, 1.7dvh), .75rem) / 1.18 'Segoe UI', sans-serif;
-}
-
-.ticket-action {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: clamp(3px, .65vw, 9px);
-    padding: 4px 6px;
-    background-color: #dbe6c6;
-    color: #10422a;
-    font: 800 clamp(.87rem, min(2.2vw, 4.3dvh), 1.85rem) / 1 'Segoe UI', sans-serif;
-    transition: background-color 160ms ease, color 160ms ease;
-}
-
-.ticket-action svg {
-    inline-size: 1em;
-    block-size: 1em;
-    flex: none;
-}
-
-.calendar-page .play-match-button:not(:disabled):hover {
-    filter: none;
-}
-
-.play-match-button:not(:disabled):is(:hover, :focus-visible) .ticket-action {
-    background-color: #c6d6aa;
-    color: #082f1c;
-}
-
-@media (hover: hover) {
-    .play-match-button:not(:disabled):hover .match-ticket {
-        transform: translateY(-10px) rotate(-.35deg);
-    }
-}
-
-.calendar-page .play-match-button:focus-visible {
-    outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-
-    .match-ticket,
-    .ticket-action {
-        transition: none;
-    }
-
-    .play-match-button:not(:disabled):hover .match-ticket {
-        transform: none;
-    }
-}
-
-/* Carton de la rencontre, avec blasons domicile et extérieur. */
-.selected-match-panel {
-    position: fixed;
-    inset: 0;
-    inline-size: min(332px, calc(100vw - 20px));
-    block-size: max-content;
-    margin: auto;
-    padding: 0;
-    overflow: visible;
-    border: 1px solid #c69a50;
-    border-radius: 10px;
-    background: #f9e9c8;
-    color: #363d23;
-    box-shadow: 0 7px 21px #4c3c212e;
-}
-
-.match-popover-content {
-    position: relative;
-    max-block-size: calc(100dvh - 32px);
-    padding: 7px 10px;
-    overflow: auto;
-    border-radius: inherit;
-    background: linear-gradient(155deg, #fff1d5, #f8e7c5);
-}
-
-.selected-match-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding-block-end: 4px;
-}
-
-.match-popover-title {
-    margin: 0;
-    font: 700 .9rem / 1.15 Georgia, serif;
-}
-
-.selected-match-close {
-    display: grid;
-    flex: none;
-    place-items: center;
-    inline-size: 22px;
-    block-size: 22px;
-    padding: 0;
-    border: 0;
-    border-radius: 4px;
-    background: transparent;
-    color: inherit;
-    font: 700 1.22rem / 1 'Segoe UI', sans-serif;
-    cursor: pointer;
-}
-
-.selected-match-close:hover {
-    background: #e6d1a6;
-}
-
-.match-popover-fixture {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: center;
-    column-gap: 7px;
-    padding-block: 7px;
-    border-block-start: 1px solid #cca15c;
-}
-
-.match-popover-team {
-    display: grid;
-    min-inline-size: 0;
-    align-self: start;
-    justify-items: center;
-    gap: 3px;
-    font: 700 .78rem / 1.05 Georgia, serif;
-    text-align: center;
-    overflow-wrap: anywhere;
-}
-
-.match-popover-crest {
-    display: block;
-    inline-size: clamp(32px, 9vw, 44px);
-    block-size: clamp(37px, 10vw, 50px);
-    object-fit: contain;
-}
-
-.match-popover-score {
-    display: grid;
-    justify-items: center;
-    gap: 2px;
-    color: #164929;
-    text-align: center;
-    white-space: nowrap;
-}
-
-.match-popover-score strong {
-    font: 900 clamp(1.1rem, 3.7vw, 1.45rem) / 1 'Segoe UI', sans-serif;
-}
-
-.match-popover-score small,
-.match-popover-outcome {
-    font-size: .68rem;
-}
-
-.match-popover-outcome {
-    margin: 0 0 3px;
-    text-align: center;
-}
-
-.match-popover-footer {
-    display: flex;
-    justify-content: space-between;
-    gap: 5px;
-    padding-block-start: 5px;
-    border-block-start: 1px solid #cca15c;
-    font: .69rem / 1.1 Georgia, serif;
-}
-
-@media (min-width: 1200px) and (min-height: 560px) {
-    @supports (position-area: bottom span-all) {
-        .calendar-day:has(.calendar-match.is-selected) {
-            anchor-name: --calendar-match-current;
-        }
-
-        .selected-match-panel:popover-open {
-            inset: auto;
-            margin: 8px 7px;
-            position-anchor: --calendar-match-current;
-            position-area: bottom span-all;
-            justify-self: anchor-center;
-            position-try-fallbacks: flip-block;
-        }
-    }
-}
-
-@media (min-width: 960px) and (min-height: 560px) {
-    .calendar-page {
-        min-block-size: 0;
-    }
-
-    .calendar-layout.has-season {
-        grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
-        grid-template-rows: minmax(0, 1fr);
-    }
-
-    .has-season :is(.calendar-main, .calendar-sidebar) {
-        min-block-size: 0;
-        align-content: stretch;
-    }
-
-    .has-season .calendar-main {
-        grid-template-rows: auto minmax(0, 1fr) auto;
-    }
-
-    .has-season .calendar-sidebar {
-        grid-template-rows: auto auto auto;
-        align-content: start;
-    }
-
-    .month-panel {
-        min-block-size: 0;
-        grid-template-rows: auto minmax(0, 1fr);
-    }
-
-    .month-grid {
-        grid-template-rows: clamp(21px, 4dvh, 36px);
-        grid-auto-rows: minmax(48px, 1fr);
-    }
-
-}
-
-@media (min-width: 960px) and (max-height: 660px) {
-    .standings-table :is(th, td) {
-        padding-block: 2.5px;
-    }
-
-    .calendar-day {
-        padding: 3px;
-    }
-
-    .calendar-title {
-        font-size: clamp(1.6rem, 5.4dvh, 2.65rem);
-    }
-}
-
-@media (max-width: 540px) {
-    .calendar-title::before, .calendar-title::after { content: none; }
-    .standings-table :is(th, td) { padding-inline: 3px; }
-}
-
-/* Rend toute la case cliquable si elle contient un seul match. */
-.calendar-day:has(> .calendar-match:only-of-type) {
-    position: relative;
-}
-
-.calendar-day>.calendar-match:only-of-type {
-    flex: 1 0 auto;
-}
-
-.calendar-day>.calendar-match:only-of-type::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-}
-
-.season-completed {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    padding: 16px;
-    text-align: center;
-}
-
-.season-completed p {
-    margin: 0;
-    font-weight: 700;
-}
-
-.season-report-link {
-    display: inline-block;
-    background: linear-gradient(135deg, #08713b, #054b2a);
-    color: #fffdf3;
-    border-color: #d6ba68;
-    text-decoration: none;
-    text-align: center;
-}
-
-.calendar-match:not(:only-of-type) {
-    background: var(--competition-cell-fill, transparent);
-    box-shadow: var(--competition-cell-outline, none);
-}
-
-.calendar-match:hover .calendar-match-competition {
-    text-decoration: underline;
-}
-
-.calendar-match:not(:only-of-type):is(.is-selected, :focus-visible) {
-    outline: 2px solid var(--calendar-selection);
-    outline-offset: -2px;
-}
-
-.competition-panel,
-.standings-panel {
-    position: relative;
-    min-inline-size: 0;
-}
-
-.competition-panel {
-    min-block-size: 0;
-}
-
-.competition-open {
-    position: absolute;
-    inset: 0;
-    border: 0;
-    border-radius: inherit;
-    background: transparent;
-    color: var(--competition-accent, #2a583c);
-    cursor: pointer;
-    padding: 0;
-}
-
-.competition-open span {
-    position: absolute;
-    inset-inline-end: 8px;
-    inset-block-end: 4px;
-}
-
-.competition-open:is(:hover, :focus-visible) {
-    box-shadow: inset 0 0 0 2px var(--competition-accent, #427851);
-}
-
-.europe-panel {
-    border-color: var(--competition-border);
-    background: var(--competition-header, var(--calendar-paper));
-    color: var(--competition-ink);
-}
-
-.europe-panel :is(.calendar-panel-heading, .competition-empty),
-.cup-panel .calendar-panel-heading {
-    color: var(--competition-accent);
-}
-
-.competition-open--detail {
-    pointer-events: none;
-}
-
-.competition-primary>.calendar-panel:has(.competition-open):hover {
-    cursor: pointer;
-    border-color: var(--competition-accent);
-}
-
-.competition-detail {
-    flex: 1;
-    min-block-size: 0;
-    min-inline-size: 0;
-    overflow: auto;
-}
-
-.standings-retry {
-    position: relative;
-    z-index: 1;
-}
-
-.competition-fixture app-club-logo {
-    inline-size: 1.1rem;
-    flex: none;
-}
-
-.competition-fixture {
-    display: flex;
-    align-items: center;
-    gap: .35rem;
-    min-inline-size: 0;
-    flex-wrap: wrap;
-    padding: .35rem 0;
-    border-bottom: 1px solid var(--competition-border, #d5decc);
-}
-
-.competition-scroll {
-    overflow: auto;
-}
-
-.qualification-line td,
-.qualification-line th {
-    border-bottom: 2px solid #548264;
-}
-
-.competition-scroll .standings-table {
-    min-inline-size: 520px;
-    table-layout: auto;
-}
-
-.competition-scroll .standings-table thead th {
-    inline-size: auto;
-}
-
-/* ==========================================
-   APERÇU DES PROCHAINS MATCHS DE COUPE
-========================================== */
-
-.preview-versus {
-    display: grid;
-
-    grid-template-columns:
-        minmax(0, 1fr) auto minmax(0, 1fr);
-
-    align-items: start;
-    justify-items: center;
-
-    width: 100%;
-    gap: 8px;
-}
-
-.preview-versus-team {
-    display: flex;
-    flex-direction: column;
-
-    align-items: center;
-    min-width: 0;
-    width: 100%;
-
-    gap: 3px;
-}
-
-/* Taille des blasons */
-
-.preview-versus-team app-club-logo {
-    --club-logo-size: clamp(28px, 5.8dvh, 48px);
-
-    inline-size: var(--club-logo-size);
-    aspect-ratio: 1;
-}
-
-/* Nom des équipes */
-
-.preview-versus-team>span {
-    font-size: clamp(.76rem, 1.2vw, 1.02rem);
-    font-weight: 750;
-
-    line-height: 1.15;
-    text-align: center;
-
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-
-/* Séparateur central */
-
-.preview-versus-separator {
-    align-self: start;
-    margin-top: clamp(4px, 1.4dvh, 12px);
-
-    color: var(--competition-accent);
-    font-size: 1.5rem;
-    font-weight: 800;
-}
-
-/* Date, tour et lieu du match */
-
-.preview-fixture-details {
-    display: flex;
-    flex-direction: column;
-
-    align-items: center;
-    gap: 1px;
-
-    width: 100%;
-    margin-top: 0;
-
-    font-size: .85em;
-    font-weight: 500;
-    line-height: 1.15;
-    text-align: center;
-}
-
-.preview-fixture-details small {
-    font-size: inherit;
-}
-
-/* Le nom de la compétition reste secondaire */
-
-/* Ajustement des titres des panneaux secondaires */
-
-.competition-grid .calendar-panel-heading {
-    margin-bottom: 5px;
-}
-
-
-
-.competition-grid .competition-card-body {
-    min-block-size: 0;
-    align-content: center;
-    gap: 3px;
-    padding: 0;
-}
-
-/* Classement principal légèrement plus compact */
-
-.competition-primary .standings-table :is(th, td) {
-    padding-block: 2px;
-}
-
-@media (min-width: 1200px) {
-    .competition-primary .competition-panel h2 { transform: translateY(8px); }
-}
-
-.competition-grid>.calendar-panel {
-    min-block-size: 0;
-    min-inline-size: 0;
-    padding: 8px 10px;
-}
-
-/* Trophée du panneau Europe */
-
-.europe-preview-trophy {
-    position: absolute;
-
-    top: 10px;
-    right: 12px;
-
-    width: 25px;
-    height: 32px;
-
-    object-fit: contain;
-    pointer-events: none;
-}
-
-/* ==========================================
-   COULEURS DES CASES EUROPÉENNES
-========================================== */
-
-:is(.calendar-day, .calendar-match):is(.competition-c1,
-    .competition-c3) {
-    --competition-cell-fill: var(--competition-header);
-
-    --competition-cell-ink: var(--competition-accent);
-
-    --competition-cell-outline:
-        inset 0 0 0 1px var(--competition-border);
-
-    --calendar-selection: var(--competition-accent);
-}
-
-/* Numéro du jour sur les fonds européens */
-
-.calendar-day:is(.competition-c1, .competition-c3) .calendar-day-number {
-    color: var(--competition-ink);
-}
-
-/* Prochain match européen */
-
-.calendar-day.has-next-match:is(.competition-c1, .competition-c3) .calendar-day-number {
-    color: var(--competition-accent);
-}
-
-/* Score des matchs européens non joués */
-
-.calendar-match:is(.competition-c1, .competition-c3) .calendar-match-score.is-pending {
-    color: var(--competition-ink);
-}
-
-/* ==========================================
-   TYPOGRAPHIE DES COMPÉTITIONS
-========================================== */
-
-.calendar-match-competition {
-    font-family: 'Arial Narrow', 'Segoe UI',
-        system-ui, sans-serif;
-
-    font-size: clamp(.55rem,
-            min(1.05vw, 1.9dvh),
-            .88rem);
-
-    font-weight: 900;
-    font-style: italic;
-    letter-spacing: -.025em;
-
-    line-height: 1.1;
-    text-transform: uppercase;
-    text-align: right;
-
-    justify-self: end;
-    padding-inline-end: 3px;
-    padding-block: 2px;
-}
-
-/* ==========================================
-   POSITIONNEMENT DES ÉLÉMENTS DANS LES CASES
-========================================== */
-
-@media (min-width: 960px) {
-
-    .calendar-day>.calendar-match:only-of-type { flex-shrink: 1; }
-
-    .calendar-day>.calendar-match:only-of-type .calendar-match-competition {
-        position: absolute;
-
-        top: 3px;
-        right: 7px;
-        left: 2rem;
-
-        max-inline-size: none;
-        text-align: right;
-    }
-}
-
-/* Blasons des adversaires */
-
-.calendar-match-logo {
-    --club-logo-size: clamp(20px,
-            min(2.8vw, 4.5dvh),
-            34px);
-}
-
-/* Centrage du blason et du score */
-
+  flex: 1;
+  position: relative;
+  container-type: size;
+  min-height: 44px;
+  padding: 0 3px;
+  font-size: clamp(11px, min(1vw, 1.8dvh), 19px);
+  font-weight: 700;
+}
+.calendar-match:hover, .calendar-match.is-selected { box-shadow: inset 0 0 0 2px currentColor; }
+.calendar-match-competition { position: absolute; right: 4px; top: 3px; max-width: 62%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: clamp(11px, min(1.05vw, 1.95dvh), 20px); font-weight: 850; }
 .calendar-match-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  text-align: left;
+  align-items: center;
+  gap: 0 3px;
+  padding-top: min(27cqh, 1.35em);
+  --club-logo-size: clamp(24px, 65cqh, min(45cqw, 5.5dvh, 68px));
+}
+.calendar-match-logo { grid-column: 1; grid-row: 1 / 3; }
+.standings-scroll .standings-club span, .opponent { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calendar-legend {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--gap) 10% 0 0;
+  list-style: none;
+  font-size: clamp(12px, 1.9dvh, 19px);
+}
+.legend-swatch { display: inline-block; background: var(--cell,var(--fill)); width: .85em; height: .85em; }
+.play-match-button {
+  display: block;
+  width: 100%;
+  border-radius: 9px;
+  padding: 0;
+  color: var(--ink, var(--green));
+  background-color: var(--fill, var(--paper));
+  mask-image: radial-gradient(circle at left, transparent 10px, black 11px),
+    radial-gradient(circle at right, transparent 10px, black 11px);
+  mask-composite: intersect;
+}
+.match-ticket {
+  display: grid;
+  grid-template-columns: 63% 1fr;
+  min-height: clamp(104px, 18.7dvh, 206px);
+}
+.ticket-teams {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  border-right: 2px dashed #08251e66;
+  --club-logo-size: min(10vw, 15dvh, 174px);
+}
+:is(.competition-c1, .competition-c3) .ticket-teams { border-color: #fff9ee99; }
+.ticket-fixture {
+  display: grid;
+  align-content: center;
+  gap: .16em;
+  text-align: left;
+  font-size: clamp(13px, min(1.25vw, 2.1dvh), 22px);
+  font-weight: 650;
+  padding: .45em 1em;
+}
+.ticket-competition { font-size: 1.25em; }
+.ticket-action {
+  text-align: center;
+  display: grid;
+  place-items: center;
+  min-height: max(44px, 6dvh);
+  border-radius: 100px;
+  font-size: 1.7em;
+  background: var(--green);
+  color: var(--paper);
+}
+.competition-c1 .ticket-action { background: var(--paper); color: var(--fill); }
+.competition-c3 .ticket-action { background: var(--ink); color: var(--fill); }
+.play-match-button:hover .ticket-action { background: var(--mint); color: var(--base); }
+
+.competition-primary { contain: size; min-height: 255px; }
+.competition-primary .calendar-panel {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding-top: var(--gap);
+  gap: var(--gap);
+}
+.competition-open--detail { grid-row: 3; justify-self: end; min-height: 44px; font-weight: 700; }
+.competition-open--detail:hover { color: var(--mint); }
+.competition-detail, .standings-scroll, .competition-scroll { min-width: 0; overflow: auto; }
+.competition-primary .trophy { display: none; }
+.competition-primary .standings-panel:has(table) { grid-template-rows: auto minmax(0, auto) auto; align-content: start; }
+.competition-primary .calendar-panel:not(:has(.competition-detail,table)) { overflow: auto; grid-template-rows: auto auto auto; }
+.standings-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  font-size: clamp(14px, min(1.2vw, 2.2dvh), 23px);
+}
+.standings-scroll table { table-layout: fixed; }
+.standings-table :is(td,th) { padding: .18em .35em; border-bottom: 1px solid #fff9ee55; }
+.standings-scroll th:nth-child(2) { width: 52%; }
+.standings-club {
+  display: flex;
+  align-items: center;
+  font-weight: 500;
+  gap: .35em;
+  --club-logo-size: clamp(22px, 3.6dvh, 38px);
+}
+.standings-club-logo { flex: none; }
+.cup-player, .standings-player { background: var(--mint); color: var(--base); }
+.cup-player .standings-club, .standings-player .standings-club { font-style: italic; font-weight: 850; }
+thead { font-size: 1em; }
+.qualification-line { border-bottom: 2px dashed var(--competition-accent); }
+.competition-grid .calendar-panel {
+  position: relative;
+  min-height: clamp(74px, 14.7dvh, 165px);
+  display: grid;
+  align-content: center;
+  padding: 5px 8% 5px 4%;
+  background: var(--fill, #204643);
+  color: var(--ink, #fff9ee);
+  border-radius: 6px;
+  clip-path: polygon(0 0,100% 0,91% 31%,100% 12%,100% 34%,91% 65%,100% 46%,100% 68%,91% 95%,100% 80%,100% 100%,0 100%);
+}
+.competition-grid .calendar-panel-heading {
+  display: flex;
+  align-items: center;
+  gap: .3em;
+  font-size: clamp(16px, min(1.5vw, 2.8dvh), 28px);
+}
+.competition-grid .calendar-panel:has(.competition-open) h2::after { content: '→'; }
+.trophy { width: 27%; height: clamp(58px, 12dvh, 145px); object-fit: contain; }
+.competition-grid .competition-open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  color: transparent;
+  border-radius: inherit;
+}
+.competition-grid .calendar-panel:focus-within { outline: 3px solid currentColor; outline-offset: -5px; }
+.competition-grid .calendar-panel:has(button:hover) { filter: brightness(1.15); }
+.competition-grid .competition-neutral { font-size: .85rem; }
+.sr-only, .has-season .calendar-heading, .is-pending,
+.competition-grid .calendar-panel:has(.competition-open) .competition-card-body {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.competition-grid .standings-retry { position: relative; }
+.calendar-feedback, .season-completed, .season-panel { text-align: center; padding: 1em; background: var(--base); }
+.calendar-button:not(.month-prev,.month-next) {
+  display: inline-grid;
+  place-items: center;
+  min-height: 44px;
+  padding: .4em 1em;
+  background: var(--mint);
+  color: var(--base);
+  font-weight: 800;
+}
+app-competition-dialog, .competition-primary .calendar-panel {
+  --competition-surface: var(--base);
+  --competition-panel: #204f57;
+  --competition-header: var(--competition-surface);
+  --competition-ink: #fff9ee;
+  --competition-accent: var(--mint);
+  --competition-on-accent: var(--base);
+  --competition-border: #fff9ee66;
+}
+app-competition-dialog.competition-cup {
+  --competition-surface: #362408;
+  --competition-panel: #654214;
+  --competition-accent: #fbc45e;
+}
+app-competition-dialog.competition-c1 {
+  --competition-surface: #071635;
+  --competition-panel: #15367b;
+  --competition-accent: #b6d6ff;
+}
+app-competition-dialog.competition-c3 {
+  --competition-surface: #24292d;
+  --competition-panel: #743615;
+  --competition-accent: #ff963e;
+}
+.competition-scroll { max-height: 52dvh; }
+.competition-scroll table { min-width: 560px; }
+.competition-scroll thead { position: sticky; top: 0; background: var(--competition-panel); }
+.competition-fixture {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto 1fr auto;
+  align-items: center;
+  gap: .4em;
+  padding: .5em 0;
+  --club-logo-size: 1.6em;
+}
+.competition-fixture small { grid-column: 1 / -1; text-align: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .competition-grid .calendar-panel, .ticket-action { transition: filter .2s, background-color .2s; }
+  .competition-grid .calendar-panel:has(button:hover) .trophy { transform: rotate(-5deg); }
+  .trophy { transition: transform .2s; }
+}
+@media (max-width: 1199px), (max-height: 670px) {
+  .calendar-match-line { display: flex; justify-content: center; align-items: center; padding-top: 14px; }
+  .opponent { display: none; }
+
+  .calendar-day-number { font-size: 12px; }
+  .competition-grid .calendar-panel-heading { font-size: 15px; }
+  .ticket-fixture { padding-inline: .5em; }
+  .standings-scroll th:nth-child(2) { width: 47%; }
+}
+@media (max-width: 959px) {
+  .calendar-page { width: min(94%, 690px); }
+  .calendar-layout.has-season { grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto 1fr auto; gap: 12px; }
+  .competition-primary, .competition-grid, .next-match-panel { grid-area: auto; }
+  .month-grid { grid-auto-rows: minmax(clamp(49px, 5.8dvh, 54px), 1fr); }
+  .match-ticket { grid-template-columns: 45% 1fr; min-height: 102px; }
+  .ticket-teams { --club-logo-size: min(15vw, 90px); font-size: 14px; }
+  .ticket-venue::before { content: " · "; }
+  .ticket-fixture { display: block; align-self: center; font-size: .8rem; }
+  .ticket-competition { display: block; }
+  .ticket-action { margin-top: 4px; }
+  .competition-grid { gap: 10px; }
+  .competition-grid .calendar-panel { min-height: 68px; }
+  .trophy { height: 56px; }
+  .competition-primary { min-height: 220px; }
+  .calendar-legend { font-size: 12px; }
+}
+@media (max-width: 760px) {
+  .competition-primary:has(.standings-scroll) { min-height: 54px; }
+  .competition-primary .standings-panel:has(table) {
     display: flex;
     align-items: center;
-    justify-content: center;
-
-    gap: 5px;
+    justify-content: space-between;
+    padding: 0;
+    gap: 2px;
+  }
+  .standings-scroll :is(thead, tr:not(.standings-player), th, td:nth-child(n+4)) { display: none; }
+  .standings-scroll :is(td, tr, tbody, table) { display: inline; border: 0; padding: 0; }
+  .standings-scroll .standings-player { background: none; color: var(--mint); }
+  .standings-scroll td:first-child::after { content: 'e · '; }
+  .standings-scroll .standing-points::after { content: ' pts'; }
+  .competition-primary .standings-panel:has(table) .competition-open--detail {
+    display: block;
+    font-size: 0;
+    width: 44px;
+    order: 1;
+  }
+  .competition-open--detail span { font-size: 18px; }
+  .competition-grid .calendar-panel-heading { font-size: clamp(13px, 3.7vw, 17px); gap: .2em; }
+  .calendar-match-line { flex-direction: column; gap: 0; --club-logo-size: min(60cqw, 29px); }
+  .calendar-match { padding: 0; }
+  .is-played .calendar-match-line { --club-logo-size: min(49cqw, 23px); }
+  .calendar-legend { padding-right: 0; }
+  .calendar-main .weekday { font-size: 15px; }
+  .season-badge { font-size: 13px; }
+  .ticket-fixture { font-size: 12px; }
+  .competition-fixture { font-size: .8rem; gap: 3px; }
 }
 
-.scroll-hint { display: none; }
-
-@media (max-width: 1199px) {
-    .calendar-layout { grid-template-columns: minmax(0, 1fr); }
-    .calendar-page { padding: 10px; }
-    .calendar-button, .selected-match-close { min-block-size: 44px; min-inline-size: 44px; }
-    .calendar-legend { font-size: .75rem; }
-    .calendar-legend li { gap: 3px; }
-    .competition-primary { contain: none; min-block-size: auto; }
-    .competition-detail { max-block-size: 19rem; }
-    .competition-primary .competition-detail { margin-top: 5px; }
-    .competition-grid { grid-auto-rows: auto; }
-    .competition-card-body { font-size: .87rem; }
-    .competition-grid .europe-panel h2 { padding-inline: 30px; }
-    .competition-grid .calendar-panel-heading { font-size: 1rem; }
-    .competition-grid .calendar-panel { padding-block: 12px; }
-    .calendar-panel-heading { overflow-wrap: anywhere; }
-    .standings-table { font-size: .85rem; }
-    .standings-club>span, .ticket-teams span:not(.ticket-team-rule) {
-        white-space: normal;
-        overflow-wrap: anywhere;
-    }
-    .ticket-teams, .ticket-fixture { grid-template-columns: minmax(0, 1fr); }
-    .ticket-teams { font-size: 1rem; line-height: 1.15; }
-    .ticket-competition { font-size: .78rem; }
-    .ticket-venue { font-size: .72rem; }
-    .ticket-date strong { font-size: clamp(1.7rem, 4vw, 2.2rem); }
-    .ticket-action { padding: 4px; }
-    .selected-match-panel {
-        inset: env(safe-area-inset-top) env(safe-area-inset-right) var(--coach-nav-bottom) env(safe-area-inset-left);
-        inline-size: min(332px, 100% - 20px - env(safe-area-inset-left) - env(safe-area-inset-right));
-    }
-    .match-popover-content {
-        max-block-size: calc(100dvh - 24px - var(--coach-nav-bottom) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    }
-    .match-popover-footer { flex-wrap: wrap; }
-    .competition-scroll { scrollbar-color: var(--competition-accent) var(--competition-panel); }
-    .competition-scroll .standings-table { font-size: .9rem; }
+@media (min-width: 960px) and (max-height: 610px) {
+  .calendar-page { --gap: 3px; padding-block: 3px; }
+  .ticket-fixture { padding-block: 3px; }
+  .month-navigation div { display: flex; align-items: center; justify-content: center; gap: .75em; }
+  .month-navigation button { min-height: 44px; }
+  .match-ticket { min-height: 92px; }
+  .ticket-fixture { gap: 0; }
+}
+@media (max-width: 365px) {
+  .calendar-page { width: calc(100% - 20px); }
+  .competition-grid .calendar-panel-heading { font-size: 12px; }
+  .competition-grid .calendar-panel:has(.competition-open) h2::after { content: none; }
+  .ticket-teams { --club-logo-size: 14vw; }
 }
 
-@media (min-width: 960px) and (max-width: 1199px) {
-    .calendar-layout.has-season { grid-template-columns: minmax(0, 1.5fr) minmax(355px, 1fr); }
-    .competition-grid { grid-template-columns: minmax(0, 1fr); }
-    .calendar-day { padding: 3px; }
-    .calendar-match-logo { --club-logo-size: 20px; }
-    .calendar-match-line { gap: 2px; }
-    .calendar-match-score { padding-inline: 2px; }
+.cup-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: .75em;
+  padding: .3em;
+  border-block-end: 1px solid var(--competition-border);
+  overflow-wrap: anywhere;
+}
+.cup-row app-club-logo { flex: none; }
+.cup-bracket h3 { margin: .25em; font: italic 900 1.15rem var(--display); text-transform: uppercase; }
+.competition-scroll .standings-club { min-width: 9em; overflow-wrap: anywhere; }
+@media (min-width: 960px) {
+  .scroll-hint { display: none; }
+}
+@media (max-width: 760px) {
+  app-competition-dialog.competition-league { --competition-accent: #ffd471; --competition-surface: #0e332e; }
+  .competition-scroll tr:nth-child(odd):not(.standings-player) { background: #102932; }
+  .competition-scroll td { height: 44px; }
+  .competition-scroll table { table-layout: fixed; min-width: 470px; font-size: .82rem; }
+  .competition-scroll th:first-child { width: 26px; }
+  .competition-scroll th:nth-child(2) { width: 135px; }
+  .competition-scroll .standings-club { min-width: 0; --club-logo-size: 21px; }
+  .cup-row { font-size: .85rem; }
 }
 
-@media (max-width: 959px) {
-    .calendar-sidebar { gap: 12px; }
-    .month-grid { grid-auto-rows: minmax(46px, auto); }
-    .calendar-match { grid-template-columns: minmax(0, 1fr); min-block-size: 44px; }
-    .calendar-match-competition {
-        font-size: .68rem;
-        justify-self: center;
-        padding: 1px 0;
-    }
-    .calendar-match-line { gap: 2px; }
-    .calendar-match-logo { --club-logo-size: 19px; }
-    .calendar-match-score { font-size: .72rem; }
-    .calendar-match.is-next { border-radius: 5px; box-shadow: inset 0 0 0 2px #d59a23; }
-    .calendar-match.is-next .is-pending { background: var(--calendar-green); color: white; min-inline-size: 20px; }
+@container (max-width: 90px) or (max-height: 64px) {
+  .opponent { display: none; }
+  .calendar-match-line { display: flex; justify-content: center; align-items: center; }
 }
 
-@media (max-width: 640px) {
-    .calendar-page { padding-inline: 5px; }
-    .calendar-heading { justify-content: space-evenly; }
-    .calendar-title { font-size: clamp(1.3rem, 6vw, 1.75rem); }
-    .calendar-day { padding: 2px 1px; gap: 1px; }
-    .calendar-day-number { font-size: .76rem; padding-left: 2px; }
-    .calendar-match-line { flex-direction: column; }
-    .calendar-match-score { padding: 2px 1px; word-spacing: -.2em; }
-    .calendar-match-competition { font-size: .6rem; }
-    .calendar-legend { font-size: .69rem; }
-    .competition-grid { grid-template-columns: minmax(0, 1fr); }
-    .match-ticket { grid-template-columns: 17% minmax(0, 1fr) 22%; }
-    .ticket-teams { font-size: .9rem; }
-    .ticket-competition::before, .ticket-competition::after { content: none; }
-    .scroll-hint { display: block; font-size: .83rem; }
-    .play-match-button:not(:disabled):hover .match-ticket { transform: none; }
+@container (max-width: 59px) {
+  .competition-cup .calendar-match-competition { font-size: 0; }
+  .competition-cup .calendar-match-competition::after { content: "C"; font-size: 11px; }
 }

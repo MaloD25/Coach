@@ -103,3 +103,14 @@
 }
 @keyframes coach-loading { to { transform: rotate(1turn); } }
 .profile-reduced-motion .coach-message[aria-busy="true"]::before { animation: none; }
+
+button.coach-close {
+  border: none;
+  border-left: 3px solid var(--coach-game-selection);
+  color: inherit;
+  background: #ffffff10;
+  font: italic 800 17px var(--coach-font-body);
+  min-height: 44px;
+  padding-inline: 16px;
+  cursor: pointer;
+}

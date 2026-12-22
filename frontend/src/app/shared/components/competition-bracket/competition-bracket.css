@@ -44,7 +44,7 @@ ol {
 .tie {
     min-inline-size: 0;
     border: 1px solid var(--competition-border);
-    border-radius: 6px;
+    border-radius: 0;
     background: var(--competition-panel);
 }
 
@@ -96,6 +96,9 @@ ol {
     box-shadow: inset 3px 0 var(--competition-accent);
     font-weight: 700;
 }
+
+.team.is-player { color: #08251e; background: var(--coach-game-selection); }
+.is-player .winner-marker { color: inherit; }
 
 .score {
     grid-column: 5;

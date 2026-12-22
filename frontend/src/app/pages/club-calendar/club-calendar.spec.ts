@@ -59,6 +59,20 @@ describe('ClubCalendar', () => {
 
     afterEach(() => vi.restoreAllMocks());
 
+    it('affiche janvier après décembre sans modifier le prochain match', () => {
+        const december = { ...match, scheduledOn: '2027-12-20' };
+        api.getSeasonOverview.mockReturnValue(of(seasonWith(december)));
+        const fixture = TestBed.createComponent(ClubCalendar);
+        fixture.detectChanges();
+        const page: HTMLElement = fixture.nativeElement;
+        page.querySelector<HTMLButtonElement>('.month-next')!.click();
+        fixture.detectChanges();
+        expect(api.getMatches).toHaveBeenLastCalledWith('2028-01');
+        expect(page.querySelectorAll('.calendar-day')).toHaveLength(42);
+        expect(page.querySelector('#next-match-date')?.getAttribute('datetime')).toBe(december.scheduledOn);
+        expect(api.playMatch).not.toHaveBeenCalled();
+    });
+
     it.each([['FULL_18', 2], ['FULL_20', 4]] as const)(
         'affiche les emplacements du tableau %s sans inventer des préliminaires',
         (sportingFormat, preliminary) => {
@@ -157,6 +171,13 @@ describe('ClubCalendar', () => {
         expect(page.querySelector('.calendar-sidebar')?.lastElementChild?.classList.contains('next-match-panel'))
             .toBe(true);
         expect(!!page.querySelector('.next-match-panel .play-match-button')).toBe(code !== null);
+        if (code) {
+            const themes: Record<string, string> = {
+                PILOT_LEAGUE: 'competition-league', NATIONAL_CUP: 'competition-cup',
+                CHAMPIONS_LEAGUE: 'competition-c1', EUROPA_LEAGUE: 'competition-c3',
+            };
+            expect(page.querySelector('.play-match-button')?.classList.contains(themes[code] ?? 'competition-neutral')).toBe(true);
+        }
     });
 
     it('place un seul ticket avant les panneaux sur mobile et conserve le mois à la rotation', () => {
@@ -288,7 +309,7 @@ describe('ClubCalendar', () => {
 
             expect(trophy).not.toBeNull();
             expect(trophy?.getAttribute('alt')).toBe('Ligue Europa');
-            expect(panel?.textContent).not.toContain('Ligue Europa');
+            expect(panel?.querySelector('#europe-title')?.textContent).toContain('Ligue Europa');
         }
         if (primary) {
             expect(panel?.closest('.competition-primary')).not.toBeNull();
@@ -308,7 +329,7 @@ describe('ClubCalendar', () => {
         const target = primary
             ? panel!.querySelector<HTMLElement>('.europe-bracket h3')!
             : panel!.querySelector<HTMLButtonElement>('.competition-open')!;
-        if (primary) expect(panel!.querySelector('.competition-open')?.textContent?.trim()).toBe('');
+        if (primary) expect(panel!.querySelector('.competition-open')?.textContent?.trim()).toBe('Voir la compétition →');
         target.click();
 
         fixture.detectChanges();
@@ -451,9 +472,19 @@ describe('ClubCalendar', () => {
 
         c3Button.click();
         fixture.detectChanges();
+        const details = fixture.nativeElement.querySelector('#calendar-match-details');
+        expect(details.classList.contains('competition-c3')).toBe(true);
+        expect(details.querySelector('.match-popover-score strong').textContent).toBe('VS');
+        expect(details.querySelector('.selected-match-close').textContent).toBe('Fermer');
+        expect(details.querySelector('.play-match-button')).toBeNull();
         expect(c3Button.matches('.competition-c3.is-selected.is-next')).toBe(true);
         expect(c3Button.getAttribute('aria-expanded')).toBe('true');
         expect(c1Button.classList.contains('is-selected')).toBe(false);
+        c1Button.click();
+        fixture.detectChanges();
+        expect(details.classList.contains('competition-c1')).toBe(true);
+        expect(details.querySelector('.match-popover-score strong').textContent).toContain('2 – 0');
+        expect(api.playMatch).not.toHaveBeenCalled();
     });
 
     it('charge toutes les journées du championnat uniquement à l’ouverture', () => {
@@ -563,6 +594,9 @@ describe('ClubCalendar', () => {
         const trigger = page.querySelector<HTMLButtonElement>('.cup-panel .competition-open')!;
         if (primary) {
             const preview = page.querySelector('.competition-primary .cup-bracket[tabindex="0"]')!;
+            expect(preview.querySelector('h3')?.textContent).toBe('Quarts de finale');
+            expect(preview.querySelectorAll('.cup-row')).toHaveLength(4);
+            expect(preview.querySelector('.cup-player')?.textContent).toContain('TAB 3 – 4');
             expect(trigger.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         }
         trigger.click();
