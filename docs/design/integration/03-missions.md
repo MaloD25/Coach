@@ -62,7 +62,7 @@ Tester compte à rebours, rappel désactivé, reprise du prochain match et nom l
 
 ## INT-06 — Gestion du onze
 
-[Suivi INT-06 et vérifications](INT-06.md) · Validation graphique acquise. PR commune avec INT-07.
+[Suivi INT-06 et vérifications](INT-06.md) · Intégré avec INT-07.
 
 **/club/squad   ·   ClubSquad** — Motifs tactiques du club, terrain et onze fixes. 390 vers 320 et 430 en quatre colonnes. Liste seule défilante. Sept colonnes sur tablette, six sur bureau. Compteur près de Titulaires. Sélection, permutation, formations, tactiques et choix de tenue. Poste vacant, retrait, gardien incompatible. Mes maillots dès deux modèles possédés.
 
@@ -70,13 +70,15 @@ Tester 30 cartes, permutation, poste incompatible, remplacement annulé, changem
 
 ## INT-07 — Packs
 
-[Suivi INT-07 et vérifications](INT-07.md) · Recette locale sur `feature/int-06-squad`.
+[Suivi INT-07 et vérifications](INT-07.md) · Intégré avec INT-06.
 
 **/club/packs   ·   ClubPacks** — Sachet latéral, fond du club et couleurs de rareté conservées. Adapter 390 aux deux autres téléphones et 768 au paysage. Cinq cartes, bilan défilant. Lever, déchirure et révélation. 220 / 300 / 420 ms selon rareté. Vol après confirmation uniquement. Réserve vide ou pleine, départs, erreur et dernier pack. Tester verrou et mouvement réduit.
 
 Couvrir cinq révélations, réserve pleine, départs multiples, double appui, relecture sans nouveau tirage.
 
 ## INT-08 — Compétitions
+
+[Suivi INT-08 et vérifications](INT-08.md) · Recette graphique et technique en attente.
 
 **/club/calendar   ·   ClubCalendar** — Socle seul, ticket, trophées et quatre identités de compétition. A sur téléphone, mois puis ticket. Marges de 10 px à 320. Fenêtre de 690 px maximum en portrait tablette. Mois voisins, classement, buteurs, phase de ligue et tableau. Retour au même mois. Résultat, tour absent, archives. Le serveur décide de la rencontre jouable.
 
