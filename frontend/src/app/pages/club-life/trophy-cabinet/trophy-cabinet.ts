@@ -1,3 +1,4 @@
+import { LEAGUE_TROPHIES } from '../../../core/calendar/league-trophies';
 import { ClubLogo } from '../../../shared/components/club-logo/club-logo';
 import {
   Component,
@@ -27,16 +28,6 @@ interface TrophySlot {
 }
 
 const IMAGE_DIRECTORY = '/images/club-life/';
-
-const LEAGUE_TROPHIES: Readonly<
-  Partial<Record<string, string>>
-> = {
-  France: 'trophy-france.webp',
-  Angleterre: 'trophy-england.webp',
-  Espagne: 'trophy-spain.webp',
-  Allemagne: 'trophy-germany.webp',
-  Italie: 'trophy-italy.webp',
-};
 
 @Component({
   selector: 'app-trophy-cabinet',
