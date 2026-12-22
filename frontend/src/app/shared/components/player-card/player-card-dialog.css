@@ -92,18 +92,7 @@
 .master .catalog-panel { background: transparent; padding: 4px; font-size: 1rem; }
 .master h2 { font: italic 900 28px var(--coach-font-display); margin: 0; overflow-wrap: anywhere; }
 .master .dialog-button { color: #08251e; min-height: 44px; }
-.close-card {
-  display: block;
-  margin: 0 0 8px auto;
-  border: none;
-  border-left: 3px solid var(--coach-game-selection);
-  color: inherit;
-  background: #ffffff10;
-  font: italic 800 17px var(--coach-font-body);
-  min-height: 44px;
-  padding-inline: 16px;
-  cursor: pointer;
-}
+.close-card { display: block; margin: 0 0 8px auto; }
 
 @media (min-width: 561px) {
   .master .dialog-content {

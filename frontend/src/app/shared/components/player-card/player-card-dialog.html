@@ -3,7 +3,7 @@
     aria-description="Appuyez sur Échap ou cliquez en dehors de la fenêtre pour la fermer."
     (click)="closeOnBackdrop($event)" (cancel)="closeOnCancel($event)" (close)="reset()">
     @if (master()) {
-        <button type="button" class="close-card" (click)="close()">Fermer</button>
+        <button type="button" class="close-card coach-close" (click)="close()">Fermer</button>
     }
     @if (player) {
         <div class="dialog-content">

@@ -1,16 +1,18 @@
 :host { display: block; min-inline-size: 0; }
 .views { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-end: 1rem; }
 button {
-    border: 1px solid var(--competition-border);
-    border-radius: 6px;
+    border: none;
+    min-height: 44px;
+    flex: 1;
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
     padding: .5rem .85rem;
     background: var(--competition-panel);
     color: var(--competition-ink);
-    font: inherit;
+    font: italic 900 1.1rem var(--coach-font-display);
     cursor: pointer;
 }
 button[aria-pressed="true"] { background: var(--competition-accent); color: var(--competition-on-accent); }
-button:hover { text-decoration: underline; }
+button:focus-visible, button:hover { text-decoration: underline; }
 :is(button, .scorers-scroll):focus-visible { outline: 2px solid var(--competition-accent); outline-offset: -2px; }
 .coverage { border-inline-start: 2px solid var(--competition-border); padding-inline-start: .65rem; }
 .scorers-scroll { overflow: auto; max-block-size: 55dvh; }

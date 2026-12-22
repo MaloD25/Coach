@@ -1,0 +1,108 @@
+.selected-match-panel {
+  --field: #00392d;
+  --stub: var(--paper);
+  --field-text: var(--paper);
+  --stub-text: var(--base);
+  --cut: clamp(9px, 1.8vw, 19px);
+  width: min(94%, 880px);
+  max-height: calc(96dvh - var(--coach-nav-bottom));
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--field-text);
+  overflow-wrap: anywhere;
+}
+.selected-match-panel::backdrop { background: #00150fda; }
+.selected-match-panel.competition-cup {
+  --field: #ffbf3b;
+  --field-text: var(--base);
+}
+.selected-match-panel.competition-c1 {
+  --field: var(--fill);
+  --stub: #034dbb;
+  --stub-text: var(--paper);
+}
+.selected-match-panel.competition-c3 {
+  --field: var(--fill);
+  --stub: #ff9018;
+}
+button.selected-match-close {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: block;
+  margin: 0 0 8px auto;
+  color: var(--coach-game-ink);
+  background: #17352e;
+}
+.selected-match-close:focus-visible { outline-offset: -5px; }
+.selected-match-close:hover { text-decoration: underline; }
+.match-popover-content {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  border-radius: 20px;
+  mask-image: radial-gradient(circle at left, transparent var(--cut), black calc(var(--cut) + 1px)),
+    radial-gradient(circle at right, transparent var(--cut), black calc(var(--cut) + 1px));
+  mask-composite: intersect;
+}
+.match-popover-fixture {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-content: center;
+  align-items: center;
+  text-align: center;
+  gap: .45em;
+  min-height: clamp(200px, 38dvh, 360px);
+  padding: 1em var(--cut);
+  background-color: var(--field);
+  background-image: linear-gradient(125deg, #0002, transparent 80%);
+}
+.match-popover-fixture::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: url('/images/dashboard/ballondupackfiligrane3.svg');
+  background-position: -15% 180%;
+  background-size: 32% auto;
+  background-repeat: no-repeat;
+  opacity: .3;
+  pointer-events: none;
+}
+.match-popover-team, .match-popover-score {
+  display: grid;
+  justify-items: center;
+  gap: .35em;
+  min-width: 0;
+  --club-logo-size: min(15vw, 20dvh, 155px);
+}
+.match-popover-team strong, .match-popover-score strong {
+  text-transform: uppercase;
+  font: italic 900 clamp(18px, 2.8vw, 31px)/1.05 var(--display);
+}
+.match-popover-score strong { font-size: clamp(36px, 6.3vw, 76px); }
+.match-popover-score { padding-bottom: 2rem; }
+.match-popover-outcome { grid-column: 1 / -1; font-weight: 800; }
+.match-popover-footer {
+  display: grid;
+  align-content: center;
+  gap: .2em;
+  padding: 1em calc(var(--cut) + 6px);
+  background: var(--stub);
+  color: var(--stub-text);
+  border-left: 4px dashed var(--stub-text);
+  font-size: clamp(16px, 2.2vw, 25px);
+  font-weight: 800;
+}
+.match-popover-title { font-size: clamp(26px, 4vw, 44px); margin-bottom: .35em; }
+.match-popover-title span:last-child { display: block; font-size: .75em; }
+@media (max-width: 680px) {
+  .match-popover-content { grid-template-columns: 1fr; }
+  .match-popover-fixture { min-height: 0; padding-block: 24px; }
+  .match-popover-team { --club-logo-size: min(24vw, 17dvh); }
+  .match-popover-score strong { font-size: 9vw; }
+  .match-popover-footer { border: none; border-top: 3px dashed var(--stub-text); text-align: center; }
+}
