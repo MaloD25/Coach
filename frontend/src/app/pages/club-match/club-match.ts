@@ -1,6 +1,9 @@
+import { FORMATION_LAYOUTS } from '../club-squad/formation-layouts';
+import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
+import type { FormationCode } from '../../core/club/club-api';
 import { ClubLogo } from '../../shared/components/club-logo/club-logo';
 import { HttpErrorResponse } from '@angular/common/http';
-import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, untracked, DestroyRef, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, EMPTY, finalize, interval, map, of, Subject, switchMap, takeWhile, tap, throwError, timer, type Observable } from 'rxjs';
@@ -52,13 +55,6 @@ type MatchPageState =
 
 type Side = 'home' | 'away';
 
-const OPPONENT_FORMATION = [
-  'AG', 'BU', 'AD',
-  'MC', 'MDC', 'MOC',
-  'DG', 'DC', 'DC', 'DD',
-  'G',
-] as const;
-
 interface EventBase {
   readonly id: string;
   readonly minute: number;
@@ -100,10 +96,12 @@ const BENCH_POSITION_ORDER: Readonly<Partial<Record<string, number>>> = {
 
 @Component({
   selector: 'app-club-match',
-  imports: [ClubLogo, PlayerCard, PrivateNavbar, RouterLink, LiveShootoutScene],
+  imports: [KitPreview, ClubLogo, PlayerCard, PrivateNavbar, RouterLink, LiveShootoutScene],
   templateUrl: './club-match.html',
   styleUrls: ['./club-match.css', './match-replacements.css', './match-compact.css'],
   host: {
+    'data-coach-theme': 'master',
+    '[class.motion-off]': 'reducedMotion()',
     '[class]': 'matchTheme()',
     '[class.match-live]': "state().kind === 'ready' && !finished() && !liveShootout()",
   },
@@ -144,6 +142,8 @@ export class ClubMatch implements OnInit {
   readonly club = signal<ClubResponse | null>(null);
 
   readonly replacementsOpen = signal(false);
+  // Les événements déjà reçus à la reprise restent visibles sans rejouer leur entrée.
+  protected initialEventCount = 0;
   readonly paused = signal(false);
   readonly busy = signal(false);
   readonly actionError = signal('');
@@ -343,24 +343,33 @@ export class ClubMatch implements OnInit {
     };
   });
 
-  readonly opponentLines = computed(() => {
+  protected readonly speedMenu = signal(false);
+  private readonly formation = signal<FormationCode | null>(null);
+  readonly opponentLines = computed(() => this.pitchLines(false));
+  protected readonly ownLines = computed(() => this.pitchLines(true));
+
+  private pitchLines(own: boolean) {
 
     const kickoff = this.kickoff();
     const progress = this.progress();
 
     if (!kickoff || !progress) return [];
 
-    const opponentAtHome = !kickoff.fixture.playerAtHome;
+    // La session fournit les identifiants ordonnés, mais pas le code de formation.
+    const formation = own ? this.formation() : null;
+    const layout = FORMATION_LAYOUTS[formation ?? 'F433'].lines;
+    const positions = layout.flat();
+    const atHome = own === kickoff.fixture.playerAtHome;
 
-    const team = opponentAtHome
+    const team = atHome
       ? kickoff.home
       : kickoff.away;
 
-    const lineup = opponentAtHome
+    const lineup = atHome
       ? progress.homeLineup
       : progress.awayLineup;
 
-    const eventSide = opponentAtHome
+    const eventSide = atHome
       ? 'HOME'
       : 'AWAY';
 
@@ -384,7 +393,7 @@ export class ClubMatch implements OnInit {
         event.type === 'RED_CARD' ||
         event.type === 'SECOND_YELLOW_CARD'
       ) {
-        dismissals.set(index, { id: event.playerId, position: OPPONENT_FORMATION[index] });
+        dismissals.set(index, { id: event.playerId, position: positions[index] });
         slotIds[index] = null;
       }
 
@@ -396,8 +405,8 @@ export class ClubMatch implements OnInit {
       }
     }
 
-    // Le gardien actif prend la cage. La carte de l'expuls? occupe la place lib?r?e.
-    const goalkeeperSlot = OPPONENT_FORMATION.length - 1;
+    // Le gardien de secours laisse libre son ancien emplacement.
+    const goalkeeperSlot = positions.length - 1;
     const dismissedGoalkeeper = dismissals.get(goalkeeperSlot);
     if (dismissedGoalkeeper && lineup.goalkeeperId != null) {
       const keeperIndex = slotIds.indexOf(lineup.goalkeeperId);
@@ -415,8 +424,15 @@ export class ClubMatch implements OnInit {
 
     const activeIds = new Set(lineup.starterIds);
 
+    // Une reprise partielle peut déjà inclure un entrant sans son événement.
+    // Ne jamais combler l'emplacement d'un joueur expulsé.
+    const missing = lineup.starterIds.filter(id => !slotIds.includes(id));
+    for (const [index, id] of slotIds.entries()) {
+      if (id !== null && !activeIds.has(id)) slotIds[index] = missing.shift() ?? null;
+    }
+
     const slots = slotIds.map((id, index) => {
-      const position = OPPONENT_FORMATION[index];
+      const position = positions[index];
       const dismissal = dismissals.get(index);
       const player = dismissal
         ? playersById.get(dismissal.id)
@@ -425,17 +441,17 @@ export class ClubMatch implements OnInit {
         index,
         position,
         dismissed: dismissal !== undefined,
-        player: player ? { ...player, position: dismissal?.position ?? position } : null,
+        player: player && !own ? { ...player, position: dismissal?.position ?? position } : player ?? null,
       };
     });
 
-    return [
-      slots.slice(0, 3),
-      slots.slice(3, 6),
-      slots.slice(6, 10),
-      slots.slice(10, 11),
-    ];
-  });
+    let start = 0;
+    return layout.map(line => {
+      const row = slots.slice(start, start + line.length);
+      start += line.length;
+      return row;
+    });
+  }
 
   private wasPausedBeforeOpponentDialog = false;
 
@@ -562,9 +578,6 @@ export class ClubMatch implements OnInit {
 
   });
 
-
-
-
   readonly substitution = computed(() => {
     return this.commentary().find((event): event is SubstitutionEvent =>
       event.kind === 'substitution' && event.side === this.ownSide());
@@ -584,6 +597,18 @@ export class ClubMatch implements OnInit {
 
     return { home: [...bySide.home.values()], away: [...bySide.away.values()] };
   });
+
+  // Capturer la vitesse à l'arrivée, sans relancer le but en cours à chaque minute.
+  private goalPace(side: Side) {
+    const id = computed(() => (side === 'home' ? this.homeHighlight() : this.awayHighlight())?.id);
+    return computed(() => {
+      id();
+      return untracked(this.speed);
+    });
+  }
+
+  protected readonly homePace = this.goalPace('home');
+  protected readonly awayPace = this.goalPace('away');
 
   readonly homeHighlight = computed(() => this.highlightFor('home'));
   readonly awayHighlight = computed(() => this.highlightFor('away'));
@@ -646,6 +671,14 @@ export class ClubMatch implements OnInit {
 
     ).subscribe(view => this.europeanView.set(view));
 
+    // Seule la géométrie des lignes est lue ici. Les joueurs viennent du direct.
+    this.clubApi.getMyMatchConfiguration()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: config => this.formation.set(config && Object.hasOwn(FORMATION_LAYOUTS, config.formationCode) ? config.formationCode : null),
+        error: () => this.formation.set(null),
+      });
+
     this.clubApi.getMyClub()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -660,6 +693,7 @@ export class ClubMatch implements OnInit {
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: ({ kickoff, progress }) => {
+        this.initialEventCount = progress.events.length;
         this.progress.set(progress);
         this.state.set({ kind: 'ready', match: kickoff.fixture });
         this.loadEuropeanView();
@@ -697,7 +731,7 @@ export class ClubMatch implements OnInit {
         });
       }, { injector: this.injector });
     } else {
-      this.replacementTrigger()?.nativeElement.focus();
+      afterNextRender(() => this.replacementTrigger()?.nativeElement.focus(), { injector: this.injector });
     }
   }
 
@@ -733,6 +767,12 @@ export class ClubMatch implements OnInit {
         );
       }),
     ), true);
+  }
+
+  protected closeSpeedMenu(event: FocusEvent): void {
+    if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) {
+      this.speedMenu.set(false);
+    }
   }
 
   setSpeed(speed: MatchSpeed): void {

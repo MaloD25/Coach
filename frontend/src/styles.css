@@ -26,7 +26,7 @@ html:has(app-private-navbar) {
   }
 
   /* Ces vues déduisent déjà la barre fixe. Le body réserve le bas. */
-  app-root:has(> app-club-dashboard, > app-club-squad, > app-club-calendar, > app-club-packs .packs-stage) {
+  app-root:has(> app-club-dashboard, > app-club-squad, > app-club-calendar, > app-club-match, > app-club-packs .packs-stage) {
     min-height: 0;
   }
 }
@@ -74,3 +74,6 @@ app-club-calendar :is(.custom-crest, .europe-player app-club-logo, .team.is-play
 app-club-calendar :is(.competition-c1, .competition-c3, .competition-league.selected-match-panel) .custom-crest,
 app-club-calendar .competition-fixture .custom-crest { --edge: #fff9ee70; }
 app-club-calendar :is(.standings-player, .cup-player) .custom-crest { --edge: #08251eaa; }
+
+/* Le nom complet figure sous la carte dans le onze adverse. */
+app-club-match .opponent-player .card-name { visibility: hidden; }

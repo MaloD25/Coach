@@ -28,7 +28,7 @@
   @if (players(); as current) {
     <div class="turn">
       @if (current.shooter; as shooter) {
-        <app-player-card class="shooter-card match-mini" [player]="shooter" aria-hidden="true" />
+        <app-player-card class="shooter-card" [master]="true" [player]="shooter" aria-hidden="true" />
       }
       <div class="turn-player">
         <span class="turn-role">Tireur · {{ current.shootingTeam }}</span>
@@ -69,7 +69,7 @@
           }
           <div class="keeper">
             @if (current.keeper; as keeper) {
-              <app-player-card class="match-mini" [player]="keeper" />
+              <app-player-card [master]="true" [player]="keeper" />
             }
           </div>
           <span class="ball" aria-hidden="true"></span>
