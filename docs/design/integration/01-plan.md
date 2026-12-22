@@ -2,7 +2,7 @@
 
 Le dossier de référence est conservé dans `docs/design/integration/`. Conserver les sources Figma comme références visuelles, pas de copie des images du jeu dans la documentation.
 
-Les lots INT-01 à INT-05 sont intégrés dans main, dont la navigation privée et l’accueil connecté (PR nº 66). [INT-06 — Effectif](INT-06.md) est en recette locale. Voir le [suivi des validations et la répartition des opérations](README.md).
+Les lots INT-01 à INT-05 sont intégrés dans main, dont la navigation privée et l’accueil connecté (PR nº 66). Le responsable a validé graphiquement [INT-06 — Effectif](INT-06.md). Exceptionnellement, [INT-07 — Packs et recrutement](INT-07.md) rejoint la même PR depuis `feature/int-06-squad`, avec des commits et comptes rendus distincts. Voir le [suivi des validations](README.md).
 
 [MASTER](https://www.figma.com/design/kuVBBWkbi8Ptbcv2DB5DnB/Coach?node-id=309-10983) · [Correspondance](https://www.figma.com/design/kuVBBWkbi8Ptbcv2DB5DnB/Coach?node-id=312-54041) · [Registre](https://www.figma.com/design/kuVBBWkbi8Ptbcv2DB5DnB/Coach?node-id=307-4609) · [Design system](https://www.figma.com/design/kuVBBWkbi8Ptbcv2DB5DnB/Coach?node-id=307-4790)
 
