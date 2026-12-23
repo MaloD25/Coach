@@ -1,7 +1,9 @@
 import {
   Component,
-  input,
+  input, computed, signal,
 } from '@angular/core';
+
+import { RouterLink } from '@angular/router';
 
 import {
   LucideAngularModule,
@@ -16,7 +18,7 @@ import {
 
 @Component({
   selector: 'app-stadium-card',
-  imports: [LucideAngularModule],
+  imports: [LucideAngularModule, RouterLink],
   templateUrl: './stadium-card.html',
   styleUrl: './stadium-card.css',
 })
@@ -25,6 +27,10 @@ export class StadiumCard {
   readonly stadiumName = input.required<string>();
 
   readonly stadium = input<StadiumDefinition | null>(null);
+  readonly catalog = input<readonly StadiumDefinition[]>([]);
+  protected readonly previewLevel = signal<number | null>(null);
+  protected readonly displayed = computed(() =>
+    this.catalog().find(entry => entry.level === this.previewLevel()) ?? this.stadium());
   readonly loading = input(false);
 
   readonly supporters = input<number | null>(null);

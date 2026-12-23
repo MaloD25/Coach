@@ -1,732 +1,137 @@
-:host {
-    display: block;
-}
-
-:host,
-:host * {
-    box-sizing: border-box;
-}
-
-/* =====================================
-   STRUCTURE PRINCIPALE
-===================================== */
-
-.club-life-page {
-    position: relative;
-    --club-decor: url('/images/club-life/background-club-life.webp');
-    isolation: isolate;
-
-    width: 100%;
-    height: 100dvh;
-    min-height: 600px;
-
-    overflow: hidden;
-
-    background: #ecd6b3;
-    color: #123c25;
-
-    font-family: Georgia, 'Times New Roman', serif;
-}
-
-/* =====================================
-   NAVBAR INTÉGRÉE AU DÉCOR
-===================================== */
-
-.club-life-navbar {
-    position: absolute;
-    inset: 0 0 auto 0;
-
-    z-index: 10;
-
-    --coach-navbar-background: transparent;
-}
-
-/* =====================================
-   BACKGROUND
-===================================== */
-
-.club-life-main {
-    position: absolute;
-    inset: 0;
-}
-
+.club-life-main { flex: 1; display: grid; padding: 2dvh 3.8vw; }
 .club-life-scene {
-    position: relative;
-
-    width: 100%;
-    height: 100%;
-
-    background-image: var(--club-decor);
-
-    background-size: 100% 100%;
-    background-position: center;
-    background-repeat: no-repeat;
-
-    container-type: size;
+  display: grid;
+  grid-template-columns: minmax(0,1.04fr) minmax(0,1fr);
+  grid-template-rows: auto minmax(235px,1fr);
+  gap: 2.8dvh 4vw;
 }
-
-/* =====================================
-   TITRE DE LA PAGE
-===================================== */
-
-.club-life-header {
-    position: absolute;
-
-    top: 15%;
-    left: 53%;
-    right: 2%;
-
-    display: flex;
-    align-items: center;
-
-    gap: 1.5cqw;
-
-    transform: translateY(-50%);
+.club-life-header,.club-showcase { display: contents; }
+.club-life-scene [hidden] { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.club-life-notice { grid-column: 1/-1; margin: auto; }
+h1,.club-name,.club-actions button,.title-count { text-transform: uppercase; }
+.club-identity,.action-label,.history-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.club-identity { grid-area: 1/2; text-transform: uppercase; }
+.club-identity > span { flex: none; }
+.club-name { font: italic 900 clamp(23px,min(2.7vw,5dvh),46px)/1.08 var(--coach-font-display); }
+.club-actions,.club-panel { grid-area: 2/2; min-width: 0; }
+.club-actions { display: flex; flex-direction: column; gap: 1.2dvh; container: actions / size; }
+.club-actions button {
+  position: relative;
+  isolation: isolate;
+  min-height: 48px;
+  flex: 1 1 0;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  padding: 0;
+  background: transparent;
+  border: none;
+  font: italic 900 clamp(22px,min(2.6vw,4.7dvh),42px)/1 var(--coach-font-display);
 }
-
-.club-life-header h1 {
-    margin: 0;
-
-    font-family: 'Inter', Arial, sans-serif;
-
-    font-size: min(3.2cqw, 5.7cqh);
-    font-weight: 900;
-    font-style: italic;
-
-    line-height: 1;
-    letter-spacing: -0.08cqw;
-
-    text-transform: uppercase;
-    white-space: nowrap;
-
-    color: #073c23;
+.club-actions button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg,#74bc951f,#70be9636);
+  clip-path: polygon(0 0,100% 0,94% 100%,0 100%);
+  z-index: -1;
 }
-
-.club-name {
-    min-width: 11cqw;
-
-    padding: .45cqw 1.4cqw;
-
-    border-radius: 30px;
-
-    background: #10492d;
-    color: #fff4dc;
-
-    font-size: 1.25cqw;
-    font-weight: 800;
-    font-style: italic;
-
-    text-align: center;
-    text-transform: uppercase;
-
-    overflow-wrap: anywhere;
+.club-actions button:nth-child(even)::before { background: #75c0993b; }
+.action-label { padding-inline: 5% 7%; }
+.action-label span { font: 700 1em var(--coach-font-body); }
+.club-actions button:focus-visible { outline: 3px solid var(--mint); outline-offset: -3px; }
+.peek { display: none; }
+@container actions (min-width: 310px) and (min-height: 330px) {
+  @media (hover: hover) and (pointer: fine) {
+    .club-actions button:is(:hover,:focus-visible) { --expand: 1; }
+    .club-actions:has(button:hover) button:not(:hover) { --expand: 0; }
+    .club-actions button {
+      flex-grow: calc(1 + 1.65 * var(--expand,0));
+      --cut: calc(94% - 5% * var(--expand,0));
+    }
+    .club-actions button::before { clip-path: polygon(0 0,100% 0,var(--cut) 100%,0 100%); }
+    .peek {
+      display: flex;
+      align-items: center;
+      gap: 3%;
+      height: calc(20cqh * var(--expand,0));
+      opacity: var(--expand,0);
+      clip-path: polygon(0 0,94% 0,89% 100%,0 100%);
+      overflow: clip;
+      padding-inline: 4% 12%;
+      background: #103d33;
+      color: var(--mint);
+      text-align: left;
+      text-transform: none;
+      font: 600 clamp(12px,min(2.7cqw,2.7cqh),18px)/1.15 var(--coach-font-body);
+    }
+    .peek strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--coach-game-ink); font: italic 900 1.5em/1.1 var(--coach-font-display); }
+    .peek img { width: 34%; height: 100%; object-fit: contain; }
+    .peek app-kit-preview { flex: 0 0 min(20cqw,19cqh); }
+    [data-section="Journal"] .peek { background: #f7edd6; color: #17241d; font: 400 clamp(12px,2.4cqw,17px) var(--coach-font-journal); }
+    [data-section="Journal"] strong { color: inherit; font: 700 clamp(16px,min(4cqw,5cqh),34px)/1.2 var(--coach-font-journal); }
+    [data-section="Historique"] .peek { justify-content: space-around; text-align: center; color: inherit; }
+    [data-section="Historique"] strong { color: var(--mint); font-size: 2em; }
+    @media (prefers-reduced-motion: no-preference) {
+      .club-actions button { transition: flex-grow .18s ease-out; }
+      .club-actions button::before { transition: clip-path .18s ease-out; }
+      .peek { transition: height .18s ease-out, opacity .18s ease-out; }
+    }
+  }
 }
-
-/* =====================================
-   CHARGEMENT ET ERREURS
-===================================== */
-
-.club-life-notice {
-    position: absolute;
-
-    top: 28%;
-    left: 48%;
-    right: 25%;
-
-    text-align: center;
-    font-weight: 700;
+.display-case { grid-area: 2/1; display: grid; grid-template-rows: 1fr auto; min-width: 0; padding-bottom: 4dvh; }
+.title-count { font: italic 900 clamp(17px,2.7dvh,28px) var(--coach-font-display); margin-top: 1dvh; }
+.club-life-demo-label { grid-area: 3/1; }
+.club-panel { overflow-wrap: anywhere; }
+@media (min-width: 761px) {
+  .club-panel { container-type: size; overflow: auto; scrollbar-color: var(--mint) transparent; }
 }
-
-/* =====================================
-   PETITS ÉCRANS
-===================================== */
-
-.club-showcase { display: contents; }
-
-.club-life-header h1 {
-    display: flex;
-    align-items: center;
-    gap: .7cqw;
+@media (prefers-reduced-motion: no-preference) {
+  .club-panel:not([hidden]) { animation: enter-panel .22s ease-out; }
 }
-
-.club-life-header h1::before,
-.club-life-header h1::after {
-    content: '';
-
-    width: 1.8cqw;
-    height: .35cqw;
-
-    border-top: 1px solid #236745;
-    border-bottom: 1px solid #236745;
-}
-
-/* =====================================
-   POSITION DE L'ARMOIRE
-===================================== */
-
-.club-life-cabinet {
-    position: absolute;
-
-    top: 14.5%;
-    left: 4%;
-
-    width: 38.5%;
-    height: 56.5%;
-}
-
-/* =====================================
-   STATISTIQUES SOUS LES TROPHÉES
-===================================== */
-
-.club-life-history {
-    position: absolute;
-
-    top: 73%;
-    left: 4.3%;
-
-    width: 38%;
-    height: 18%;
-}
-
-/* =====================================
-   POSITION DU JOURNAL
-===================================== */
-
-.club-life-journal {
-    position: absolute;
-
-    top: 20.5%;
-    left: 46.5%;
-
-    width: 29.5%;
-    height: 46.5%;
-
-    isolation: isolate;
-    overflow: visible;
-}
-
-/* Feuille principale */
-.club-life-journal::before {
-    content: '';
-
-    position: absolute;
-    inset: -2cqh -2.15cqw;
-
-    z-index: -2;
-
-    background:
-        radial-gradient(circle at 18% 14%, rgb(255 255 255 / 45%), transparent 28%),
-        radial-gradient(circle at 82% 84%, rgb(124 96 50 / 7%), transparent 34%),
-        repeating-linear-gradient(0deg,
-            rgb(126 98 54 / 2.2%) 0 1px,
-            transparent 1px 5px),
-        linear-gradient(125deg, #fff6e2, #f1e0be);
-
-    border: 1px solid #d0bd96;
-    border-radius: 2px;
-
-    box-shadow:
-        0 4px 12px rgb(64 45 20 / 14%),
-        inset 0 0 0 1px rgb(255 255 255 / 45%),
-        inset 0 0 18px rgb(113 87 47 / 5%);
-
-    pointer-events: none;
-}
-
-/* Petit coin de feuille replié */
-.club-life-journal::after {
-    content: '';
-
-    position: absolute;
-
-    right: -2.15cqw;
-    bottom: -2cqh;
-
-    width: 1.35cqw;
-    height: 2.25cqh;
-
-    z-index: -1;
-
-    background:
-        linear-gradient(135deg, #e4d1ad 0 48%, #c4ab81 49% 52%, #f9efd8 53% 100%);
-
-    clip-path: polygon(100% 0, 0 100%, 100% 100%);
-
-    box-shadow: -1px -1px 4px rgb(59 41 19 / 18%);
-    pointer-events: none;
-}
-
-/* =====================================
-   POSITION DU STADE
-===================================== */
-
-.club-life-stadium {
-    position: absolute;
-
-    top: 23%;
-    left: 79.3%;
-
-    width: 18.9%;
-    height: 42%;
-}
-
-/* =====================================
-   POSITION DE LA BOUTIQUE
-===================================== */
-
-.club-life-shop {
-    position: absolute;
-
-    top: 72.5%;
-    left: 46.5%;
-
-    width: 50.5%;
-    height: 23.5%;
-}
-
-.club-life-demo-label {
-    display: inline-block;
-
-    font-family: Arial, sans-serif;
-    font-size: min(0.8cqw, 1.5cqh);
-    font-weight: 500;
-    font-style: normal;
-
-    color: #806b46;
-}
-
-/* =====================================
-   FENÊTRE HISTORIQUE
-===================================== */
-
+@keyframes enter-panel { from { opacity: 0; translate: 3% 0; } }
 .history-dialog {
-    position: fixed;
-    inset: 0;
-
-    width: min(540px, 92vw);
-    max-width: 92vw;
-    max-height: 85dvh;
-
-    margin: auto;
-    padding: 0;
-
-    border: 1px solid #c8a35d;
-    border-radius: 14px;
-
-    background: #153e29;
-    color: #f4e3bb;
-
-    overflow: hidden;
-
-    box-shadow: 0 20px 70px #0008;
-
-    font-family: Georgia, 'Times New Roman', serif;
+  color: inherit;
+  background: var(--coach-game-base);
+  padding: 0;
+  border: 1px solid #fff4;
+  width: min(94vw,740px);
+  max-height: 92dvh;
+  overflow-wrap: anywhere;
 }
-
-.history-dialog::backdrop {
-    background: #081c14a6;
-    backdrop-filter: blur(3px);
+.history-dialog::backdrop { background: #021512db; }
+.history-dialog-header { padding: 16px; background: var(--coach-game-base); position: sticky; top: 0; z-index: 1; }
+.history-dialog-header h2 { font-size: clamp(22px,3vw,34px); text-transform: uppercase; }
+.history-dialog-body { padding: clamp(12px,2vw,24px); }
+.archives-dialog .history-dialog-body { background: #faecd8; color: #17241d; }
+.trophy-detail-summary { display: flex; align-items: center; gap: 12px; color: var(--mint); font-size: 1.4rem; }
+.trophy-detail-summary strong { font: italic 900 3rem var(--coach-font-display); }
+.trophy-season-row { display: flex; gap: 1rem; border-top: 1px solid #fff4; padding-block: 14px; }
+.trophy-season-decoration { color: #ffc855; }
+.scorers-table { width: 100%; text-align: left; border-collapse: collapse; }
+.scorers-table :is(th,td) { padding: .65em .2em; border-bottom: 1px solid #fff3; }
+.scorer-first { background: var(--mint); color: #08251e; }
+.scorer-name { display: flex; align-items: center; gap: .4em; }
+@media (max-width: 760px) {
+  .club-life-scene {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: auto minmax(218px,1fr) auto minmax(210px,.7fr);
+    gap: 1.4dvh;
+  }
+  .display-case { grid-area: 2/1; padding: 0; }
+  .club-identity { grid-area: 3/1; }
+  .club-actions,.club-panel { grid-area: 4/1; }
+  .club-actions { gap: 6px; }
+  .club-life-demo-label { grid-area: 5/1; }
+  .viewing { grid-template-rows: auto 1fr; }
+  .viewing :is(h1,.display-case,.club-life-demo-label) { display: none; }
+  .viewing .club-identity { grid-area: 1/1; }
+  .viewing .club-panel { grid-area: 2/1; }
+  .club-life-main { padding-block: 1dvh; }
+  .scorers-table { font-size: .85rem; }
 }
-
-
-
-.history-dialog-content {
-    display: flex;
-    flex-direction: column;
-
-    max-height: 85dvh;
-}
-
-.history-dialog-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-
-    flex-shrink: 0;
-
-    gap: 20px;
-    padding: 24px;
-
-    border-bottom: 1px solid #d5b87555;
-}
-
-.history-dialog-eyebrow {
-    color: #c5a868;
-
-    font-family: Arial, sans-serif;
-    font-size: 10px;
-    font-weight: 700;
-
-    letter-spacing: 2px;
-}
-
-.history-dialog-header h2 {
-    margin: 6px 0 0;
-
-    font-size: 27px;
-    font-weight: 800;
-}
-
-.history-dialog-close {
-    flex-shrink: 0;
-
-    display: grid;
-    place-items: center;
-
-    width: 36px;
-    height: 36px;
-
-    padding: 0;
-
-    border: 1px solid #d5b87566;
-    border-radius: 50%;
-
-    background: transparent;
-    color: #f4e3bb;
-
-    font-size: 25px;
-
-    cursor: pointer;
-}
-
-.history-dialog-close:hover {
-    background: #ffffff15;
-}
-
-.history-dialog-close:focus-visible {
-    outline: 2px solid #e6c47b;
-    outline-offset: 3px;
-}
-
-.history-dialog-body {
-    min-height: 0;
-
-    padding: 24px;
-
-    overflow-y: auto;
-    overscroll-behavior: contain;
-
-    scrollbar-width: thin;
-    scrollbar-color: #b69a60 #153e29;
-}
-
-/* =====================================
-   HISTORIQUE DES TROPHÉES
-===================================== */
-
-.trophy-detail-summary {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-
-    gap: 6px;
-
-    padding: 8px 0 28px;
-}
-
-.trophy-detail-summary strong {
-    color: #e6c47b;
-
-    font-size: 48px;
-    line-height: 1;
-}
-
-.trophy-detail-summary span {
-    font-size: 15px;
-}
-
-.trophy-season-list {
-    display: grid;
-    gap: 10px;
-}
-
-.trophy-season-row {
-    display: flex;
-    align-items: center;
-
-    gap: 12px;
-
-    padding: 15px 18px;
-
-    border: 1px solid #d5b87530;
-    border-radius: 6px;
-
-    background: #ffffff08;
-}
-
-.trophy-season-row strong {
-    margin-left: auto;
-
-    color: #e6c47b;
-
-    font-size: 18px;
-}
-
-.trophy-season-decoration {
-    color: #e6c47b;
-}
-
-.history-dialog-message {
-    padding: 24px 12px;
-
-    color: #e8d9b8;
-
-    text-align: center;
-    line-height: 1.5;
-}
-
-/* =====================================
-   CLASSEMENT DES BUTEURS
-===================================== */
-
-.scorers-subtitle {
-    margin: 0 0 18px;
-
-    color: #c9b991;
-
-    font-size: 13px;
-    text-align: center;
-}
-
-.scorers-table {
-    width: 100%;
-
-    border-collapse: collapse;
-
-    font-variant-numeric: tabular-nums;
-}
-
-.scorers-table th {
-    padding: 12px 8px;
-
-    color: #c9b991;
-
-    font-family: Arial, sans-serif;
-    font-size: 10px;
-    font-weight: 700;
-
-    text-align: left;
-    text-transform: uppercase;
-}
-
-.scorers-table td {
-    padding: 13px 8px;
-
-    border-bottom: 1px solid #d5b87525;
-}
-
-.scorers-table th:last-child,
-.scorers-table td:last-child {
-    text-align: right;
-}
-
-.scorer-first {
-    background: #d5b87512;
-}
-
-.scorer-rank {
-    width: 45px;
-
-    color: #e6c47b;
-
-    font-size: 19px;
-    font-weight: 800;
-}
-
-.scorer-name {
-    display: block;
-
-    font-size: 15px;
-}
-
-.scorer-position {
-    display: block;
-
-    margin-top: 4px;
-
-    color: #c9b991;
-
-    font-size: 11px;
-}
-
-.scorer-rating {
-    display: inline-flex;
-    justify-content: center;
-
-    min-width: 32px;
-
-    padding: 5px 7px;
-
-    border: 1px solid #d5b87555;
-    border-radius: 4px;
-
-    background: #ffffff09;
-
-    font-size: 13px;
-    font-weight: 700;
-}
-
-.scorer-rating[data-tier='STAR'] {
-    background: #d5b875;
-    color: #38250c;
-}
-
-.scorer-rating[data-tier='GOAT'] {
-    background: #e7d5ff;
-    color: #382752;
-}
-
-.scorer-goals {
-    color: #e6c47b;
-
-    font-size: 22px;
-    font-weight: 900;
-}
-
-/* Édition papier du journal */
-.archives-dialog {
-    background: linear-gradient(125deg, #fff5df, #f3e5c7);
-    border-color: #aa966d;
-    border-radius: 2px;
-    color: #211a12;
-}
-
-.archives-dialog .history-dialog-header {
-    border-bottom: 3px double #234534;
-    padding: 18px 24px;
-}
-
-.archives-dialog .history-dialog-header h2 {
-    margin: 0;
-    font-size: clamp(1.35rem, 5vw, 2rem);
-    letter-spacing: -.025em;
-}
-
-.archives-dialog .history-dialog-close {
-    border-color: #ad9c79;
-    border-radius: 2px;
-    color: #234534;
-}
-
-.archives-dialog .history-dialog-close:hover {
-    background: #724d1510;
-}
-
-.archives-dialog .history-dialog-close:focus-visible {
-    outline-color: #234534;
-}
-
-.archives-dialog .history-dialog-body {
-    scrollbar-color: #a38d64 #f2e4c6;
-}
-
-.club-name {
-    font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
-
-    font-weight: 700;
-    font-style: normal;
-}
-
-@media (max-width: 760px), (max-height: 540px) {
-    .history-dialog {
-        --top: max(8px, env(safe-area-inset-top));
-        --bottom: max(8px, var(--coach-nav-bottom), env(safe-area-inset-bottom));
-        inset: var(--top) env(safe-area-inset-right) var(--bottom) env(safe-area-inset-left);
-        width: min(540px, 92vw - env(safe-area-inset-left) - env(safe-area-inset-right));
-        max-height: none;
-        overflow-wrap: anywhere;
-    }
-
-    .history-dialog .history-dialog-content {
-        max-height: calc(100dvh - var(--top) - var(--bottom) - 2px);
-    }
-
-    .history-dialog .history-dialog-header,
-    .history-dialog .history-dialog-body { padding: 12px; }
-    .history-dialog .history-dialog-header h2 { font-size: 1.25rem; }
-    .history-dialog .history-dialog-close { width: 44px; height: 44px; }
-    .history-dialog .trophy-season-row { flex-wrap: wrap; padding: 12px; }
-    .history-dialog .scorers-table :is(th, td) { padding-inline: 4px; white-space: nowrap; }
-    .history-dialog .scorer-name { white-space: normal; }
-    .history-dialog .scorer-rank { width: auto; }
-}
-
-@media (max-width: 1199px) {
-    .club-life-page {
-        height: auto;
-        min-height: calc(100dvh - var(--coach-nav-bottom));
-        overflow: visible;
-        background: linear-gradient(110deg, #efd1a1, #ffedcb 40%, #efc793);
-    }
-    .club-life-navbar, .club-life-main { position: relative; inset: auto; }
-    .club-life-navbar {
-        --coach-navbar-background: #fff3dc;
-        box-shadow: 0 2px 6px #55320c40;
-    }
-    .club-life-scene {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: clamp(12px, 2vw, 22px);
-        padding: 14px clamp(6px, 2vw, 24px) 20px;
-        margin-inline: auto;
-        max-width: 690px;
-        height: auto;
-        container-type: normal;
-        background: none;
-    }
-    .club-life-scene > * {
-        position: relative;
-        inset: auto;
-        width: 100%;
-        height: auto;
-        min-width: 0;
-    }
-    .club-life-header {
-        transform: none;
-        flex-wrap: wrap;
-        justify-content: space-around;
-        gap: 8px;
-    }
-    .club-life-header h1 { font-size: clamp(20px, 6vw, 34px); gap: 7px; line-height: 1.2; }
-    .club-name {
-        font-size: clamp(12px, 3.2vw, 17px);
-        padding: 6px 12px;
-        text-align: center;
-        max-width: 100%;
-    }
-    .club-life-demo-label { width: 100%; text-align: center; font-size: .9rem; }
-
-    /* Recadrage du WebP 1672 x 941 : de (30, 102) au bas du tiroir. */
-    .club-showcase {
-        display: block;
-        align-self: start;
-        container-type: inline-size;
-        aspect-ratio: 698 / 826;
-        background-image: var(--club-decor);
-        background-size: calc(100% * 1672 / 698) auto;
-        background-position: calc(100% * 30 / 974) calc(100% * 102 / 115);
-        background-repeat: no-repeat;
-        box-shadow: 0 5px 8px #50230070;
-    }
-    .club-life-cabinet { inset: 5% 5% auto; width: 90%; height: 64%; }
-    .club-life-history { inset: 70.7% 5% auto; width: 90%; height: 23%; }
-    .club-life-journal, .club-life-shop, .club-life-stadium {
-        padding: clamp(12px, 2.4vw, 22px);
-        container-type: inline-size;
-    }
-    .club-life-journal::before { inset: 0; border-radius: 6px; }
-    .club-life-journal::after { right: 0; bottom: 0; width: 14px; height: 14px; }
-    .club-life-shop, .club-life-stadium {
-        background: linear-gradient(125deg, #fff5dd, #f8dfb0);
-        border: 1px solid #c49450;
-        border-radius: 16px;
-        box-shadow: inset 0 0 0 2px #fff3d6, 0 3px 6px #40210025;
-    }
-}
-
-@media (min-width: 780px) and (max-width: 1199px) {
-    .club-life-scene { max-width: 1150px; grid-template-columns: 1.15fr 1fr; }
-    .club-life-header, .club-life-shop, .club-life-notice { grid-column: 1 / -1; }
-    .club-life-header { justify-content: center; gap: 24px; }
-    .club-showcase { grid-row: span 2; }
+@media (min-width: 600px) and (max-height: 475px) {
+  .club-life-scene:not(.viewing) { grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(210px,1fr); }
+  .club-life-scene:not(.viewing) .club-identity { grid-area: 1/2; }
+  .club-life-scene:not(.viewing) .club-actions { grid-area: 2/2; }
 }

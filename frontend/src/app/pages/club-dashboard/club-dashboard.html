@@ -53,7 +53,7 @@
         @if (match || isHome) {
           <div class="team">
             <div class="team-emblem">
-              <app-club-logo class="dashboard-club-logo" [customLogoId]="isClubTeam ? club()?.logoId : null"
+              <app-club-logo class="dashboard-club-logo" [class.custom-crest]="isClubTeam" [customLogoId]="isClubTeam ? club()?.logoId : null"
                 [storedPalette]="isClubTeam ? club()?.logoPalette : null" [clubLogoId]="isHome ? match?.homeClubLogoId : match?.awayClubLogoId" />
             </div>
             <h3>{{ match ? (isHome ? match.homeTeam : match.awayTeam)

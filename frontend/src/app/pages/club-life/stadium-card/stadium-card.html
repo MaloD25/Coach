@@ -12,7 +12,7 @@
 
     </header>
 
-    @if (stadium(); as currentStadium) {
+    @if (displayed(); as currentStadium) {
 
       <img
         class="stadium-image"
@@ -30,6 +30,7 @@
 
   </div>
 
+  @if (displayed(); as current) { <h3>Niv. {{ current.level }}　/　{{ current.name }}</h3> }
   <div class="stadium-stats">
 
     <div class="stadium-stat">
@@ -57,7 +58,7 @@
       />
 
       <strong class="stadium-capacity">
-        {{ formatNumber(stadium()?.capacity ?? null) }}
+        {{ formatNumber(displayed()?.capacity ?? null) }}
       </strong>
 
       <span>places</span>
@@ -66,4 +67,16 @@
 
   </div>
 
+  @if (stadium() && catalog().length) {
+    <p>{{ displayed()?.level === stadium()?.level ? 'Stade actuel' : 'Aperçu · stade non équipé' }}</p>
+    <div class="levels" role="group" aria-label="Aperçu des stades">
+      @for (item of catalog(); track item.level) {
+        <button type="button" [attr.aria-label]="'Niveau ' + item.level + ' · ' + item.name"
+          [attr.aria-pressed]="displayed()?.level === item.level" (click)="previewLevel.set(item.level)">
+          {{ item.level }}
+        </button>
+      }
+    </div>
+    <a routerLink="/club/shop" fragment="stades">Boutique des stades →</a>
+  }
 </section>

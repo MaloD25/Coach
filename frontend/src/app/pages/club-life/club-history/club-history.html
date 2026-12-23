@@ -75,12 +75,13 @@
 
             <span class="top-scorer-title">
                 <app-club-logo [clubLogoId]="scorer.player.clubLogoId" />
-                Meilleur buteur
+                Meilleur buteur · {{ scorer.player.name }}
             </span>
 
             <strong class="top-scorer-goals">
                 {{ scorer.goals }} buts
             </strong>
+            <span>Classement complet →</span>
 
         </button>
 

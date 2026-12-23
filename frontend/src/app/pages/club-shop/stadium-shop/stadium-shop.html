@@ -16,8 +16,10 @@
     <div class="stadium-shop-details">
 
         <header class="stadium-shop-header">
+            <p>{{ state.stadiumName }} · Niveau actuel {{ state.current.level }} · {{ state.current.name }}</p>
+            <p>Solde {{ formatNumber(state.balance) }} Moskitos</p>
 
-            <h2>{{ displayed.name }}</h2>
+            <h2>Niv. {{ displayed.level }} / {{ displayed.name }}</h2>
 
             <strong class="stadium-shop-capacity">
                 {{ formatNumber(displayed.capacity) }} places

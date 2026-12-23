@@ -144,6 +144,37 @@ describe('ClubLife', () => {
     // UTILITAIRE POUR LES FENÊTRES MODALES
     // =====================================
 
+    it('prépare les quatre aperçus à partir des données du club', () => {
+        fixture.detectChanges();
+        const previews = (fixture.nativeElement as HTMLElement).querySelectorAll('.club-actions .peek');
+        expect(previews).toHaveLength(4);
+        expect(previews[0].textContent).toContain(testClub.stadiumName);
+        expect(previews[1].textContent).toContain('Aucune actualité');
+        expect(previews[2].querySelector('app-kit-preview')).not.toBeNull();
+        expect(previews[2].textContent).toContain('Maillot Classique');
+        expect(Array.from(previews[3].querySelectorAll('strong'), el => el.textContent))
+            .toEqual(['2', '18', '54', '21']);
+    });
+
+    it('ouvre le journal et revient aux quatre accès par Échap', () => {
+        fixture.detectChanges();
+        const page = fixture.nativeElement as HTMLElement;
+        const actions = page.querySelector<HTMLElement>('.club-actions')!;
+        expect(actions.querySelectorAll('button')).toHaveLength(4);
+        expect(page.querySelector('.title-count')?.textContent).toContain('3 titres');
+        const trigger = actions.querySelectorAll('button')[1];
+        trigger.click();
+        fixture.detectChanges();
+        expect(actions.hidden).toBe(true);
+        expect(page.querySelector<HTMLElement>('app-club-journal')?.hidden).toBe(false);
+        expect(page.querySelector('.journal-empty')).not.toBeNull();
+        page.querySelector('main')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        fixture.detectChanges();
+        expect(actions.hidden).toBe(false);
+        expect(document.activeElement).toBe(trigger);
+        expect(clubApiMock.getMyNews).toHaveBeenCalledTimes(1);
+    });
+
     function prepareDialog(): HTMLDialogElement {
 
         fixture.detectChanges();

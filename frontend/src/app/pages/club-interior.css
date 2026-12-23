@@ -1,0 +1,76 @@
+:host {
+  display: block;
+  color: var(--coach-game-ink);
+  font: 500 1rem/1.25 var(--coach-font-body);
+  --mint: var(--coach-game-selection);
+  --slant: polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);
+}
+*, *::before, *::after { box-sizing: border-box; }
+.club-interior {
+  isolation: isolate;
+  position: relative;
+  min-height: calc(100dvh - var(--coach-nav-bottom));
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at 9% 67%,#204c3c,transparent 48%),
+    radial-gradient(ellipse at 90% 62%,#275241,transparent 43%),var(--coach-game-base);
+  overflow-wrap: anywhere;
+}
+.club-interior::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: .46;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    url('/images/dashboard/courbe1.svg'),
+    url('/images/dashboard/courbe2.svg'),
+    url('/images/dashboard/courbe3.svg'),
+    url('/images/dashboard/courbe4.svg'),
+    url('/images/dashboard/courbe5.svg'),
+    url('/images/dashboard/courbe6.svg'),
+    url('/images/dashboard/courbe7.svg'),
+    url('/images/dashboard/courbe8.svg'),
+    url('/images/dashboard/courbe9.svg'),
+    url('/images/dashboard/courbe10.svg'),
+    url('/images/dashboard/courbe11.svg'),
+    url('/images/dashboard/archachure.svg'),
+    url('/images/dashboard/ballondupackfiligrane3.svg');
+  background-position:
+    2.50% -3.95%,
+    7.63% -3.39%,
+    22.83% -6.33%,
+    29.41% 34.48%,
+    37.06% 34.48%,
+    43.95% 34.48%,
+    48.88% 34.48%,
+    61.20% 132.40%,
+    70.69% 34.48%,
+    88.39% 125.68%,
+    100.78% 31.30%,
+    971.25% 223.32%,
+    -16.61% 140.30%;
+  background-size:
+    13.82% 68.77%,
+    19.93% 63.58%,
+    12.08% 80.49%,
+    17.36% 103.58%,
+    21.67% 103.58%,
+    20.83% 103.58%,
+    28.82% 103.58%,
+    20.23% 92.76%,
+    23.87% 103.58%,
+    10.27% 90.86%,
+    19.51% 35.31%,
+    94.44% 162.47%,
+    33.13% 59.26%;
+  background-repeat: no-repeat;
+}
+h1,h2,h3,p { margin: 0; }
+h1,h2 { font: italic 900 clamp(24px,min(3vw,5dvh),48px)/1.08 var(--coach-font-display); }
+:where(button:not(.coach-close),a) { color: inherit; font: inherit; }
+button:enabled, a { cursor: pointer; }
+a { text-decoration: none; }
+:focus-visible { outline: 3px solid #ffc855; outline-offset: -3px; }
+button:disabled { cursor: default; opacity: .7; }

@@ -21,7 +21,7 @@
 
         <button #archivesTrigger type="button" class="journal-action"
           (click)="archivesRequested.emit(archivesTrigger)">
-          Archives du journal
+          Archives du journal <span aria-hidden="true" class="archive-arrow"></span>
         </button>
 
       </div>
@@ -73,6 +73,7 @@
     <!-- ACTUALITÉS SECONDAIRES -->
 
     <div class="journal-secondary">
+      @if (secondaryArticles().length) { <h3>Actualités précédentes</h3> }
 
       @for (news of secondaryArticles(); track news.id) {
 

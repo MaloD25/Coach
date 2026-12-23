@@ -288,6 +288,9 @@ describe('ClubDashboard', () => {
       html.querySelector('.next-match-card')!;
 
     expect(card.matches('a.next-match-card')).toBe(true);
+    expect(card.querySelectorAll('.custom-crest')).toHaveLength(1);
+    expect(card.querySelector('.team:last-child .custom-crest')).not.toBeNull();
+    expect(html.querySelector('.crest .custom-crest')).toBeNull();
     expect(card.querySelector('a, button')).toBeNull();
     expect(html.querySelector('details')).toBeNull();
     expect(html.querySelector('nav a[href="/club/life"]')).not.toBeNull();
