@@ -54,7 +54,8 @@ import {
     StadiumShop,
   ],
   templateUrl: './club-shop.html',
-  styleUrl: './club-shop.css',
+  host: { 'data-coach-theme': 'master' },
+  styleUrls: ['../club-interior.css', './club-shop.css'],
 })
 export class ClubShop implements OnInit {
 

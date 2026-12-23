@@ -99,7 +99,7 @@ describe('ClubMatch', () => {
           provide: CareerCalendarApi,
           useValue: calendar,
         },
-        { provide: ClubApi, useValue: { getMyClub: () => of({ name: 'FC Martin', logoId: 'lion' }) } },
+        { provide: ClubApi, useValue: { getMyMatchConfiguration: () => of({ formationCode: 'F433' }), getMyClub: () => of({ name: 'FC Martin', logoId: 'lion' }) } },
       ],
     }).compileComponents();
 
@@ -164,6 +164,7 @@ describe('ClubMatch', () => {
       'poste la zone %s, bloque le double clic et suit le prochain tour serveur', direction => {
         expect(fixture.nativeElement.querySelector('.skip-button')).toBeNull();
         expect(fixture.nativeElement.querySelector('.keeper app-player-card')).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('.shooter-card[data-coach-theme="master"]')).toBeTruthy();
         expect(fixture.nativeElement.querySelector('.shooter-card').textContent).toContain('Milo Laurent');
         expect(fixture.nativeElement.querySelector('.turn-status').textContent).toContain('À toi de tirer');
         aim(direction).click();
@@ -686,6 +687,49 @@ describe('ClubMatch', () => {
     expect(live.substitute).not.toHaveBeenCalled();
   });
 
+  it('sélectionne le titulaire par son maillot sans valider le changement', () => {
+    const component = open();
+    component.toggleReplacements();
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLElement>('.pitch-choice .shirt')!.click();
+    fixture.detectChanges();
+    expect(page.querySelector<HTMLInputElement>('[name="outgoing"]:checked')?.value).toBe('3');
+    expect(live.substitute).not.toHaveBeenCalled();
+  });
+
+  it('conserve le titulaire confirmé à la reprise sans événement de changement', () => {
+    const reserve = { ...kickoff.home.squad[1], id: 13, name: 'Paul Martin' };
+    live.start.mockReturnValueOnce(of({
+      ...kickoff, home: { ...kickoff.home, squad: [...kickoff.home.squad, reserve] },
+    }));
+    live.getProgress.mockReturnValueOnce(of({
+      ...at(12),
+      homeLineup: { starterIds: [12], benchIds: [13], substitutionsRemaining: 4 },
+    }));
+    const component = open();
+    component.toggleReplacements();
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector<HTMLInputElement>('.pitch-choice input')?.value).toBe('12');
+    expect(page.querySelector('[name="outgoing"][value="3"]')).toBeNull();
+    expect(live.substitute).not.toHaveBeenCalled();
+  });
+
+  it('ferme le sélecteur après un choix de vitesse sans avancer la simulation', () => {
+    const component = open();
+    const page = fixture.nativeElement as HTMLElement;
+    const toggle = page.querySelector<HTMLButtonElement>('.speed-toggle')!;
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    page.querySelector<HTMLButtonElement>('.speed-button:last-child')!.click();
+    fixture.detectChanges();
+    expect(component.speed()).toBe(4);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(live.advance).not.toHaveBeenCalled();
+  });
+
   it('actualise le onze après un remplacement sans mettre le match en pause', () => {
     const component = open();
 
@@ -717,6 +761,7 @@ describe('ClubMatch', () => {
     expect(confirm.disabled).toBe(true);
     panel.querySelector<HTMLInputElement>('input[name="incoming"][value="12"]')!.click();
     fixture.detectChanges();
+    expect(live.substitute).not.toHaveBeenCalled();
     expect(panel.querySelector('.replacement-comparison')?.textContent).toContain('Milo Laurent 85');
     expect(panel.querySelector('.replacement-comparison')?.textContent).toContain('Sacha Dubois 78');
     expect(confirm.disabled).toBe(false);
@@ -1137,6 +1182,8 @@ describe('ClubMatch', () => {
 
     expect(component.awayHighlight()?.kind)
       .toBe('yellow-card');
+    expect(fixture.nativeElement.querySelector('.team-stage--away .highlight')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.highlight-stage.fresh')).toBeNull();
   });
   it('retire le temps fort disciplinaire après six minutes', () => {
 

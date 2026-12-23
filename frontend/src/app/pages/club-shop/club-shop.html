@@ -1,4 +1,4 @@
-<div class="club-shop-page" [class.stadium-mode]="activeSection() === 'stades'">
+<div class="club-shop-page club-interior" [class.stadium-mode]="activeSection() === 'stades'">
     <app-private-navbar class="shop-navbar" [clubIdentity]="club()" [clubName]="club()?.name ?? 'Mon club'" />
 
     <main class="shop-main">
@@ -91,12 +91,13 @@
                     </button>
                     }
                 </div>
-                <button class="kit-detail-link" type="button" (click)="kitDetail.focus(); kitDetail.scrollIntoView()">
+                <button class="kit-detail-link" type="button" (click)="kitDetail.focus(); kitDetail.scrollIntoView({block: 'nearest'})">
                     Voir {{ selected.name }} ↓
                 </button>
+
             </div>
 
-            <section #kitDetail id="kit-detail" tabindex="-1" class="kit-customization"
+            <section id="kit-detail" class="kit-customization"
                 aria-labelledby="selected-kit-heading">
                 <h2 id="selected-kit-heading">{{ selected.name }}</h2>
                 @if (palette(); as colors) {
@@ -105,29 +106,34 @@
                         [details]="colors.details" [logoId]="currentClub.logoId"
                         [storedLogoPalette]="currentClub.logoPalette" />
                 </div>
+                }
+                <div #kitDetail tabindex="-1" class="kit-settings">
+                @if (palette(); as colors) {
+                <h3>Couleurs</h3>
                 <div class="kit-colors" role="group" aria-label="Couleurs du maillot">
                     <label class="color-option">
                         <input type="color" [value]="colors.primary"
                             [disabled]="selectedOwned() || confirming() || busy()"
                             (input)="updateColor('primary', $event)" />
-                        Principale
+                        Principale <span>{{ colors.primary }}</span>
                     </label>
                     <label class="color-option">
                         <input type="color" [value]="colors.secondary"
                             [disabled]="selectedOwned() || confirming() || busy()"
                             (input)="updateColor('secondary', $event)" />
-                        Secondaire
+                        Secondaire <span>{{ colors.secondary }}</span>
                     </label>
                     <label class="color-option">
                         <input type="color" [value]="colors.details"
                             [disabled]="selectedOwned() || confirming() || busy()"
                             (input)="updateColor('details', $event)" />
-                        Finitions
+                        Finitions <span>{{ colors.details }}</span>
                     </label>
                 </div>
                 }
 
-                @if (selectedOwned()) {
+                @if (!selectedOwned()) { <small>Couleurs définitives après achat.</small> }
+                    @if (selectedOwned()) {
                 <p class="purchase-notice">{{ selectedActive() ? 'Maillot possédé et actif.' : 'Maillot possédé.' }}</p>
                 @if (!selectedActive()) {
                 <button class="kit-activate-button" type="button" [disabled]="busy()" (click)="activateKit()">
@@ -154,6 +160,7 @@
                 @if (purchaseMessage()) {
                 <p class="purchase-notice" role="status">{{ purchaseMessage() }}</p>
                 }
+                </div>
             </section>
         </section>
         } @else {

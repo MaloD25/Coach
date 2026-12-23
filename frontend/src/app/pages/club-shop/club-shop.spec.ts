@@ -93,6 +93,20 @@ describe('ClubShop', () => {
     return http.expectOne({ method: 'POST', url: kitUrl + '/purchases' });
   }
 
+  it('garde la couleur en aperçu sans achat ni activation', () => {
+    show();
+    select(1);
+    const input = fixture.nativeElement.querySelector('input[type=color]') as HTMLInputElement;
+    input.value = '#aabbcc';
+    input.dispatchEvent(new Event('input'));
+    select(2);
+    select(1);
+    expect(fixture.nativeElement.querySelector('.color-option span').textContent.trim()).toBe('#aabbcc');
+    expect(fixture.componentInstance.collection()?.activeModelId).toBe('classique');
+    http.expectNone(kitUrl + '/purchases');
+    http.expectNone(kitUrl + '/active');
+  });
+
   it('conserve les catégories et affiche le catalogue officiel en Moskitos', () => {
     show();
     expect(fixture.nativeElement.querySelector('.shop-tabs').textContent).toContain('Maillots');

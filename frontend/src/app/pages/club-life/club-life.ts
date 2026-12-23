@@ -1,6 +1,10 @@
+import { DatePipe } from '@angular/common';
+import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
 import { ClubLogo } from '../../shared/components/club-logo/club-logo';
 import {
     Component,
+    afterNextRender,
+    Injector,
     DestroyRef,
     computed,
     inject,
@@ -46,6 +50,7 @@ import {
 } from './stadium-card/stadium-card';
 
 import {
+    stadiumImage,
     type StadiumDefinition,
 } from '../../core/club/stadium-catalog';
 
@@ -57,7 +62,7 @@ const NEWS_PAGE_SIZE = 20;
 
 @Component({
     selector: 'app-club-life',
-    imports: [ClubLogo,
+    imports: [ClubLogo, DatePipe, KitPreview,
         PrivateNavbar,
         TrophyCabinet,
         ClubHistory,
@@ -67,9 +72,41 @@ const NEWS_PAGE_SIZE = 20;
         ShopPreview,
     ],
     templateUrl: './club-life.html',
-    styleUrl: './club-life.css',
+    host: { 'data-coach-theme': 'master' },
+    styleUrls: ['../club-interior.css', './club-life.css'],
 })
 export class ClubLife implements OnInit {
+
+    protected readonly stadiumImage = stadiumImage;
+    protected readonly kitName = computed(() => {
+        const id = this.club()?.homeKitId;
+        if (!id) return '';
+        if (id === 'epaules-contrastees') return 'Épaules contrastées';
+        if (id === 'bande-laterale') return 'Bande latérale';
+        return id.charAt(0).toUpperCase() + id.slice(1).replaceAll('-', ' ');
+    });
+
+    protected readonly sections = ['Stade', 'Journal', 'Boutique', 'Historique'] as const;
+    protected readonly panel = signal<typeof this.sections[number] | null>(null);
+    protected readonly titles = computed(() => {
+        const counts = this.trophyCounts();
+        return counts ? Object.values(counts).reduce((sum, count) => sum + count, 0) : null;
+    });
+    private readonly injector = inject(Injector);
+    private readonly closePanelButton = viewChild<ElementRef<HTMLButtonElement>>('closePanelButton');
+    private trigger?: HTMLButtonElement;
+
+    protected openPanel(section: typeof this.sections[number], button: HTMLButtonElement): void {
+        this.trigger = button;
+        this.panel.set(section);
+        afterNextRender(() => this.closePanelButton()?.nativeElement.focus(), { injector: this.injector });
+    }
+
+    protected closePanel(): void {
+        if (!this.panel()) return;
+        this.panel.set(null);
+        afterNextRender(() => this.trigger?.focus(), { injector: this.injector });
+    }
 
     private readonly clubApi = inject(ClubApi);
     private readonly destroyRef = inject(DestroyRef);
@@ -129,7 +166,7 @@ export class ClubLife implements OnInit {
         () => this.history()?.topScorer ?? null
     );
 
-    private readonly stadiumCatalog = signal<readonly StadiumDefinition[]>([]);
+    protected readonly stadiumCatalog = signal<readonly StadiumDefinition[]>([]);
     readonly stadiumLoading = signal(true);
     readonly stadium = computed(() =>
         this.stadiumCatalog().find(entry => entry.level === this.club()?.stadiumLevel) ?? null);

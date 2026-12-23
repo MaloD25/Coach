@@ -1,266 +1,45 @@
-:host {
-    display: block;
-    width: 100%;
-    height: 100%;
+:host { display: block; position: relative; min-height: 0; }
+.trophy-cabinet { position: absolute; inset: 0 3%; container-type: size; }
+.cabinet-logo { position: absolute; top: 9%; left: 50%; translate: -50% 0; opacity: .105; --club-logo-size: min(52cqw,60cqh); }
+.trophy-grid { --shelf: clamp(28px,min(7.5cqh,9cqw),52px); display: grid; grid-template-columns: repeat(2,1fr); grid-template-rows: repeat(2,1fr); height: 100%; gap: 3% 2%; }
+.trophy-grid::before,.trophy-grid::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: var(--shelf);
+  background: url('/images/club-life/shelf.svg') center/100% 100% no-repeat;
+  bottom: 1%;
 }
-
-:host,
-:host * {
-    box-sizing: border-box;
-}
-
-/* =====================================
-   ARMOIRE À TROPHÉES
-===================================== */
-
-.trophy-cabinet {
-    position: relative;
-
-    width: 100%;
-    height: 100%;
-}
-
-/* =====================================
-   BLASON DU CLUB
-===================================== */
-
-.cabinet-logo {
-    position: absolute;
-
-    top: 0;
-    left: 50%;
-
-    transform: translateX(-50%);
-
-    width: min(3.4cqw, 6.5cqh);
-    aspect-ratio: 1;
-
-    object-fit: contain;
-
-    filter: drop-shadow(0 2px 3px #0008);
-
-    z-index: 2;
-}
-
-/* =====================================
-   QUATRE EMPLACEMENTS
-===================================== */
-
-.trophy-grid {
-    display: grid;
-
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: 56% 44%;
-
-    width: 100%;
-    height: 100%;
-}
-
+.trophy-grid::before { bottom: 52.5%; }
 .trophy-slot {
-    display: grid;
-
-    grid-template-rows: minmax(0, 1fr) auto;
-
-    justify-items: center;
-
-    min-width: 0;
-    min-height: 0;
-
-    padding: 1cqh .5cqw .6cqh;
+  position: relative;
+  z-index: 1;
+  background: none;
+  border: 0;
+  padding: 0;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: 0;
+  justify-items: center;
+  cursor: pointer;
 }
-
-.trophy-slot:nth-child(-n+2) {
-    padding-top: 3.5cqh;
-}
-
-/* =====================================
-   IMAGES DES TROPHÉES
-===================================== */
-
-.trophy-display {
-    display: flex;
-
-    align-items: flex-end;
-    justify-content: center;
-
-    width: 100%;
-    min-height: 0;
-
-    padding: 0 .5cqw .55cqh;
-}
-
-.trophy-image {
-    display: block;
-
-    width: 85%;
-    height: 100%;
-
-    object-fit: contain;
-    object-position: center bottom;
-
-    transform: translateY(6%);
-    transform-origin: center bottom;
-
-    filter: drop-shadow(3px 5px 5px #0006);
-}
-
-/* Dimensions individuelles */
-
-[data-trophy='champions-league'] .trophy-image {
-    width: 90%;
-    transform: translateY(9%) scale(1.20);
-    transform-origin: center bottom;
-}
-
-[data-trophy='europa-league'] .trophy-image {
-    width: 58%;
-    transform: translateY(8%);
-}
-
-[data-trophy='league'] .trophy-image {
-    width: 80%;
-}
-
-[data-trophy='national-cup'] .trophy-image {
-    width: 28%;
-}
-
-/* =====================================
-   PLAQUES DORÉES
-===================================== */
-
+.trophy-slot:disabled { cursor: default; }
+.trophy-slot:focus-visible { outline: 3px solid var(--mint); }
+.trophy-display { position: relative; width: 100%; }
+.trophy-image { position: absolute; inset: 2% 5% auto; width: 90%; height: 100%; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 5px 5px #0005); }
 .trophy-plaque {
-    position: relative;
-
-    display: flex;
-    flex-direction: column;
-
-    align-items: center;
-    justify-content: center;
-
-    width: 68%;
-
-    min-height: 4.7cqh;
-
-    padding: .3cqh .4cqw;
-
-    border: 1px solid #ac782b;
-    border-radius: 3px;
-
-    background: linear-gradient(115deg,
-            #b47d2e 0%,
-            #e6ba65 22%,
-            #ffe5a2 48%,
-            #edc77c 75%,
-            #bc8436 100%);
-
-    color: #38250c;
-
-    box-shadow:
-        inset 0 1px 1px #fff8,
-        0 3px 5px #0005;
-
-    font-family: Georgia, 'Times New Roman', serif;
-
-    text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3em;
+  color: #20180d;
+  box-sizing: border-box;
+  width: 89%;
+  height: calc(var(--shelf) * .54);
+  margin-bottom: calc(1cqh + var(--shelf) * .04);
+  background: url('/images/club-life/plaque.svg') center/100% 100% no-repeat;
+  font: italic 900 clamp(10px,min(2.85cqw,3.2cqh),20px)/1 var(--coach-font-display);
+  position: relative;
 }
-
-/* Petites vis décoratives */
-
-.trophy-plaque::before,
-.trophy-plaque::after {
-    content: '';
-
-    position: absolute;
-
-    top: 50%;
-
-    width: .3cqw;
-    aspect-ratio: 1;
-
-    border-radius: 50%;
-
-    background: #936123;
-
-    transform: translateY(-50%);
-}
-
-.trophy-plaque::before {
-    left: .3cqw;
-}
-
-.trophy-plaque::after {
-    right: .3cqw;
-}
-
-.trophy-name {
-    font-size: min(1.02cqw, 1.9cqh);
-    font-weight: 800;
-    font-style: italic;
-
-    line-height: 1.1;
-}
-
-.trophy-count {
-    font-size: min(1.35cqw, 2.4cqh);
-    font-weight: 900;
-    font-style: italic;
-
-    line-height: 1;
-}
-
-/* Ajustement spécifique au trophée allemand */
-
-.trophy-image[src$='trophy-germany.webp'] {
-    transform: translateY(4%);
-}
-
-/* INTERACTION AVEC LES TROPHÉES */
-
-.trophy-slot {
-    border: 0;
-    background: transparent;
-    font: inherit;
-    color: inherit;
-}
-
-.trophy-slot:not(:disabled) {
-    cursor: pointer;
-}
-
-.trophy-slot:disabled {
-    cursor: default;
-    opacity: 1;
-}
-
-.trophy-slot:not(:disabled):hover .trophy-image {
-    filter:
-        drop-shadow(3px 5px 5px #0006) drop-shadow(0 0 8px #f4d99188);
-}
-
-.trophy-slot:not(:disabled):hover .trophy-plaque {
-    filter: brightness(1.12);
-}
-
-.trophy-slot:focus-visible {
-    outline: 2px solid #f4d991;
-    outline-offset: -3px;
-    border-radius: 6px;
-}
-
-@media (max-width: 1199px) {
-    .cabinet-logo { width: 10cqw; z-index: 1; pointer-events: none; }
-    .trophy-grid { grid-template-rows: 54% 46%; }
-    .trophy-slot { padding: 1.2cqw 0 .45cqw; }
-    .trophy-slot:nth-child(-n+2) { padding-top: 6cqw; }
-    .trophy-display { padding: 0 1cqw .8cqw; }
-    .trophy-plaque {
-        width: 91%;
-        min-height: 0;
-        padding: .6cqw 1.4cqw;
-        border-radius: 4px;
-    }
-    .trophy-name { font-size: clamp(11px, 3.1cqw, 18px); }
-    .trophy-count { font-size: clamp(12px, 3.6cqw, 22px); }
-    .trophy-plaque::before, .trophy-plaque::after { width: .65cqw; }
-}
+.trophy-slot:enabled:hover .trophy-plaque { filter: brightness(1.12); }
+.trophy-count { white-space: nowrap; }

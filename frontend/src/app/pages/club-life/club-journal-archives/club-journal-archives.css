@@ -4,7 +4,7 @@
   --fine-rule: #cabb9d;
   display: block;
   color: var(--ink);
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--coach-font-journal);
   overflow-wrap: anywhere;
 }
 

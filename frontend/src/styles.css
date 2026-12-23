@@ -26,7 +26,7 @@ html:has(app-private-navbar) {
   }
 
   /* Ces vues déduisent déjà la barre fixe. Le body réserve le bas. */
-  app-root:has(> app-club-dashboard, > app-club-squad, > app-club-calendar, > app-club-packs .packs-stage) {
+  app-root:has(> app-club-dashboard, > app-club-squad, > app-club-calendar, > app-club-match, > app-club-life, > app-club-shop, > app-club-packs .packs-stage) {
     min-height: 0;
   }
 }
@@ -66,11 +66,16 @@ app-club-match .quick-result-dialog form { display: flex; flex-wrap: wrap; gap: 
 app-club-match .quick-result-dialog button:focus-visible { outline: 2px solid #075438; outline-offset: 3px; }
 
 /* Le filtre suit le canal alpha du blason personnalisé, jamais le rectangle du ticket. */
+app-club-dashboard .next-match-card .custom-crest,
 app-club-calendar :is(.custom-crest, .europe-player app-club-logo, .team.is-player app-club-logo) {
   --edge: #08251ebf;
   filter: drop-shadow(1px 0 var(--edge)) drop-shadow(-1px 0 var(--edge))
     drop-shadow(0 1px var(--edge)) drop-shadow(0 -1px var(--edge));
 }
+app-club-dashboard .next-match-card:is(.competition-c1, .competition-c3) .custom-crest,
 app-club-calendar :is(.competition-c1, .competition-c3, .competition-league.selected-match-panel) .custom-crest,
 app-club-calendar .competition-fixture .custom-crest { --edge: #fff9ee70; }
 app-club-calendar :is(.standings-player, .cup-player) .custom-crest { --edge: #08251eaa; }
+
+/* Le nom complet figure sous la carte dans le onze adverse. */
+app-club-match .opponent-player .card-name { visibility: hidden; }

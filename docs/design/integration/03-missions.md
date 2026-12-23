@@ -78,13 +78,15 @@ Couvrir cinq révélations, réserve pleine, départs multiples, double appui, r
 
 ## INT-08 — Compétitions
 
-[Suivi INT-08 et vérifications](INT-08.md) · Recette graphique et technique en attente.
+[Suivi INT-08 et vérifications](INT-08.md) · Intégré dans main.
 
 **/club/calendar   ·   ClubCalendar** — Socle seul, ticket, trophées et quatre identités de compétition. A sur téléphone, mois puis ticket. Marges de 10 px à 320. Fenêtre de 690 px maximum en portrait tablette. Mois voisins, classement, buteurs, phase de ligue et tableau. Retour au même mois. Résultat, tour absent, archives. Le serveur décide de la rencontre jouable.
 
 Tester mois précédent/suivant, tours neutres, phases absentes, quatre codes buteurs, retour au mois initial. Archives étendues après F3.
 
 ## INT-09 — Direct
+
+[Suivi des trois volets et recette](INT-09.md) · INT-09, validée localement, et [INT-10 — Vie du club et boutiques](INT-10.md) en recette partagent une seule PR prévue vers main sur `feature/int-09-live-match`. Les deux lots restent à fusionner.
 
 **/club/match/:matchId   ·   ClubMatch** — Retransmission sportive. Championnat, coupe, C1 avec trophée en filigrane, Europa. B compact sur téléphone. Score surélevé, chrono centré. Fil central dès 360 px utiles en paysage. BUUUT !, blason et carte du buteur. Vitesses ×1, ×2, ×4, pause et accès par le bandeau adverse. But extérieur, tir, carton, arrêt. Utiliser les événements reçus sans inventer de passeur.
 
@@ -95,6 +97,8 @@ Tester mois précédent/suivant, tours neutres, phases absentes, quatre codes bu
 Scinder en 09a score/fil, 09b événements et banc, 09c séance et résultat. Tester pause ×1/2/4, quota, 5 zones, interruption, reprise, publication unique.
 
 ## INT-10 — Vie du club
+
+[Suivi des sept volets et recette](INT-10.md) · PR commune avec INT-09.
 
 **/club/life   ·   ClubLife et TrophyCabinet** — Socle du club, vitrine et trophées avec quantité distincte. Adapter le 390 aux téléphones voisins. Volets à côté de l’armoire dès que l’espace le permet. Quatre volets en deux parties, 180 puis 220 ms. Titre en 320 + 420 + 260 ms. Doublon, palmarès et mouvement réduit. Lecture des titres à définir et persister.
 

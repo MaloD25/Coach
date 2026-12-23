@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import {
   ComponentFixture,
   TestBed,
@@ -20,6 +21,7 @@ describe('StadiumCard', () => {
 
     await TestBed.configureTestingModule({
       imports: [StadiumCard],
+      providers: [provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(StadiumCard);
@@ -36,6 +38,20 @@ describe('StadiumCard', () => {
       'supporters',
       18420
     );
+  });
+
+  it('distingue la visite du niveau acquis', () => {
+    fixture.componentRef.setInput('catalog', [
+      component.stadium(),
+      { level: 4, name: 'Stade professionnel', capacity: 35000, price: 20000 },
+    ]);
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.levels button:last-child')!.click();
+    fixture.detectChanges();
+    expect(page.querySelector('.stadium-image')?.getAttribute('src')).toContain('level-4.webp');
+    expect(page.textContent).toContain('Aperçu');
+    expect(component.stadium()?.level).toBe(3);
   });
 
   it('crée le composant', () => {

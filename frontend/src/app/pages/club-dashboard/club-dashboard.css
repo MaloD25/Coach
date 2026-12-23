@@ -215,3 +215,7 @@ h2 { font-size: clamp(20px,2.1vw,36px); }
   .mobile-action:focus-visible { outline: none; box-shadow: inset 0 0 0 4px #08251e; text-decoration: underline; }
   .crest { top: 78%; width: 60%; }
 }
+
+@media (max-width: 960px) {
+  .next-match-card.competition-league .dashboard-club-logo.custom-crest { --edge: #fff9ee70; }
+}

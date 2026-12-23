@@ -2,7 +2,7 @@
 
 Le dossier de référence est conservé dans `docs/design/integration/`. Conserver les sources Figma comme références visuelles, pas de copie des images du jeu dans la documentation.
 
-Les lots INT-01 à INT-05 sont intégrés dans main. [INT-06 — Effectif](INT-06.md) et [INT-07 — Packs](INT-07.md) sont intégrés dans main. [INT-08 — Calendrier et compétitions](INT-08.md) est en recette sur `feature/int-08-calendar`. Une branche et une PR par lot.
+Les lots INT-01 à INT-05 sont intégrés dans main. [INT-06 — Effectif](INT-06.md) et [INT-07 — Packs](INT-07.md) sont intégrés dans main. [INT-08 — Calendrier et compétitions](INT-08.md) est intégré dans main. [INT-09 — Match en direct](INT-09.md) est validée localement. [INT-10 — Vie du club et boutiques](INT-10.md) en recette partage avec INT-09 une seule PR prévue vers main sur `feature/int-09-live-match`. Les deux lots restent à fusionner.
 
 [MASTER](https://www.figma.com/design/kuVBBWkbi8Ptbcv2DB5DnB/Coach?node-id=309-10983) · [Correspondance](https://www.figma.com/design/kuVBBWkbi8Ptbcv2DB5DnB/Coach?node-id=312-54041) · [Registre](https://www.figma.com/design/kuVBBWkbi8Ptbcv2DB5DnB/Coach?node-id=307-4609) · [Design system](https://www.figma.com/design/kuVBBWkbi8Ptbcv2DB5DnB/Coach?node-id=307-4790)
 

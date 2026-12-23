@@ -1,11 +1,11 @@
-<div class="club-life-page">
+<div class="club-life-page club-interior">
 
     <app-private-navbar class="club-life-navbar"
         [clubIdentity]="club()" [clubName]="club()?.name ?? 'Mon club'" />
 
-    <main class="club-life-main">
+    <main class="club-life-main" (keydown.escape)="closePanel()">
 
-        <div class="club-life-scene">
+        <div class="club-life-scene" [class.viewing]="panel()">
 
             @if (loading()) {
 
@@ -25,11 +25,52 @@
 
             <header class="club-life-header">
 
-                <h1>Vie du club</h1>
-
-                <span class="club-name">
-                    {{ currentClub.name }}
-                </span>
+                <h1><span class="sr-only">Vie du club · </span>Palmarès du club</h1>
+                <div class="club-identity">
+                    <strong class="club-name">{{ currentClub.name }}</strong>
+                    @if (panel()) {
+                    <button class="coach-close" #closePanelButton type="button" (click)="closePanel()">Fermer</button>
+                    } @else if (historyStats(); as stats) {
+                    <span>{{ stats.seasons }} saison{{ stats.seasons > 1 ? 's' : '' }}</span>
+                    }
+                </div>
+                <nav aria-label="Vie du club" class="club-actions" [hidden]="!!panel()">
+                    @for (section of sections; track section) {
+                    <button [attr.data-section]="section" #trigger type="button" (click)="openPanel(section, trigger)">
+                        <span class="action-label">{{ section }} <span aria-hidden="true">→</span></span>
+                        <span class="peek" aria-hidden="true">
+                            @switch (section) {
+                                @case ('Stade') {
+                                    @if (stadium(); as ground) {
+                                        <img [src]="stadiumImage(ground.level)" alt="" />
+                                    }
+                                    <span><strong>{{ currentClub.stadiumName }}</strong>{{ currentClub.supportersCount }} supporters</span>
+                                }
+                                @case ('Journal') {
+                                    @if (journalArticles()[0]; as latest) {
+                                        <span>{{ latest.date | date:'dd/MM/yyyy' }}<strong>{{ latest.title }}</strong></span>
+                                    } @else {
+                                        {{ journalLoading() ? 'Chargement…' : journalError() || 'Aucune actualité' }}
+                                    }
+                                }
+                                @case ('Boutique') {
+                                    <app-kit-preview [kitStyle]="currentClub.homeKitId" [resolution]="256"
+                                        [primary]="currentClub.primaryColor" [secondary]="currentClub.secondaryColor"
+                                        [details]="currentClub.detailColor" [logoId]="currentClub.logoId"
+                                        [storedLogoPalette]="currentClub.logoPalette" />
+                                    <span><strong>Maillot {{ kitName() }}</strong>Choisis ton modèle et ses trois couleurs avant l’achat.</span>
+                                }
+                                @case ('Historique') {
+                                    <span><strong>{{ historyStats()?.seasons ?? '—' }}</strong>Saisons</span>
+                                    <span><strong>{{ historyStats()?.wins ?? '—' }}</strong>Victoires</span>
+                                    <span><strong>{{ historyStats()?.goalsFor ?? '—' }}</strong>Buts marqués</span>
+                                    <span><strong>{{ historyStats()?.goalsAgainst ?? '—' }}</strong>Encaissés</span>
+                                }
+                            }
+                        </span>
+                    </button>
+                    }
+                </nav>
                 @if (historyLoading()) {
 
                 <small class="club-life-demo-label" role="status">
@@ -49,18 +90,23 @@
             <!-- ARMOIRE À TROPHÉES -->
 
             <div class="club-showcase">
+                <div class="display-case">
                 <app-trophy-cabinet class="club-life-cabinet" [country]="currentClub.country" [logoId]="currentClub.logoId"
                     [counts]="trophyCounts()" (trophySelected)="openTrophy($event)" />
+                @if (titles() !== null && historyStats(); as stats) {
+                <p class="title-count">{{ titles() }} titre{{ titles() === 1 ? '' : 's' }}　/　{{ stats.seasons }} saison{{ stats.seasons === 1 ? '' : 's' }}</p>
+                }
+                </div>
 
                 <!-- STATISTIQUES ET MEILLEUR BUTEUR -->
 
-                <app-club-history class="club-life-history" [stats]="historyStats()" [topScorer]="topScorer()"
+                <app-club-history class="club-panel club-life-history" [hidden]="panel() !== 'Historique'" [stats]="historyStats()" [topScorer]="topScorer()"
                     (scorersRequested)="openScorers()" />
             </div>
 
             <!-- JOURNAL DU CLUB -->
 
-            <app-club-journal class="club-life-journal" [articles]="journalArticles()"
+            <app-club-journal class="club-panel club-life-journal" [hidden]="panel() !== 'Journal'" [articles]="journalArticles()"
                 [customLogoId]="currentClub.logoId"
                 [loading]="journalLoading() && journalArticles().length === 0"
                 [error]="journalArticles().length === 0 ? journalError() : ''"
@@ -69,13 +115,13 @@
 
             <!-- STADE ET SUPPORTERS -->
 
-            <app-stadium-card class="club-life-stadium" [stadiumName]="currentClub.stadiumName" [stadium]="stadium()"
+            <app-stadium-card class="club-panel club-life-stadium" [hidden]="panel() !== 'Stade'" [stadiumName]="currentClub.stadiumName" [stadium]="stadium()" [catalog]="stadiumCatalog()"
                 [loading]="stadiumLoading()"
                 [supporters]="currentClub.supportersCount" [preview]="true" />
 
             <!-- APERÇU DE LA BOUTIQUE -->
 
-            <app-shop-preview class="club-life-shop" [club]="currentClub" [nextStadium]="nextStadium()"
+            <app-shop-preview class="club-panel club-life-shop" [hidden]="panel() !== 'Boutique'" [club]="currentClub" [nextStadium]="nextStadium()"
                 [maxLevelReached]="!!stadium() && !nextStadium()" />
 
             }
@@ -110,9 +156,9 @@
                     </h2>
                 </div>
 
-                <button type="button" class="history-dialog-close" aria-label="Fermer la fenêtre"
+                <button type="button" class="history-dialog-close coach-close" aria-label="Fermer la fenêtre"
                     (click)="closeHistoryDialog()">
-                    ×
+                    Fermer
                 </button>
 
             </header>

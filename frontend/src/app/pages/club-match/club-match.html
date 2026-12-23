@@ -1,10 +1,11 @@
 @let view = state();
-<div class="match-frame">
+<div class="match-frame" [class.review]="finished()" [class.changing]="replacementsOpen() && !regulationFinished()">
   <app-private-navbar [clubIdentity]="club()" [clubName]="club()?.name ?? (view.kind === 'ready'
       ? (view.match.playerAtHome ? view.match.homeTeam : view.match.awayTeam)
       : 'Mon club')" />
 
   <main class="match-page">
+    <div class="broadcast-art" aria-hidden="true"></div>
     @if (view.kind === 'loading') {
     <section class="notice" role="status">Chargement du match…</section>
     } @else if (view.kind === 'error') {
@@ -39,7 +40,7 @@
         <p class="sr-only">Tirs au but {{ penalties.home }} – {{ penalties.away }}</p>
         }
         <div class="scoreline" aria-hidden="true">
-          <div class="score-team score-team--home">
+          <div class="score-team score-team--home" [class.own]="match.playerAtHome">
             <app-club-logo class="club-logo" [clubLogoId]="match.homeClubLogoId"
               [customLogoId]="match.playerAtHome ? club()?.logoId : null" />
             <span class="score-team-name">{{ match.homeTeam }}</span>
@@ -63,7 +64,7 @@
             <span class="score-minute">Tirs au but {{ penalties.home }} – {{ penalties.away }}</span>
             }
           </div>
-          <div class="score-team score-team--away">
+          <div class="score-team score-team--away" [class.own]="!match.playerAtHome">
             <span class="score-team-name">{{ match.awayTeam }}</span>
             <app-club-logo class="club-logo" [clubLogoId]="match.awayClubLogoId"
               [customLogoId]="!match.playerAtHome ? club()?.logoId : null" />
@@ -107,7 +108,7 @@
         }
 
         @if (!liveShootout() || finished()) {
-        <button class="button button--paper opponent-button" type="button" (click)="openOpponentDialog(opponentDialog)">
+        <button class="button button--paper opponent-button" aria-haspopup="dialog" type="button" (click)="openOpponentDialog(opponentDialog)">
           Voir l'équipe adverse
         </button>
         }
@@ -125,9 +126,9 @@
         <header class="opponent-dialog-header">
           <h2 id="opponent-dialog-title">{{ opponent.name }}</h2>
 
-          <button type="button" class="opponent-dialog-close" aria-label="Fermer la composition adverse"
+          <button type="button" class="opponent-dialog-close coach-close" aria-label="Fermer la composition adverse"
             (click)="opponentDialog.close()">
-            ×
+            Fermer
           </button>
         </header>
 
@@ -141,10 +142,9 @@
 
             @if (slot.player; as player) {
             <div class="opponent-player" [class.opponent-player--dismissed]="slot.dismissed">
-              <app-player-card class="player-card-pack-mini match-mini" [player]="player" />
-              @if (player.name.length > 7) {
-              <span class="opponent-full-name" aria-hidden="true">{{ player.name }}</span>
-              }
+              <app-player-card [master]="true" class="lineup-card" [player]="player" />
+
+              <span class="opponent-full-name">{{ player.name }}</span>
               @if (slot.dismissed) {
               <span class="opponent-player-booking opponent-player-booking--red" title="Carton rouge"
                 aria-label="Carton rouge" role="img"></span>
@@ -199,24 +199,31 @@
     }
     } @else if (!finished()) {
     <div class="control-bar" role="group" aria-label="Commandes du direct">
-      <button class="button button--paper pause-button" type="button" [disabled]="regulationFinished()"
+      <button class="button button--paper pause-button" [attr.aria-pressed]="paused()" type="button" [disabled]="regulationFinished()"
         (click)="togglePause()">
-        {{ paused() ? 'Reprendre' : 'Pause' }}
+        <span class="control-text">{{ paused() ? 'Reprendre' : 'Pause' }}</span>
+        <svg class="mobile-icon" aria-hidden="true" viewBox="0 0 24 24"><path [attr.d]="paused() ? 'M6 2L21 12L6 22Z' : 'M5 3h5v18H5zM14 3h5v18h-5z'" /></svg>
       </button>
 
-      <div class="speed-control" role="group" aria-label="Vitesse de lecture">
+      <div class="speed-control" role="group" (keydown.escape)="speedMenu.set(false); speedToggle.focus()"
+        (focusout)="closeSpeedMenu($event)" aria-label="Vitesse de lecture">
         <span class="speed-label" aria-hidden="true">Vitesse</span>
-        @for (option of speeds; track option) {
-        <button class="button button--paper speed-button" type="button" [attr.aria-pressed]="speed() === option"
-          (click)="setSpeed(option)">×{{ option }}</button>
-        }
+        <button #speedToggle class="button speed-toggle" type="button" [attr.aria-expanded]="speedMenu()"
+          [attr.aria-label]="'Vitesse ×' + speed()" (click)="speedMenu.set(!speedMenu())">×{{ speed() }} ▾</button>
+        <div class="speed-options" [class.expanded]="speedMenu()">
+          @for (option of speeds; track option) {
+          <button class="button button--paper speed-button" type="button" [attr.aria-pressed]="speed() === option"
+            (click)="setSpeed(option); speedMenu.set(false); speedToggle.focus()" [attr.aria-label]="'Vitesse ×' + option">×{{ option }}</button>
+          }
+        </div>
       </div>
 
       <button #skipButton class="button button--solid skip-button" type="button" [disabled]="busy()"
         (click)="requestResult(quickConfirm())">
-        {{ regulationFinished()
+        <svg class="mobile-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M1 4L10 12L1 20ZM10 4L19 12L10 20ZM20 4H23V20H20Z" /></svg>
+        <span class="control-text">{{ regulationFinished()
         ? (busy() ? 'Enregistrement…' : 'Réessayer l’enregistrement')
-        : 'Passer au résultat' }}
+        : 'Passer au résultat' }}</span>
       </button>
       @if (confirmResult()) {
       <dialog #quickConfirmDialog class="quick-result-dialog" aria-labelledby="quick-confirm-title"
@@ -255,13 +262,14 @@
             <p class="award-reason">{{ award.player.name }} · {{ award.reason }}</p>
             <p class="award-team">{{ award.side === 'home' ? match.homeTeam : match.awayTeam }}</p>
           </div>
-          <app-player-card class="award-card" [player]="award.player" />
+          <app-player-card [master]="true" class="award-card" [player]="award.player" />
         </section>
         }
 
         <header class="feed-header">
           <div>
-            <h2 id="live-commentary">Commentaires en direct</h2>
+            <h2 id="live-commentary" class="sr-only">Commentaires en direct</h2>
+            <span class="feed-title" aria-hidden="true">Le fil du match</span>
           </div>
           <span class="feed-label">{{ finished() ? 'Récapitulatif' : paused() ? 'En pause' : 'En direct' }}</span>
         </header>
@@ -311,7 +319,7 @@
               [customLogoId]="match.playerAtHome === isHome ? club()?.logoId : null" /> {{ teamName }}</h2>
         </header>
 
-        <div class="highlight-stage">
+        <div class="highlight-stage" [class.frozen]="paused()" [class.fresh]="highlight && +highlight.id >= initialEventCount">
           @if (highlight) {
           @for (event of [highlight]; track event.id) {
           @if (event.kind === 'substitution') {
@@ -320,23 +328,32 @@
             <div class="swap-cards">
               <div class="swap-card swap-card--out">
                 <span class="swap-label">↙ Sortant</span>
-                <app-player-card class="player-card-pack-mini match-mini" [player]="event.outgoing" />
+                <app-player-card [master]="true" class="lineup-card" [player]="event.outgoing" />
               </div>
               <div class="swap-card swap-card--in">
                 <span class="swap-label">↗ Entrant</span>
-                <app-player-card class="player-card-pack-mini match-mini" [player]="event.incoming" />
+                <app-player-card [master]="true" class="lineup-card" [player]="event.incoming" />
               </div>
             </div>
           </div>
           } @else {
           <div class="highlight" [class.highlight--goal]="event.kind === 'goal'"
-            [class.highlight--save]="event.kind === 'save'" [attr.data-kind]="event.kind">
+            [class.highlight--save]="event.kind === 'save'"
+            [class.rival]="match.playerAtHome !== isHome" [attr.data-pace]="isHome ? homePace() : awayPace()" [attr.data-kind]="event.kind">
 
+            @if (event.kind === 'goal') {
+            <div class="goal-intro" aria-hidden="true">
+              <app-club-logo [clubLogoId]="isHome ? match.homeClubLogoId : match.awayClubLogoId"
+                [customLogoId]="match.playerAtHome === isHome ? club()?.logoId : null" />
+              <strong>BUUUT !</strong>
+            </div>
+            }
             <p class="highlight-ribbon">
               {{ eventLabels[event.kind] }} · {{ formatMatchMinute(event.minute) }}
             </p>
 
-            <app-player-card class="highlight-card match-mini" [player]="event.player" />
+            <app-player-card [master]="true" class="highlight-card" [player]="event.player" />
+            <p class="highlight-caption" aria-hidden="true">{{ event.player.name }}<small>{{ teamName }}</small></p>
 
             @if (event.kind === 'yellow-card'
             || event.kind === 'second-yellow-card'
@@ -364,96 +381,123 @@
     </div>
     }
     }
+    @if (view.kind === 'ready' && !regulationFinished()) {
+    <section #replacementDrawer tabindex="-1" id="match-replacements" class="replacement-drawer" (keydown.escape)="toggleReplacements()" aria-label="Remplacements"
+      [hidden]="!replacementsOpen()">
+      <div class="replacement-panel">
+        <header class="replacement-header">
+          <button type="button" class="coach-close compact-return" (click)="toggleReplacements()">Fermer</button>
+          <div>
+            <span class="replacement-kicker">Gestion de l’effectif</span>
+            <h3>Effectuer un changement</h3>
+          </div>
+          <div class="replacement-quota">
+            <strong>{{ myLineup().substitutionsRemaining }}<span> / 5</span></strong>
+            <span>Remplacements restants</span>
+          </div>
+        </header>
+
+        @if (substitution(); as change) {
+        <p class="replacement-confirmation" role="status">{{ change.text }}</p>
+        }
+        @if (substitutionError(); as message) {
+        <p class="replacement-error" role="alert">{{ message }}</p>
+        }
+
+        @if (myLineup().substitutionsRemaining === 0) {
+        <p class="replacement-empty">Les cinq remplacements ont été utilisés.</p>
+        } @else if (!myLineup().bench.length) {
+        <p class="replacement-empty">Aucun remplaçant disponible.</p>
+        } @else {
+        <div class="replacement-fields">
+          <fieldset class="replacement-group replacement-group--out">
+            <legend>↗ Sur le terrain</legend>
+            <div class="own-field">
+              @for (line of ownLines(); track $index) {
+              <div class="own-line">
+                @for (slot of line; track slot.index) {
+                <div class="pitch-slot">
+                  @if (slot.player; as player) {
+                  <label class="pitch-choice" [class.dismissed]="slot.dismissed">
+                    @if (!slot.dismissed) {
+                    <input class="sr-only" type="radio" name="outgoing" [value]="player.id"
+                      [checked]="outgoingId() === player.id" (change)="outgoingId.set(player.id)">
+                    }
+                    <span class="shirt">
+                      @if (club(); as identity) {
+                        @if (replacementsOpen() && identity.homeKitId) {
+                        <app-kit-preview aria-hidden="true" [resolution]="256" [kitStyle]="identity.homeKitId"
+                          [primary]="identity.primaryColor" [secondary]="identity.secondaryColor"
+                          [details]="identity.detailColor" [logoId]="identity.logoId" [storedLogoPalette]="identity.logoPalette" />
+                        }
+                      }
+                      <strong>{{ player.overallRating }}</strong>
+                      @if (slot.dismissed || cardFor(ownSide(), player.id) === 'yellow-card') {
+                      <span class="replacement-booking"><span class="sr-only">{{ slot.dismissed ? 'Expulsé' : 'Carton jaune' }}</span></span>
+                      }
+                    </span>
+                    <span class="pitch-name">{{ player.name }}</span>
+                  </label>
+                  }
+                </div>
+                }
+              </div>
+              }
+            </div>
+          </fieldset>
+          <fieldset class="replacement-group">
+            <legend>↘ Remplaçants</legend>
+            <div class="replacement-list">
+              @for (player of myLineup().bench; track player.id) {
+              <label class="replacement-option">
+                <input class="sr-only" type="radio" name="incoming" [value]="player.id" [checked]="incomingId() === player.id"
+                  (change)="incomingId.set(player.id)">
+                <span class="replacement-row">
+                  <app-player-card [master]="true" [player]="player" aria-hidden="true" />
+                  <span class="replacement-rating"><span class="sr-only">Note générale </span>{{ player.overallRating
+                    }}</span>
+                  <span class="replacement-identity">
+                    <strong>{{ player.name }}</strong>
+                    <span>{{ player.position }}</span>
+                  </span>
+                  @if (cardFor(ownSide(), player.id) === 'yellow-card') {
+                  <span class="replacement-booking"><span class="sr-only">Carton jaune</span></span>
+                  }
+                  <span class="replacement-check" aria-hidden="true"></span>
+                </span>
+              </label>
+              }
+            </div>
+          </fieldset>
+        </div>
+
+        <div class="replacement-footer">
+          <div class="replacement-preview" aria-live="polite">
+            @if (outgoingPlayer(); as outgoing) {
+            @if (incomingPlayer(); as incoming) {
+            <span class="replacement-kicker">Comparaison des notes générales</span>
+            <p class="replacement-comparison">
+              <span class="replacement-preview-out">{{ outgoing.name }} <b>{{ outgoing.overallRating }}</b></span>
+              <span aria-hidden="true">→</span>
+              <span class="replacement-preview-in">{{ incoming.name }} <b>{{ incoming.overallRating }}</b></span>
+            </p>
+            @if (outgoing.id === myLineup().goalkeeperId && incoming.position !== 'G') {
+            <p class="replacement-hint">Un joueur de champ peut prendre les gants, mais il encaissera plus facilement.</p>
+            }
+            } @else {
+            <p class="replacement-hint">Sélectionne un remplaçant disponible.</p>
+            }
+            } @else {
+            <p class="replacement-hint">Sélectionne un joueur sur le terrain.</p>
+            }
+          </div>
+          <button class="button button--paper replacement-submit" type="button"
+            [disabled]="busy() || !outgoingPlayer() || !incomingPlayer()" (click)="substitute()">Confirmer le
+            remplacement</button>
+        </div>
+        }
+      </div>
+    </section>
+    }
   </main>
 </div>
-
-@if (view.kind === 'ready' && !regulationFinished()) {
-<section #replacementDrawer tabindex="-1" id="match-replacements" class="replacement-drawer" aria-label="Remplacements"
-  [hidden]="!replacementsOpen()">
-  <div class="replacement-panel">
-    <header class="replacement-header">
-      <button type="button" class="button button--paper compact-return" (click)="toggleReplacements()">Retour au direct</button>
-      <div>
-        <span class="replacement-kicker">Gestion de l’effectif</span>
-        <h3>Effectuer un changement</h3>
-      </div>
-      <div class="replacement-quota">
-        <strong>{{ myLineup().substitutionsRemaining }}<span> / 5</span></strong>
-        <span>Remplacements restants</span>
-      </div>
-    </header>
-
-    @if (substitution(); as change) {
-    <p class="replacement-confirmation" role="status">{{ change.text }}</p>
-    }
-    @if (substitutionError(); as message) {
-    <p class="replacement-error" role="alert">{{ message }}</p>
-    }
-
-    @if (myLineup().substitutionsRemaining === 0) {
-    <p class="replacement-empty">Les cinq remplacements ont été utilisés.</p>
-    } @else if (!myLineup().bench.length) {
-    <p class="replacement-empty">Aucun remplaçant disponible.</p>
-    } @else {
-    <div class="replacement-fields">
-      @for (group of ['outgoing', 'incoming']; track group) {
-      @let isOutgoing = group === 'outgoing';
-      @let players = isOutgoing ? myLineup().starters : myLineup().bench;
-      @let selected = isOutgoing ? outgoingId : incomingId;
-      <fieldset class="replacement-group" [class.replacement-group--out]="isOutgoing">
-        <legend>
-          <span class="replacement-symbol" aria-hidden="true">{{ isOutgoing ? '↗' : '↘' }}</span>
-          {{ isOutgoing ? 'Sur le terrain' : 'Remplaçants' }}
-        </legend>
-        <div class="replacement-list">
-          @for (player of players; track player.id) {
-          <label class="replacement-option">
-            <input class="sr-only" type="radio" [name]="group" [value]="player.id" [checked]="selected() === player.id"
-              (change)="selected.set(player.id)">
-            <span class="replacement-row">
-              <span class="replacement-rating"><span class="sr-only">Note générale </span>{{ player.overallRating
-                }}</span>
-              <span class="replacement-identity">
-                <strong>{{ player.name }}</strong>
-                <span>{{ player.position }}</span>
-              </span>
-              @if (cardFor(ownSide(), player.id) === 'yellow-card') {
-              <span class="replacement-booking"><span class="sr-only">Carton jaune</span></span>
-              }
-              <span class="replacement-check" aria-hidden="true"></span>
-            </span>
-          </label>
-          }
-        </div>
-      </fieldset>
-      }
-    </div>
-
-    <div class="replacement-footer">
-      <div class="replacement-preview" aria-live="polite">
-        @if (outgoingPlayer(); as outgoing) {
-        @if (incomingPlayer(); as incoming) {
-        <span class="replacement-kicker">Comparaison des notes générales</span>
-        <p class="replacement-comparison">
-          <span class="replacement-preview-out">{{ outgoing.name }} <b>{{ outgoing.overallRating }}</b></span>
-          <span aria-hidden="true">→</span>
-          <span class="replacement-preview-in">{{ incoming.name }} <b>{{ incoming.overallRating }}</b></span>
-        </p>
-        @if (outgoing.id === myLineup().goalkeeperId && incoming.position !== 'G') {
-        <p class="replacement-hint">Un joueur de champ peut prendre les gants, mais il encaissera plus facilement.</p>
-        }
-        } @else {
-        <p class="replacement-hint">Sélectionne un remplaçant disponible.</p>
-        }
-        } @else {
-        <p class="replacement-hint">Sélectionne un joueur sur le terrain.</p>
-        }
-      </div>
-      <button class="button button--paper replacement-submit" type="button"
-        [disabled]="busy() || !outgoingPlayer() || !incomingPlayer()" (click)="substitute()">Confirmer le
-        remplacement</button>
-    </div>
-    }
-  </div>
-</section>
-}
