@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { afterNextRender, ElementRef, Injector, viewChild, Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, finalize, map, of, switchMap } from 'rxjs';
 import type { BallonOrClubPath, BallonOrPlace, BallonOrView } from '../../core/calendar/ballon-or';
@@ -31,6 +31,9 @@ export class BallonOrCeremony {
     readonly transitioning = input(false);
     readonly preparingChange = output<boolean>();
 
+    private readonly stage = viewChild.required<ElementRef<HTMLDialogElement>>('stage');
+    private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
+    private readonly injector = inject(Injector);
     private readonly api = inject(CareerCalendarApi);
     private readonly settings = inject(ProfileSettings);
     private readonly destroyRef = inject(DestroyRef);
@@ -69,9 +72,7 @@ export class BallonOrCeremony {
 
         if (this.open()) {
             if (this.complete()) {
-                this.open.set(false);
-                this.animateReveals.set(false);
-                this.announcement.set('');
+                this.dismiss();
             } else {
                 this.revealAll();
             }
@@ -82,12 +83,23 @@ export class BallonOrCeremony {
         else this.beginCeremony();
     }
 
+    protected dismiss(): void {
+        this.clearTimers();
+        if (!this.complete()) this.lastRevealedRank.set(4);
+        this.open.set(false);
+        this.animateReveals.set(false);
+        this.announcement.set('');
+        if (this.stage().nativeElement.open) this.stage().nativeElement.close();
+        afterNextRender(() => this.trigger()?.nativeElement.focus(), { injector: this.injector });
+    }
+
     protected revealed(place: BallonOrPlace): boolean {
         return place.rank >= this.lastRevealedRank();
     }
 
     protected selectPlayer(place: BallonOrPlace): void {
         if (!this.complete() || this.selectedRank() === place.rank) return;
+        this.animateReveals.set(false);
         this.selectedRank.set(place.rank);
         this.announcement.set(`${RANK_LABELS[place.rank - 1]} : ${place.name}`);
     }
@@ -98,14 +110,31 @@ export class BallonOrCeremony {
         return path.finish ? FINISH_LABELS[path.finish] : 'Résultat indisponible';
     }
 
-    protected goalBreakdown(place: BallonOrPlace) {
-        return place.byCompetition.filter(({ competition, appearances }) =>
-            appearances > 0 && competition !== null && (
-                competition.foreignLeagueId !== null || competition.code === 'PILOT_LEAGUE'
-                || competition.code === 'CHAMPIONS_LEAGUE' || competition.code === 'EUROPA_LEAGUE'
-            ),
-        );
-    }
+    protected readonly competitionRows = computed(() => {
+        const player = this.selectedPlayer();
+        if (!player) return [];
+        const paths = this.view().clubPaths?.[player.teamId] ?? [];
+        const goals = new Map<string, { name: string; goals: number }>();
+        for (const line of player.byCompetition) {
+            const competition = line.competition;
+            if (!competition || !line.appearances || player.family === 'KEEPER') continue;
+            const key = competition.foreignLeagueId == null
+                ? competition.code : 'FOREIGN_LEAGUE:' + competition.foreignLeagueId;
+            goals.set(key, { name: competition.name, goals: line.goals });
+        }
+        const rows = paths.map(path => ({
+            code: path.code,
+            name: path.name,
+            result: this.pathLabel(path),
+            goals: goals.get(path.code)?.goals,
+        }));
+        for (const [code, line] of goals) {
+            if (!paths.some(path => path.code === code)) {
+                rows.push({ code, name: line.name, result: '—', goals: line.goals });
+            }
+        }
+        return rows;
+    });
 
     private prepare(): void {
         const seasonId = this.seasonId();
@@ -140,6 +169,9 @@ export class BallonOrCeremony {
     private beginCeremony(): void {
         this.selectedRank.set(1);
         this.open.set(true);
+        afterNextRender(() => {
+            if (this.open()) this.stage().nativeElement.showModal();
+        }, { injector: this.injector });
         if (this.complete()) return;
 
         if (!this.podium().length || this.settings.reducedMotion() || !this.settings.value().ballonOrAnimation) {

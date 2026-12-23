@@ -1,296 +1,279 @@
-<app-private-navbar [clubIdentity]="club()" [clubName]="clubName()" />
-
 <main class="season-report-page">
     <div class="report-container">
-
-        <a routerLink="/club/calendar" class="report-back">
-            ← Retour au calendrier
-        </a>
-
+        @if (state() !== 'ready') { <a routerLink="/club/calendar" class="report-back">← Retour au calendrier</a> }
         @switch (state()) {
-
-        @case ('loading') {
-        <p class="report-feedback" role="status">
-            Chargement du bilan de saison…
-        </p>
-        }
-
-        @case ('unfinished') {
-        <section class="report-feedback">
-            <h1>La saison est encore en cours</h1>
-            <p>Termine toutes les compétitions avant de consulter ton bilan.</p>
-            <a routerLink="/club/calendar">Retour au calendrier</a>
-        </section>
-        }
-
-        @case ('error') {
-        <section class="report-feedback">
-            <h1>Impossible de charger le bilan</h1>
-            <p role="alert">Une erreur est survenue.</p>
-            <button type="button" (click)="loadReport()">
-                Réessayer
-            </button>
-        </section>
-        }
-
-        @case ('ready') {
-        @if (report(); as summary) {
-
-        <header class="report-hero">
-            <span class="report-eyebrow">
-                SAISON {{ seasonLabel() }}
-            </span>
-
-            <h1>BILAN DE SAISON</h1>
-            <p>{{ summary.clubName }}</p>
-
-            <span class="report-hero-subtitle">
-                Une saison s'achève. Ton histoire continue.
-            </span>
-        </header>
-
-        @if (summary.ballonOr; as award) {
-            @for (seasonId of [summary.seasonId]; track seasonId) {
-                <app-ballon-or-ceremony [award]="award" [seasonId]="seasonId" [season]="seasonLabel()"
-                    [transitioning]="startingNextSeason()" (preparingChange)="preparingBallonOr.set($event)" />
-            }
-        }
-
-        <div class="report-grid">
-
-            <section class="report-panel" aria-labelledby="league-title">
-                <h2 id="league-title">Championnat</h2>
-
-                <div class="report-ranking">
-                    <strong class="report-rank">
-                        {{ summary.clubLeague.position }}<small>e</small>
-                    </strong>
-                    <span>Classement final</span>
-                </div>
-
-                <div class="report-stats">
-                    <div>
-                        <strong>{{ summary.clubLeague.points }}</strong>
-                        <span>Points</span>
-                    </div>
-                    <div>
-                        <strong>{{ summary.clubLeague.wins }}</strong>
-                        <span>Victoires</span>
-                    </div>
-                    <div>
-                        <strong>{{ summary.clubLeague.draws }}</strong>
-                        <span>Nuls</span>
-                    </div>
-                    <div>
-                        <strong>{{ summary.clubLeague.losses }}</strong>
-                        <span>Défaites</span>
-                    </div>
-                    <div>
-                        <strong>{{ summary.clubLeague.goalsFor }}</strong>
-                        <span>Buts marqués</span>
-                    </div>
-                    <div>
-                        <strong>{{ summary.clubLeague.goalsAgainst }}</strong>
-                        <span>Buts encaissés</span>
-                    </div>
-                </div>
-
-                <p class="report-winner">
-                    Champion : <strong><app-club-logo [clubLogoId]="summary.leagueWinnerClubLogoId"
-                            [customLogoId]="summary.clubLeague.position === 1 ? club()?.logoId : null" /> {{
-                        summary.leagueWinner }}</strong>
-                </p>
-            </section>
-
-            <section class="report-panel" aria-labelledby="cup-title">
-                <h2 id="cup-title">Coupe nationale</h2>
-
-                @if (summary.cup; as cup) {
-                <div class="report-cup">
-                    <span class="report-cup-symbol" aria-hidden="true">★</span>
-                    <strong>{{ cupResultLabel() }}</strong>
-                    <span>Parcours de ton club</span>
-                </div>
-
-                <p class="report-winner">
-                    Vainqueur : <strong><app-club-logo [clubLogoId]="cup.winnerClubLogoId"
-                            [customLogoId]="cup.result === 'VAINQUEUR' ? club()?.logoId : null" /> {{
-                        cup.winner }}</strong>
-                </p>
-                } @else {
-                <p>Aucune coupe nationale pour cette saison.</p>
-                }
-            </section>
-
-        </div>
-        @let europe = europeanReport();
-
-        @if (europe.kind === 'ready') {
-
-        <section class="report-panel" aria-labelledby="europe-report-title">
-
-            <h2 id="europe-report-title">
-
-                <img [src]="europe.image" alt="" width="22" height="30" />
-
-                {{ europe.name }}
-
-            </h2>
-
-            <div class="report-cup">
-
-                <span class="report-cup-symbol" aria-hidden="true">
-                    ★
-                </span>
-
-                <strong>{{ europe.outcome }}</strong>
-
-                <span>Parcours européen de ton club</span>
-
-            </div>
-
-            @if (europe.winner) {
-
-            <p class="report-winner">
-
-                Vainqueur :
-
-                <strong>
-                    {{ europe.winner }}
-                </strong>
-
-            </p>
-
-            }
-
-        </section>
-
-        } @else if (europe.kind === 'loading') {
-
-        <p class="report-feedback" role="status">
-            Chargement du bilan européen…
-        </p>
-
-        } @else if (europe.kind === 'error') {
-
-        <p class="report-feedback" role="alert">
-            Impossible de charger le bilan européen.
-        </p>
-
-        }
-        <section class="report-panel report-trophies" aria-labelledby="trophies-title">
-
-            <h2 id="trophies-title">Palmarès de la saison</h2>
-
-            @if (summary.trophies.length > 0) {
-            <ul class="report-trophy-list">
-                @for (trophy of summary.trophies; track trophy) {
-                <li>
-                    <span aria-hidden="true">★</span>
-                    {{ trophy }}
-                </li>
-                }
-            </ul>
-            } @else {
-            <p>Aucun trophée remporté cette saison.</p>
-            }
-        </section>
-
-        <section class="report-panel report-scorers" aria-labelledby="scorers-title">
-
-            <div class="report-scorers-heading">
-                <div>
-                    <p class="report-scorers-eyebrow">
-                        PERFORMANCES INDIVIDUELLES
-                    </p>
-                    <h2 id="scorers-title">Buteurs de ton club</h2>
-                </div>
-
-                <span class="report-scorers-season">
-                    Saison {{ seasonLabel() }}
-                </span>
-            </div>
-
-            @switch (scorersState()) {
-
             @case ('loading') {
-            <p class="report-scorers-message" role="status">
-                Chargement des buteurs…
-            </p>
+                <p class="report-feedback" role="status">
+                    Chargement du bilan de saison…
+                </p>
             }
-
+            @case ('unfinished') {
+                <section class="report-feedback">
+                    <h1>La saison est encore en cours</h1>
+                    <p>Termine toutes les compétitions avant de consulter ton bilan.</p>
+                    <a routerLink="/club/calendar">Retour au calendrier</a>
+                </section>
+            }
             @case ('error') {
-            <p class="report-scorers-message" role="alert">
-                Impossible de charger les buteurs.
-            </p>
+                <section class="report-feedback">
+                    <h1>Impossible de charger le bilan</h1>
+                    <p role="alert">Une erreur est survenue.</p>
+                    <button type="button" (click)="loadReport()">
+                        Réessayer
+                    </button>
+                </section>
             }
-
             @case ('ready') {
-            @if (scorers().length > 0) {
+                @if (report(); as summary) {
+                    <nav [attr.inert]="startingNextSeason() && !nextSeasonError() ? '' : null" class="chapters" aria-label="Sommaire du bilan">
+                        <a routerLink="/club" aria-label="Accueil du club"><app-club-logo [customLogoId]="club()?.logoId" /></a>
+                        <button type="button" (click)="goTo(intro)">Bilan</button>
+                        <button type="button" (click)="goTo(domestic)">{{ club()?.country || 'National' }}</button>
+                        @for (item of europe; track item.code; let i = $index) {
+                            <button type="button" (click)="goTo(international, i)">{{ item.shortcut }}</button>
+                        }
+                        <button type="button" (click)="goTo(eleven)">Onze</button>
+                        @if (summary.ballonOr) {
+                            <button type="button" class="gold" (click)="goTo(awardSection)">Ballon d’Or</button>
+                        }
+                        <button type="button" (click)="goTo(honours)">Palmarès</button>
+                        <a routerLink="/club/calendar">Calendrier</a>
+                    </nav>
+                    <div class="chapters-body" [attr.inert]="startingNextSeason() && !nextSeasonError() ? '' : null">
+                        <header #intro tabindex="-1" class="report-hero club-interior">
+                            <a routerLink="/club/calendar" class="report-back">← Retour au calendrier</a>
+                            <app-club-logo class="crest" [customLogoId]="club()?.logoId" [storedPalette]="club()?.logoPalette" />
+                            <span class="report-eyebrow">
+                                SAISON {{ seasonLabel() }}
+                            </span>
+                            <h1>BILAN DE SAISON</h1>
+                            <p>{{ summary.clubName }}</p>
+                            <span class="report-hero-subtitle">
+                                Une saison s'achève. Ton histoire continue.
+                            </span>
+                        </header>
+                        <div #domestic tabindex="-1" class="report-grid">
+                            <section class="report-panel" aria-labelledby="league-title">
+                                <h2 id="league-title">Championnat</h2>
+                                @if (leagueImage(); as image) { <img class="cup" [src]="image" alt="" /> }
+                                <div class="report-ranking">
+                                    <strong class="report-rank">
+                                        {{ summary.clubLeague.position }}<small>{{ summary.clubLeague.position === 1 ? 'er' : 'e' }}</small>
+                                    </strong>
 
-            <ol class="report-scorers-list">
-                @for (
-                scorer of scorers();
-                track scorer.playerId;
-                let i = $index
-                ) {
-                <li class="report-scorer" [class.report-scorer-first]="i === 0">
-
-                    <span class="report-scorer-rank">
-                        {{ i + 1 }}
-                    </span>
-
-                    <span class="report-scorer-name">
-                        {{ scorer.playerName }}
-                    </span>
-
-                    <span class="report-scorer-goals">
-                        <strong>{{ scorer.goals }}</strong>
-                        <small>
-                            {{ scorer.goals === 1 ? 'but' : 'buts' }}
-                        </small>
-                    </span>
-                </li>
+                                </div>
+                                <div class="report-stats">
+                                    <div>
+                                        <strong>{{ summary.clubLeague.points }}</strong>
+                                        <span>Points</span>
+                                    </div>
+                                    <div>
+                                        <strong>{{ summary.clubLeague.wins }}</strong>
+                                        <span>Victoires</span>
+                                    </div>
+                                    <div>
+                                        <strong>{{ summary.clubLeague.draws }}</strong>
+                                        <span>Nuls</span>
+                                    </div>
+                                    <div>
+                                        <strong>{{ summary.clubLeague.losses }}</strong>
+                                        <span>Défaites</span>
+                                    </div>
+                                    <div>
+                                        <strong>{{ summary.clubLeague.goalsFor }}</strong>
+                                        <span>Buts marqués</span>
+                                    </div>
+                                    <div>
+                                        <strong>{{ summary.clubLeague.goalsAgainst }}</strong>
+                                        <span>Buts encaissés</span>
+                                    </div>
+                                </div>
+                                <p class="report-winner">
+                                    Champion : <strong><app-club-logo [clubLogoId]="summary.leagueWinnerClubLogoId"
+                                    [customLogoId]="summary.clubLeague.position === 1 ? club()?.logoId : null" /> {{
+                                    summary.leagueWinner }}</strong>
+                                    <span>Classement final de ton club</span>
+                                </p>
+                                <button #league type="button" class="details" (click)="inspect(league, {code: 'PILOT_LEAGUE', title: 'Championnat'})">
+                                    Voir le championnat　→
+                                </button>
+                            </section>
+                            <section class="report-panel" aria-labelledby="cup-title">
+                                <h2 id="cup-title">Coupe nationale</h2>
+                                <img class="cup" [src]="cupImage" alt="" />
+                                @if (summary.cup; as cup) {
+                                    <div class="report-cup">
+                                        <strong>{{ cupResultLabel() }}</strong>
+                                        <span>{{ summary.clubName }}　/　{{ cup.result === 'VAINQUEUR' ? 'Finale remportée' : 'Parcours en coupe' }}</span>
+                                    </div>
+                                    <p class="report-winner">
+                                        Vainqueur : <strong><app-club-logo [clubLogoId]="cup.winnerClubLogoId"
+                                        [customLogoId]="cup.result === 'VAINQUEUR' ? club()?.logoId : null" /> {{
+                                        cup.winner }}</strong>
+                                        <span>Parcours de ton club</span>
+                                    </p>
+                                } @else {
+                                    <p>Aucune coupe nationale pour cette saison.</p>
+                                }
+                                <button #cupButton type="button" class="details" (click)="inspect(cupButton, {code: 'NATIONAL_CUP', title: 'Coupe nationale'})">
+                                    Voir la compétition　→
+                                </button>
+                            </section>
+                        </div>
+                        <div #international>
+                            @for (item of europe; track item.code) {
+                                @let result = item.state();
+                                <section class="report-panel european" tabindex="-1" [class.europa]="item.code === 'EUROPA_LEAGUE'"
+                                    [attr.aria-labelledby]="item.code">
+                                    <span>Europe　/　{{ seasonLabel() }}</span>
+                                    <h2 [id]="item.code"><img [src]="item.image" alt="" />{{ item.title }}</h2>
+                                    @switch (result.kind) {
+                                        @case ('ready') {
+                                            @let champion = result.view.knockout?.champion;
+                                            <p class="report-winner">
+                                                Vainqueur
+                                                <strong>
+                                                    @if (champion) {
+                                                        <app-club-logo [clubLogoId]="champion.clubLogoId"
+                                                            [customLogoId]="champion.playerControlled ? club()?.logoId : null" />
+                                                    }
+                                                    {{ champion?.teamName ?? '—' }}
+                                                </strong>
+                                            </p>
+                                            <div class="report-cup">{{ summary.clubName }}　/　<strong>{{ result.outcome }}</strong></div>
+                                            @if (result.final) { <p>Finale　•　{{ result.final }}</p> }
+                                        }
+                                        @case ('loading') { <p role="status">Chargement du bilan européen…</p> }
+                                        @case ('error') { <p role="alert">Impossible de charger le bilan européen.</p> }
+                                        @case ('absent') { <p>Compétition indisponible pour cette saison.</p> }
+                                    }
+                                    <button #detailsButton class="details" type="button" [disabled]="result.kind !== 'ready'"
+                                        (click)="result.kind === 'ready' && inspect(detailsButton, {code: item.code, title: item.title, europe: result.view})">
+                                        Voir la compétition　→
+                                    </button>
+                                </section>
+                            }
+                        </div>
+                        <section #eleven tabindex="-1" class="eleven" aria-labelledby="year-title">
+                            <div>
+                                <span>Sélection internationale</span>
+                                <h2 id="year-title">Équipe de l’année</h2>
+                                <strong>4–3–3</strong>
+                                <p>Aucune sélection officielle disponible pour cette saison.</p>
+                            </div>
+                            <div class="pitch" aria-hidden="true">
+                                @for (row of formation; track $index) {
+                                    <div class="line">
+                                        @for (slot of row; track slot) {
+                                            <span>—</span>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </section>
+                        <app-competition-dialog [class]="competitionTheme(active()?.code)"
+                            [title]="(active()?.title ?? '') + ' · ' + seasonLabel()" (closed)="active.set(null)">
+                            @if (active(); as competition) {
+                                <app-season-competition [competition]="competition" [seasonId]="summary.seasonId"
+                                    [logo]="club()?.logoId ?? null" />
+                            }
+                        </app-competition-dialog>
+                        <div #awardSection tabindex="-1">
+                            @if (summary.ballonOr; as award) {
+                                @for (seasonId of [summary.seasonId]; track seasonId) {
+                                    <app-ballon-or-ceremony [award]="award" [seasonId]="seasonId" [season]="seasonLabel()"
+                                        [transitioning]="startingNextSeason()" (preparingChange)="preparingBallonOr.set($event)" />
+                                }
+                            }
+                        </div>
+                        <div #honours tabindex="-1" class="honours club-interior">
+                            <header class="club-line"><app-club-logo [customLogoId]="club()?.logoId" />{{ summary.clubName }}<span>Palmarès　/　{{ seasonLabel() }}</span></header>
+                            <section class="report-panel report-trophies" aria-labelledby="trophies-title">
+                                <h2 id="trophies-title">Palmarès de la saison</h2>
+                                @if (summary.trophies.length > 0) {
+                                    <ul class="report-trophy-list">
+                                        @for (trophy of summary.trophies; track trophy) {
+                                            <li>
+                                                @if (trophyImage(trophy); as image) { <img [src]="image" alt="" /> }
+                                                {{ trophy }}
+                                            </li>
+                                        }
+                                    </ul>
+                                } @else {
+                                    <p>Aucun trophée remporté cette saison.</p>
+                                }
+                            </section>
+                            <section class="report-panel report-scorers" aria-labelledby="scorers-title">
+                                <h2 id="scorers-title">Buteurs de ton club</h2>
+                                @switch (scorersState()) {
+                                    @case ('loading') {
+                                        <p class="report-scorers-message" role="status">
+                                            Chargement des buteurs…
+                                        </p>
+                                    }
+                                    @case ('error') {
+                                        <p class="report-scorers-message" role="alert">
+                                            Impossible de charger les buteurs.
+                                        </p>
+                                    }
+                                    @case ('ready') {
+                                        @if (scorers().length > 0) {
+                                            <ol class="report-scorers-list">
+                                                @for (scorer of scorers(); track scorer.playerId; let i = $index) {
+                                                    <li class="report-scorer" [class.report-scorer-first]="i === 0">
+                                                        <span class="report-scorer-rank">
+                                                            {{ i + 1 }}
+                                                        </span>
+                                                        <span class="report-scorer-name">
+                                                            {{ scorer.playerName }}
+                                                        </span>
+                                                        <span class="report-scorer-goals">
+                                                            <strong>{{ scorer.goals }}</strong>
+                                                            <small>
+                                                                {{ scorer.goals === 1 ? 'but' : 'buts' }}
+                                                            </small>
+                                                        </span>
+                                                    </li>
+                                                }
+                                            </ol>
+                                        } @else {
+                                            <p class="report-scorers-message">
+                                                Aucun buteur enregistré pour cette saison.
+                                            </p>
+                                        }
+                                    }
+                                }
+                                <p class="report-scorers-note">
+                                    Le classement inclut les buts enregistrés en direct et en simulation rapide.
+                                    Certaines anciennes rencontres peuvent manquer de relevés.
+                                </p>
+                            </section>
+                            <footer class="report-footer">
+                                <p>Le bilan est enregistré dans l'histoire de ton club.</p>
+                                @if (nextSeasonError()) {
+                                    <p class="report-action-error" role="alert">
+                                        {{ nextSeasonError() }}
+                                    </p>
+                                }
+                                <button type="button" class="report-action start-next-season" [disabled]="startingNextSeason() || preparingBallonOr()"
+                                    (click)="startNextSeason()">
+                                    @if (startingNextSeason()) {
+                                        Préparation de la saison suivante…
+                                    } @else {
+                                        Commencer la saison suivante
+                                    }
+                                </button>
+                            </footer>
+                        </div>
+                    </div>
+                    @if (startingNextSeason() && !nextSeasonError()) {
+                        <div role="status" class="preparation">
+                            <app-club-logo [customLogoId]="club()?.logoId" />
+                            Préparation de la saison suivante…
+                        </div>
+                    }
                 }
-            </ol>
-
-            } @else {
-            <p class="report-scorers-message">
-                Aucun buteur enregistré pour cette saison.
-            </p>
             }
-            }
-            }
-
-            <p class="report-scorers-note">
-                Le classement inclut les buts enregistrés en direct et en simulation rapide.
-                Certaines anciennes rencontres peuvent manquer de relevés.
-            </p>
-
-        </section>
-
-
-        <footer class="report-footer">
-            <p>Le bilan est enregistré dans l'histoire de ton club.</p>
-
-            @if (nextSeasonError()) {
-            <p class="report-action-error" role="alert">
-                {{ nextSeasonError() }}
-            </p>
-            }
-
-            <button type="button" class="report-action start-next-season" [disabled]="startingNextSeason() || preparingBallonOr()"
-                (click)="startNextSeason()">
-                @if (startingNextSeason()) {
-                Préparation de la saison suivante…
-                } @else {
-                Commencer la saison suivante
-                }
-            </button>
-        </footer>
-
-        }
-        }
         }
     </div>
 </main>

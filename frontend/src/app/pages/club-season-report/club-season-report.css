@@ -1,349 +1,253 @@
 :host {
-    display: flex;
-    flex-direction: column;
-    min-height: 100dvh;
-    background: #e5eadb;
-    color: #153b27;
-    font-family: 'Segoe UI', system-ui, sans-serif;
+  --gold: #e8c379;
+  --coach-nav-bottom: 0px;
+  --title: italic 900 clamp(24px,min(3vw,5dvh),48px)/1.08 var(--coach-font-display);
+  background: #071c1a;
 }
-
-.season-report-page {
-    flex: 1;
-    padding: clamp(20px, 4vw, 56px);
-}
-
 .report-container {
-    max-width: 1160px;
-    margin: 0 auto;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
 }
-
-.report-back {
-    display: inline-block;
-    margin-bottom: 22px;
-    color: #21583b;
-    text-decoration: none;
-    font-weight: 700;
+.chapters {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: clamp(48px,7.65dvh,68px);
+  border-bottom: 2px solid #ad8e4d;
+  --club-logo-size: clamp(32px,5dvh,46px);
 }
-
+.chapters :is(button,a) {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: italic 900 clamp(16px,1.35vw,22px)/1.15 var(--coach-font-display);
+  flex: 1;
+  padding: 2px;
+}
+.chapters a:first-child { flex: none; padding-inline: 1vw; }
+.chapters :is(button,a):hover { background: #19513f; }
+.chapters .gold,.report-eyebrow,.report-hero p { color: var(--gold); }
+.chapters-body { flex: 1; overflow: auto; scrollbar-color: #9f895b #071c1a; }
+.report-feedback,.report-back { padding: clamp(16px,3vw,40px) 5vw; }
+.report-back:hover,.report-feedback a { text-decoration: underline; }
+.report-feedback { margin: auto; display: grid; gap: 20px; }
 .report-hero {
-    padding: clamp(30px, 5vw, 64px);
-    text-align: center;
-    border-radius: 24px;
-    background: linear-gradient(140deg, #09502d, #052c1c);
-    color: #fffdf5;
-    box-shadow: 0 12px 36px #153b272e;
+  min-height: clamp(365px,min(69dvh,43vw),740px);
+  justify-content: center;
+  gap: clamp(12px,3dvh,36px);
+  padding: 11dvh 35% 6dvh 5%;
+  background: linear-gradient(107deg,transparent 64%,#842f3c99 64% 85%,transparent 85%),
+              linear-gradient(125deg,#0b352c,#22211e 64%,#453534);
+  border-top: 4px solid #d5ab50;
 }
+.report-hero::before { opacity: .22; }
+.report-hero .report-back { position: absolute; top: 0; left: 0; font-size: clamp(16px,1.4vw,24px); }
+.report-eyebrow { font-weight: 700; font-size: clamp(16px,1.55vw,24px); }
+h1 { font-size: clamp(38px,min(8vw,14dvh),150px); }
+.report-hero p,.club-line { font: var(--title); font-size: clamp(30px,min(4vw,8dvh),84px); }
+.report-hero-subtitle { font-size: clamp(16px,1.8vw,30px); }
+.crest { position: absolute; right: 8%; --club-logo-size: min(23vw,42dvh); }
+.report-grid,.honours { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
 
-.report-eyebrow {
-    color: #f4bb36;
-    font-size: .9rem;
-    font-weight: 850;
-    letter-spacing: .2em;
+.report-grid { min-height: min(81dvh,720px); }
+.report-panel { min-width: 0; }
+.report-panel h2 { text-transform: uppercase; }
+.report-grid .report-panel {
+  display: grid;
+  grid-template-columns: 35% minmax(0,1fr);
+  grid-template-rows: auto auto 1fr auto;
+  align-items: center;
+  gap: clamp(12px,2.4dvh,30px) 5%;
+  padding: clamp(16px,4dvh,48px) 3vw;
+  border-top: 5px solid var(--accent);
+  --accent: var(--mint);
+  --wash: #0a392e;
+  background: linear-gradient(108deg,transparent 64%,#ffffff0c 64% 70%,transparent 70% 73%,#ffffff09 73% 80%,transparent 80%),
+              linear-gradient(110deg,var(--wash),#101d1c);
 }
-
-.report-hero h1 {
-    margin: 14px 0;
-    font-size: clamp(2rem, 5vw, 4rem);
-    font-weight: 900;
-    letter-spacing: -.04em;
+.report-grid .report-panel + .report-panel { --accent: #f9be57; --wash: #402114; }
+.report-grid h2 { grid-column: 1/-1; }
+.cup { height: clamp(115px,30dvh,320px); width: 100%; object-fit: contain; }
+.report-winner { display: grid; gap: .8em; color: var(--accent); font-weight: 700; text-transform: uppercase; }
+.report-grid .report-winner { grid-area: 2/2; }
+.report-winner strong { font: var(--title); text-transform: none; color: var(--coach-game-ink); --club-logo-size: clamp(38px,4vw,82px); }
+.report-winner span { font-weight: 500; text-transform: none; color: var(--coach-game-ink); }
+.report-ranking,.report-grid .report-cup {
+  grid-area: 3/1/4/-1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .6em;
+  border-top: 1px solid #fff4;
+  align-self: stretch;
+  padding-block: 1em;
 }
-
-.report-hero p {
-    font-size: 1.4rem;
-    font-weight: 700;
+.report-rank,.report-grid .report-cup strong { font: var(--title); color: var(--accent); }
+.report-rank { font-size: clamp(32px,5vw,82px); }
+.report-stats { grid-area: 3/1/4/-1; padding-left: 20%; display: grid; grid-template-columns: repeat(3,1fr); gap: 1em; }
+.report-stats div { display: flex; align-items: center; gap: .75em; flex-wrap: wrap; }
+.report-stats strong { font: var(--title); font-size: clamp(20px,2.2vw,40px); }
+.report-stats span { font-size: clamp(13px,1vw,18px); }
+.details {
+  min-height: 44px;
+  padding: .5em 2em;
+  color: #0b1816;
+  background: var(--accent);
+  border: 0;
+  clip-path: var(--slant);
+  justify-self: start;
+  font: italic 900 clamp(18px,1.65vw,32px)/1.1 var(--coach-font-display);
 }
-
-.report-hero-subtitle {
-    color: #d4e5d7;
+.report-grid .details { grid-area: 4/1/5/-1; }
+.details:enabled:hover { filter: brightness(1.15); }
+.details:focus-visible { outline: 3px solid #071c1a; outline-offset: -6px; }
+.european {
+  --accent: #74b6ff;
+  min-height: min(65dvh,560px);
+  position: relative;
+  padding: 4dvh 38% 4dvh 5%;
+  display: grid;
+  align-content: center;
+  gap: 2dvh;
+  background: linear-gradient(113deg,#030d2c 60%,#0a1c4c 60% 76%,#030d2c 76%);
+  border-top: 4px solid #1354d6;
 }
-
-.report-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px;
-    margin-top: 24px;
+.european::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #1354d6;
+  mask: url('/images/match/c1-mask.png') 26% center / auto 135% no-repeat;
+  opacity: .14;
+  pointer-events: none;
 }
-
-.report-panel {
-    padding: clamp(20px, 3vw, 32px);
-    border: 1px solid #c4cdb9;
-    border-radius: 18px;
-    background: #faf9f2;
-    box-shadow: 0 4px 16px #153b2714;
+.european > * { z-index: 1; }
+.europa {
+  --accent: #ff912d;
+  border-color: var(--accent);
+  background: linear-gradient(110deg,#16191c,#1e2022 68%,#131313);
 }
-
-.report-panel h2 {
-    margin: 0 0 22px;
-    text-transform: uppercase;
-    font-size: 1.3rem;
-    letter-spacing: .04em;
+.europa::before {
+  mask: none;
+  background: repeating-linear-gradient(110deg,transparent 0 42px,#53483f 43px 74px);
+  left: 52%;
 }
-
-.report-ranking,
-.report-cup {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    margin: 26px 0;
-    text-align: center;
+.european h2 { font-size: clamp(34px,min(5vw,8dvh),84px); }
+.european h2 img { position: absolute; inset: 11% 5% auto auto; width: 28%; height: 78%; object-fit: contain; }
+.european > span { color: var(--accent); text-transform: uppercase; font-weight: 700; }
+.european .report-cup,.european > p:not(.report-winner) { font-size: clamp(16px,min(2vw,3dvh),28px); }
+.eleven {
+  display: grid;
+  grid-template-columns: 29% 1fr;
+  align-items: center;
+  gap: 3vw;
+  padding: 4dvh 5vw;
+  color: var(--gold);
+  background: linear-gradient(115deg,#151416,#322617);
+  border-top: 3px solid var(--gold);
 }
-
-.report-rank {
-    font-size: 5rem;
-    line-height: 1;
-    color: #0b663b;
+.eleven h2 { font-size: clamp(35px,5vw,84px); text-transform: uppercase; margin-block: .6em; }
+.eleven span { text-transform: uppercase; }
+.eleven strong { font: var(--title); }
+.eleven p { margin-top: 2em; padding-top: 1em; color: #fff6df; border-top: 1px solid #e8c37966; }
+.pitch {
+  display: grid;
+  position: relative;
+  border: 1px solid #e8c37966;
+  border-radius: 12px;
+  padding: 1.4%;
+  gap: .45em;
+  background: radial-gradient(circle closest-side,transparent 23%,#e8c37955 23.3%,transparent 24%),
+              linear-gradient(transparent calc(50% - .5px),#e8c37955 50%,transparent calc(50% + .5px)), #161413;
 }
-
-.report-rank small {
-    font-size: 1.3rem;
+.pitch::before,.pitch::after { content: ""; position: absolute; inset: 0 33% 86%; border: 1px solid #e8c37944; }
+.pitch::after { inset-block: 86% 0; }
+.line { display: flex; justify-content: space-evenly; z-index: 1; }
+.line span {
+  width: min(17%,10dvh);
+  aspect-ratio: 4/7;
+  display: grid;
+  place-items: center;
+  border: 1px dashed #e8c37980;
+  background: #282218;
 }
-
-.report-cup-symbol {
-    color: #c79722;
-    font-size: 5rem;
+.honours {
+  min-height: min(87dvh,900px);
+  grid-template-columns: minmax(0,4fr) minmax(0,6fr);
+  gap: 4dvh 4vw;
+  padding: 4dvh 4.5vw;
+  align-content: center;
 }
-
-.report-cup strong {
-    font-size: 1.7rem;
-}
-
-.report-stats {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
-    margin: 26px 0;
-}
-
-.report-stats div {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    text-align: center;
-}
-
-.report-stats strong {
-    font-size: 1.7rem;
-}
-
-.report-stats span,
-.report-ranking span,
-.report-cup>span:last-child {
-    color: #54705c;
-    font-size: .85rem;
-}
-
-.report-winner {
-    margin: 24px 0 0;
-    padding-top: 18px;
-    border-top: 1px solid #d7dfd0;
-}
-
-.report-trophies {
-    margin-top: 24px;
-}
-
-.report-trophy-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding: 0;
-    list-style: none;
-}
-
-.report-trophy-list li {
-    padding: 12px 18px;
-    border-radius: 10px;
-    background: #f5e6b7;
-    color: #564018;
-    font-weight: 800;
-}
-
-.report-trophy-list span {
-    margin-right: 8px;
-}
-
-.report-footer {
-    padding: 30px 0;
-    text-align: center;
-}
-
-.report-action,
-.report-feedback button {
-    display: inline-block;
-    padding: 13px 25px;
-    border: 0;
-    border-radius: 10px;
-    background: #08713b;
-    color: white;
-    text-decoration: none;
-    font: inherit;
-    font-weight: 800;
-    cursor: pointer;
-}
-
-.report-feedback {
-    padding: 40px;
-    text-align: center;
-}
-
+.club-line,.report-footer { grid-column: 1/-1; display: flex; align-items: center; gap: 1rem; border-bottom: 1px solid #fff4; padding-bottom: 2dvh; }
+.club-line { --club-logo-size: min(7vw,10dvh); }
+.club-line span { margin-left: auto; font: 700 1rem var(--coach-font-body); text-transform: uppercase; }
+.honours h2 { font-size: clamp(24px,2.5vw,42px); margin-bottom: 2dvh; }
+.report-trophy-list,.report-scorers-list { padding: 0; margin: 0; list-style: none; }
+.report-trophy-list { display: flex; gap: 2%; }
+.report-trophy-list li { flex: 1; text-align: center; font: var(--title); font-size: clamp(17px,1.5vw,26px); }
+.report-trophy-list img { display: block; width: 100%; height: min(26dvh,18vw); object-fit: contain; margin-bottom: 1rem; }
+.report-scorers-list { max-height: max(150px,34dvh); overflow: auto; }
+.report-scorer { display: grid; grid-template-columns: 2em 1fr auto; border-bottom: 1px solid #fff3; padding-block: .45em; font-size: clamp(16px,1.6vw,26px); }
+.report-scorer-first,.report-scorer-rank { color: var(--mint); }
+.report-scorers-note { margin-top: 1em; font-size: .9rem; }
+.report-footer { border-top: 1px solid #fff4; border-bottom: 0; padding: 2dvh 0 0; justify-content: space-between; flex-wrap: wrap; }
+.report-action,.report-feedback button { background: var(--mint); color: #08251e; border: 0; min-height: 48px; padding: .6em 1.6em; clip-path: var(--slant); font: var(--title); font-size: clamp(20px,2vw,34px); }
+.report-action:enabled:hover,.report-feedback button:hover { background: #befada; }
+.report-action-error { color: #ffd9bf; }
+.preparation { position: fixed; inset: 0; background: #09362d; display: grid; place-content: center; justify-items: center; gap: 4dvh; --club-logo-size: clamp(74px,10vw,148px); font: var(--title); text-align: center; }
 @media (max-width: 760px) {
-    .report-grid {
-        grid-template-columns: 1fr;
-    }
+  .chapters { display: grid; grid-template-columns: repeat(4,1fr); }
+  .chapters :is(button,a) { border-bottom: 1px solid #fff3; font-size: clamp(14px,3.8vw,18px); }
+  .report-hero { padding: 60px 4vw 22px; text-align: center; align-items: center; min-height: 0; gap: 16px; }
+  .crest { position: static; --club-logo-size: min(29vw,16dvh); }
+  h1 { font-size: 12.5vw; }
+  .report-grid,.honours { grid-template-columns: minmax(0,1fr); }
+  .report-grid .report-panel,.european { padding: 24px 5vw; min-height: 0; }
+  .honours { min-height: calc(100dvh - 98px); padding: 2dvh 4vw; gap: 2dvh; }
+  .honours h2 { margin-bottom: 1dvh; }
+  .club-line { flex-wrap: wrap; font-size: 24px; gap: .45rem; }
+  .club-line span { font-size: .75rem; }
+  .report-scorer { padding-block: .3em; }
+  .report-footer { gap: .5em; }
+  .report-trophy-list img { margin-bottom: .45em; }
+  .report-stats { gap: .75em .4em; font-size: .9rem; }
+  .cup { height: min(18dvh,160px); }
+  .european h2 { font-size: 7vw; }
+  .european h2 img { width: 24%; height: 48%; top: 20%; }
+  .european .report-winner { margin-right: 27%; }
+  .european .report-cup { margin-right: 24%; }
+  .eleven { grid-template-columns: 1fr; }
+  .eleven h2 { margin-block: .3em; }
+  .eleven p { margin-top: .5em; }
+  .line span { width: min(18%,8dvh); }
+  .chapters a:last-child { display: none; }
+  .report-stats div { display: grid; gap: 0; }
+  .report-trophy-list img { height: min(24vw,11dvh); }
+  .club-line { --club-logo-size: 44px; }
 
-    .report-stats {
-        grid-template-columns: repeat(2, 1fr);
-    }
+  .report-action { width: 100%; }
+  .report-scorers-list { max-height: max(102px,17dvh); }
 }
-
-.start-next-season {
-    background: linear-gradient(135deg, #08713b, #054b2a);
-    border: 1px solid #d6ba68;
-    box-shadow: 0 5px 16px #153b2726;
+@media (max-height: 480px), (max-width: 370px) {
+  .eleven { padding-block: 2dvh; }
+  .honours { gap: 1dvh 3vw; padding-block: 1dvh; }
+  .club-line { padding-bottom: 1dvh; font-size: 21px; --club-logo-size: 34px; }
+  .report-scorers-note { margin-top: .5em; }
+  .report-scorer { padding-block: .25em; }
+  .report-trophy-list img { height: min(18vw,22dvh); margin-bottom: .35em; }
+  .report-footer { padding-top: 1dvh; gap: .4em; font-size: .9rem; }
+  .report-action { padding: .4em 1em; }
 }
-
-.start-next-season:disabled {
-    opacity: 0.65;
-    cursor: wait;
+@media (prefers-reduced-motion: no-preference) {
+  .chapters-body { scroll-behavior: smooth; }
+  .report-panel:not(.european) h2 { animation: rise .3s ease-out both; }
+  .cup,.european img { animation: rise .3s .18s ease-out both; }
+  .report-winner,.report-stats { animation: rise .3s .36s ease-out both; }
 }
-
-.report-action-error {
-    color: #9b3025;
-    font-weight: 700;
-}
-
-.start-next-season:hover:not(:disabled) {
-    filter: brightness(1.08);
-}
-
-/* Classement des buteurs */
-
-.report-scorers {
-    margin-top: 24px;
-}
-
-.report-scorers-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 24px;
-}
-
-.report-scorers-heading h2 {
-    margin: 4px 0 0;
-}
-
-.report-scorers-eyebrow {
-    margin: 0;
-    color: #64806b;
-    font-size: 0.7rem;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-}
-
-.report-scorers-season {
-    padding: 9px 14px;
-    border-radius: 10px;
-    background: #e1e9db;
-    color: #21583b;
-    font-size: 0.85rem;
-    font-weight: 800;
-}
-
-.report-scorers-list {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.report-scorer {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-    padding: 14px 18px;
-    border-radius: 12px;
-    background: #f1f3ea;
-}
-
-.report-scorer-first {
-    background: #e3eddc;
-    border: 1px solid #b9d4b4;
-}
-
-.report-scorer-rank {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    flex-shrink: 0;
-    border-radius: 10px;
-    background: #dce5d5;
-    color: #285b3c;
-    font-weight: 900;
-}
-
-.report-scorer-first .report-scorer-rank {
-    background: #10653d;
-    color: #fff;
-}
-
-.report-scorer-name {
-    flex: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
-    font-weight: 750;
-}
-
-.report-scorer-goals {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    min-width: 52px;
-    color: #0a663b;
-}
-
-.report-scorer-goals strong {
-    font-size: 1.6rem;
-    line-height: 1;
-}
-
-.report-scorer-goals small {
-    margin-top: 4px;
-    color: #54705c;
-    font-size: 0.75rem;
-}
-
-.report-scorers-message {
-    padding: 20px;
-    border-radius: 10px;
-    background: #f1f3ea;
-    color: #54705c;
-}
-
-.report-scorers-note {
-    margin: 20px 0 0;
-    color: #54705c;
-    font-size: 0.82rem;
-}
-
-@media (max-width: 1199px) {
-    .season-report-page { padding: clamp(10px, 2vw, 22px); overflow-wrap: anywhere; }
-    .report-back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 6px; }
-    .report-panel, .report-feedback { padding: 16px; }
-    .report-hero { padding: 22px 10px; }
-    .report-hero h1 { font-size: clamp(1.6rem, 7vw, 2.8rem); }
-    .report-hero p { margin-block: 10px; }
-    .report-grid { gap: 14px; grid-auto-columns: minmax(0, 1fr); }
-    .report-panel h2 { font-size: 1.15rem; }
-    .report-stats { gap: 10px; }
-    .report-scorer { gap: 8px; padding: 12px 8px; }
-    .report-action { min-height: 44px; max-width: 100%; }
-}
+@keyframes rise { from { opacity: 0; translate: 0 16px; } }

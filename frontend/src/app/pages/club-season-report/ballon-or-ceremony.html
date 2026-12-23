@@ -4,8 +4,8 @@
             <p class="season">Saison {{ season() }}</p>
             <h2 id="ballon-or-title">Ballon d’Or</h2>
         </div>
-        @if (canOpen()) {
-            <button type="button" class="ceremony-action" [attr.aria-expanded]="open()"
+        @if (canOpen() && !open()) {
+            <button #trigger type="button" class="ceremony-action" aria-haspopup="dialog" [attr.aria-expanded]="open()"
                 aria-controls="ballon-or-result"
                 [attr.aria-disabled]="preparing() || transitioning() ? 'true' : null"
                 (click)="activate()">
@@ -13,8 +13,6 @@
                     Préparation de la cérémonie
                 } @else if (error()) {
                     Réessayer
-                } @else if (open()) {
-                    {{ complete() ? 'Refermer le résultat' : 'Passer l’animation' }}
                 } @else {
                     {{ complete() ? 'Revoir le résultat' : 'Révélation du Ballon d’Or' }}
                 }
@@ -50,17 +48,28 @@
         </p>
     }
 
-    <span class="sr-only" aria-live="polite" aria-atomic="true">{{ announcement() }}</span>
-    <div id="ballon-or-result" [hidden]="!open()">
+    <dialog #stage [class.animating]="animateReveals()" id="ballon-or-result" aria-labelledby="award-heading" (cancel)="$event.preventDefault(); dismiss()">
+        @if (open()) {
+            <header class="ceremony-header">
+                <div>
+                    <p class="sr-only">Saison {{ season() }}</p>
+                    <h2 id="award-heading">Ballon d’Or</h2>
+                </div>
+                <button type="button" class="ceremony-action" (click)="activate()">
+                    {{ complete() ? 'Refermer le résultat' : 'Passer l’animation' }}
+                </button>
+            </header>
+        }
         @if (open()) {
             @if (podium().length) {
+                <span class="sr-only" aria-live="polite" aria-atomic="true">{{ announcement() }}</span>
                 <ol class="podium" [class.podium-compact]="podium().length < 3" aria-label="Podium du Ballon d’Or">
                     @for (place of podium(); track place.rank) {
                         <li [attr.data-rank]="place.rank" [value]="place.rank">
                             <strong class="placement">{{ rankLabels[place.rank - 1] }}</strong>
                             @if (revealed(place)) {
                                 <div class="podium-card">
-                                    <app-player-card class="award-player-card reveal"
+                                    <app-player-card [master]="true" class="award-player-card reveal"
                                         [class.reveal-animated]="animateReveals()" [player]="playerCard(place)" />
                                     @if (complete()) {
                                         <button type="button" class="podium-select" aria-controls="ballon-or-player"
@@ -81,7 +90,7 @@
             @if (complete()) {
                 @if (selectedPlayer(); as player) {
                     <section class="winner" id="ballon-or-player">
-                        <p class="season">
+                        <p class="season sr-only">
                             {{ player.rank === 1 ? 'Ballon d’Or' : player.rank + 'e du Ballon d’Or' }} · {{ season() }}
                         </p>
                         <h3>{{ player.name }}</h3>
@@ -97,26 +106,17 @@
                             <div><dt>Minutes</dt><dd>{{ formatNumber(player.minutes) }}</dd></div>
                             <div><dt>Score final</dt><dd>{{ formatNumber(player.score.total) }} / 100</dd></div>
                         </dl>
-                        @if (player.family === 'ATTACK' || player.family === 'MIDFIELD') {
-                            @if (goalBreakdown(player); as lines) {
-                                @if (lines.length) {
-                                    <ul class="breakdown" aria-label="Buts par compétition">
-                                        @for (line of lines; track line.competitionId) {
-                                            <li>{{ line.competition?.name }} · {{ line.goals }} {{ line.goals === 1 ? 'but' : 'buts' }}</li>
-                                        }
-                                    </ul>
-                                }
+                        <dl class="competition-paths" aria-label="Parcours et buts par compétition">
+                            @for (row of competitionRows(); track row.code) {
+                                <div>
+                                    <dt>{{ row.name }}</dt><dd>{{ row.result }}</dd>
+                                    @if (row.goals != null) {
+                                        <dd class="goals">{{ row.goals }} {{ row.goals === 1 ? 'but' : 'buts' }}</dd>
+                                    }
+                                </div>
                             }
-                        }
-                        <h4>Parcours dans les compétitions</h4>
-                        @let paths = view().clubPaths?.[player.teamId] ?? [];
-                        @if (paths.length) {
-                            <dl class="competition-paths">
-                                @for (path of paths; track path.code) {
-                                    <div><dt>{{ path.name }}</dt><dd>{{ pathLabel(path) }}</dd></div>
-                                }
-                            </dl>
-                        } @else {
+                        </dl>
+                        @if (!view().clubPaths?.[player.teamId]?.length) {
                             <p>Aucun parcours officiel disponible pour cette saison.</p>
                         }
                     </section>
@@ -135,5 +135,5 @@
                 }
             }
         }
-    </div>
+    </dialog>
 </section>

@@ -110,6 +110,19 @@ describe('ClubSeasonReport', () => {
         return fixture;
     }
 
+    it('propose seulement les chapitres disponibles et conserve le retour au calendrier', () => {
+        api.getCurrentSeasonReport.mockReturnValue(of(report));
+        const page = renderReport().nativeElement as HTMLElement;
+        const nav = page.querySelector('.chapters')!;
+        expect(nav.textContent).toContain('Palmarès');
+        expect(page.querySelectorAll('.european')).toHaveLength(2);
+        expect(page.querySelectorAll('.pitch .line span')).toHaveLength(11);
+        expect(page.querySelector('.pitch app-player-card')).toBeNull();
+        expect(nav.textContent).not.toContain('Ballon d’Or');
+        expect(nav.querySelector('a[href="/club/calendar"]')).not.toBeNull();
+        expect(page.querySelector('.report-trophy-list')?.textContent).toContain('Ligue pilote');
+    });
+
     it('affiche le chargement puis le vrai bilan', () => {
 
         const response = new Subject<CareerSeasonReport>();
@@ -310,7 +323,7 @@ describe('ClubSeasonReport', () => {
             const page = fixture.nativeElement as HTMLElement;
 
             const panel = page.querySelector<HTMLElement>(
-                '[aria-labelledby="europe-report-title"]'
+                '[aria-labelledby="EUROPA_LEAGUE"]'
             );
 
             expect(panel).not.toBeNull();
@@ -432,7 +445,7 @@ describe('ClubSeasonReport', () => {
         const page = fixture.nativeElement as HTMLElement;
 
         const panel = page.querySelector<HTMLElement>(
-            '[aria-labelledby="europe-report-title"]'
+            '[aria-labelledby="CHAMPIONS_LEAGUE"]'
         );
 
         expect(panel).not.toBeNull();
@@ -474,7 +487,31 @@ describe('ClubSeasonReport', () => {
     // ABSENCE DE COMPÉTITION EUROPÉENNE
     // =====================================
 
-    it('masque le bilan européen lorsque le club ne participe pas', () => {
+    it('affiche la finale officielle sans attribuer un parcours au club absent', () => {
+        const winner = { ...report.clubLeague, teamName: 'Union', playerControlled: false, clubLogoId: 40 };
+        api.getCurrentSeasonReport.mockReturnValue(of(report));
+        api.getEuropaLeague.mockReturnValue(of({
+            plan: { competitionId: 3, participants: [], matchdays: [
+                { round: 13, phase: 'FINAL', leg: 1, date: '2027-05-01' },
+            ] },
+            teams: [
+                { id: 10, name: 'Union', playerControlled: false, clubLogoId: 40 },
+                { id: 20, name: 'Paris', playerControlled: false, clubLogoId: 85 },
+            ],
+            results: [{ id: 3, round: 13, slot: 1, date: '2027-05-01', home: 10, away: 20,
+                homeGoals: 1, awayGoals: 1, homeExtra: 0, awayExtra: 0, homePenalties: 5, awayPenalties: 4 }],
+            knockout: { ties: [], champion: winner },
+            nextMatch: null, extraLeagueId: null,
+        }));
+        const page = renderReport().nativeElement as HTMLElement;
+        const chapter = page.querySelector('.europa')!;
+        expect(chapter.textContent).toContain('Club non participant');
+        expect(chapter.textContent).toContain('Union　1 – 1　Paris (5 – 4 t.a.b.)');
+        expect(chapter.querySelector('.report-winner img')?.getAttribute('src')).toContain('/40.png');
+        expect(page.querySelector('.european:not(.europa) button:disabled')).not.toBeNull();
+    });
+
+    it('conserve les deux chapitres sans inventer de parcours en l’absence de données', () => {
 
         api.getCurrentSeasonReport.mockReturnValue(
             of(report)
@@ -486,7 +523,7 @@ describe('ClubSeasonReport', () => {
 
         expect(
             page.querySelector(
-                '[aria-labelledby="europe-report-title"]'
+                '.european .report-cup'
             )
         ).toBeNull();
 
@@ -537,7 +574,7 @@ describe('ClubSeasonReport', () => {
 
         expect(
             page.querySelector(
-                '[aria-labelledby="europe-report-title"]'
+                '.european .report-cup'
             )
         ).toBeNull();
 
