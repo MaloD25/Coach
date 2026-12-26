@@ -2,6 +2,8 @@
 
 26 décembre 2026 · [Audit initial](QUAL-01-AUDIT.md) · Branche `feature/qual-01-quality-audit`
 
+Le [complément SonarCloud](QUAL-01-SONARCLOUD.md) décrit les corrections suivantes, les preuves locales, la décision sur V4 et la mise en service de la couverture CI.
+
 ## Lots 1A et 1B — Dépendances
 
 Bilan historique du passage de `f22694c` à `11b6ff6`. Les lots 2 à 4 ne changent aucune dépendance.

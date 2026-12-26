@@ -13,7 +13,7 @@ Les sections A et suivantes conservent les observations et numéros de ligne ini
 | 3 | Q05, Q06 et Q18 reproduits et corrigés localement. Relecture après réponse incertaine, navigation indépendante du POST et aucun rejeu automatique. |
 | 4 | Q07 et Q17 confirmés dans Edge puis corrigés localement. Session par identifiant et pause à l’ouverture du profil, reprise manuelle validée comme règle par le responsable. |
 
-Tests ciblés réussis pour les lots 2 à 4. Suite Angular complète, build et contrôles distants en attente. Lots 5 et 6 non engagés.
+Les lots 2 à 4 sont conservés dans `fd375cf`, `6c4b471`, `2a9e602` et `96048b6`. Le [complément SonarCloud](QUAL-01-SONARCLOUD.md) couvre les alertes communiquées et la préparation de Q09. La bascule distante reste à effectuer. Le lot 6 reste hors périmètre.
 
 ## A. État général
 
@@ -22,6 +22,10 @@ Tests ciblés réussis pour les lots 2 à 4. Suite Angular complète, build et c
 Périmètre lu — AGENTS.md, [plan](01-plan.md), [fonctionnel](02-fonctionnel.md), [missions](03-missions.md), [validation](04-validation.md), inventaire documentaire des lots INT-01 à INT-12, [profil](../../profile-api.md), sources, tests, CI et artefacts existants. Inventaire automatisé puis revue manuelle ciblée des parcours sensibles. Aucun appel aux API de jeu, aucune connexion à PostgreSQL, aucune migration, simulation réelle, suite complète ou compilation. Les rapports locaux ne sont pas signés par le SHA audité.
 
 ### A1. SonarCloud et antériorité
+
+Les deux avertissements identifiés depuis le relevé initial portent sur `sonar.python.version` et `sonar.tests`. La [configuration et les contrôles de périmètre](QUAL-01-SONARCLOUD.md#versions-python-et-périmètre-du-scanner) sont prêts pour la CI. La disparition des avertissements reste à vérifier sur SonarCloud.
+
+**Complément du responsable sur main, f22694c0.** Security A (0), Reliability E (23), Maintainability A (21), duplication 0,2 %, 24 nouveaux problèmes, deux avertissements d’analyse et Quality Gate Sonar way réussi. Analyse automatique active, couverture indisponible. Ces chiffres complètent les limites de lecture de l’audit initial ci-dessous. Ils ne constituent ni un inventaire exhaustif des règles ni une mesure de la branche corrigée.
 
 Les deux contrôles GitHub ci-dessous sont les sorties publiées par SonarCloud sur des commits de main. Ce ne sont pas les seuls contrôles des PR.
 
