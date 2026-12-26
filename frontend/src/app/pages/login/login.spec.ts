@@ -196,4 +196,13 @@ describe('Login', () => {
     expect(navigateSpy).not.toHaveBeenCalled();
     expect(component.loading()).toBe(false);
   });
+
+  it('ne redirige plus après destruction pendant la lecture du club', () => {
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    loginSuccessfully();
+    const pending = httpMock.expectOne('/api/clubs/me');
+    fixture.destroy();
+    if (!pending.cancelled) pending.flush(club);
+    expect(navigate).not.toHaveBeenCalled();
+  });
 });

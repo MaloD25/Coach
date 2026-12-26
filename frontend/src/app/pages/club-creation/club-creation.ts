@@ -74,11 +74,24 @@ export class ClubCreation implements OnInit {
   readonly championsLeagueEnabled = signal(false);
   readonly europaLeagueEnabled = signal(false);
 
+  readonly featuresState = signal<'loading' | 'ready' | 'unavailable' | 'network'>('loading');
+
   ngOnInit(): void {
+    this.loadFeatures();
+  }
+
+  loadFeatures(): void {
+    this.featuresState.set('loading');
     this.calendar.getFeatures()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: features => {
+          if (typeof features?.championsLeagueEnabled !== 'boolean'
+            || typeof features.europaLeagueEnabled !== 'boolean') {
+            this.featuresState.set('unavailable');
+            return;
+          }
+          this.featuresState.set('ready');
           this.championsLeagueEnabled.set(
             features.championsLeagueEnabled
           );
@@ -87,10 +100,7 @@ export class ClubCreation implements OnInit {
             features.europaLeagueEnabled === true
           );
         },
-        error: () => {
-          this.championsLeagueEnabled.set(false);
-          this.europaLeagueEnabled.set(false);
-        },
+        error: (error: HttpErrorResponse) => this.featuresState.set(error.status === 0 ? 'network' : 'unavailable'),
       });
   }
 
@@ -207,6 +217,8 @@ export class ClubCreation implements OnInit {
       return;
     }
 
+    if (this.featuresState() !== 'ready') return;
+
     if (this.step() < this.steps.length - 1) {
       this.changeStep(this.step() + 1);
       return;
@@ -247,11 +259,12 @@ export class ClubCreation implements OnInit {
     this.auth.initializeCsrf()
       .pipe(
         switchMap(() => this.clubApi.createClub(data)),
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => this.loading.set(false))
       )
       .subscribe({
         next: () => {
-          void this.router.navigate(['/club']);
+          if (!this.router.currentNavigation()) void this.router.navigate(['/club']);
         },
 
         error: (error: HttpErrorResponse) => {

@@ -108,7 +108,7 @@ describe('ClubCreation', () => {
   }
 
   it('conserve les choix au retour et attend la confirmation finale après un rejet', async () => {
-    featuresRequest.flush({ championsLeagueEnabled: true });
+    featuresRequest.flush({ championsLeagueEnabled: true, europaLeagueEnabled: false });
     const page: HTMLElement = fixture.nativeElement;
     expect(page.querySelector('#supportersName')).toBeNull();
     fillValidForm();
@@ -300,7 +300,7 @@ describe('ClubCreation', () => {
   });
 
   it('présente les douze blasons et les trois maillots de départ illustrés', async () => {
-    featuresRequest.flush({ championsLeagueEnabled: false });
+    featuresRequest.flush({ championsLeagueEnabled: false, europaLeagueEnabled: false });
     await fixture.whenStable();
     const page: HTMLElement = fixture.nativeElement;
     fillValidForm();
@@ -319,7 +319,7 @@ describe('ClubCreation', () => {
   });
 
   it('met à jour les aperçus et transmet la palette du blason indépendamment du maillot', async () => {
-    featuresRequest.flush({ championsLeagueEnabled: false });
+    featuresRequest.flush({ championsLeagueEnabled: false, europaLeagueEnabled: false });
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
     fillValidForm();
     await fixture.whenStable();
@@ -363,7 +363,7 @@ describe('ClubCreation', () => {
   });
 
   it('masque la palette et l’omet après le retour à un ancien blason', async () => {
-    featuresRequest.flush({ championsLeagueEnabled: false });
+    featuresRequest.flush({ championsLeagueEnabled: false, europaLeagueEnabled: false });
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
     fillValidForm();
     await fixture.whenStable();
@@ -404,6 +404,7 @@ describe('ClubCreation', () => {
   });
 
   it('affiche une erreur si le club existe déjà', () => {
+    featuresRequest.flush({ championsLeagueEnabled: false, europaLeagueEnabled: false });
     const navigateSpy = vi.spyOn(router, 'navigate')
       .mockResolvedValue(true);
 
@@ -428,6 +429,7 @@ describe('ClubCreation', () => {
   });
 
   it('affiche une erreur si les données sont invalides', () => {
+    featuresRequest.flush({ championsLeagueEnabled: false, europaLeagueEnabled: false });
     const navigateSpy = vi.spyOn(router, 'navigate')
       .mockResolvedValue(true);
 
@@ -450,6 +452,7 @@ describe('ClubCreation', () => {
   });
 
   it('empêche deux créations pendant le chargement', () => {
+    featuresRequest.flush({ championsLeagueEnabled: false, europaLeagueEnabled: false });
     const navigateSpy = vi.spyOn(router, 'navigate')
       .mockResolvedValue(true);
 
@@ -488,5 +491,32 @@ describe('ClubCreation', () => {
 
     expect(navigateSpy).toHaveBeenCalledWith(['/club']);
     expect(component.loading()).toBe(false);
+  });
+
+  it('refuse une réponse partielle puis une indisponibilité HTTP sans valider le formulaire', () => {
+    fillValidForm();
+    featuresRequest.flush({ championsLeagueEnabled: false });
+    fixture.detectChanges();
+    expect(component.featuresState()).toBe('unavailable');
+    fixture.nativeElement.querySelector('.retry-features').click();
+    httpMock.expectOne('/api/clubs/me/calendar/features').flush(null, { status: 503, statusText: 'Unavailable' });
+    advance();
+    expect(component.featuresState()).toBe('unavailable');
+    expect(component.step()).toBe(0);
+  });
+
+  it('attend les options européennes et conserve la saisie après une erreur réseau', () => {
+    fillValidForm();
+    advance();
+    expect(component.step()).toBe(0);
+    featuresRequest.error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    advance();
+    expect(component.step()).toBe(0);
+    fixture.nativeElement.querySelector('.retry-features').click();
+    httpMock.expectOne('/api/clubs/me/calendar/features').flush({ championsLeagueEnabled: true, europaLeagueEnabled: false });
+    expect(component.clubName).toBe('FC Rivière');
+    advance();
+    expect(component.step()).toBe(1);
   });
 });

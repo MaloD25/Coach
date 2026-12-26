@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import {
   FormBuilder,
   ReactiveFormsModule,
@@ -21,6 +22,7 @@ import { AuthFormFocus } from '../auth-form-focus';
 export class Register {
   private readonly formBuilder = inject(FormBuilder);
   private readonly auth = inject(Auth);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   readonly loading = signal(false);
   readonly errorMessage = signal('');
@@ -109,10 +111,12 @@ export class Register {
           this.auth.login({ email, password })
         ),
 
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => this.loading.set(false))
       )
       .subscribe({
         next: () => {
+          if (this.router.currentNavigation()) return;
           this.registerForm.reset();
           void this.router.navigate(['/create-club']);
         },

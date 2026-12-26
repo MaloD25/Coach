@@ -48,8 +48,14 @@
             <input class="coach-field" id="stadiumName" name="stadiumName" [(ngModel)]="stadiumName"
               maxlength="100" placeholder="Ex. Stade de la Rivière" required />
           </label>
-          <label class="wide">Compétition européenne
-            @if (championsLeagueEnabled() || europaLeagueEnabled()) {
+          <div class="wide">
+            @if (featuresState() === 'loading') {
+              <span role="status">Compétition européenne · Chargement…</span>
+            } @else if (featuresState() !== 'ready') {
+              <span role="alert">Compétition européenne · {{ featuresState() === 'network' ? 'Connexion interrompue.' : 'Options temporairement indisponibles.' }}</span>
+              <button type="button" class="coach-button retry-features" (click)="loadFeatures()">Réessayer</button>
+            } @else if (championsLeagueEnabled() || europaLeagueEnabled()) {
+              <label for="europeanChoice">Compétition européenne</label>
               <select class="coach-field" id="europeanChoice" name="europeanChoice" [(ngModel)]="europeanChoice">
                 <option value="NONE">Aucune</option>
                 <option value="CHAMPIONS_LEAGUE" [disabled]="!championsLeagueEnabled()">
@@ -60,9 +66,10 @@
                 </option>
               </select>
             } @else {
-              <input class="coach-field" disabled value="Indisponible" />
+              <label for="disabledEurope">Compétition européenne</label>
+              <input id="disabledEurope" class="coach-field" disabled value="Indisponible" />
             }
-          </label>
+          </div>
           <small class="wide">* Champs obligatoires</small>
         </div>
       }
@@ -120,7 +127,7 @@
       @if (step() > 0) {
         <button type="button" class="coach-button back" [disabled]="loading()" (click)="previous()">‹ Retour</button>
       }
-      <button class="coach-button next" type="submit" [disabled]="loading()">
+      <button class="coach-button next" type="submit" [disabled]="loading() || featuresState() !== 'ready'">
         {{ loading() ? 'Création du club…' : step() === 2 ? 'Créer mon club →' : 'Suivant →' }}
       </button>
     </div>
