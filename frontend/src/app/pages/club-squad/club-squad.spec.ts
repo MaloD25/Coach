@@ -141,6 +141,12 @@ describe('ClubSquad', () => {
         expect(page.querySelector('.kit-selector-trigger')).toBeNull();
     });
 
+    function respondToRecovery(slots = fixture.componentInstance.lineup()): void {
+        http.expectOne('/api/clubs/me/squad').flush(fixture.componentInstance.players());
+        http.expectOne({ method: 'GET', url: '/api/clubs/me/lineup' }).flush(slots);
+        http.expectOne('/api/clubs/me/match-configuration').flush(fixture.componentInstance.matchConfiguration());
+    }
+
     function respondWithSquad(players: SquadPlayerResponse[]): void {
         http.expectOne({
             method: 'GET',
@@ -537,6 +543,7 @@ describe('ClubSquad', () => {
         expect(put.request.body).toHaveLength(11);
         expect(put.request.body).toContainEqual({ slotIndex: 0, playerId: 12 });
         put.flush(null, { status: 500, statusText: 'Server Error' });
+        respondToRecovery();
         expect(fixture.componentInstance.lineup()).toHaveLength(10);
         expect(fixture.componentInstance.lineupError()).toContain('Impossible');
 
@@ -700,6 +707,7 @@ describe('ClubSquad', () => {
             }
         );
 
+        respondToRecovery();
         fixture.detectChanges();
 
         // La composition initiale est conservée.
@@ -938,7 +946,7 @@ describe('ClubSquad', () => {
         ).toBe(22);
     });
 
-    it('retire un remplaçant après confirmation et actualise l’effectif', () => {
+    it.each([false, true])('retire un remplaçant et actualise l’effectif, réponse perdue = %s', lost => {
         const players = makeSquad();
 
         respondWithClub();
@@ -1000,10 +1008,11 @@ describe('ClubSquad', () => {
 
         expect(request.request.method).toBe('DELETE');
 
-        request.flush(null, {
-            status: 204,
-            statusText: 'No Content',
-        });
+        if (lost) {
+            request.error(new ProgressEvent('error'));
+        } else {
+            request.flush(null, { status: 204, statusText: 'No Content' });
+        }
 
         // Le composant recharge les données.
         http.expectOne('/api/clubs/me/squad')
@@ -1015,6 +1024,9 @@ describe('ClubSquad', () => {
                 playerId: player.id,
             })));
 
+        if (lost) {
+            http.expectOne('/api/clubs/me/match-configuration').flush(fixture.componentInstance.matchConfiguration());
+        }
         fixture.detectChanges();
 
         expect(
@@ -1034,4 +1046,36 @@ describe('ClubSquad', () => {
         expect(close).toHaveBeenCalledTimes(1);
     });
 
+
+    it('retrouve la formation sauvegardée après une réponse perdue', () => {
+        respondWithClub();
+        respondWithSquad(makeSquad());
+        fixture.componentInstance.selectFormation('F352');
+        http.expectOne('/api/auth/csrf').flush(null);
+        const url = '/api/clubs/me/match-configuration';
+        const put = http.expectOne({ method: 'PUT', url });
+        put.error(new ProgressEvent('error'));
+        http.expectOne('/api/clubs/me/squad').flush(makeSquad());
+        http.expectOne('/api/clubs/me/lineup').flush(fixture.componentInstance.lineup());
+        http.expectOne({ method: 'GET', url }).flush(put.request.body);
+        expect(fixture.componentInstance.matchConfiguration()?.formationCode).toBe('F352');
+        http.expectNone('/api/auth/csrf');
+    });
+
+    it('relit le onze officiel après perte du PUT sans réécrire', () => {
+        respondWithClub();
+        respondWithSquad(makeSquad());
+        dragPlayer(page.querySelector('.pitch-player')!, page.querySelectorAll('.pitch-player')[1]);
+        http.expectOne('/api/auth/csrf').flush(null);
+        const put = http.expectOne({ method: 'PUT', url: '/api/clubs/me/lineup' });
+        put.error(new ProgressEvent('error'));
+        http.expectOne('/api/clubs/me/squad').error(new ProgressEvent('error'));
+        fixture.detectChanges();
+        fixture.componentInstance.selectFormation('F352');
+        http.expectNone('/api/auth/csrf');
+        fixture.componentInstance.loadSquad();
+        respondToRecovery(put.request.body);
+        expect(fixture.componentInstance.lineup()).toEqual(put.request.body);
+        http.expectNone('/api/auth/csrf');
+    });
 });

@@ -1,3 +1,4 @@
+import { uncertainWrite } from '../../core/uncertain-write';
 import { NgTemplateOutlet } from '@angular/common';
 import {
     Component,
@@ -168,6 +169,17 @@ export class ClubSquad implements OnInit {
                 error: () => this.club.set(null),
             });
 
+        this.loadSquad();
+    }
+
+    private writeBlocked(): boolean {
+        return this.loading() || !!this.errorMessage() || this.saving()
+            || this.savingConfiguration() || this.removingPlayer();
+    }
+
+    loadSquad(): void {
+        this.loading.set(true);
+        this.errorMessage.set('');
         this.clubApi.getMySquad()
             .pipe(
 
@@ -198,6 +210,10 @@ export class ClubSquad implements OnInit {
             )
             .subscribe({
                 next: ({ players, slots, configuration }) => {
+                    if (slots.some(slot => slot.playerId === this.pendingPlayerId()
+                        && !this.lineup().some(old => old.slotIndex === slot.slotIndex && old.playerId === slot.playerId))) {
+                        this.cancelMove();
+                    }
                     this.players.set(players);
                     this.lineup.set(slots);
                     this.matchConfiguration.set(configuration);
@@ -216,7 +232,7 @@ export class ClubSquad implements OnInit {
         const current = this.matchConfiguration();
 
         if (!current
-            || this.savingConfiguration()
+            || this.writeBlocked()
             || current.formationCode === code) {
             return;
         }
@@ -240,7 +256,12 @@ export class ClubSquad implements OnInit {
                     // confirmation de la sauvegarde.
                     this.matchConfiguration.set(saved);
                 },
-                error: () => {
+                error: error => {
+                    if (uncertainWrite(error)) {
+                        this.configurationError.set('Réponse perdue. Vérifie la configuration rechargée.');
+                        this.loadSquad();
+                        return;
+                    }
                     this.configurationError.set(
                         'Impossible de sauvegarder la formation. Réessaie.'
                     );
@@ -253,7 +274,7 @@ export class ClubSquad implements OnInit {
         const current = this.matchConfiguration();
 
         if (!current
-            || this.savingConfiguration()
+            || this.writeBlocked()
             || current.tacticCode === code) {
             return;
         }
@@ -275,7 +296,12 @@ export class ClubSquad implements OnInit {
                 next: saved => {
                     this.matchConfiguration.set(saved);
                 },
-                error: () => {
+                error: error => {
+                    if (uncertainWrite(error)) {
+                        this.configurationError.set('Réponse perdue. Vérifie la configuration rechargée.');
+                        this.loadSquad();
+                        return;
+                    }
                     this.configurationError.set(
                         'Impossible de sauvegarder la tactique. Réessaie.'
                     );
@@ -327,7 +353,7 @@ export class ClubSquad implements OnInit {
     confirmPlayerRemoval(dialog: HTMLDialogElement): void {
         const player = this.playerToRemove();
 
-        if (!player || this.removingPlayer()) {
+        if (!player || this.writeBlocked()) {
             return;
         }
 
@@ -370,13 +396,16 @@ export class ClubSquad implements OnInit {
                     dialog.close();
                 },
 
-                error: () => {
-                    if (removedOnServer) {
-                        // Le DELETE a réussi, mais le rechargement a échoué.
+                error: error => {
+                    if (!removedOnServer && uncertainWrite(error)) {
                         dialog.close();
-                        this.lineupError.set(
-                            'Le joueur a été retiré, mais le rechargement a échoué. Actualise la page.'
-                        );
+                        this.selectedId.set(null);
+                        this.lineupError.set('Retrait incertain. Vérifie l’effectif rechargé.');
+                        this.loadSquad();
+                    } else if (removedOnServer) {
+                        dialog.close();
+                        this.selectedId.set(null);
+                        this.errorMessage.set('Le joueur a été retiré, mais le rechargement a échoué.');
                     } else {
                         // Le backend a refusé la suppression.
                         this.removalError.set(
@@ -603,6 +632,7 @@ export class ClubSquad implements OnInit {
     }
 
     private saveLineup(updated: LineupSlot[], selectedId: number): void {
+        if (this.writeBlocked()) return;
         this.saving.set(true);
         this.lineupError.set('');
         this.lineupMessage.set('Enregistrement de la composition…');
@@ -622,8 +652,13 @@ export class ClubSquad implements OnInit {
                     this.lineupMessage.set('Onze mis à jour.');
                     this.lineupError.set('');
                 },
-                error: () => {
-                    // L'ancien onze reste intact en cas d'erreur.
+                error: error => {
+                    if (uncertainWrite(error)) {
+                        this.lineupMessage.set('');
+                        this.lineupError.set('Impossible d’enregistrer le changement avec certitude. Vérifie le onze rechargé.');
+                        this.loadSquad();
+                        return;
+                    }
                     this.lineupError.set(
                         'Impossible d’enregistrer le changement. Réessaie.'
                     );

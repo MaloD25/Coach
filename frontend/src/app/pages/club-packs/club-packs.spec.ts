@@ -623,4 +623,30 @@ describe('ClubPacks', () => {
         expect(page.textContent).toContain('30/30');
         expect(page.querySelector('.confirm-replacements-button')).toBeNull();
     });
+
+    it('réconcilie le pack et l’effectif après perte de la confirmation', () => {
+        const fixture = TestBed.createComponent(ClubPacks);
+        fixture.detectChanges();
+        httpMock.expectOne(url).flush(null);
+        const packs = fixture.componentInstance;
+        packs.opening.set(openedPack);
+        packs.reviewing.set(true);
+        packs.squadSize.set(12);
+        packs.toggleCard(1);
+        packs.confirmRecruitment();
+        httpMock.expectOne('/api/auth/csrf').flush(null);
+        httpMock.expectOne('/api/clubs/me/packs/1/confirm').error(new ProgressEvent('error'));
+        packs.confirmRecruitment();
+        httpMock.expectOne('/api/clubs/me/packs/1').error(new ProgressEvent('error'));
+        packs.confirmRecruitment();
+        httpMock.expectNone('/api/auth/csrf');
+        packs.recheckPack();
+        packs.recheckPack();
+        httpMock.expectOne('/api/clubs/me/packs/1').flush({ ...openedPack, confirmed: true });
+        httpMock.expectOne('/api/clubs/me/squad').flush([openedPack.cards[0]]);
+        expect(packs.opening()?.confirmed).toBe(true);
+        expect(packs.squadSize()).toBe(1);
+        packs.confirmRecruitment();
+        httpMock.expectNone('/api/auth/csrf');
+    });
 });

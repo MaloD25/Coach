@@ -259,6 +259,10 @@
                                     (click)="startNextSeason()">
                                     @if (startingNextSeason()) {
                                         Préparation de la saison suivante…
+                                    } @else if (nextPhase() === 'calendar') {
+                                        Ouvrir le calendrier
+                                    } @else if (nextPhase() === 'verify') {
+                                        Vérifier la saison
                                     } @else {
                                         Commencer la saison suivante
                                     }

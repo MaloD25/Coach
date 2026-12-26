@@ -7,6 +7,7 @@
     } @else if (errorMessage()) {
     <p class="message" role="alert">
         {{ errorMessage() }}
+            <button type="button" (click)="loadSquad()">Réessayer</button>
     </p>
     } @else if (players(); as squad) {
     @if (squad.length === 0) {

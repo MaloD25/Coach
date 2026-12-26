@@ -1,3 +1,5 @@
+import { CurrentClub } from '../../core/club/current-club';
+import { uncertainWrite } from '../../core/uncertain-write';
 import type { Observable } from 'rxjs';
 import { CompetitionDialog } from '../../shared/components/competition-dialog/competition-dialog';
 import { competitionTheme } from '../../core/calendar/competition-theme';
@@ -91,6 +93,8 @@ export class ClubSeasonReport implements OnInit {
 
     protected readonly club = signal<ClubResponse | null>(null);
 
+    private readonly currentClub = inject(CurrentClub);
+    readonly nextPhase = signal<'start' | 'verify' | 'calendar'>('start');
     readonly startingNextSeason = signal(false);
     protected readonly preparingBallonOr = signal(false);
     readonly nextSeasonError = signal('');
@@ -423,34 +427,27 @@ export class ClubSeasonReport implements OnInit {
         this.startingNextSeason.set(true);
         this.nextSeasonError.set('');
 
+        if (this.nextPhase() === 'calendar') {
+            void this.openCalendar();
+            return;
+        }
+        if (this.nextPhase() === 'verify') {
+            this.verifySeason();
+            return;
+        }
+
         this.calendar.startNextSeason()
             .pipe(
                 takeUntilDestroyed(this.destroyRef)
             )
             .subscribe({
 
-                next: () => {
-
-                    void this.router.navigate(['/club/calendar'])
-                        .then(opened => {
-
-                            if (!opened) {
-
-                                this.nextSeasonError.set(
-                                    'La nouvelle saison est créée. Retourne au calendrier.'
-                                );
-                            }
-                        })
-                        .catch(() => {
-
-                            this.nextSeasonError.set(
-                                'La nouvelle saison est créée, mais la navigation a échoué.'
-                            );
-                        });
-                },
-
+                next: () => void this.openCalendar(),
                 error: (error: HttpErrorResponse) => {
-
+                    if (uncertainWrite(error)) {
+                        this.verifySeason();
+                        return;
+                    }
                     this.startingNextSeason.set(false);
 
                     this.nextSeasonError.set(
@@ -460,5 +457,38 @@ export class ClubSeasonReport implements OnInit {
                     );
                 },
             });
+    }
+    private verifySeason(): void {
+        this.nextPhase.set('verify');
+        const unavailable = () => {
+            this.startingNextSeason.set(false);
+            this.nextSeasonError.set('Saison active inconnue. Vérifie la saison avant de continuer.');
+        };
+        this.calendar.getSeasonOverview().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: season => {
+                if (!season?.seasonId) {
+                    unavailable();
+                } else if (season.seasonId !== this.report()?.seasonId) {
+                    this.currentClub.invalidate();
+                    void this.openCalendar();
+                } else {
+                    this.startingNextSeason.set(false);
+                    this.nextPhase.set('start');
+                    this.nextSeasonError.set('La saison précédente est toujours active. Vérifie avant de recommencer.');
+                }
+            },
+            error: unavailable,
+        });
+    }
+
+    private async openCalendar(): Promise<void> {
+        this.nextPhase.set('calendar');
+        try {
+            if (await this.router.navigate(['/club/calendar'])) return;
+        } catch {
+            // Le POST est acquis même si le routeur rejette sa promesse.
+        }
+        this.nextSeasonError.set('La nouvelle saison est créée. Retourne au calendrier.');
+        this.startingNextSeason.set(false);
     }
 }
