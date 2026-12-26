@@ -1,3 +1,6 @@
+import { RouterTestingHarness } from '@angular/router/testing';
+import { By } from '@angular/platform-browser';
+import { routes } from '../../app.routes';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -93,7 +96,10 @@ describe('ClubMatch', () => {
     await TestBed.configureTestingModule({
       imports: [ClubMatch],
       providers: [
-        provideRouter([]),
+        provideRouter([{
+          path: 'club/match/:matchId',
+          component: routes.find(route => route.path === 'club/match/:matchId')!.component,
+        }]),
         { provide: LiveMatchApi, useValue: live },
         {
           provide: CareerCalendarApi,
@@ -122,6 +128,77 @@ describe('ClubMatch', () => {
 
     return fixture.componentInstance;
   }
+
+  it('détruit le direct précédent et ignore sa réponse lors du changement de match', async () => {
+    const pending = new Subject<LiveMatchProgress>();
+    live.advance.mockReturnValueOnce(pending);
+    live.start.mockImplementation(id => of({ ...kickoff, fixture: { ...kickoff.fixture, matchId: id } }));
+    const harness = await RouterTestingHarness.create('/club/match/42');
+    vi.advanceTimersByTime(1000);
+    expect(pending.observed).toBe(true);
+    await harness.navigateByUrl('/club/match/43');
+    expect(live.start).toHaveBeenLastCalledWith(43);
+    expect(pending.observed).toBe(false);
+    pending.next(at(90));
+    vi.advanceTimersByTime(1000);
+    expect(live.advance.mock.calls).toEqual([[42, 1], [43, 1]]);
+    expect(live.finish).not.toHaveBeenCalled();
+  });
+
+  it('suspend le direct à l’ouverture du profil jusqu’à la reprise explicite', () => {
+    const match = open();
+    match.setSpeed(2);
+    const navbar = fixture.debugElement.query(By.css('app-private-navbar'));
+    navbar.triggerEventHandler('profileOpened');
+    navbar.triggerEventHandler('profileOpened');
+    vi.advanceTimersByTime(2000);
+    expect(live.advance).not.toHaveBeenCalled();
+    expect(match.paused()).toBe(true);
+    match.togglePause();
+    vi.advanceTimersByTime(1000);
+    expect(live.advance).toHaveBeenCalledWith(42, 2);
+  });
+
+  it.each([17, 91])('conserve la pause après une réponse en vol à la minute %i', minute => {
+    const pending = new Subject<LiveMatchProgress>();
+    live.advance.mockReturnValueOnce(pending);
+    const match = open();
+    vi.advanceTimersByTime(1000);
+    match.pauseForProfile();
+    pending.next({ ...at(minute), endMinute: 120 });
+    pending.complete();
+    match.pauseForProfile();
+    vi.advanceTimersByTime(2000);
+    expect(match.minute()).toBe(minute);
+    expect(match.paused()).toBe(true);
+    expect(live.advance).toHaveBeenCalledTimes(1);
+    expect(match.homeGoals()).toBe(1);
+    expect(match.awayGoals()).toBe(0);
+    expect(pending.observed).toBe(false);
+  });
+
+  it('conserve la pause du profil pendant les remplacements', () => {
+    const match = open();
+    match.toggleReplacements();
+    match.pauseForProfile();
+    match.toggleReplacements();
+    vi.advanceTimersByTime(2000);
+    expect(live.advance).not.toHaveBeenCalled();
+    expect(match.paused()).toBe(true);
+  });
+
+  it.each(['tirs', 'publication'])('ne rejoue aucune commande pendant %s', phase => {
+    live.getProgress.mockReturnValueOnce(of(phase === 'tirs' ? penalties() : at(90)));
+    live.finish.mockReturnValueOnce(new Subject<CareerMatchResult>());
+    const match = open();
+    const paused = match.paused();
+    match.pauseForProfile();
+    vi.advanceTimersByTime(2000);
+    expect(match.paused()).toBe(paused);
+    expect(live.advance).not.toHaveBeenCalled();
+    expect(live.playKick).not.toHaveBeenCalled();
+    expect(live.finish).toHaveBeenCalledTimes(phase === 'tirs' ? 0 : 1);
+  });
 
   function penalties(kicks: readonly ShootoutKick[] = [], complete = false): LiveMatchProgress {
     const home = kicks.length % 2 === 0;

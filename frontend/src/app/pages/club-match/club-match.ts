@@ -699,7 +699,7 @@ export class ClubMatch implements OnInit {
         this.loadEuropeanView();
 
         // Une session reprise attend un clic sur Reprendre.
-        this.paused.set(progress.minute > 0);
+        if (progress.minute > 0) this.paused.set(true);
 
         if (progress.finished) this.skipToResult();
         else if (progress.phase !== 'SHOOTOUT') this.startClock();
@@ -708,6 +708,10 @@ export class ClubMatch implements OnInit {
         kind: error.status === 404 || error.status === 409 ? 'unavailable' : 'error',
       }),
     });
+  }
+
+  pauseForProfile(): void {
+    if (!this.finished() && !this.regulationFinished()) this.paused.set(true);
   }
 
   togglePause(): void {

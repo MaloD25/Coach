@@ -1,6 +1,6 @@
 @let view = state();
 <div class="match-frame" [class.review]="finished()" [class.changing]="replacementsOpen() && !regulationFinished()">
-  <app-private-navbar [clubIdentity]="club()" [clubName]="club()?.name ?? (view.kind === 'ready'
+  <app-private-navbar (profileOpened)="pauseForProfile()" [clubIdentity]="club()" [clubName]="club()?.name ?? (view.kind === 'ready'
       ? (view.match.playerAtHome ? view.match.homeTeam : view.match.awayTeam)
       : 'Mon club')" />
 

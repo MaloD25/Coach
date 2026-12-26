@@ -10,7 +10,7 @@ import { Login } from './pages/login/login';
 import { Register } from './pages/register/register';
 import { ClubSquad } from './pages/club-squad/club-squad';
 import { authGuard } from './core/auth/auth-guard';
-import { ClubMatch } from './pages/club-match/club-match';
+import { ClubMatchRoute } from './pages/club-match/club-match-route';
 import { ClubLife } from './pages/club-life/club-life';
 import {
   clubRequiredGuard,
@@ -66,7 +66,7 @@ export const routes: Routes = [
   },
   {
     path: 'club/match/:matchId',
-    component: ClubMatch,
+    component: ClubMatchRoute,
     canActivate: [authGuard, clubRequiredGuard],
   },
   {

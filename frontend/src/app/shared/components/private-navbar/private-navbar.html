@@ -49,6 +49,6 @@
             role="img" [attr.aria-label]="'Blason de ' + clubName()" [title]="clubName()" />
         }
 
-        <app-profile-menu class="navigation-profile" />
+        <app-profile-menu (opened)="profileOpened.emit()" class="navigation-profile" />
     </div>
 </header>

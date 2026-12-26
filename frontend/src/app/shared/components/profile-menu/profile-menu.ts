@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, ElementRef, Injector, afterNextRender, inject, input, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -25,6 +25,7 @@ const TABS = ['Compte', 'Paramètres', 'Confidentialité', 'Aide'] as const;
   styleUrl: './profile-menu.css',
 })
 export class ProfileMenu {
+  readonly opened = output<void>();
   readonly compact = input(false);
   protected readonly icon = CircleUserRound;
   protected readonly club = inject(CurrentClub).club;
@@ -65,6 +66,7 @@ export class ProfileMenu {
     if (this.visible()) return;
     this.tab.set(0);
     this.visible.set(true);
+    this.opened.emit();
     afterNextRender(() => this.dialog().nativeElement.showModal(), { injector: this.injector });
     this.loadAccount();
   }
