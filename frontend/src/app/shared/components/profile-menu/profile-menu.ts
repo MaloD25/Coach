@@ -4,9 +4,9 @@ import { Component, DestroyRef, ElementRef, Injector, afterNextRender, inject, i
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import {
-  CircleHelp, CircleUserRound, KeyRound, LogOut, LucideAngularModule, Pencil, ShieldCheck, SlidersHorizontal, Trash2, X,
-} from 'lucide-angular';
+import { CircleUserRound, LucideAngularModule, X } from 'lucide-angular';
+import { CurrentClub } from '../../../core/club/current-club';
+import { ClubLogo } from '../club-logo/club-logo';
 import { Observable, finalize, switchMap } from 'rxjs';
 import { Auth } from '../../../core/auth/auth';
 import { ProfileAccount, ProfileApi, ProfilePreferences } from '../../../core/profile/profile-api';
@@ -14,25 +14,21 @@ import { ProfileSettings } from '../../../core/profile/profile-settings';
 import { PrivacyNotice } from '../privacy-notice/privacy-notice';
 import { PROFILE_CONTACT_EMAIL } from './profile-contact';
 
-const TABS = [
-  { label: 'Mon compte', icon: CircleUserRound }, { label: 'Paramètres', icon: SlidersHorizontal },
-  { label: 'Confidentialité', icon: ShieldCheck }, { label: 'Aide et informations', icon: CircleHelp },
-] as const;
+type AccountAction = 'rename' | 'password' | 'delete';
+
+const TABS = ['Compte', 'Paramètres', 'Confidentialité', 'Aide'] as const;
 
 @Component({
   selector: 'app-profile-menu',
-  imports: [DatePipe, FormsModule, LucideAngularModule, PrivacyNotice],
+  imports: [ClubLogo, DatePipe, FormsModule, LucideAngularModule, PrivacyNotice],
   templateUrl: './profile-menu.html',
   styleUrl: './profile-menu.css',
 })
 export class ProfileMenu {
   readonly compact = input(false);
   protected readonly icon = CircleUserRound;
-  protected readonly pencil = Pencil;
+  protected readonly club = inject(CurrentClub).club;
   protected readonly closeIcon = X;
-  protected readonly keyIcon = KeyRound;
-  protected readonly deleteIcon = Trash2;
-  protected readonly logoutIcon = LogOut;
   protected readonly speeds = [1, 2, 4] as const;
   protected readonly tabs = TABS;
   protected readonly contactEmail = PROFILE_CONTACT_EMAIL;
@@ -44,7 +40,7 @@ export class ProfileMenu {
   protected readonly loadError = signal(false);
   protected readonly error = signal('');
   protected readonly message = signal('');
-  protected readonly editing = signal(false);
+  protected readonly action = signal<AccountAction | null>(null);
   protected readonly settings = inject(ProfileSettings);
   protected username = '';
   protected currentPassword = '';
@@ -56,8 +52,6 @@ export class ProfileMenu {
 
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
-  private readonly editButton = viewChild<ElementRef<HTMLButtonElement>>('editButton');
-  private readonly usernameInput = viewChild<ElementRef<HTMLInputElement>>('usernameInput');
   private readonly api = inject(ProfileApi);
   private readonly injector = inject(Injector);
   private readonly router = inject(Router);
@@ -97,7 +91,7 @@ export class ProfileMenu {
 
   protected closed(): void {
     this.visible.set(false);
-    this.editing.set(false);
+    this.action.set(null);
     this.clearSensitiveFields();
     this.error.set('');
     this.message.set('');
@@ -108,24 +102,29 @@ export class ProfileMenu {
   protected selectTab(index: number): void {
     if (this.busy()) return;
     this.tab.set(index);
-    this.editing.set(false);
+    this.action.set(null);
     this.error.set('');
     this.message.set('');
     this.clearSensitiveFields();
   }
 
-  protected startEditing(): void {
+  protected startEditing(action: AccountAction): void {
+    if (this.busy()) return;
     this.username = this.account()?.username ?? '';
     this.error.set('');
     this.message.set('');
-    this.editing.set(true);
-    afterNextRender(() => this.usernameInput()?.nativeElement.focus(), { injector: this.injector });
+    this.action.set(action);
+    afterNextRender(() => this.dialog().nativeElement.querySelector<HTMLInputElement>('#profile-panel-0 input')?.focus(),
+      { injector: this.injector });
   }
 
   protected stopEditing(): void {
-    this.editing.set(false);
+    const action = this.action();
+    this.clearSensitiveFields();
+    this.action.set(null);
     this.error.set('');
-    afterNextRender(() => this.editButton()?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(() => this.dialog().nativeElement.querySelector<HTMLButtonElement>('#profile-' + action)?.focus(),
+      { injector: this.injector });
   }
 
   protected navigateTabs(event: KeyboardEvent): void {
@@ -182,7 +181,12 @@ export class ProfileMenu {
 
   protected patchPreferences(patch: Partial<ProfilePreferences>): void {
     if (this.busy()) return;
-    this.draft = { ...this.settings.value(), ...this.draft, ...patch };
+    const saved = this.settings.value();
+    const next = { ...saved, ...this.draft, ...patch };
+    const keys = Object.keys(saved) as (keyof ProfilePreferences)[];
+    this.draft = keys.some(key => saved[key] !== next[key]) ? next : null;
+    this.message.set('');
+    this.error.set('');
   }
 
   protected savePreferences(): void {

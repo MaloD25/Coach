@@ -1,150 +1,138 @@
 :host {
-    display: block;
-    margin-block: 24px;
+  display: block;
+  --gold: #e8c379;
+  --paper: #f6efdc;
+  --night: linear-gradient(118deg,#181615,#382b1c);
+  --line: 1px solid #e8c37944;
 }
-
-.ceremony {
-    --gold: #f0cd83;
-    --muted: #d7cebe;
-    padding: clamp(16px, 4vw, 42px);
-    border: 1px solid #73603d;
-    border-radius: 24px;
-    background: radial-gradient(ellipse at 50% 0, #3b3224, transparent 65%), #1a1918;
-    color: #fff8eb;
-    overflow-wrap: anywhere;
-}
-
-.ceremony-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-}
-
-h2, h3, h4, p, dl, dd { margin: 0; }
-h2, h3 { font-family: Georgia, serif; }
-h2 { font-size: clamp(2.2rem, 5vw, 4rem); }
-
-.season {
-    color: var(--gold);
-    font-size: .82rem;
-    font-weight: 700;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-}
-
-.ceremony-note { margin-top: 12px; color: var(--muted); }
-
+*, *::before, *::after { box-sizing: border-box; }
+h2,h3,h4,p,ol,ul,dl,dd { margin: 0; padding: 0; }
+.ceremony { background: var(--night); padding: 6dvh 5vw; border-top: 4px solid var(--gold); }
+.ceremony-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.season,h4,dt { font-weight: 700; color: var(--gold); }
+.season,h4 { text-transform: uppercase; }
+h2 { font: bold clamp(38px,6.6vw,112px)/1.15 Georgia,serif; margin-top: .15em; }
 .ceremony-action {
-    min-height: 44px;
-    padding: 8px 18px;
-    border: 1px solid var(--gold);
-    border-radius: 8px;
-    background: #e8c178;
-    color: #241a0e;
-    font: inherit;
-    font-weight: 750;
-    cursor: pointer;
+  min-height: 46px;
+  padding: .5em 2em;
+  color: #141417;
+  background: var(--gold);
+  border: none;
+  cursor: pointer;
+  font: italic 900 clamp(18px,1.8vw,30px)/1.12 var(--coach-font-display);
+  clip-path: polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);
 }
+.ceremony-action:focus-visible { outline: 3px solid black; outline-offset: -6px; }
+.ceremony-action:hover { background: #ffe3a2; }
+.ceremony-action[aria-disabled] { opacity: .8; cursor: wait; }
+.ceremony-note { margin-top: 2dvh; font-size: clamp(16px,1.65vw,28px); }
+.sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 
-.ceremony-action[aria-disabled='true'] { opacity: .8; cursor: wait; }
-button:focus-visible { outline: 2px solid #fff8eb; outline-offset: 4px; }
-
+dialog {
+  width: min(1050px,96vw);
+  height: min(880px,98dvh);
+  max-width: none;
+  max-height: none;
+  padding: min(2dvh,16px) clamp(12px,3vw,44px);
+  border: 0;
+  color: var(--paper);
+  background: var(--night);
+  overscroll-behavior: contain;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font: 500 clamp(14px,min(1.45vw,2.2dvh),20px)/1.16 var(--coach-font-body);
+}
+dialog::backdrop { background: #040808e8; }
+dialog .ceremony-header { flex-direction: column; gap: min(1.5dvh,14px); }
+dialog h2 { font-size: clamp(32px,min(7.5vw,9dvh),78px); margin: 0; line-height: 1.04; }
+dialog .ceremony-action { min-height: 44px; font-size: clamp(17px,2.2dvh,22px); }
 .podium {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr) minmax(0, 1fr);
-    align-items: start;
-    gap: clamp(6px, 3vw, 32px);
-    max-width: 680px;
-    margin: 32px auto;
-    padding: 0;
-    list-style: none;
-    text-align: center;
+  margin: min(2dvh,18px) auto;
+  list-style: none;
+  display: flex;
+  justify-content: center;
+  max-width: 860px;
 }
-
-.podium-compact { grid-template-columns: repeat(auto-fit, minmax(0, 200px)); justify-content: center; }
-.podium li { min-width: 0; padding-block-start: 20px; color: #e1e3e7; }
-.podium [data-rank='1'] { padding-block-start: 0; color: var(--gold); }
-.podium [data-rank='3'] { color: #e4ad85; }
-.placement, .club-name { display: block; margin-block: 8px; }
-.club-name { color: var(--muted); font-size: clamp(.75rem, 2vw, .95rem); }
-
-.podium-card { position: relative; }
-.podium-select {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    padding: 0;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    cursor: pointer;
+.podium li {
+  --card: min(23vw,16dvh,138px);
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto minmax(min(35dvh,301px),1fr) auto;
+  gap: .3em;
+  justify-items: center;
+  align-items: center;
+  text-align: center;
 }
-.podium-select[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--gold); }
-
-.card-back {
-    display: grid;
-    place-items: center;
-    width: 100%;
-    aspect-ratio: 4 / 7;
-    border: 1px solid currentColor;
-    border-radius: 8px;
-    box-sizing: border-box;
-    background: repeating-linear-gradient(130deg, #ffffff08 0 1px, transparent 1px 5px), #25211c;
-    font: clamp(1.6rem, 6vw, 4rem) Georgia, serif;
+.podium [data-rank="1"] { --card: min(28vw,20dvh,172px); }
+.placement,h3,.stats dd,.card-back { font: italic 900 1.2em/1.1 var(--coach-font-display); }
+.placement,.card-back,.stats dd,.competition-paths dd,.winner h3 + p { color: var(--gold); }
+[data-rank="2"] .placement { color: #cedffc; }
+[data-rank="3"] .placement { color: #f2b77f; }
+.card-back,.podium-card { width: var(--card); aspect-ratio: 4/7; position: relative; }
+.card-back { display: grid; place-items: center; border: 1px solid var(--gold); background: #221e1b; font-size: clamp(38px,7dvh,76px); }
+.podium-select { position: absolute; inset: 0; background: transparent; border: none; cursor: pointer; }
+.podium-select:focus-visible,.podium-select:hover { outline: 3px solid var(--gold); outline-offset: 2px; }
+.podium-select[aria-pressed=true] { border-bottom: 3px solid var(--gold); }
+.winner {
+  border-top: var(--line);
+  padding-top: min(1.6dvh,14px);
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  align-items: center;
+  gap: min(1.5dvh,12px) 2vw;
 }
-
-.reveal-animated { animation: reveal .45s ease-out both; }
-[data-rank='1'] .reveal { border-radius: 8px; box-shadow: 0 0 32px #e9b64d55; }
-[data-rank='1'] .reveal-animated { animation-duration: .7s; }
-@keyframes reveal {
-    from { opacity: 0; transform: perspective(570px) rotateY(-42deg); }
-    to { opacity: 1; transform: perspective(570px) rotateY(0); }
+.winner h3 { font-size: clamp(23px,min(3vw,4dvh),40px); }
+.winner h3 + p { text-align: right; }
+.winner > p:not(h3 + p) { grid-column: 1/-1; }
+.stats { grid-column: 1/-1; display: grid; grid-template-columns: repeat(4,1fr); gap: .5em; }
+.stats dt { font-weight: 500; color: var(--paper); }
+.stats dd { margin-top: .18em; font-size: clamp(19px,min(2.5vw,3.5dvh),34px); }
+.competition-paths { grid-column: 1/-1; }
+.competition-paths div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: .1em 1em;
+  padding-block: .4em;
+  border-top: var(--line);
 }
-
-.winner { padding-top: 22px; border-top: 1px solid #73603d; }
-.winner h3 { margin-block: 5px; font-size: clamp(1.55rem, 4vw, 2.8rem); }
-.winner h4 { margin-block: 16px 6px; }
-
-.stats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-block: 18px;
+.competition-paths dt { color: inherit; font-weight: 500; }
+.competition-paths dd { grid-column: 1; }
+.competition-paths .goals { grid-area: 1/2/3/3; align-self: center; font-weight: 700; }
+@media (max-width: 700px) {
+  .ceremony { padding: 30px 12px; text-align: center; }
+  .ceremony-header { flex-direction: column; gap: 12px; }
+  dialog { width: calc(100vw - 16px); height: min(790px,100dvh - 24px); padding: 12px; }
+  .podium li { --card: min(25vw,16dvh); grid-template-rows: auto minmax(min(54vw,34dvh),1fr) auto; }
+  .podium [data-rank="1"] { --card: min(29vw,19dvh); }
+  .placement { font-size: 1.05em; }
+  .stats { gap: 6px; }
 }
-
-.stats div { flex: 1 1 105px; padding: 10px; border-radius: 6px; background: #ffffff0c; }
-.stats dt { color: var(--muted); font-size: .85rem; }
-.stats dd { color: var(--gold); font-size: 1.3rem; font-weight: 700; }
-
-.breakdown, .competition-paths { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0; padding: 0; list-style: none; }
-.competition-paths dt { color: var(--muted); }
-.competition-paths dd { color: var(--gold); font-weight: 700; }
-
-.sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+@media (max-height: 700px) {
+  dialog { padding-block: 6px; }
+  dialog h2 { font-size: clamp(28px,7dvh,48px); }
+  dialog .ceremony-header,.winner { gap: 4px; }
+  .winner { padding-top: 6px; }
+  .podium { margin-block: 6px; }
+  .competition-paths div { padding-block: .2em; }
 }
-
-@media (max-width: 540px) {
-    .podium { margin-block: 18px; }
-    .podium-compact { grid-template-columns: repeat(auto-fit, minmax(0, min(42%, 150px))); }
-    .ceremony-action { width: 100%; }
+@media (min-width: 701px) and (max-height: 480px) {
+  dialog[open] { display: grid; grid-template-columns: 1fr 1.15fr; align-content: center; gap: .75em; }
+  dialog .ceremony-header { grid-column: 1/-1; }
+  .podium { width: 100%; }
+  .winner { align-self: center; }
+  .stats { font-size: .92em; }
+  .stats dd { font-size: 17px; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-    .reveal-animated { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .animating .ceremony-header { animation: entrance .6s ease-out; }
+  .reveal-animated { animation: unveil .45s ease-out both; }
+  [data-rank="1"] .reveal-animated { animation: unveil .7s ease-out both, glow .8s .5s ease-out; }
+  .animating .winner { animation: entrance .6s .7s ease-out both; }
 }
-
-@media (max-width: 540px) {
-    .ceremony { padding: 14px 10px; }
-    h2 { font-size: 1.95rem; }
-    .podium { gap: 7px; }
-    .podium li { font-size: .85rem; }
-    .stats div { min-width: 0; }
+@keyframes entrance { from { opacity: 0; translate: 0 8px; } }
+@keyframes unveil {
+  from { opacity: 0; transform: perspective(600px) rotateY(-65deg) translateY(10px); }
+  to { opacity: 1; transform: perspective(600px) rotateY(0); }
 }
+@keyframes glow { 50% { box-shadow: 0 0 28px #e8c379a6; } }

@@ -71,9 +71,26 @@ describe('BallonOrCeremony', () => {
         fixture.componentRef.setInput('award', award);
         fixture.componentRef.setInput('seasonId', 42);
         fixture.componentRef.setInput('season', '2026/27');
+        const stage = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
+        stage.showModal = () => { stage.open = true; };
+        stage.close = () => { stage.open = false; };
         fixture.detectChanges();
         page = fixture.nativeElement;
     }
+
+    it('ferme la cérémonie par Échap, annule les délais et restitue le focus', () => {
+        render(available(first, second, third));
+        click();
+        const dialog = page.querySelector('dialog')!;
+        expect(dialog.open).toBe(true);
+        dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+        fixture.detectChanges();
+        expect(dialog.open).toBe(false);
+        // Le retour du focus programme selectionchange dans le DOM de test.
+        vi.advanceTimersByTime(0);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(document.activeElement).toBe(page.querySelector('.ceremony-action'));
+    });
 
     function click() {
         page.querySelector<HTMLButtonElement>('.ceremony-action')!.click();
@@ -113,8 +130,12 @@ describe('BallonOrCeremony', () => {
         advance(2800);
         expect(page.querySelector('h3')?.textContent).toBe(winnerName);
         expect(page.querySelector('.stats')?.textContent).toContain('70 / 100');
-        expect(page.textContent).toContain('Ligue nationale · 12 buts');
-        expect(page.textContent).toContain('Ligue des champions · 4 buts');
+        const rows = page.querySelectorAll('.competition-paths > div');
+        expect(rows[0].querySelector('dt')?.textContent).toBe('Ligue nationale');
+        expect(rows[0].querySelector('.goals')?.textContent).toBe('12 buts');
+        expect(rows[1].querySelector('.goals')).toBeNull();
+        expect(rows[2].querySelector('dt')?.textContent).toBe('Ligue des champions');
+        expect(rows[2].querySelector('.goals')?.textContent).toBe('4 buts');
         expect(page.textContent).not.toContain('Ligue Europa');
         expect(page.querySelector('.competition-paths')?.textContent).toContain('Ligue nationale2e');
         expect(page.querySelector('.competition-paths')?.textContent).toContain('Coupe nationaleQuart de finale');

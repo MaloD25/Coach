@@ -90,6 +90,38 @@ describe('ProfileMenu', () => {
     expect(page.querySelector('dialog')).toBeNull();
   });
 
+  it('affiche le blason du club et annule une suppression sans conserver les champs', async () => {
+    currentClub.load().subscribe();
+    http.expectOne('/api/clubs/me').flush({ name: 'Racing', logoId: 'lion' });
+    await open();
+    expect(page.querySelector('.profile-header strong')?.textContent).toContain('Racing');
+    expect(page.querySelector('app-club-logo')).toBeTruthy();
+    click('#profile-delete');
+    await fixture.whenStable();
+    await fill('profile-deletion-password', 'test');
+    click('[name="deletionConfirmed"]');
+    click('#profile-panel-0 .button-secondary');
+    await fixture.whenStable();
+    expect(document.activeElement?.id).toBe('profile-delete');
+    click('#profile-delete');
+    await fixture.whenStable();
+    expect(page.querySelector<HTMLInputElement>('#profile-deletion-password')!.value).toBe('');
+    expect(page.querySelector<HTMLInputElement>('[name="deletionConfirmed"]')!.checked).toBe(false);
+  });
+
+  it('sans club, affiche Coach et désactive la sauvegarde après retour aux préférences initiales', async () => {
+    await open();
+    expect(page.querySelector('.profile-header strong')?.textContent).toContain('Coach');
+    click('#profile-tab-1');
+    const save = page.querySelector<HTMLButtonElement>('.preferences-form button')!;
+    expect(save.disabled).toBe(true);
+    click('#profile-motion');
+    expect(save.disabled).toBe(false);
+    click('#profile-motion');
+    expect(save.disabled).toBe(true);
+    expect(TestBed.inject(ProfileSettings).value()).toEqual(preferences);
+  });
+
   it('gère un conflit de pseudo et enregistre les paramètres après initialisation CSRF', async () => {
     await open();
     expect(page.querySelector('#profile-username')).toBeNull();
@@ -124,6 +156,8 @@ describe('ProfileMenu', () => {
   it('protège le changement de mot de passe puis efface la session et retourne à la connexion', async () => {
     await open();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    click('#profile-password');
+    await fixture.whenStable();
     await fill('profile-current-password', 'ancien-test');
     await fill('profile-new-password', 'nouveau-test');
     await fill('profile-confirm-password', 'autre-test');
@@ -142,6 +176,8 @@ describe('ProfileMenu', () => {
   it('exige une confirmation explicite, conserve la session après un échec et redirige après suppression', async () => {
     await open();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    click('#profile-delete');
+    await fixture.whenStable();
     await fill('profile-deletion-password', 'confirmation-test');
     submit('profile-deletion-password');
     http.expectNone('/api/auth/csrf');

@@ -19,6 +19,7 @@ type ScorersState =
 })
 export class CompetitionScorersPanel {
     readonly code = input.required<ScorersCompetitionCode>();
+    readonly seasonId = input<number>();
     readonly detailsLabel = input.required<string>();
     private readonly api = inject(CareerCalendarApi);
     private readonly destroyRef = inject(DestroyRef);
@@ -33,8 +34,14 @@ export class CompetitionScorersPanel {
     protected load(): void {
         if (this.state().kind === 'loading') return;
         this.state.set({ kind: 'loading' });
-        this.api.getCompetitionScorers(this.code()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: data => this.state.set({ kind: 'ready', data }),
+        const season = this.seasonId();
+        const scorers = season === undefined
+            ? this.api.getCompetitionScorers(this.code())
+            : this.api.getCompetitionScorers(this.code(), season);
+        scorers.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: data => this.state.set(season !== undefined &&
+                (data.seasonId !== season || data.competitionCode !== this.code())
+                ? { kind: 'error' } : { kind: 'ready', data }),
             error: () => this.state.set({ kind: 'error' }),
         });
     }

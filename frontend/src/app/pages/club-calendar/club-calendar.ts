@@ -1,3 +1,4 @@
+import { cupBracket, cupRounds } from './cup-bracket';
 import { LEAGUE_TROPHIES } from '../../core/calendar/league-trophies';
 import { ClubLogo } from '../../shared/components/club-logo/club-logo';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
@@ -16,7 +17,6 @@ import {
 import {
     CareerCalendarApi,
     cupOutcomeLabel,
-    cupWinnerSide,
     matchRoundLabel,
     matchVenueLabel,
     type CareerCalendarMatch,
@@ -42,7 +42,7 @@ import { PrivateNavbar } from '../../shared/components/private-navbar/private-na
 import { CompetitionDialog } from '../../shared/components/competition-dialog/competition-dialog';
 import { CompetitionScorersPanel } from './competition-scorers-panel';
 import type { ScorersCompetitionCode } from '../../core/calendar/career-calendar-api';
-import { CompetitionBracket, type BracketRound, type BracketTie } from '../../shared/components/competition-bracket/competition-bracket';
+import { CompetitionBracket } from '../../shared/components/competition-bracket/competition-bracket';
 import { ChampionsLeaguePanel } from './champions-league-panel';
 
 type CalendarState =
@@ -85,21 +85,6 @@ type EuropeState =
 
 const COMPETITION_PANELS = ['league', 'cup', 'europe'] as const;
 type CompetitionPanel = typeof COMPETITION_PANELS[number];
-
-const CUP_ROUNDS = [
-    { round: 1, label: 'Quarts de finale', slots: 4 },
-    { round: 2, label: 'Demi-finales', slots: 2 },
-    { round: 3, label: 'Finale', slots: 1 },
-] as const;
-
-function cupRounds(format: SportingSeasonFormat) {
-    if (format === 'LEGACY') return CUP_ROUNDS;
-    return [
-        { round: 1, label: 'Tour préliminaire', slots: format === 'FULL_18' ? 2 : 4 },
-        { round: 2, label: 'Huitièmes de finale', slots: 8 },
-        ...CUP_ROUNDS.map(round => ({ ...round, round: round.round + 2 })),
-    ];
-}
 
 @Component({
     selector: 'app-club-calendar',
@@ -241,16 +226,9 @@ export class ClubCalendar implements OnInit {
     });
     protected readonly leagueFixtures = signal<CupState>({ kind: 'idle' });
     protected readonly leagueRounds = computed(() => this.rounds(this.leagueFixtures()));
-    protected readonly cupBracket = computed<BracketRound[]>(() => {
-        const rounds = this.rounds(this.cupState());
-        return cupRounds(this.sportingFormat()).map(({ round, label, slots }) => {
-            const matches = rounds.find(group => group.round === round)?.matches ?? [];
-            return {
-                label,
-                // L'API ordonne déjà les matchs par emplacement dans chaque tour.
-                ties: Array.from({ length: slots }, (_, index) => this.cupTie(matches[index])),
-            };
-        });
+    protected readonly cupBracket = computed(() => {
+        const cup = this.cupState();
+        return cupBracket(cup.kind === 'ready' ? cup.matches : [], this.sportingFormat());
     });
     protected readonly currentCupRound = computed(() => {
         const round = this.cupPreview()?.round;
@@ -615,21 +593,6 @@ export class ClubCalendar implements OnInit {
             next: matches => this.leagueFixtures.set({ kind: 'ready', matches }),
             error: () => this.leagueFixtures.set({ kind: 'error' }),
         });
-    }
-
-    private cupTie(match: CareerCalendarMatch | undefined): BracketTie | null {
-        if (!match) return null;
-        const winner = cupWinnerSide(match);
-        const { homeGoals, awayGoals, homePenalties, awayPenalties } = match;
-        return {
-            teams: [
-                { name: match.homeTeam, clubLogoId: match.homeClubLogoId, playerControlled: match.playerAtHome },
-                { name: match.awayTeam, clubLogoId: match.awayClubLogoId, playerControlled: match.playerAtAway },
-            ],
-            score: homeGoals != null && awayGoals != null ? [homeGoals, awayGoals] : null,
-            penalties: homePenalties != null && awayPenalties != null ? [homePenalties, awayPenalties] : null,
-            winner: winner == null ? null : winner === 'home' ? 0 : 1,
-        };
     }
 
     private rounds(state: CupState) {

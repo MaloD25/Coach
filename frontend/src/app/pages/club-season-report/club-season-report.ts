@@ -1,3 +1,7 @@
+import type { Observable } from 'rxjs';
+import { CompetitionDialog } from '../../shared/components/competition-dialog/competition-dialog';
+import { competitionTheme } from '../../core/calendar/competition-theme';
+import { SeasonCompetition, type SeasonCompetitionView } from './season-competition';
 import {
     ClubLogo,
 } from '../../shared/components/club-logo/club-logo';
@@ -6,6 +10,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import {
     Component,
+    viewChild,
     computed,
     DestroyRef,
     inject,
@@ -15,8 +20,6 @@ import {
 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-
-import { catchError, forkJoin, of } from 'rxjs';
 
 import {
     CareerCalendarApi,
@@ -36,9 +39,7 @@ import {
     type ClubResponse,
 } from '../../core/club/club-api';
 
-import {
-    PrivateNavbar,
-} from '../../shared/components/private-navbar/private-navbar';
+import { LEAGUE_TROPHIES } from '../../core/calendar/league-trophies';
 import { BallonOrCeremony } from './ballon-or-ceremony';
 
 type ReportState =
@@ -53,31 +54,25 @@ type ScorersState =
     | 'ready'
     | 'error';
 
+type EuropeanView = ChampionsLeagueView | EuropaLeagueView;
 type EuropeanReportState =
-    | {
-        kind: 'loading' | 'absent' | 'error';
-    }
-    | {
-        kind: 'ready';
-        name: string;
-        image: string;
-        outcome: string;
-        winner: string | null;
-        playerWon: boolean;
-    };
+    | { kind: 'loading' | 'absent' | 'error' }
+    | { kind: 'ready'; view: EuropeanView; outcome: string; final: string | null };
 
 @Component({
     selector: 'app-club-season-report',
 
     imports: [
         BallonOrCeremony,
+        CompetitionDialog,
+        SeasonCompetition,
         ClubLogo,
-        PrivateNavbar,
         RouterLink,
     ],
 
     templateUrl: './club-season-report.html',
-    styleUrl: './club-season-report.css',
+    host: { 'data-coach-theme': 'master' },
+    styleUrls: ['../club-interior.css', './club-season-report.css'],
 })
 export class ClubSeasonReport implements OnInit {
 
@@ -116,9 +111,21 @@ export class ClubSeasonReport implements OnInit {
     // BILAN EUROPÉEN
     // =====================================
 
-    readonly europeanReport = signal<EuropeanReportState>({
-        kind: 'loading',
-    });
+    protected readonly europe = [
+        { code: 'EUROPA_LEAGUE', title: 'Ligue Europa', shortcut: 'Europa', image: EUROPA_LEAGUE_IMAGE,
+            state: signal<EuropeanReportState>({ kind: 'loading' }) },
+        { code: 'CHAMPIONS_LEAGUE', title: 'Ligue des champions', shortcut: 'Champions', image: CHAMPIONS_LEAGUE_IMAGE,
+            state: signal<EuropeanReportState>({ kind: 'loading' }) },
+    ] as const;
+    protected readonly formation = [[1, 2, 3], [1, 2, 3], [1, 2, 3, 4], [1]] as const;
+    protected readonly competitionTheme = competitionTheme;
+    protected readonly active = signal<SeasonCompetitionView | null>(null);
+    private readonly details = viewChild.required(CompetitionDialog);
+
+    protected inspect(trigger: HTMLElement, competition: SeasonCompetitionView): void {
+        this.active.set(competition);
+        this.details().open(trigger);
+    }
 
     // =====================================
     // INFORMATIONS DU CLUB
@@ -130,6 +137,27 @@ export class ClubSeasonReport implements OnInit {
         ?? 'Mon club'
     );
 
+    readonly leagueImage = computed(() => {
+        const image = LEAGUE_TROPHIES[this.club()?.country ?? ''];
+        return image ? '/images/club-life/' + image : null;
+    });
+    readonly cupImage = '/images/club-life/trophy-national-cup.webp';
+
+    protected trophyImage(name: string): string | null {
+        switch (name) {
+            case 'Ligue pilote': return this.leagueImage();
+            case 'Coupe nationale': return this.cupImage;
+            case 'Ligue des champions': return CHAMPIONS_LEAGUE_IMAGE;
+            case 'Ligue Europa': return EUROPA_LEAGUE_IMAGE;
+            default: return null;
+        }
+    }
+
+    protected goTo(section: HTMLElement, index?: number): void {
+        const target = index === undefined ? section : section.querySelectorAll<HTMLElement>('.european')[index];
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'start' });
+    }
 
     readonly seasonLabel = computed(() => {
 
@@ -244,121 +272,41 @@ export class ClubSeasonReport implements OnInit {
     // =====================================
 
     private loadEuropeanReport(seasonId: number): void {
-
-        this.europeanReport.set({
-            kind: 'loading',
-        });
-
-        forkJoin({
-
-            champions: this.calendar
-                .getChampionsLeague(seasonId)
-                .pipe(
-                    catchError(() => of('error' as const))
-                ),
-
-            europa: this.calendar
-                .getEuropaLeague(seasonId)
-                .pipe(
-                    catchError(() => of('error' as const))
-                ),
-
-        })
-            .pipe(
-                takeUntilDestroyed(this.destroyRef)
-            )
-            .subscribe({
-
-                next: ({ champions, europa }) => {
-
-                    // Participation à la Ligue des champions.
-
-                    if (
-                        champions !== 'error'
-                        && champions?.teams.some(
-                            team => team.playerControlled
-                        )
-                    ) {
-
-                        this.showEuropeanReport(
-                            champions,
-                            'Ligue des champions',
-                            CHAMPIONS_LEAGUE_IMAGE
-                        );
-
+        for (const item of this.europe) {
+            item.state.set({ kind: 'loading' });
+            const request: Observable<EuropeanView | null> = item.code === 'EUROPA_LEAGUE'
+                ? this.calendar.getEuropaLeague(seasonId)
+                : this.calendar.getChampionsLeague(seasonId);
+            request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+                next: view => {
+                    if (!view) {
+                        item.state.set({ kind: 'absent' });
                         return;
                     }
-
-                    // Participation à la Ligue Europa.
-
-                    if (
-                        europa !== 'error'
-                        && europa?.teams.some(
-                            team => team.playerControlled
-                        )
-                    ) {
-
-                        this.showEuropeanReport(
-                            europa,
-                            'Ligue Europa',
-                            EUROPA_LEAGUE_IMAGE
-                        );
-
-                        return;
-                    }
-
-                    // Distinguer une erreur serveur
-                    // d'une absence de participation européenne.
-
-                    this.europeanReport.set({
-                        kind:
-                            champions === 'error'
-                            || europa === 'error'
-                                ? 'error'
-                                : 'absent',
+                    item.state.set({
+                        kind: 'ready',
+                        view,
+                        outcome: view.teams.some(team => team.playerControlled)
+                            ? this.europeanOutcome(view) : 'Club non participant',
+                        final: this.finalScore(view),
                     });
                 },
-
-                error: () => {
-
-                    this.europeanReport.set({
-                        kind: 'error',
-                    });
-                },
+                error: () => item.state.set({ kind: 'error' }),
             });
+        }
     }
 
-    // =====================================
-    // CONSTRUCTION DU BILAN EUROPÉEN
-    // =====================================
-
-    private showEuropeanReport(
-        view: ChampionsLeagueView | EuropaLeagueView,
-        name: string,
-        image: string
-    ): void {
-
-        const champion = view.knockout?.champion;
-
-        this.europeanReport.set({
-
-            kind: 'ready',
-
-            name,
-
-            image,
-
-            outcome: this.europeanOutcome(view),
-
-            winner: champion?.teamName ?? null,
-
-            playerWon: champion?.playerControlled ?? false,
-        });
+    private finalScore(view: EuropeanView): string | null {
+        const round = view.plan.matchdays.find(day => day.phase === 'FINAL')?.round;
+        const game = view.results.find(match => match.round === round);
+        if (!game || game.homeGoals == null || game.awayGoals == null) return null;
+        const home = view.teams.find(team => team.id === game.home);
+        const away = view.teams.find(team => team.id === game.away);
+        if (!home || !away) return null;
+        const penalties = game.homePenalties != null && game.awayPenalties != null
+            ? ' (' + game.homePenalties + ' – ' + game.awayPenalties + ' t.a.b.)' : '';
+        return home.name + '　' + game.homeGoals + ' – ' + game.awayGoals + '　' + away.name + penalties;
     }
-
-    // =====================================
-    // DÉTERMINATION DU PARCOURS EUROPÉEN
-    // =====================================
 
     private europeanOutcome(
         view: ChampionsLeagueView | EuropaLeagueView
