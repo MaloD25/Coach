@@ -41,7 +41,10 @@ html:has(app-club-match) {
 }
 html:has(app-competition-dialog) { scrollbar-gutter: stable; }
 html:has(app-competition-dialog dialog[open]) { overflow: hidden; }
-html:has(app-profile-menu dialog[open]) { overflow: hidden; }
+html:has(app-profile-menu dialog[open]) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
 
 html:has(.profile-reduced-motion), .profile-reduced-motion * {
   scroll-behavior: auto !important;
