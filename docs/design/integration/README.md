@@ -10,7 +10,7 @@ Les PR nº 61 (responsive), nº 62 ([INT-01 — Ressources et socle](INT-01.md))
 
 Le responsable a validé [INT-03 — Accueil public et authentification](INT-03.md), [INT-04 — Création du club](INT-04.md) et [INT-05 — Accueil connecté](INT-05.md). Les PR nº 64 à 66 sont fusionnées dans main.
 
-[INT-06 — Effectif](INT-06.md) et [INT-07 — Packs](INT-07.md) sont intégrés dans main. [INT-08 — Calendrier et compétitions](INT-08.md) est intégré dans main. [INT-09 — Match en direct](INT-09.md) et [INT-10 — Vie du club et boutiques](INT-10.md) sont intégrés dans main (PR nº 70). [INT-11 — Bilan de saison et récompenses](INT-11.md) est en recette sur `feature/int-11-season`. Les [critères responsive par interface](04-validation.md#critères-responsive-par-interface) restent applicables.
+[INT-06 — Effectif](INT-06.md) et [INT-07 — Packs](INT-07.md) sont intégrés dans main. [INT-08 — Calendrier et compétitions](INT-08.md) est intégré dans main. [INT-09 — Match en direct](INT-09.md) et [INT-10 — Vie du club et boutiques](INT-10.md) sont intégrés dans main (PR nº 70). [INT-11 — Bilan de saison et récompenses](INT-11.md) est validé localement. [INT-12 — Profil et paramètres](INT-12.md) est en recette sur la même branche `feature/int-11-season` pour une PR commune vers main. Les [critères responsive par interface](04-validation.md#critères-responsive-par-interface) restent applicables.
 
 ## Résultats communiqués pour PRE-INT-02
 

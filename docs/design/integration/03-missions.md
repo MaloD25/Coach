@@ -108,13 +108,15 @@ Séparer vitrine/journal puis stade/boutique. Tester éditions longues, doublons
 
 ## INT-11 — Bilan et récompenses
 
-[Recette INT-11](INT-11.md) · Validation en attente. La sélection officielle du onze reste à valider.
+[Recette INT-11](INT-11.md) · Validation locale acquise. La sélection officielle du onze reste à valider.
 
 **/club/season-report   ·   ClubSeasonReport** — A immersive, terrain noir et or en 4-3-3. Ballon d’Or en Georgia Bold. Sommaire fixe, chapitres défilants. Toucher la carte ou son nom. Les tailles de cérémonie sont celles des fenêtres. Révélation 3e, 2e, 1er puis podium 2–1–3. Passer annule la séquence. Préparation de la saison suivante. Données manquantes en tirets. Les vainqueurs européens sont affichés si disponibles. Le terrain attend la sélection officielle. Les archives supplémentaires restent hors périmètre.
 
 Livrer le bilan existant puis enrichir après F1–F3. Tester podium stable, passer, saison suivante unique, fiche des 11 joueurs et archives immuables.
 
 ## INT-12 — Profil et paramètres
+
+[Recette INT-12](INT-12.md) · Panneau A intégré, validation en attente. PR commune avec INT-11.
 
 **ProfileMenu   ·   composant partagé hors routage** — Panneau A à droite sur fond de page inerte. Adapter 390 à 430 et 768 à 1024. En 320 utiliser la hauteur corrigée de 680, y compris pour les paramètres. Focus sur Fermer. Flèches, Début, Fin et Échap. Rendre le focus au déclencheur. Avec ou sans club, conflit, attente, suppression et déconnexion. Mentions de publication à fournir.
 
