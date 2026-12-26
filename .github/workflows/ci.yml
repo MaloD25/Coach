@@ -34,7 +34,25 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Executer les tests
-        run: npm test -- --watch=false
+        run: npm test -- --watch=false --coverage --coverage-reporters=lcov
+
+      - name: Vérifier les chemins LCOV depuis la racine du dépôt
+        run: |
+          report=coverage/coach-frontend/lcov.info
+          test -s "$report"
+          sed -i 's|^SF:src/|SF:frontend/src/|' "$report"
+          grep -q '^SF:frontend/src/' "$report"
+          while IFS= read -r source; do
+            test -f "../$source" || { echo "Source LCOV introuvable"; exit 1; }
+          done < <(sed -n 's/^SF://p' "$report")
+
+      - name: Transmettre LCOV
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: angular-lcov
+          path: frontend/coverage/coach-frontend/lcov.info
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Compiler Angular
         run: npm run build
@@ -83,7 +101,96 @@ jobs:
         run: chmod +x mvnw
 
       - name: Executer les tests et compiler
-        run: ./mvnw --batch-mode clean verify
+        run: ./mvnw --batch-mode -Pcoverage clean verify
+
+      - name: Vérifier le rapport JaCoCo et préparer les bibliothèques Java
+        run: |
+          test -s target/site/jacoco/jacoco.xml
+          grep -q '<sourcefile ' target/site/jacoco/jacoco.xml
+          ./mvnw --batch-mode dependency:copy-dependencies -DoutputDirectory=target/sonar-libs
+
+      - name: Transmettre le rapport et les classes Java
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: java-analysis
+          path: |
+            backend/target/site/jacoco/jacoco.xml
+            backend/target/classes/**/*.class
+            backend/target/test-classes/**/*.class
+            backend/target/sonar-libs/*.jar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  sonar:
+    name: SonarCloud et Quality Gate
+    needs: [frontend, backend, catalog]
+    if: >-
+      vars.SONAR_CI_ENABLED == 'true' &&
+      github.actor != 'dependabot[bot]' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Récupérer la révision et son historique
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Préparer le JDK du projet pour l’analyse Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Récupérer LCOV
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: angular-lcov
+          path: frontend/coverage
+
+      - name: Récupérer JaCoCo et le classpath Java
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: java-analysis
+          path: backend/target
+
+      - name: Contrôler les entrées de l’analyse
+        env:
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+        run: |
+          test -n "$SONAR_ORGANIZATION"
+          test -s frontend/coverage/lcov.info
+          test -s backend/target/site/jacoco/jacoco.xml
+          test -n "$(find backend/target/classes -name '*.class' -print -quit)"
+          test -n "$(find backend/target/test-classes -name '*.class' -print -quit)"
+          test -n "$(find backend/target/sonar-libs -name '*.jar' -print -quit)"
+
+      - name: Analyser Coach et attendre le Quality Gate du projet
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=MaloD25_Coach
+            -Dsonar.sources=.
+            -Dsonar.tests=frontend/src,backend/src/test,scripts
+            -Dsonar.test.inclusions=frontend/src/**/*.spec.ts,backend/src/test/**/*,scripts/**/test_*.py,scripts/**/Test-*.ps1,scripts/catalog/Assert-OfflineCatalogScript.ps1,scripts/**/test_*.mjs,scripts/**/*.test.mjs
+            -Dsonar.python.version=3.10,3.11,3.12,3.13,3.14,3.15
+            -Dsonar.java.source=25
+            -Dsonar.java.jdkHome=${{ env.JAVA_HOME }}
+            -Dsonar.java.binaries=backend/target/classes
+            -Dsonar.java.test.binaries=backend/target/test-classes
+            -Dsonar.java.libraries=backend/target/sonar-libs/*.jar
+            -Dsonar.java.test.libraries=backend/target/sonar-libs/*.jar
+            -Dsonar.coverage.jacoco.xmlReportPaths=backend/target/site/jacoco/jacoco.xml
+            -Dsonar.javascript.lcov.reportPaths=frontend/coverage/lcov.info
+            -Dsonar.qualitygate.wait=true
 
   catalog:
     name: Tests PowerShell du catalogue
