@@ -34,7 +34,7 @@ function New-Lineups($Id) {
     }
 }
 
-function Invoke-WebRequest {
+function Invoke-SimulatedCatalogRequest {
     param($Uri, $Headers, [switch]$UseBasicParsing, $TimeoutSec, $MaximumRedirection)
     if ($Headers['x-apisports-key'] -cne $env:API_FOOTBALL_KEY) { throw 'Incorrect credentials in test.' }
     $request = ([Uri]$Uri).PathAndQuery
@@ -72,23 +72,25 @@ function Invoke-WebRequest {
         paging = @{ total = 1 } } | ConvertTo-Json -Depth 20); Headers = $responseHeaders }
 }
 
+$simulated = { param($Options) Invoke-SimulatedCatalogRequest @Options }
+
 try {
     $parameters = @{ Season = 2026; League = 39; Mode = 'MatchLineups'; Plan = 'Pro'; LineupThrough = '2026-12-02'
         CacheRoot = (Join-Path $testRoot 'grouped') }
-    $preview = & $collector @parameters -Preview
+    $preview = & $collector -WebRequest $simulated @parameters -Preview
     Assert ($preview.attempts -eq 0 -and $fake.requests.Count -eq 0 -and $preview.lineups.unresolvedLeagues -contains '39' -and
         !(Test-Path -LiteralPath $parameters.CacheRoot)) 'Cold preview is not passive.'
-    $first = & $collector @parameters -MaxRequests 3
+    $first = & $collector -WebRequest $simulated @parameters -MaxRequests 3
     Assert ($first.attempts -eq 3 -and !$first.complete -and $first.stopReason -eq 'run-budget' -and
         ($fake.requests[2] -split '-').Count -eq 20) 'Discovery, 20-match batch or request budget is wrong.'
     Assert (@($progressMessages | Where-Object { $_ -match '^1 .*\| 1 .*\| 0 ' }).Count -gt 0 -and
         @($progressMessages | Where-Object { $_ -match '^3 .*\| 3 .*\| 0 ' }).Count -gt 0) 'Progress was not reported during collection.'
-    $resumePreview = & $collector @parameters -Preview
+    $resumePreview = & $collector -WebRequest $simulated @parameters -Preview
     Assert ($resumePreview.attempts -eq 0 -and $resumePreview.lineups.cachedFixtures -eq 20 -and
         $resumePreview.lineups.estimatedRequests -eq 1) 'Resume preview did not use fixture cache.'
-    $resume = & $collector @parameters
+    $resume = & $collector -WebRequest $simulated @parameters
     Assert ($resume.complete -and $resume.attempts -eq 1 -and $fake.requests[-1] -eq '/fixtures?ids=1001') 'Resume fetched completed fixtures again.'
-    $done = & $collector @parameters
+    $done = & $collector -WebRequest $simulated @parameters
     Assert ($done.complete -and $done.attempts -eq 0) 'Completed fixtures were not reused.'
     $snapshot = Get-Content -LiteralPath (Join-Path $parameters.CacheRoot 'v1-fixture-lineups-fixture=1001.json') -Raw
     $match = $snapshot | ConvertFrom-Json
@@ -98,31 +100,31 @@ try {
     $fake.count = 2
     $parameters.CacheRoot = Join-Path $testRoot 'partial'
     $fake.mode = 'partial'
-    $partial = & $collector @parameters
+    $partial = & $collector -WebRequest $simulated @parameters
     Assert (!$partial.complete -and $partial.entries.status -contains 'lineups-unavailable' -and
         $partial.entries.status -contains 'lineups-incomplete' -and
         @($partial.entries.details | Where-Object { $_ -like '*formation:*' }).Count -gt 0 -and
         @($partial.entries.details | Where-Object { $_ -like '*grid:*' }).Count -gt 0) 'Missing lineup, formation or grid was not reported.'
-    $unchanged = & $collector @parameters
+    $unchanged = & $collector -WebRequest $simulated @parameters
     Assert ($unchanged.attempts -eq 0) 'An observed gap was downloaded again without an explicit retry.'
     $fake.mode = 'normal'
-    $retry = & $collector @parameters -RetryIncompleteLineups -SingleFixtureLineups -LineupTeam 51
+    $retry = & $collector -WebRequest $simulated @parameters -RetryIncompleteLineups -SingleFixtureLineups -LineupTeam 51
     Assert ($retry.complete -and $retry.attempts -eq 2 -and $fake.requests[-1] -eq '/fixtures/lineups?fixture=1001') 'Single fixture retry did not resolve the gaps.'
-    $excluded = & $collector @parameters -Preview -LineupTeam 99
+    $excluded = & $collector -WebRequest $simulated @parameters -Preview -LineupTeam 99
     Assert ($excluded.lineups.selectedFixtures -eq 0) 'Historical team filter selected unrelated matches.'
 
     $parameters.CacheRoot = Join-Path $testRoot 'omitted'
     $fake.mode = 'missing-match'
-    $missing = & $collector @parameters
+    $missing = & $collector -WebRequest $simulated @parameters
     Assert ($missing.entries.status -contains 'fixture-missing-or-mismatched' -and
         !(Test-Path (Join-Path $parameters.CacheRoot 'v1-fixture-lineups-fixture=1001.json'))) 'An omitted match was cached as an empty lineup.'
     $parameters.CacheRoot = Join-Path $testRoot 'quota'
     $fake.mode = 'quota'
-    $quota = & $collector @parameters
+    $quota = & $collector -WebRequest $simulated @parameters
     Assert ($quota.attempts -eq 1 -and $quota.stopReason -eq 'daily-quota-reserve') 'Lineup collection ignored quota headers.'
     $parameters.CacheRoot = Join-Path $testRoot 'secret'
     $fake.mode = 'echo'
-    $echo = & $collector @parameters
+    $echo = & $collector -WebRequest $simulated @parameters
     Assert ($echo.entries.status -contains 'unsafe-response') 'Reflected credential was not rejected.'
     foreach ($file in Get-ChildItem -LiteralPath $parameters.CacheRoot -Filter '*.json') {
         Assert (!((Get-Content -LiteralPath $file.FullName -Raw).Contains($env:API_FOOTBALL_KEY))) 'Secret persisted.'
@@ -131,12 +133,12 @@ try {
     $parameters.League = 66
     $fake.league = 66
     $fake.mode = 'normal'
-    $cup = & $collector @parameters -LineupTeam 51
-    $cupResume = & $collector @parameters -LineupTeam 51,52
+    $cup = & $collector -WebRequest $simulated @parameters -LineupTeam 51
+    $cupResume = & $collector -WebRequest $simulated @parameters -LineupTeam 51,52
     Assert ($cup.complete -and $cup.attempts -eq 3 -and $cup.lineups.leagueCoverage['66'] -and
         $cupResume.complete -and $cupResume.attempts -eq 0) 'Une coupe ciblée ou son cache ne fonctionne pas.'
     $invalidScope = $false
-    try { $null = & $collector -Season 2026 -League 66 -Mode Squads -CacheRoot $parameters.CacheRoot -Preview }
+    try { $null = & $collector -WebRequest $simulated -Season 2026 -League 66 -Mode Squads -CacheRoot $parameters.CacheRoot -Preview }
     catch { $invalidScope = $_.Exception.Message -like '*MatchLineups*' }
     Assert $invalidScope 'La sélection des coupes affecte le périmètre des effectifs.'
     'OK : fixture discovery, grouped and single lineups, missing data, cache, resume, quotas and secrets.'

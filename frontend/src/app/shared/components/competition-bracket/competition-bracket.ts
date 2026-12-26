@@ -1,3 +1,4 @@
+import { OverflowFocus } from '../../overflow-focus';
 import { Component, input } from '@angular/core';
 import { ClubLogo } from '../club-logo/club-logo';
 
@@ -24,8 +25,9 @@ export interface BracketRound {
 
 @Component({
     selector: 'app-competition-bracket',
-    imports: [ClubLogo],
-    host: { role: 'region', tabindex: '0', '[attr.aria-label]': 'label()' },
+    imports: [OverflowFocus, ClubLogo],
+    hostDirectives: [OverflowFocus],
+    host: { role: 'region', '[attr.aria-label]': 'label()' },
     templateUrl: './competition-bracket.html',
     styleUrl: './competition-bracket.css',
 })

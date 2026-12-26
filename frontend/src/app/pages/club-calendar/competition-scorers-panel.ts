@@ -1,3 +1,4 @@
+import { OverflowFocus } from '../../shared/overflow-focus';
 import { Component, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -13,7 +14,7 @@ type ScorersState =
 
 @Component({
     selector: 'app-competition-scorers-panel',
-    imports: [ClubLogo],
+    imports: [OverflowFocus, ClubLogo],
     templateUrl: './competition-scorers-panel.html',
     styleUrl: './competition-scorers-panel.css',
 })

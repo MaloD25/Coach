@@ -3,7 +3,8 @@ param(
     [ValidateRange(1, 2147483647)]
     [int]$ApiTeamId,
 
-    [switch]$Refresh
+    [switch]$Refresh,
+    [scriptblock]$WebRequest = { param($Options) Microsoft.PowerShell.Utility\Invoke-WebRequest @Options }
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,8 +26,9 @@ $uri = "https://v3.football.api-sports.io/players/squads?team=$ApiTeamId"
 $headers = @{ 'x-apisports-key' = $env:API_FOOTBALL_KEY }
 
 try {
-    $response = Invoke-WebRequest -Uri $uri -Headers $headers `
-        -UseBasicParsing -TimeoutSec 30
+    $response = & $WebRequest @{
+        Uri = $uri; Headers = $headers; UseBasicParsing = $true; TimeoutSec = 30
+    }
     $body = [string]$response.Content
     $payload = ConvertFrom-Json -InputObject $body
 } catch {

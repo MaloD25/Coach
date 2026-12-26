@@ -13,7 +13,7 @@ $fakeApi = @{
     Body = '{"errors":[],"response":[{"team":{"id":541},"players":[{"id":278}]}]}'
 }
 
-function Invoke-WebRequest {
+function Invoke-SimulatedCatalogRequest {
     param(
         [string]$Uri,
         [hashtable]$Headers,
@@ -25,11 +25,13 @@ function Invoke-WebRequest {
     [pscustomobject]@{ Content = $fakeApi.Body }
 }
 
+$simulated = { param($Options) Invoke-SimulatedCatalogRequest @Options }
+
 try {
     $env:LOCALAPPDATA = $testRoot
     $env:API_FOOTBALL_KEY = 'test-only'
 
-    & $downloadScript -ApiTeamId 541 | Out-Null
+    & $downloadScript -WebRequest $simulated -ApiTeamId 541 | Out-Null
 
     $savedBody = Get-Content -LiteralPath $cachePath -Raw -Encoding UTF8
     if ($fakeApi.Calls -ne 1 -or $savedBody -cne $fakeApi.Body) {
@@ -40,7 +42,7 @@ try {
     $beforeHash = (Get-FileHash -LiteralPath $cachePath).Hash
     $env:API_FOOTBALL_KEY = $null
 
-    & $downloadScript -ApiTeamId 541 | Out-Null
+    & $downloadScript -WebRequest $simulated -ApiTeamId 541 | Out-Null
 
     if ($fakeApi.Calls -ne 1 -or (Get-FileHash -LiteralPath $cachePath).Hash -ne $beforeHash) {
         throw 'Le cache existant doit etre reutilise sans appel ni modification.'
@@ -52,7 +54,7 @@ try {
     $refreshError = $null
 
     try {
-        & $downloadScript -ApiTeamId 541 -Refresh | Out-Null
+        & $downloadScript -WebRequest $simulated -ApiTeamId 541 -Refresh | Out-Null
     } catch {
         $refreshError = $_.Exception.Message
     }
@@ -66,7 +68,7 @@ try {
     'OK : erreur API signalee et dernier cache valide preserve.'
     $fakeApi.Body = '{"errors":[],"response":[{"team":{"id":541},"players":[{"id":278},{"id":653}]}]}'
 
-    & $downloadScript -ApiTeamId 541 -Refresh | Out-Null
+    & $downloadScript -WebRequest $simulated -ApiTeamId 541 -Refresh | Out-Null
 
     $updatedBody = Get-Content -LiteralPath $cachePath -Raw -Encoding UTF8
     if ($fakeApi.Calls -ne 3 -or $updatedBody -cne $fakeApi.Body) {

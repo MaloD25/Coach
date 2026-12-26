@@ -11,7 +11,7 @@ $fake = @{ echo = $false }
 
 function Assert($Condition, $Message) { if (!$Condition) { throw $Message } }
 $PSDefaultParameterValues = @{ 'Invoke-CatalogCollection.ps1:WaitForRateLimit' = { {} } }
-function Invoke-WebRequest {
+function Invoke-SimulatedCatalogRequest {
     param($Uri, $Headers, [switch]$UseBasicParsing, $TimeoutSec, $MaximumRedirection)
     if ($Headers['x-apisports-key'] -cne $env:API_FOOTBALL_KEY) { throw 'Incorrect credentials in test.' }
     $query = ([uri]$Uri).PathAndQuery
@@ -34,6 +34,8 @@ function New-Block($Year, $Competition, $Club, $Minutes, $Goals) {
 function Write-Fixture($Path, $Value) {
     $Value | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $Path -Encoding UTF8
 }
+
+$simulated = { param($Options) Invoke-SimulatedCatalogRequest @Options }
 
 try {
     New-Item -ItemType Directory -Path $cache | Out-Null
@@ -64,9 +66,9 @@ try {
     }
     $arguments = @{ CacheRoot = $cache; ReconciliationPath = $decisions }
     $before = @(Get-ChildItem -LiteralPath $cache -File | Sort-Object Name | Get-FileHash).Hash -join ','
-    $first = & $enrich @arguments
+    $first = & $enrich -WebRequest $simulated @arguments
     $export = Join-Path $testRoot 'catalog.json'
-    $null = & $enrich @arguments -OutputPath $export
+    $null = & $enrich -WebRequest $simulated @arguments -OutputPath $export
     Assert (($first | ConvertTo-Json -Depth 40) -ceq (Get-Content -LiteralPath $export -Raw -Encoding UTF8)) 'Export differs from preview.'
     Assert ($calls.Count -eq 0 -and (@(Get-ChildItem -LiteralPath $cache -File | Sort-Object Name | Get-FileHash).Hash -join ',') -ceq $before) 'Preview modified the cache or used the network.'
     Assert ($first.summary.players -eq 3 -and $first.summary.bothSeasons -eq 1 -and $first.summary.only2026 -eq 1 -and
@@ -80,22 +82,22 @@ try {
         $one.profile.injured -eq $false -and $one.profile.nationality -eq 'Testland') 'Zero, false or null was lost.'
     Assert ($first.plan[0].request -eq 'players/profiles?player=3') 'A player lacking nationality and statistics was not prioritized.'
 
-    $firstBatch = & $enrich @arguments -Collect -MaxRequests 2
+    $firstBatch = & $enrich -WebRequest $simulated @arguments -Collect -MaxRequests 2
     Assert ($firstBatch.attempts -eq 2 -and $firstBatch.entries.status -contains 'no-data' -and
         $firstBatch.entries.status -contains 'downloaded') 'Targeted cache cannot store empty or successful responses.'
-    $updated = & $enrich @arguments
+    $updated = & $enrich -WebRequest $simulated @arguments
     Assert ($updated.summary.noStatistics -eq 0 -and $updated.summary.estimatedRequests -eq 2 -and
         $updated.players[2].statistics[0].apiCompetitionId -eq 99 -and
         $updated.players[2].currentLeague.apiLeagueId -eq 39) 'An outside competition changed the reference league or a pending season disappeared.'
     $fake.echo = $true
-    $unsafe = & $enrich @arguments -Collect -MaxRequests 1
+    $unsafe = & $enrich -WebRequest $simulated @arguments -Collect -MaxRequests 1
     Assert ($unsafe.entries.status -contains 'unsafe-response') 'A reflected credential was not rejected.'
     foreach ($file in Get-ChildItem -LiteralPath $cache -File -Filter '*.json') {
         Assert (!((Get-Content -LiteralPath $file.FullName -Raw).Contains($env:API_FOOTBALL_KEY))) 'Secret persisted.'
     }
     $fake.echo = $false
-    $last = & $enrich @arguments -Collect
-    $allCached = & $enrich @arguments -Collect
+    $last = & $enrich -WebRequest $simulated @arguments -Collect
+    $allCached = & $enrich -WebRequest $simulated @arguments -Collect
     Assert ($last.attempts -eq 2 -and $allCached.attempts -eq 0 -and $allCached.complete) 'Completed responses were requested again.'
     'OK : catalogue factuel, provenance, saisons, transferts, reprise, secrets et reproductibilité.'
 } finally {

@@ -274,7 +274,7 @@
           <span class="feed-label">{{ finished() ? 'Récapitulatif' : paused() ? 'En pause' : 'En direct' }}</span>
         </header>
 
-        <ol class="match-feed" tabindex="0" aria-labelledby="live-commentary" aria-live="polite" aria-relevant="additions">
+        <ol class="match-feed" coachOverflowFocus aria-labelledby="live-commentary" aria-live="polite" aria-relevant="additions">
           @for (event of commentary(); track event.id) {
           <li class="feed-item" [attr.data-kind]="event.kind">
             <span class="event-minute">{{ formatMatchMinute(event.minute) }}</span> <span class="sr-only">{{ ' · '

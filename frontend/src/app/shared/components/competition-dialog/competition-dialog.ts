@@ -1,7 +1,9 @@
+import { OverflowFocus } from '../../overflow-focus';
 import { Component, ElementRef, input, output, viewChild } from '@angular/core';
 
 @Component({
     selector: 'app-competition-dialog',
+    imports: [OverflowFocus],
     template: `
         <dialog #dialog aria-labelledby="competition-dialog-title" (click)="dismissBackdrop($event)"
             (close)="restoreFocus()">
@@ -13,7 +15,7 @@ import { Component, ElementRef, input, output, viewChild } from '@angular/core';
                     </h2>
                     <button type="button" class="coach-close" aria-label="Fermer" autofocus (click)="dialog.close()">Fermer</button>
                 </header>
-                <div class="content" tabindex="0" role="region" [attr.aria-label]="title()"><ng-content /></div>
+                <div class="content" coachOverflowFocus role="region" [attr.aria-label]="title()"><ng-content /></div>
             </section>
         </dialog>
     `,

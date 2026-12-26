@@ -387,7 +387,7 @@
         @if (standings.rows.length === 0) {
         <p>Aucune équipe classée.</p>
         } @else if (primary) {
-        <div class="standings-scroll" role="region" aria-label="Défilement du classement" tabindex="0">
+        <div class="standings-scroll" role="region" aria-label="Défilement du classement" coachOverflowFocus>
             <table class="standings-table" aria-labelledby="standings-title">
                 <thead>
                     <tr>
@@ -440,7 +440,7 @@
         </button>
         @if (primary) {
         @if (cupState().kind === 'ready' && currentCupRound(); as round) {
-        <div class="competition-detail cup-bracket" tabindex="0" role="region" [attr.aria-label]="round.label">
+        <div class="competition-detail cup-bracket" coachOverflowFocus role="region" [attr.aria-label]="round.label">
             <h3>{{ round.label }}</h3>
             @for (tie of round.ties; track $index) {
             <div class="cup-row" [class.cup-player]="tie && (tie.teams[0].playerControlled || tie.teams[1].playerControlled)">
@@ -465,7 +465,7 @@
             }
         </div>
         } @else {
-        <div class="competition-detail">
+        <div class="competition-detail" coachOverflowFocus role="region" aria-label="Coupe nationale">
             <ng-container [ngTemplateOutlet]="cupDetails" />
         </div>
         }
@@ -505,7 +505,7 @@
         }
 
         @if (primary && europeState().kind === 'ready') {
-        <div class="competition-detail" tabindex="0" role="region" [attr.aria-label]="europeName()">
+        <div class="competition-detail" coachOverflowFocus role="region" [attr.aria-label]="europeName()">
             <ng-container [ngTemplateOutlet]="europeDetails"
                 [ngTemplateOutletContext]="{ previewTab: primaryEuropeTab() }" />
         </div>
@@ -563,7 +563,7 @@
         @let standings = standingsState();
         @if (standings.kind === 'ready') {
         <p class="scroll-hint">↔ Faire défiler pour voir toutes les statistiques</p>
-        <div class="competition-scroll" tabindex="0" role="region" aria-label="Classement national">
+        <div class="competition-scroll" coachOverflowFocus role="region" aria-label="Classement national">
             <table class="standings-table" aria-label="Classement complet du championnat">
                 <thead>
                     <tr>

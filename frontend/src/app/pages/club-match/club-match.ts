@@ -1,3 +1,4 @@
+import { OverflowFocus } from '../../shared/overflow-focus';
 import { FORMATION_LAYOUTS } from '../club-squad/formation-layouts';
 import { KitPreview } from '../../shared/components/kit-preview/kit-preview';
 import type { FormationCode } from '../../core/club/club-api';
@@ -96,7 +97,7 @@ const BENCH_POSITION_ORDER: Readonly<Partial<Record<string, number>>> = {
 
 @Component({
   selector: 'app-club-match',
-  imports: [KitPreview, ClubLogo, PlayerCard, PrivateNavbar, RouterLink, LiveShootoutScene],
+  imports: [OverflowFocus, KitPreview, ClubLogo, PlayerCard, PrivateNavbar, RouterLink, LiveShootoutScene],
   templateUrl: './club-match.html',
   styleUrls: ['./club-match.css', './match-replacements.css', './match-compact.css'],
   host: {

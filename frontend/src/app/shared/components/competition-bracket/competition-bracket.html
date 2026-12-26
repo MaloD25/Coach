@@ -13,8 +13,8 @@
                         @if (team) {
                         <app-club-logo [clubLogoId]="team.clubLogoId"
                             [customLogoId]="team.playerControlled ? playerLogoId() : null" />
-                        <span class="team-name" tabindex="0">
-                            <span class="clipped-name">{{ team.name }}</span>
+                        <span class="team-name" [coachOverflowFocus]="clipped">
+                            <span #clipped class="clipped-name">{{ team.name }}</span>
                             <span class="full-name" aria-hidden="true">{{ team.name }}</span>
                         </span>
                         } @else {
