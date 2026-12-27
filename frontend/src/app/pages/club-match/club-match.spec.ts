@@ -98,7 +98,7 @@ describe('ClubMatch', () => {
       providers: [
         provideRouter([{
           path: 'club/match/:matchId',
-          component: routes.find(route => route.path === 'club/match/:matchId')!.component,
+          loadComponent: routes.find(route => route.path === 'club/match/:matchId')!.loadComponent,
         }]),
         { provide: LiveMatchApi, useValue: live },
         {
