@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.function.IntFunction;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
@@ -64,9 +65,11 @@ public class CareerCalendarRepository {
       row.getBoolean("player_at_away"), row.getBoolean("full_cup"));
 
   private final JdbcTemplate jdbc;
+  private final NamedParameterJdbcTemplate inserts;
 
   public CareerCalendarRepository(JdbcTemplate jdbc) {
     this.jdbc = jdbc;
+    this.inserts = new NamedParameterJdbcTemplate(jdbc);
   }
 
   Optional<Long> findSeasonId(long clubId, LocalDate startsOn) {
@@ -778,17 +781,11 @@ public class CareerCalendarRepository {
 
   private void insertFixtures(long seasonId, long competitionId, List<LeagueScheduleGenerator.Fixture> fixtures,
       IntFunction<LocalDate> dateForRound) {
-    jdbc.batchUpdate("""
+    CareerMultiRowInsert.execute(inserts, """
         INSERT INTO career_fixtures
             (season_id, competition_id, round_no, scheduled_on, home_team_id, away_team_id)
-        VALUES (?, ?, ?, ?, ?, ?)
-        """, fixtures, 100, (statement, fixture) -> {
-      statement.setLong(1, seasonId);
-      statement.setLong(2, competitionId);
-      statement.setInt(3, fixture.round());
-      statement.setObject(4, dateForRound.apply(fixture.round()));
-      statement.setLong(5, fixture.homeTeamId());
-      statement.setLong(6, fixture.awayTeamId());
-    });
+        VALUES :rows
+        """, fixtures.stream().map(fixture -> new Object[]{seasonId, competitionId, fixture.round(),
+            dateForRound.apply(fixture.round()), fixture.homeTeamId(), fixture.awayTeamId()}).toList());
   }
 }

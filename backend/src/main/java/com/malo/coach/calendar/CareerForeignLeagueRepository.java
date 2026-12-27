@@ -9,16 +9,19 @@ import java.util.stream.Stream;
 
 import com.malo.coach.calendar.CareerMatchPerformanceRepository.Performance;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 class CareerForeignLeagueRepository {
     private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate inserts;
     private final CareerMatchPerformanceRepository matchPerformances;
 
     CareerForeignLeagueRepository(JdbcTemplate jdbc, CareerMatchPerformanceRepository matchPerformances) {
         this.jdbc = jdbc;
+        this.inserts = new NamedParameterJdbcTemplate(jdbc);
         this.matchPerformances = matchPerformances;
     }
 
@@ -38,10 +41,10 @@ class CareerForeignLeagueRepository {
                 RETURNING id
                 """, Long.class, club, season, league);
 
-        jdbc.batchUpdate("""
+        CareerMultiRowInsert.execute(inserts, """
                 INSERT INTO career_fixtures (season_id, competition_id, round_no, scheduled_on,
                     home_team_id, away_team_id, home_goals, away_goals)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES :rows
                 """, results.stream().map(result -> new Object[]{season, competition, result.round(), result.date(),
                         result.home().team(), result.away().team(), result.home().goals(), result.away().goals()}).toList());
 
@@ -70,10 +73,10 @@ class CareerForeignLeagueRepository {
             long fixture = ids.get(new Pair(result.home().team(), result.away().team()));
             boolean homeCovered = covered(result.home());
             boolean awayCovered = covered(result.away());
-            coverage.add(new Object[]{fixture, homeCovered && awayCovered});
+            coverage.add(new Object[]{fixture, "FOREIGN", homeCovered && awayCovered});
         }
-        jdbc.batchUpdate("""
-                INSERT INTO career_match_coverage (fixture_id, source, complete) VALUES (?, 'FOREIGN', ?)
+        CareerMultiRowInsert.execute(inserts, """
+                INSERT INTO career_match_coverage (fixture_id, source, complete) VALUES :rows
                 """, coverage);
         matchPerformances.insertRows(results.stream().flatMap(result -> {
             long fixture = ids.get(new Pair(result.home().team(), result.away().team()));

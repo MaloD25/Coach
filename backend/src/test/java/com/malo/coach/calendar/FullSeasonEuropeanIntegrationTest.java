@@ -306,6 +306,50 @@ class FullSeasonEuropeanIntegrationTest {
     }
 
     @Test
+    void concurrentAwardPreparationPersistsOneCompleteEditionAndSurvivesTransition() throws Exception {
+        var fixture = createViaApi("France", 18, EuropeanChoice.NONE, "award-race");
+        runSeason(fixture, EuropeanChoice.NONE, false, false);
+        assertEquals(0, foreignMatchCount(fixture));
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+        java.util.concurrent.Callable<BallonOrCompetitionPaths.View> prepare = () -> {
+            ready.countDown();
+            if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Start signal missing");
+            return seasons.prepareSeasonAward(fixture.email(), fixture.season());
+        };
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var first = workers.submit(prepare);
+            var second = workers.submit(prepare);
+            assertTrue(ready.await(10, TimeUnit.SECONDS));
+            start.countDown();
+            var award = first.get(60, TimeUnit.SECONDS);
+            assertEquals("AVAILABLE", award.status());
+            assertEquals(award, second.get(60, TimeUnit.SECONDS));
+            assertEquals(award, seasons.prepareSeasonAward(fixture.email(), fixture.season()));
+        }
+        assertEquals(1446, foreignMatchCount(fixture));
+        var stats = foreignStatistics(fixture);
+        assertEquals(1446, stats.size());
+        seasons.startNextSeason(fixture.email());
+        assertEquals(stats, foreignStatistics(fixture));
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT count(*) FROM career_player_awards WHERE season_id = ? AND ballon_or_snapshot IS NOT NULL
+                """, Integer.class, fixture.season()));
+    }
+
+    private List<Map<String, Object>> foreignStatistics(Fixture fixture) {
+        return jdbc.queryForList("""
+                SELECT f.id, f.home_goals, f.away_goals,
+                       jsonb_agg(to_jsonb(p) ORDER BY p.team_id, p.player_number)::text AS performances
+                FROM career_fixtures f JOIN career_match_coverage cv ON cv.fixture_id = f.id
+                JOIN career_match_performances p ON p.fixture_id = f.id
+                WHERE f.season_id = ? AND f.foreign_fixture AND cv.complete AND cv.source = 'FOREIGN'
+                GROUP BY f.id HAVING count(*) = 22 AND sum(p.goals) = f.home_goals + f.away_goals
+                ORDER BY f.id
+                """, fixture.season());
+    }
+
+    @Test
     void serializesActualApiCreationAndTransition() throws Exception {
         String email = "coach-concurrence-api@example.test";
         long owner = transactions.execute(status -> createClub("France", EuropeanChoice.NONE, "concurrence", email,
