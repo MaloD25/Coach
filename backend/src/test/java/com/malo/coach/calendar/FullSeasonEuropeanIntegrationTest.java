@@ -16,11 +16,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
@@ -32,8 +34,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.SplittableRandom;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -204,8 +209,8 @@ class FullSeasonEuropeanIntegrationTest {
             return failure == null ? creation.getResponse().getErrorMessage()
                     : failure + " (" + failure.getCause() + ")";
         });
-        System.out.printf("SEASON-07B création API (transaction de test ouverte) : %.1f ms%n",
-                (System.nanoTime() - started) / 1_000_000.0);
+        System.out.printf("SEASON-07B création API (transaction de test active=%s) : %.1f ms%n",
+                TransactionSynchronizationManager.isActualTransactionActive(), (System.nanoTime() - started) / 1_000_000.0);
         var season = calendar.findLatestSeason(owner).orElseThrow();
         var plan = new SeasonCalendarPlanner().plan(2026, teams);
         assertEquals(SportingSeasonFormat.forPlan(plan), season.format());
@@ -307,17 +312,76 @@ class FullSeasonEuropeanIntegrationTest {
 
     @Test
     void concurrentAwardPreparationPersistsOneCompleteEditionAndSurvivesTransition() throws Exception {
-        var fixture = createViaApi("France", 18, EuropeanChoice.NONE, "award-race");
-        runSeason(fixture, EuropeanChoice.NONE, false, false);
-        assertEquals(0, foreignMatchCount(fixture));
+        var watchdog = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().factory());
+        var testThread = Thread.currentThread();
+        long started = System.nanoTime();
+        try {
+            watchdog.scheduleWithFixedDelay(() -> reportSlowAward(testThread), 30, 30, TimeUnit.SECONDS);
+            checkpoint(started, "création");
+            var fixture = createViaApi("France", 18, EuropeanChoice.NONE, "award-race");
+            checkpoint(started, "simulation");
+            runSeason(fixture, EuropeanChoice.NONE, false, false);
+            assertEquals(0, foreignMatchCount(fixture));
+            checkpoint(started, "préparations concurrentes");
+            verifyConcurrentAward(fixture);
+            assertEquals(1446, foreignMatchCount(fixture));
+            checkpoint(started, "statistiques avant transition");
+            var stats = foreignStatistics(fixture);
+            assertEquals(1446, stats.size());
+            checkpoint(started, "transition");
+            seasons.startNextSeason(fixture.email());
+            checkpoint(started, "statistiques après transition");
+            assertEquals(stats, foreignStatistics(fixture));
+            assertEquals(1, jdbc.queryForObject("""
+                    SELECT count(*) FROM career_player_awards WHERE season_id = ? AND ballon_or_snapshot IS NOT NULL
+                    """, Integer.class, fixture.season()));
+            checkpoint(started, "vérifications terminées");
+        } finally {
+            watchdog.shutdownNow();
+        }
+    }
+
+    private static void checkpoint(long started, String phase) {
+        System.out.printf("SEASON-07B award +%d ms — %s%n",
+                TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started), phase);
+    }
+
+    private void reportSlowAward(Thread testThread) {
+        Thread.getAllStackTraces().forEach((thread, frames) -> {
+            if (thread == testThread || thread.getName().startsWith("season-worker-")) {
+                System.out.printf("SEASON-07B thread=%d state=%s%n", thread.threadId(), thread.getState());
+                Stream.of(frames).filter(frame -> frame.getClassName().startsWith("com.malo.coach.")
+                        || frame.getClassName().startsWith("org.postgresql."))
+                        .limit(10).forEach(frame -> System.out.println("  " + frame));
+            }
+        });
+        // Never log SQL text, parameter values, connection details or exception messages.
+        try {
+            var activity = jdbc.queryForList("""
+                    SELECT pid, query_id, wait_event_type, wait_event, pg_blocking_pids(pid)::text AS blockers,
+                           clock_timestamp() - query_start AS duration,
+                           CASE WHEN query LIKE '%jsonb_agg(to_jsonb(p)%' THEN 'foreignStatistics'
+                                WHEN query ILIKE '%career_match_performances%' THEN 'performances'
+                                WHEN query ILIKE '%for update%' THEN 'row lock'
+                                ELSE 'other' END AS operation
+                    FROM pg_stat_activity
+                    WHERE datname = current_database() AND pid <> pg_backend_pid() AND state = 'active'
+                    """);
+            System.out.println("SEASON-07B PostgreSQL " + activity);
+        } catch (org.springframework.dao.DataAccessException failure) {
+            System.out.println("SEASON-07B diagnostic indisponible " + failure.getClass().getSimpleName());
+        }
+    }
+
+    private void verifyConcurrentAward(Fixture fixture) throws Exception {
         var ready = new CountDownLatch(2);
         var start = new CountDownLatch(1);
-        java.util.concurrent.Callable<BallonOrCompetitionPaths.View> prepare = () -> {
+        Callable<BallonOrCompetitionPaths.View> prepare = () -> {
             ready.countDown();
             if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Start signal missing");
             return seasons.prepareSeasonAward(fixture.email(), fixture.season());
         };
-        try (var workers = Executors.newFixedThreadPool(2)) {
+        try (var workers = new SeasonWorkers()) {
             var first = workers.submit(prepare);
             var second = workers.submit(prepare);
             assertTrue(ready.await(10, TimeUnit.SECONDS));
@@ -327,17 +391,19 @@ class FullSeasonEuropeanIntegrationTest {
             assertEquals(award, second.get(60, TimeUnit.SECONDS));
             assertEquals(award, seasons.prepareSeasonAward(fixture.email(), fixture.season()));
         }
-        assertEquals(1446, foreignMatchCount(fixture));
-        var stats = foreignStatistics(fixture);
-        assertEquals(1446, stats.size());
-        seasons.startNextSeason(fixture.email());
-        assertEquals(stats, foreignStatistics(fixture));
-        assertEquals(1, jdbc.queryForObject("""
-                SELECT count(*) FROM career_player_awards WHERE season_id = ? AND ballon_or_snapshot IS NOT NULL
-                """, Integer.class, fixture.season()));
     }
 
     private List<Map<String, Object>> foreignStatistics(Fixture fixture) {
+        // Earlier rolled-back seasons can leave estimates near zero until the next auto-analyze.
+        // Both workers (or the transition) must have committed before refreshing the test database.
+        assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+        jdbc.execute((ConnectionCallback<Void>) connection -> {
+            assertTrue(connection.getAutoCommit());
+            try (var statement = connection.createStatement()) {
+                statement.execute("ANALYZE career_fixtures, career_match_coverage, career_match_performances");
+            }
+            return null;
+        });
         return jdbc.queryForList("""
                 SELECT f.id, f.home_goals, f.away_goals,
                        jsonb_agg(to_jsonb(p) ORDER BY p.team_id, p.player_number)::text AS performances
@@ -371,7 +437,7 @@ class FullSeasonEuropeanIntegrationTest {
 
     private List<Integer> concurrentPosts(String email, String endpoint) throws Exception {
         var start = new CountDownLatch(1);
-        try (var threads = Executors.newFixedThreadPool(2)) {
+        try (var threads = new SeasonWorkers()) {
             java.util.concurrent.Callable<Integer> command = () -> {
                 if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Départ concurrent indisponible.");
                 return api.perform(post(endpoint).with(user(email)).with(csrf())).andReturn().getResponse().getStatus();
@@ -654,7 +720,7 @@ class FullSeasonEuropeanIntegrationTest {
 
         var ready = new CountDownLatch(2);
         var start = new CountDownLatch(1);
-        try (var workers = Executors.newFixedThreadPool(2)) {
+        try (var workers = new SeasonWorkers()) {
             var first = workers.submit(() -> prepareTogether(fixture, ready, start));
             var second = workers.submit(() -> prepareTogether(fixture, ready, start));
             try {
@@ -705,7 +771,7 @@ class FullSeasonEuropeanIntegrationTest {
             jdbc.execute("ALTER TABLE career_fixtures DROP CONSTRAINT test_sporting_advance_rollback");
         }
 
-        try (var workers = Executors.newFixedThreadPool(2)) {
+        try (var workers = new SeasonWorkers()) {
             var first = workers.submit(() -> progress.advance(fixture.email(), fixture.season()));
             var second = workers.submit(() -> progress.advance(fixture.email(), fixture.season()));
             assertEquals(java.util.Set.of(SportingSeasonProgressService.State.NEUTRAL_ROUND_PLAYED,
@@ -715,6 +781,27 @@ class FullSeasonEuropeanIntegrationTest {
         assertEquals(before + 2, officialCount(fixture.season()));
         assertEquals(8, calendar.findNationalCupRound(fixture.season(), nationalCup, 2).size());
         assertEquals(nextKnown.matchId(), progress.advance(fixture.email(), fixture.season()).matchId().longValue());
+    }
+
+    // ExecutorService.close() can wait indefinitely after a timed-out Future.get().
+    private static final class SeasonWorkers implements AutoCloseable {
+        private final ExecutorService executor = Executors.newFixedThreadPool(2,
+                Thread.ofPlatform().daemon().name("season-worker-", 1).factory());
+
+        <T> Future<T> submit(Callable<T> task) {
+            return executor.submit(task);
+        }
+
+        @Override
+        public void close() {
+            executor.shutdownNow();
+            try {
+                assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS), "Season workers did not stop");
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("Interrupted while stopping season workers", interrupted);
+            }
+        }
     }
 
     private long prepareTogether(Fixture fixture, CountDownLatch ready, CountDownLatch start) throws InterruptedException {
