@@ -1,4 +1,4 @@
-import { Component, computed, ElementRef, inject, Injectable, input } from '@angular/core';
+import { Component, computed, ElementRef, inject, Injectable, input, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router, RouterLink, RouterLinkActive } from '@angular/router';
 
@@ -21,6 +21,7 @@ class MarkerOrigin {
   styleUrl: './private-navbar.css',
 })
 export class PrivateNavbar {
+  readonly profileOpened = output<void>();
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly origin = inject(MarkerOrigin);
   private readonly router = inject(Router);

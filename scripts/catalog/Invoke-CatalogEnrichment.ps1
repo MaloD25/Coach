@@ -3,6 +3,7 @@
     [string]$ReconciliationPath,
     [string]$OutputPath,
     [switch]$Collect,
+    [scriptblock]$WebRequest,
     [ValidateSet('Free', 'Pro')][string]$Plan = 'Pro',
     [ValidateRange(1, 2147483647)][int]$MaxRequests
 )
@@ -197,6 +198,7 @@ $requests = @($jobs | Sort-Object priority, @{Expression={[decimal]$_.apiPlayerI
 if ($Collect) {
     $collectorArgs = @{ CacheRoot = $CacheRoot; Season = $season; Mode = 'PlayerEnrichment'; Plan = $Plan
         EnrichmentRequests = $requests.request }
+    if ($WebRequest) { $collectorArgs.WebRequest = $WebRequest }
     if ($MaxRequests) { $collectorArgs.MaxRequests = $MaxRequests }
     & (Join-Path $PSScriptRoot 'Invoke-CatalogCollection.ps1') @collectorArgs
     return

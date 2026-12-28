@@ -8,7 +8,7 @@ import type {
 } from '../../core/calendar/live-match-api';
 
 import {
-    generateRadioComments,
+    generateRadioComments, interpolateRadioBeat,
 } from './live-match-radio-narrator';
 
 // ==========================================
@@ -387,4 +387,16 @@ describe('Narrateur radio', () => {
     });
 
 
+});
+
+describe('interpolateRadioBeat', () => {
+    it('préserve les noms, accolades incomplètes et variables répétées', () => {
+        const values = { team: 'FC $& {A}', defender: null };
+        expect(interpolateRadioBeat('{team} / {team} {}', values)).toBe('FC $& {A} / FC $& {A} {}');
+        const incomplete = '{'.repeat(100_000);
+        expect(interpolateRadioBeat(incomplete, values)).toBe(incomplete);
+        for (const invalid of ['{defender}', '{unknown}', '{{team}', '{constructor}']) {
+            expect(interpolateRadioBeat(invalid, values)).toBeNull();
+        }
+    });
 });

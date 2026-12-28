@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.2</version>
+		<version>4.1.3</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.malo</groupId>
@@ -28,6 +28,8 @@
 	</scm>
 	<properties>
 		<java.version>25</java.version>
+		<!-- GHSA-hjgg-fgrg-v37h. Retirer dès que le BOM gère Tomcat 11.0.29 ou plus récent. -->
+		<tomcat.version>11.0.29</tomcat.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -114,4 +116,31 @@
 		</plugins>
 	</build>
 
+	<profiles>
+		<profile>
+			<id>coverage</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.jacoco</groupId>
+						<artifactId>jacoco-maven-plugin</artifactId>
+						<version>0.8.14</version>
+						<executions>
+							<execution>
+								<goals><goal>prepare-agent</goal></goals>
+							</execution>
+							<execution>
+								<id>coverage-report</id>
+								<phase>verify</phase>
+								<goals><goal>report</goal></goals>
+								<configuration>
+									<formats><format>XML</format></formats>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 </project>

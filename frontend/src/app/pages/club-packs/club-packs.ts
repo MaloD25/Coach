@@ -1,9 +1,10 @@
+import { uncertainWrite } from '../../core/uncertain-write';
 import {
     afterNextRender, Component, computed, DestroyRef, effect, ElementRef,
     inject, Injector, OnInit, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, forkJoin, interval, map, Observable, timer } from 'rxjs';
+import { finalize, forkJoin, interval, map, Observable, switchMap, timer } from 'rxjs';
 
 import { ClubApi, type ClubResponse, type SquadPlayerResponse } from '../../core/club/club-api';
 import { PackApi, PackAvailability, PackConfirmation, PackOpening } from '../../core/pack/pack-api';
@@ -70,6 +71,8 @@ export class ClubPacks implements OnInit {
     readonly choosingReplacements = signal(false);
     readonly departureIds = signal<readonly number[]>([]);
 
+    readonly checkRequired = signal(false);
+    readonly checkingPack = signal(false);
     readonly confirming = signal(false);
     readonly confirmation = signal<PackConfirmation | null>(null);
     readonly confirmationError = signal('');
@@ -320,7 +323,7 @@ export class ClubPacks implements OnInit {
         if (
             !this.reviewing() ||
             !pack ||
-            pack.confirmed ||
+            this.checkRequired() || pack.confirmed ||
             this.confirming() ||
             !pack.cards.some(card => card.id === playerId)
         ) {
@@ -339,7 +342,7 @@ export class ClubPacks implements OnInit {
 
         if (
             !pack ||
-            pack.confirmed ||
+            this.checkRequired() || pack.confirmed ||
             !this.reviewing() ||
             this.confirming() ||
             this.squadLoading() ||
@@ -399,7 +402,7 @@ export class ClubPacks implements OnInit {
 
         if (
             !pack ||
-            pack.confirmed ||
+            this.checkRequired() || pack.confirmed ||
             !this.reviewing() ||
             this.confirming() ||
             this.squadLoading() ||
@@ -432,6 +435,15 @@ export class ClubPacks implements OnInit {
                     }
                 },
                 error: error => {
+                    if (uncertainWrite(error)) {
+                        this.checkRequired.set(true);
+                        this.verifying.set(false);
+                        this.choosingReplacements.set(false);
+                        this.departureIds.set([]);
+                        this.recheckPack();
+                        this.focusStage();
+                        return;
+                    }
                     this.confirmationError.set(error.status === 409
                         ? 'Le pack ou ton effectif a changé. Reviens au bilan, puis retourne aux packs pour le rouvrir.'
                         : 'Impossible de confirmer tes choix. Réessaie.');
@@ -439,8 +451,41 @@ export class ClubPacks implements OnInit {
             });
     }
 
+    recheckPack(): void {
+        const number = this.opening()?.packNumber;
+        if (!number || !this.checkRequired() || this.checkingPack()) return;
+
+        this.checkingPack.set(true);
+        this.confirmationError.set('Vérification du recrutement…');
+        this.packApi.getOpening(number).pipe(
+            switchMap(pack => {
+                if (pack?.packNumber !== number || typeof pack.confirmed !== 'boolean') {
+                    throw new Error('Pack indisponible');
+                }
+                return this.clubApi.getMySquad().pipe(map(squad => ({ pack, squad })));
+            }),
+            takeUntilDestroyed(this.destroyRef),
+            finalize(() => this.checkingPack.set(false)),
+        ).subscribe({
+            next: ({ pack, squad }) => {
+                if (!squad) {
+                    this.confirmationError.set('Effectif indisponible. Vérifie le recrutement.');
+                    return;
+                }
+                this.opening.set(pack);
+                this.squadPlayers.set(squad);
+                this.squadSize.set(squad.length);
+                this.selectedIds.update(ids => pack.confirmed ? [] : ids.filter(id => pack.cards.some(c => c.id === id)));
+                this.checkRequired.set(false);
+                this.confirmationError.set(pack.confirmed ? '' : 'Pack non confirmé. Vérifie tes choix.');
+            },
+            error: () => this.confirmationError.set('Résultat inconnu. Vérifie le recrutement.'),
+        });
+    }
+
     returnToPacks(): void {
-        if (this.confirming()) return;
+        if (this.confirming() || this.checkingPack()) return;
+        this.checkRequired.set(false);
 
         this.cancelFlights();
         this.confirmation.set(null);

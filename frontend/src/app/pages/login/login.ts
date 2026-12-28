@@ -1,5 +1,6 @@
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -19,6 +20,7 @@ import { AuthFormFocus } from '../auth-form-focus';
 export class Login {
   private readonly formBuilder = inject(FormBuilder);
   private readonly auth = inject(Auth);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly clubApi = inject(ClubApi);
 
@@ -76,10 +78,12 @@ export class Login {
           return this.clubApi.getMyClub();
         }),
 
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => this.loading.set(false))
       )
       .subscribe({
         next: (club) => {
+          if (this.router.currentNavigation()) return;
           this.loginForm.controls.password.reset();
 
           if (club) {
@@ -130,6 +134,7 @@ export class Login {
     this.auth.initializeCsrf()
       .pipe(
         switchMap(() => this.auth.logout()),
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => this.loading.set(false))
       )
       .subscribe({

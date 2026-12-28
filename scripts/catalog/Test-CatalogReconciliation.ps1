@@ -7,7 +7,8 @@ $published = Join-Path $testRoot 'published'
 $working = Join-Path $testRoot 'working'
 
 function Assert($Condition, $Message) { if (!$Condition) { throw $Message } }
-function Invoke-WebRequest { throw 'Les tests doivent rester hors ligne.' }
+& (Join-Path $PSScriptRoot 'Assert-OfflineCatalogScript.ps1') -Path $reconcile
+& (Join-Path $PSScriptRoot 'Assert-OfflineCatalogScript.ps1') -Path (Join-Path $PSScriptRoot 'Read-CatalogSquadPayload.ps1')
 function Write-Fixture($File, $Request, $Rows) {
     $value = @{ request = $Request; payload = @{ errors = @(); response = $Rows } }
     $value | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath (Join-Path $cache $File) -Encoding UTF8

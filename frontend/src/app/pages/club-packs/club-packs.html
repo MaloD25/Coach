@@ -96,7 +96,7 @@
                         <button type="button" class="review-card-button"
                             [attr.aria-label]="card.name + ' · ' + card.position + ' · ' + card.overallRating + ' · ' + card.cardTier"
                             [attr.aria-pressed]="pack.confirmed ? null : selectedIds().includes(card.id)"
-                            [disabled]="pack.confirmed || confirming()" (click)="toggleCard(card.id)">
+                            [disabled]="pack.confirmed || confirming() || checkRequired()" (click)="toggleCard(card.id)">
                             <app-player-card [master]="true" [player]="card" />
                         </button>
                         <button type="button" class="pack-card-details" [attr.aria-label]="'Voir la carte de ' + card.name"
@@ -106,7 +106,9 @@
             </div>
             <footer class="actions">
                 @if (confirmationError()) { <p role="alert">{{ confirmationError() }}</p> }
-                @if (!pack.confirmed && replacementsNeeded() === 0 && !squadError()) {
+                @if (checkRequired()) {
+                    <button type="button" class="primary" [disabled]="checkingPack()" (click)="recheckPack()">Vérifier le recrutement</button>
+                } @else if (!pack.confirmed && replacementsNeeded() === 0 && !squadError()) {
                     <button type="button" class="primary confirm-recruits-button" [disabled]="squadLoading() || confirming()"
                         (click)="confirmRecruitment()">
                         {{ confirming() ? 'Confirmation…' : selectedIds().length ? 'Confirmer mes recrues' : 'Ne garder aucune carte' }}
@@ -116,7 +118,7 @@
                         [disabled]="squadLoading() || confirming()" (click)="startReplacements()">Choisir les remplacements</button>
                 }
                 <button type="button" [class.primary]="pack.confirmed"
-                    [disabled]="squadLoading() || confirming()" (click)="returnToPacks()">Retour aux packs</button>
+                    [disabled]="squadLoading() || confirming() || checkingPack()" (click)="returnToPacks()">Retour aux packs</button>
             </footer>
         } @else if (currentCard(); as player) {
             <h1 #stageTitle tabindex="-1" class="reveal-counter" role="status">

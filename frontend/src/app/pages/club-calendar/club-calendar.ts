@@ -1,3 +1,4 @@
+import { OverflowFocus } from '../../shared/overflow-focus';
 import { cupBracket, cupRounds } from './cup-bracket';
 import { LEAGUE_TROPHIES } from '../../core/calendar/league-trophies';
 import { ClubLogo } from '../../shared/components/club-logo/club-logo';
@@ -89,7 +90,7 @@ type CompetitionPanel = typeof COMPETITION_PANELS[number];
 @Component({
     selector: 'app-club-calendar',
     host: { 'data-coach-theme': 'master' },
-    imports: [ClubLogo, DatePipe, NgTemplateOutlet, PrivateNavbar, RouterLink, ChampionsLeaguePanel,
+    imports: [OverflowFocus, ClubLogo, DatePipe, NgTemplateOutlet, PrivateNavbar, RouterLink, ChampionsLeaguePanel,
         CompetitionDialog, CompetitionBracket, CompetitionScorersPanel],
     templateUrl: './club-calendar.html',
     styleUrls: [

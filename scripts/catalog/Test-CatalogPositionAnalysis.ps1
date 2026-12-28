@@ -12,7 +12,7 @@ function Match($Id, $Year, $Teams) {
     @{ apiFixtureId = $Id; season = $Year; apiLeagueId = 39; homeTeamId = 1; awayTeamId = 2; teams = $Teams } |
         ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $cache "v1-fixture-lineups-fixture=$Id.json") -Encoding UTF8
 }
-function Invoke-WebRequest { throw 'Aucune requête réseau ne doit être effectuée.' }
+& (Join-Path $PSScriptRoot 'Assert-OfflineCatalogScript.ps1') -Path $script
 
 try {
     New-Item -ItemType Directory -Path $cache | Out-Null

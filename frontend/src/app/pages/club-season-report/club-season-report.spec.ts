@@ -48,6 +48,7 @@ describe('ClubSeasonReport', () => {
     };
 
     const api = {
+        getSeasonOverview: vi.fn(),
         getCurrentSeasonReport:
             vi.fn<CareerCalendarApi['getCurrentSeasonReport']>(),
 
@@ -70,6 +71,7 @@ describe('ClubSeasonReport', () => {
 
         api.getCurrentSeasonReport.mockReset();
 
+        api.getSeasonOverview.mockReset();
         api.startNextSeason.mockReset();
         api.prepareBallonOr.mockReset();
 
@@ -811,4 +813,33 @@ describe('ClubSeasonReport', () => {
             .toContain('buts enregistrés en direct et en simulation rapide');
     });
 
+
+    it.each(['refused', 'rejected'])('reprend uniquement la navigation après %s', async mode => {
+        api.getCurrentSeasonReport.mockReturnValue(of(report));
+        api.startNextSeason.mockReturnValue(of({ seasonId: 2, created: true }));
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        if (mode === 'refused') navigate.mockResolvedValueOnce(false);
+        else navigate.mockRejectedValueOnce(new Error('Navigation'));
+        const fixture = renderReport();
+        fixture.componentInstance.startNextSeason();
+        await fixture.whenStable();
+        expect(fixture.componentInstance.startingNextSeason()).toBe(false);
+        fixture.componentInstance.startNextSeason();
+        expect(navigate).toHaveBeenCalledTimes(2);
+        expect(api.startNextSeason).toHaveBeenCalledTimes(1);
+    });
+
+    it('retrouve la nouvelle saison après perte de réponse', () => {
+        api.getCurrentSeasonReport.mockReturnValue(of(report));
+        api.startNextSeason.mockReturnValue(throwError(() => ({ status: 0 })));
+        api.getSeasonOverview.mockReturnValueOnce(throwError(() => ({ status: 503 })))
+            .mockReturnValue(of({ seasonId: 2 }));
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const fixture = renderReport();
+        fixture.componentInstance.startNextSeason();
+        expect(navigate).not.toHaveBeenCalled();
+        fixture.componentInstance.startNextSeason();
+        expect(navigate).toHaveBeenCalledWith(['/club/calendar']);
+        expect(api.startNextSeason).toHaveBeenCalledTimes(1);
+    });
 });

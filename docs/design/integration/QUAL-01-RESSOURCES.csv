@@ -1,0 +1,213 @@
+fichier;usage;octets_avant;octets_apres;indices
+docs/custom-01-apercu.png;documentation;551103;551103;
+docs/custom-03-desktop.png;documentation;354479;354479;
+docs/custom-03-mobile-choix.png;documentation;70556;70556;
+docs/custom-03-mobile.png;documentation;120998;120998;
+docs/custom-04-boutique-desktop.png;documentation;429838;429838;
+docs/custom-04-boutique-mobile-detail.png;documentation;112761;112761;
+docs/custom-04-boutique-mobile.png;documentation;120574;120574;
+frontend/public/favicon.ico;observé;86781;86781;index.html
+frontend/public/fonts/barlow-condensed/barlow-condensed-latin-600-normal.woff2;référencé;22308;22308;fonts.css
+frontend/public/fonts/barlow-condensed/barlow-condensed-latin-700-italic.woff2;observé;23796;23796;fonts.css
+frontend/public/fonts/barlow-condensed/barlow-condensed-latin-700-normal.woff2;référencé;22444;22444;fonts.css
+frontend/public/fonts/barlow-condensed/barlow-condensed-latin-800-italic.woff2;observé;23780;23780;fonts.css
+frontend/public/fonts/barlow-condensed/barlow-condensed-latin-800-normal.woff2;référencé;22464;22464;fonts.css
+frontend/public/fonts/barlow-condensed/barlow-condensed-latin-900-italic.woff2;observé;23212;23212;fonts.css
+frontend/public/fonts/barlow-condensed/barlow-condensed-latin-900-normal.woff2;observé;21968;21968;fonts.css
+frontend/public/fonts/barlow/barlow-latin-400-normal.woff2;observé;22196;22196;fonts.css
+frontend/public/fonts/barlow/barlow-latin-500-normal.woff2;observé;22008;22008;fonts.css
+frontend/public/fonts/barlow/barlow-latin-600-normal.woff2;observé;22772;22772;fonts.css
+frontend/public/fonts/barlow/barlow-latin-700-normal.woff2;observé;22788;22788;fonts.css
+frontend/public/fonts/barlow/barlow-latin-800-italic.woff2;observé;24264;24264;fonts.css
+frontend/public/fonts/caveat/caveat-latin-400-normal.woff2;référencé;48836;48836;fonts.css
+frontend/public/fonts/caveat/caveat-latin-500-normal.woff2;référencé;50904;50904;fonts.css
+frontend/public/fonts/caveat/caveat-latin-600-normal.woff2;référencé;51220;51220;fonts.css
+frontend/public/fonts/caveat/caveat-latin-700-normal.woff2;référencé;51020;51020;fonts.css
+frontend/public/fonts/inter/inter-latin-400-normal.woff2;observé;23664;23664;fonts.css
+frontend/public/fonts/inter/inter-latin-500-normal.woff2;référencé;24272;24272;fonts.css
+frontend/public/fonts/inter/inter-latin-600-normal.woff2;référencé;24452;24452;fonts.css
+frontend/public/fonts/inter/inter-latin-700-normal.woff2;observé;24356;24356;fonts.css
+frontend/public/fonts/inter/inter-latin-800-normal.woff2;référencé;24400;24400;fonts.css
+frontend/public/fonts/inter/inter-latin-900-normal.woff2;référencé;23900;23900;fonts.css
+frontend/public/fonts/libre-baskerville/libre-baskerville-latin-700-normal.woff2;observé;20436;20436;fonts.css
+frontend/public/images/background-coach-continu.png;à confirmer;1800498;1800498;
+frontend/public/images/background-coach.png;à confirmer;1829207;1829207;
+frontend/public/images/background-dashboard-v2.png;à confirmer;2143387;2143387;
+frontend/public/images/background-dashboard.png;à confirmer;1796496;1796496;
+frontend/public/images/background-locker-room.png;à confirmer;2167972;2167972;
+frontend/public/images/background-match.jpg;à confirmer;91527;91527;
+frontend/public/images/background-pack-dashboard.png;à confirmer;1810298;1810298;
+frontend/public/images/background-packs.png;à confirmer;2828458;2828458;
+frontend/public/images/calendar-background.png;à confirmer;2404965;2404965;
+frontend/public/images/club-creation/logos/burger/logo.svg;dynamique;7228;7228;club-logo-renderer.ts
+frontend/public/images/club-creation/logos/burger/mask-details.png;à confirmer;17991;17991;
+frontend/public/images/club-creation/logos/burger/mask-primary.png;à confirmer;27817;27817;
+frontend/public/images/club-creation/logos/burger/mask-secondary.png;à confirmer;24807;24807;
+frontend/public/images/club-creation/logos/burger/preview.png;à confirmer;78728;78728;
+frontend/public/images/club-creation/logos/dragon/logo.svg;dynamique;63703;63703;club-logo-renderer.ts
+frontend/public/images/club-creation/logos/dragon/mask-details.png;à confirmer;56674;56674;
+frontend/public/images/club-creation/logos/dragon/mask-primary.png;à confirmer;98461;98461;
+frontend/public/images/club-creation/logos/dragon/mask-secondary.png;à confirmer;78330;78330;
+frontend/public/images/club-creation/logos/dragon/preview.png;à confirmer;297107;297107;
+frontend/public/images/club-creation/logos/eagle/logo.svg;dynamique;3839;3839;club-logo-renderer.ts
+frontend/public/images/club-creation/logos/eagle/mask-details.png;à confirmer;16960;16960;
+frontend/public/images/club-creation/logos/eagle/mask-primary.png;à confirmer;33202;33202;
+frontend/public/images/club-creation/logos/eagle/mask-secondary.png;à confirmer;15631;15631;
+frontend/public/images/club-creation/logos/eagle/preview.png;à confirmer;76074;76074;
+frontend/public/images/club-creation/logos/flip-flop/logo.svg;dynamique;8949;8949;club-logo-renderer.ts
+frontend/public/images/club-creation/logos/flip-flop/mask-details.png;à confirmer;43307;43307;
+frontend/public/images/club-creation/logos/flip-flop/mask-primary.png;à confirmer;46151;46151;
+frontend/public/images/club-creation/logos/flip-flop/mask-secondary.png;à confirmer;22319;22319;
+frontend/public/images/club-creation/logos/flip-flop/preview.png;à confirmer;126360;126360;
+frontend/public/images/club-creation/logos/hk/logo.svg;dynamique;5278;5278;club-logo-renderer.ts
+frontend/public/images/club-creation/logos/hk/mask-details.png;à confirmer;10021;10021;
+frontend/public/images/club-creation/logos/hk/mask-primary.png;à confirmer;29186;29186;
+frontend/public/images/club-creation/logos/hk/mask-secondary.png;à confirmer;7419;7419;
+frontend/public/images/club-creation/logos/hk/preview.png;à confirmer;59353;59353;
+frontend/public/images/club-creation/logos/kingfisher/logo.svg;dynamique;36536;36536;club-logo-renderer.ts
+frontend/public/images/club-creation/logos/kingfisher/mask-details.png;à confirmer;58274;58274;
+frontend/public/images/club-creation/logos/kingfisher/mask-primary.png;à confirmer;81485;81485;
+frontend/public/images/club-creation/logos/kingfisher/mask-secondary.png;à confirmer;49232;49232;
+frontend/public/images/club-creation/logos/kingfisher/preview.png;à confirmer;225320;225320;
+frontend/public/images/club-creation/logos/lion-royal/logo.svg;dynamique;39101;39101;club-logo-renderer.ts
+frontend/public/images/club-creation/logos/lion-royal/mask-details.png;à confirmer;24082;24082;
+frontend/public/images/club-creation/logos/lion-royal/mask-primary.png;à confirmer;70829;70829;
+frontend/public/images/club-creation/logos/lion-royal/mask-secondary.png;à confirmer;51680;51680;
+frontend/public/images/club-creation/logos/lion-royal/preview.png;à confirmer;187412;187412;
+frontend/public/images/club-creation/logos/logo-01-lion.png;observé;188697;188697;club-logo-renderer.ts
+frontend/public/images/club-creation/logos/logo-02-montagne.png;référencé;166858;166858;club-logo-renderer.ts
+frontend/public/images/club-creation/logos/logo-03-tour.png;référencé;163763;163763;club-logo-renderer.ts
+frontend/public/images/club-creation/logos/v/logo.svg;dynamique;5539;5539;club-logo-renderer.ts
+frontend/public/images/club-creation/logos/v/mask-details.png;à confirmer;31192;31192;
+frontend/public/images/club-creation/logos/v/mask-primary.png;à confirmer;41174;41174;
+frontend/public/images/club-creation/logos/v/mask-secondary.png;à confirmer;22705;22705;
+frontend/public/images/club-creation/logos/v/preview.png;à confirmer;108296;108296;
+frontend/public/images/club-creation/logos/wolf/logo.svg;dynamique;16182;16182;club-logo-renderer.ts
+frontend/public/images/club-creation/logos/wolf/mask-details.png;à confirmer;15403;15403;
+frontend/public/images/club-creation/logos/wolf/mask-primary.png;à confirmer;34529;34529;
+frontend/public/images/club-creation/logos/wolf/mask-secondary.png;à confirmer;35031;35031;
+frontend/public/images/club-creation/logos/wolf/preview.png;à confirmer;104370;104370;
+frontend/public/images/club-creation/maillots/bande-centrale/mask-details.png;dynamique;13553;13553;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/bande-centrale/mask-primary.png;dynamique;15270;15270;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/bande-centrale/mask-secondary.png;dynamique;8585;8585;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/bande-centrale/shading-overlay.png;dynamique;249403;249403;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/bande-laterale/mask-details.png;dynamique;12601;12601;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/bande-laterale/mask-primary.png;dynamique;18176;18176;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/bande-laterale/mask-secondary.png;dynamique;6344;6344;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/bande-laterale/shading-overlay.png;dynamique;249403;249403;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/bandes-horizontales/mask-details.png;dynamique;13553;13553;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/bandes-horizontales/mask-primary.png;dynamique;12858;12858;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/bandes-horizontales/mask-secondary.png;dynamique;11645;11645;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/bandes-horizontales/shading-overlay.png;dynamique;249403;249403;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/bicolore/mask-details.png;dynamique;13553;13553;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/bicolore/mask-primary.png;dynamique;12195;12195;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/bicolore/mask-secondary.png;dynamique;11558;11558;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/bicolore/shading-overlay.png;dynamique;249403;249403;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/chevron/mask-details.png;dynamique;13553;13553;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/chevron/mask-primary.png;dynamique;20248;20248;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/chevron/mask-secondary.png;dynamique;8431;8431;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/chevron/shading-overlay.png;dynamique;249403;249403;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/classique/mask-details.png;observé;17636;17636;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/classique/mask-primary.png;observé;20094;20094;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/classique/mask-secondary.png;observé;9921;9921;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/classique/shading-overlay.png;observé;249403;249403;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/damier/mask-details.png;dynamique;13553;13553;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/damier/mask-primary.png;dynamique;12652;12652;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/damier/mask-secondary.png;dynamique;12178;12178;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/damier/shading-overlay.png;dynamique;249403;249403;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/diagonale/mask-details.png;dynamique;13553;13553;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/diagonale/mask-primary.png;dynamique;24424;24424;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/diagonale/mask-secondary.png;dynamique;15536;15536;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/diagonale/shading-overlay.png;dynamique;249403;249403;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/epaules-contrastees/mask-details.png;dynamique;13553;13553;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/epaules-contrastees/mask-primary.png;dynamique;14187;14187;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/epaules-contrastees/mask-secondary.png;dynamique;13560;13560;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/epaules-contrastees/shading-overlay.png;dynamique;249403;249403;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/rayures/mask-details.png;dynamique;13553;13553;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/rayures/mask-primary.png;dynamique;16025;16025;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/rayures/mask-secondary.png;dynamique;14063;14063;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/maillots/rayures/shading-overlay.png;dynamique;249403;249403;kit-preview.ts / club-squad.ts
+frontend/public/images/club-creation/master/desktop.svg;observé;905;905;club-creation.css
+frontend/public/images/club-creation/master/landscape.svg;référencé;1039;1039;club-creation.css
+frontend/public/images/club-creation/master/mobile.svg;référencé;1180;1180;club-creation.css
+frontend/public/images/club-creation/master/stadium.png;observé;91527;91527;club-creation.css
+frontend/public/images/club-creation/master/tablet.svg;référencé;1206;1206;club-creation.css
+frontend/public/images/club-generic.svg;observé;277;277;club-logo.ts
+frontend/public/images/club-life/background-club-life.webp;à confirmer;61572;61572;
+frontend/public/images/club-life/plaque.svg;observé;256;256;trophy-cabinet.css
+frontend/public/images/club-life/shelf.svg;observé;1978;1978;trophy-cabinet.css
+frontend/public/images/club-life/stadium-shop-preview.webp;observé;302894;302894;shop-preview.html
+frontend/public/images/club-life/stadiums/stadium-level-1.webp;dynamique;501730;501730;stadium-catalog.ts
+frontend/public/images/club-life/stadiums/stadium-level-2.webp;dynamique;516614;516614;stadium-catalog.ts
+frontend/public/images/club-life/stadiums/stadium-level-3.webp;dynamique;544028;544028;stadium-catalog.ts
+frontend/public/images/club-life/stadiums/stadium-level-4.webp;dynamique;547956;547956;stadium-catalog.ts
+frontend/public/images/club-life/stadiums/stadium-level-5.webp;dynamique;499126;499126;stadium-catalog.ts
+frontend/public/images/club-life/trophy-champions-league.webp;observé;211014;211014;ballon-or-presentation.ts / champions-league.ts / trophy-cabinet.ts
+frontend/public/images/club-life/trophy-england.webp;référencé;284220;284220;league-trophies.ts
+frontend/public/images/club-life/trophy-europa-league.webp;observé;316798;316798;ballon-or-presentation.ts / champions-league.ts / trophy-cabinet.ts
+frontend/public/images/club-life/trophy-france.webp;observé;148984;148984;league-trophies.ts
+frontend/public/images/club-life/trophy-germany.webp;référencé;324168;324168;league-trophies.ts
+frontend/public/images/club-life/trophy-italy.webp;référencé;221406;221406;league-trophies.ts
+frontend/public/images/club-life/trophy-national-cup.webp;observé;148634;148634;ballon-or-presentation.ts / club-calendar.html / club-match.ts
+frontend/public/images/club-life/trophy-spain.webp;référencé;148410;148410;league-trophies.ts
+frontend/public/images/coach/ball.svg;observé;3507;3507;master-card.css
+frontend/public/images/coach/corner.svg;observé;291;291;master-card.css
+frontend/public/images/coach/mark-light.svg;observé;2055;2055;club-creation.html / private-navbar.html
+frontend/public/images/coach/mark.svg;observé;1810;1810;home.html / login.html / register.html
+frontend/public/images/dashboard/archachure.svg;observé;3905;3905;club-interior.css / club-calendar.css / club-dashboard.css
+frontend/public/images/dashboard/ballondupackfiligrane3.svg;observé;4963;4963;club-interior.css / club-calendar.css / match-ticket.css
+frontend/public/images/dashboard/cercledublason.svg;observé;292;292;club-dashboard.css
+frontend/public/images/dashboard/cercledublason1.png;observé;23696;23696;club-dashboard.css
+frontend/public/images/dashboard/courbe1.svg;observé;334;334;club-interior.css / club-calendar.css / club-dashboard.css
+frontend/public/images/dashboard/courbe10.svg;observé;391;391;club-interior.css / club-calendar.css / club-dashboard.css
+frontend/public/images/dashboard/courbe11.svg;observé;386;386;club-interior.css / club-calendar.css / club-dashboard.css
+frontend/public/images/dashboard/courbe2.svg;observé;339;339;club-interior.css / club-calendar.css / club-dashboard.css
+frontend/public/images/dashboard/courbe3.svg;observé;341;341;club-interior.css / club-calendar.css / club-dashboard.css
+frontend/public/images/dashboard/courbe4.svg;observé;341;341;club-interior.css / club-calendar.css / club-dashboard.css
+frontend/public/images/dashboard/courbe5.svg;observé;342;342;club-interior.css / club-calendar.css / club-dashboard.css
+frontend/public/images/dashboard/courbe6.svg;observé;342;342;club-interior.css / club-calendar.css / club-dashboard.css
+frontend/public/images/dashboard/courbe7.svg;observé;389;389;club-interior.css / club-calendar.css / club-dashboard.css
+frontend/public/images/dashboard/courbe8.svg;observé;390;390;club-interior.css / club-calendar.css / club-dashboard.css
+frontend/public/images/dashboard/courbe9.svg;observé;352;352;club-interior.css / club-calendar.css / club-dashboard.css
+frontend/public/images/home/clubs/bayern-munich.webp;à confirmer;13384;13384;
+frontend/public/images/home/clubs/liverpool.webp;à confirmer;4848;4848;
+frontend/public/images/home/clubs/paris-saint-germain.webp;à confirmer;14318;14318;
+frontend/public/images/home/clubs/real-madrid.webp;à confirmer;11436;11436;
+frontend/public/images/home/home-club-bg.webp;à confirmer;105980;105980;
+frontend/public/images/home/home-packs-bg.webp;à confirmer;243358;243358;
+frontend/public/images/home/home-squad-bg.webp;à confirmer;176864;176864;
+frontend/public/images/home/maillot-noir.webp;observé;4990;4990;home.html
+frontend/public/images/home/pack-animation/coach-pack-01.png;à confirmer;1096230;1096230;
+frontend/public/images/home/pack-animation/coach-pack-02.png;à confirmer;1097320;1097320;
+frontend/public/images/home/pack-animation/coach-pack-03.png;à confirmer;1097324;1097324;
+frontend/public/images/home/pack-animation/coach-pack-04.png;à confirmer;1097992;1097992;
+frontend/public/images/home/pack-animation/coach-pack-05.png;à confirmer;1098530;1098530;
+frontend/public/images/logo-coach.png;référencé;110647;110647;club-match.ts
+frontend/public/images/match-live-bg.png;à confirmer;1976515;1976515;
+frontend/public/images/match-replacements-bg.png;à confirmer;1625497;1625497;
+frontend/public/images/match/c1-mask.png;observé;258195;204106;club-match.css / club-season-report.css
+frontend/public/images/match/star.svg;référencé;683;683;club-match.css
+frontend/public/images/match/star2.svg;référencé;417;417;club-match.css
+frontend/public/images/pack-coach.png;à confirmer;1988230;1988230;
+frontend/public/images/public-auth/auth-mobile.svg;référencé;755;755;auth-responsive.css
+frontend/public/images/public-auth/auth.svg;observé;724;724;auth-responsive.css
+frontend/public/images/public-auth/boey.png;dynamique;79706;79706;home.ts
+frontend/public/images/public-auth/club.svg;observé;711;711;home.css
+frontend/public/images/public-auth/dembele.png;dynamique;74335;74335;home.ts
+frontend/public/images/public-auth/fan.svg;observé;5344;5344;home.css
+frontend/public/images/public-auth/jacquet.png;dynamique;80709;80709;home.ts
+frontend/public/images/public-auth/kane.png;observé;77274;77274;club-dashboard.html / home.html
+frontend/public/images/public-auth/lines.svg;observé;979;979;home.css
+frontend/public/images/public-auth/mbappe.png;dynamique;55671;55671;home.ts
+frontend/public/images/public-auth/mint-1024.png;référencé;416577;367897;home.css
+frontend/public/images/public-auth/mint-320.png;référencé;116138;102319;home.css
+frontend/public/images/public-auth/mint-430.png;référencé;206089;181200;home.css
+frontend/public/images/public-auth/mint-768.png;référencé;405144;357061;home.css
+frontend/public/images/public-auth/mint.png;observé;614990;541127;home.css
+frontend/public/images/public-auth/olise.png;observé;74716;74716;club-dashboard.html / home.html
+frontend/public/images/public-auth/pack.png;observé;1135275;943782;club-dashboard.html / club-packs.css / home.html
+frontend/public/images/public-auth/phone.png;référencé;171469;150729;home.css
+frontend/public/images/public-auth/pitch.svg;observé;5343;5343;home.css
+frontend/public/images/public-auth/torres.png;dynamique;76447;76447;home.ts
+frontend/public/images/squad/markings.svg;observé;1078;1078;match-replacements.css / club-squad.css
+frontend/public/images/squad/tactics.svg;observé;7081;7081;club-squad.css

@@ -21,6 +21,7 @@ param(
     [ValidateRange(1, 2147483647)][int]$Team,
     [string]$CacheRoot = (Join-Path $env:LOCALAPPDATA 'Coach/catalog-cache'),
     [ValidateRange(0, 30)][int]$LegacyMaxAgeDays = 0,
+    [scriptblock]$WebRequest = { param($Options) Microsoft.PowerShell.Utility\Invoke-WebRequest @Options },
     [scriptblock]$WaitForRateLimit = { param([int]$Milliseconds) Start-Sleep -Milliseconds $Milliseconds },
     [scriptblock]$UtcNow = { [DateTimeOffset]::UtcNow })
 
@@ -276,7 +277,13 @@ function Get-Response($LeagueId, $Endpoint, $Parameters, [switch]$Stage, [switch
         $activePages[[int]$Parameters.page]
     } elseif (!$Stage -and !$NoCache) { Read-Json $file }
     $captured = [DateTimeOffset]::MinValue
-    $dated = [DateTimeOffset]::TryParse([string]$cached.acquiredAt, [ref]$captured)
+    if ($cached.acquiredAt -is [datetime]) {
+        $captured = [DateTimeOffset]$cached.acquiredAt
+        $dated = $true
+    } else {
+        $dated = [DateTimeOffset]::TryParse([string]$cached.acquiredAt,
+            [cultureinfo]::InvariantCulture, [Globalization.DateTimeStyles]::None, [ref]$captured)
+    }
     if (!$Stage -and $cached -and $cached.request -ceq $request -and $dated -and
         ($Endpoint -ne 'leagues' -or ([DateTimeOffset]::UtcNow - $captured).TotalDays -le 7) -and
         (Test-Payload $cached.payload $Endpoint $Parameters)) {
@@ -314,7 +321,7 @@ function Get-Response($LeagueId, $Endpoint, $Parameters, [switch]$Stage, [switch
             Uri = 'https://v3.football.api-sports.io/' + $request; UseBasicParsing = $true
             Headers = @{ 'x-apisports-key' = $state.key }; TimeoutSec = 30; MaximumRedirection = 0
         }
-        $response = Invoke-WebRequest @options
+        $response = & $WebRequest $options
     } catch {
         $httpResponse = $_.Exception.Response
         Read-Quota $httpResponse.Headers

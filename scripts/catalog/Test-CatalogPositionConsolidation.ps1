@@ -3,7 +3,7 @@ $script = Join-Path $PSScriptRoot 'Invoke-CatalogPositionConsolidation.ps1'
 $root = Join-Path ([IO.Path]::GetTempPath()) "coach-consolidation-test-$([guid]::NewGuid().ToString('N'))"
 
 function Assert($Condition, $Message) { if (!$Condition) { throw $Message } }
-function Invoke-WebRequest { throw 'Les tests doivent rester hors ligne.' }
+& (Join-Path $PSScriptRoot 'Assert-OfflineCatalogScript.ps1') -Path $script
 function Starts($Year, $Role, $Count, $Team = 50) {
     foreach ($number in 1..$Count) { @{ season = $Year; position = $Role; apiTeamId = $Team; fixtureId = $number } }
 }

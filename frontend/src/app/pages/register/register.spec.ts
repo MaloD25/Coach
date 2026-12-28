@@ -206,4 +206,17 @@ describe('Register', () => {
 
     httpMock.verify();
   });
+
+  it('ne lance pas de connexion automatique après avoir quitté la page', () => {
+    component.registerForm.patchValue({
+      username: 'CoachTest', email: 'coach@example.com',
+      password: 'TestCoach2026!', confirmPassword: 'TestCoach2026!',
+    });
+    component.onSubmit();
+    httpMock.expectOne('/api/auth/csrf').flush(null);
+    const pending = httpMock.expectOne('/api/auth/register');
+    fixture.destroy();
+    if (!pending.cancelled) pending.flush({ email: 'coach@example.com' });
+    httpMock.expectNone('/api/auth/login');
+  });
 });

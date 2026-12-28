@@ -134,20 +134,24 @@ function renderBeat(
         attacker: attacker?.name ?? null,
     };
 
-    const variables = [
-        ...template.matchAll(/\{([^}]+)\}/g),
-    ];
+    return interpolateRadioBeat(template, values);
+}
 
-    for (const match of variables) {
-        if (values[match[1]] == null) {
-            return null;
-        }
+export function interpolateRadioBeat(template: string, values: Record<string, string | null>): string | null {
+    const parts: string[] = [];
+    let cursor = 0;
+    while (cursor < template.length) {
+        const start = template.indexOf('{', cursor);
+        if (start === -1) break;
+        const end = template.indexOf('}', start + 1);
+        if (end === -1) break;
+        const key = template.slice(start + 1, end);
+        if (key && (!Object.hasOwn(values, key) || values[key] == null)) return null;
+        parts.push(template.slice(cursor, start), key ? values[key]! : '{}');
+        cursor = end + 1;
     }
-
-    return template.replace(
-        /\{([^}]+)\}/g,
-        (_, key: string) => values[key]!
-    );
+    parts.push(template.slice(cursor));
+    return parts.join('');
 }
 
 /**

@@ -157,8 +157,9 @@ def resolve_position(ident, existing, player, squad):
 
     leaders = []
     for season in (2026, 2025):
+        # N'essayer qu'au début de chaque suite de lettres, jamais sur ses suffixes.
         positions = Counter({pos: int(count) for pos, count in
-                             re.findall(r"([A-Z]+):([0-9]+)", existing[f"observations{season}"])
+                             re.findall(r"(?<![A-Z])([A-Z]+):([0-9]+)", existing[f"observations{season}"])
                              if POSITION_FAMILIES.get(pos) == family})
         ranked = positions.most_common(2)
         if ranked and ranked[0][1] >= 3 and (len(ranked) == 1 or ranked[0][1] >= 2 * ranked[1][1]):

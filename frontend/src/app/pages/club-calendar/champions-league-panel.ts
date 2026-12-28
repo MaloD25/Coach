@@ -1,3 +1,4 @@
+import { OverflowFocus } from '../../shared/overflow-focus';
 import { DatePipe } from '@angular/common';
 import { afterRenderEffect, Component, computed, ElementRef, input, signal, viewChild } from '@angular/core';
 import {
@@ -19,7 +20,7 @@ import type { CareerLeagueStanding } from '../../core/calendar/career-calendar-a
 
 @Component({
     selector: 'app-champions-league-panel',
-    imports: [ClubLogo, DatePipe, CompetitionBracket],
+    imports: [OverflowFocus, ClubLogo, DatePipe, CompetitionBracket],
     host: { '[class.competition-preview]': 'previewTab() !== null' },
     templateUrl: './champions-league-panel.html',
     styleUrl: './champions-league-panel.css',

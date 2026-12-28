@@ -6,6 +6,14 @@ from build_final_catalog import (
 
 
 class FinalCatalogTest(unittest.TestCase):
+    def test_long_unknown_positions_do_not_match_valid_suffixes(self):
+        row = dict(position="", historicalPosition="DC", observations2025="",
+                   observations2026="X" * 100000 + "DC:999, DG:3 DD:1")
+        self.assertEqual(("DG", "observe-cible", "poste-historique/Defender/compositions-2026"),
+                         resolve_position("42", row, {}, {}))
+        row["observations2026"] = "DC:1, DD:8, DC:12"
+        self.assertEqual("genere-gameplay", resolve_position("42", row, {}, {})[1])
+
     def test_exact_approved_notes_and_explicit_confirmation(self):
         row = dict(id="1", proposed="85", new_final="85", manual="85", new_rarity="Titulaire")
         self.assertEqual({"1": 85}, approved_ratings([row], {"1": 85}, {"1"})[1])

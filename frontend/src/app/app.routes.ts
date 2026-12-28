@@ -1,26 +1,12 @@
 
 import { Routes } from '@angular/router';
 
-import { ClubDashboard } from './pages/club-dashboard/club-dashboard';
-import { ClubCreation } from './pages/club-creation/club-creation';
-import { ServiceUnavailable } from './pages/service-unavailable/service-unavailable';
-
 import { Home } from './pages/home/home';
-import { Login } from './pages/login/login';
-import { Register } from './pages/register/register';
-import { ClubSquad } from './pages/club-squad/club-squad';
 import { authGuard } from './core/auth/auth-guard';
-import { ClubMatch } from './pages/club-match/club-match';
-import { ClubLife } from './pages/club-life/club-life';
 import {
   clubRequiredGuard,
   clubCreationGuard
 } from './core/club/club-guards';
-
-import { ClubPacks } from './pages/club-packs/club-packs';
-import { ClubCalendar } from './pages/club-calendar/club-calendar';
-import { ClubSeasonReport } from './pages/club-season-report/club-season-report';
-import { ClubShop } from './pages/club-shop/club-shop';
 
 export const routes: Routes = [
   {
@@ -29,11 +15,11 @@ export const routes: Routes = [
   },
   {
     path: 'login',
-    component: Login,
+    loadComponent: () => import('./pages/login/login').then(page => page.Login),
   },
   {
     path: 'register',
-    component: Register,
+    loadComponent: () => import('./pages/register/register').then(page => page.Register),
   },
   {
     path: 'confidentialite',
@@ -41,51 +27,51 @@ export const routes: Routes = [
   },
   {
     path: 'create-club',
-    component: ClubCreation,
+    loadComponent: () => import('./pages/club-creation/club-creation').then(page => page.ClubCreation),
     canActivate: [authGuard, clubCreationGuard],
   },
   {
     path: 'club/squad',
-    component: ClubSquad,
+    loadComponent: () => import('./pages/club-squad/club-squad').then(page => page.ClubSquad),
     canActivate: [authGuard, clubRequiredGuard],
   },
   {
     path: 'club/packs',
-    component: ClubPacks,
+    loadComponent: () => import('./pages/club-packs/club-packs').then(page => page.ClubPacks),
     canActivate: [authGuard, clubRequiredGuard],
   },
   {
     path: 'club/calendar',
-    component: ClubCalendar,
+    loadComponent: () => import('./pages/club-calendar/club-calendar').then(page => page.ClubCalendar),
     canActivate: [authGuard, clubRequiredGuard],
   },
   {
     path: 'club/season-report',
-    component: ClubSeasonReport,
+    loadComponent: () => import('./pages/club-season-report/club-season-report').then(page => page.ClubSeasonReport),
     canActivate: [authGuard, clubRequiredGuard],
   },
   {
     path: 'club/match/:matchId',
-    component: ClubMatch,
+    loadComponent: () => import('./pages/club-match/club-match-route').then(page => page.ClubMatchRoute),
     canActivate: [authGuard, clubRequiredGuard],
   },
   {
     path: 'club/life',
-    component: ClubLife,
+    loadComponent: () => import('./pages/club-life/club-life').then(page => page.ClubLife),
     canActivate: [authGuard, clubRequiredGuard],
   },
   {
     path: 'club/shop',
-    component: ClubShop,
+    loadComponent: () => import('./pages/club-shop/club-shop').then(page => page.ClubShop),
     canActivate: [authGuard, clubRequiredGuard],
   },
   {
     path: 'club',
-    component: ClubDashboard,
+    loadComponent: () => import('./pages/club-dashboard/club-dashboard').then(page => page.ClubDashboard),
     canActivate: [authGuard, clubRequiredGuard],
   },
   {
     path: 'service-unavailable',
-    component: ServiceUnavailable,
+    loadComponent: () => import('./pages/service-unavailable/service-unavailable').then(page => page.ServiceUnavailable),
   },
 ];

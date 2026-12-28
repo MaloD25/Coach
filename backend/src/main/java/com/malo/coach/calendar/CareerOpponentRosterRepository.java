@@ -46,15 +46,13 @@ class CareerOpponentRosterRepository {
                 """, rosters.stream().map(roster -> new MapSqlParameterSource()
                 .addValue("careerClubId", careerClubId).addValue("realClubId", roster.clubId())
                 .addValue("name", roster.clubName())).toArray(SqlParameterSource[]::new));
-        jdbc.batchUpdate("""
+        CareerMultiRowInsert.execute(jdbc, """
                 INSERT INTO career_opponent_players
                     (career_club_id, real_club_id, catalog_player_id, player_name, natural_position, overall_rating)
-                VALUES (:careerClubId, :realClubId, :playerId, :name, :position, :rating)
-                """, rosters.stream().flatMap(roster -> roster.players().stream().map(player -> new MapSqlParameterSource()
-                .addValue("careerClubId", careerClubId).addValue("realClubId", roster.clubId())
-                .addValue("playerId", player.catalogPlayerId()).addValue("name", player.name())
-                .addValue("position", player.naturalPosition()).addValue("rating", player.overallRating())))
-                .toArray(SqlParameterSource[]::new));
+                VALUES :rows
+                """, rosters.stream().flatMap(roster -> roster.players().stream().map(player -> new Object[]{
+                        careerClubId, roster.clubId(), player.catalogPlayerId(), player.name(),
+                        player.naturalPosition(), player.overallRating()})).toList());
     }
 
     List<Long> attachTeams(long seasonId, long careerClubId, List<Long> clubIds) {

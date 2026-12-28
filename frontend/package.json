@@ -37,8 +37,16 @@
     "@angular/build": "^21.1.4",
     "@angular/cli": "^21.1.4",
     "@angular/compiler-cli": "^21.1.0",
+    "@vitest/coverage-v8": "4.1.12",
     "jsdom": "^27.1.0",
     "typescript": "~5.9.2",
     "vitest": "^4.0.8"
+  },
+  "overrides": {
+    "@angular/build": {
+      "vite@7.3.7": "7.3.8",
+      "beasties@0.4.1": "0.5.7"
+    },
+    "semver@7.7.4": "7.8.6"
   }
 }
