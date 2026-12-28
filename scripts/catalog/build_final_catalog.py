@@ -137,6 +137,25 @@ def player_name(player, published):
     return checked, "nom-affiche-CAT-04"
 
 
+def observation_pairs(text):
+    """Read maximal ASCII position and count runs, including adjacent pairs."""
+    cursor = 0
+    while cursor < len(text):
+        start = cursor
+        while cursor < len(text) and "A" <= text[cursor] <= "Z":
+            cursor += 1
+        if start == cursor or cursor == len(text) or text[cursor] != ":":
+            cursor += 1
+            continue
+        position = text[start:cursor]
+        cursor += 1
+        digits = cursor
+        while cursor < len(text) and "0" <= text[cursor] <= "9":
+            cursor += 1
+        if digits < cursor:
+            yield position, text[digits:cursor]
+
+
 def resolve_position(ident, existing, player, squad):
     position = existing["position"]
     if position:
@@ -159,7 +178,7 @@ def resolve_position(ident, existing, player, squad):
     for season in (2026, 2025):
         # N'essayer qu'au début de chaque suite de lettres, jamais sur ses suffixes.
         positions = Counter({pos: int(count) for pos, count in
-                             re.findall(r"(?<![A-Z])([A-Z]+):([0-9]+)", existing[f"observations{season}"])
+                             observation_pairs(existing[f"observations{season}"])
                              if POSITION_FAMILIES.get(pos) == family})
         ranked = positions.most_common(2)
         if ranked and ranked[0][1] >= 3 and (len(ranked) == 1 or ranked[0][1] >= 2 * ranked[1][1]):

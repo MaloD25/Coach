@@ -23,7 +23,11 @@ param(
     [ValidateRange(0, 30)][int]$LegacyMaxAgeDays = 0,
     [scriptblock]$WebRequest = { param($Options) Microsoft.PowerShell.Utility\Invoke-WebRequest @Options },
     [scriptblock]$WaitForRateLimit = { param([int]$Milliseconds) Start-Sleep -Milliseconds $Milliseconds },
-    [scriptblock]$UtcNow = { [DateTimeOffset]::UtcNow })
+    [scriptblock]$UtcNow = { [DateTimeOffset]::UtcNow },
+    [scriptblock]$ReportLineupProgress = {
+        param($Status)
+        Write-Progress -Activity 'Collecte des compositions' -Status $Status
+    })
 
 $ErrorActionPreference = 'Stop'
 $mainLeagues = '61', '39', '140', '78', '135'

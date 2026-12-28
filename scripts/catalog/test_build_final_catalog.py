@@ -1,11 +1,17 @@
 import unittest
 
 from build_final_catalog import (
-    approved_ratings, checked_text, index_unique, object_key, player_name, resolve_position, validate,
+    observation_pairs, approved_ratings, checked_text, index_unique, object_key, player_name, resolve_position, validate,
 )
 
 
 class FinalCatalogTest(unittest.TestCase):
+    def test_observation_pairs_preserve_ascii_boundaries_and_duplicates(self):
+        self.assertEqual([("DD", "03"), ("DC", "5"), ("DD", "2"), ("G", "0")],
+                         list(observation_pairs("éDD:03DC:5;DG:-1 DD:2G:0.1 AG:４")))
+        self.assertEqual([], list(observation_pairs("X" * 250000 + ": :3 DC:")))
+        self.assertEqual([("DG", "8")], list(observation_pairs("A:" * 50000 + "DG:8")))
+
     def test_long_unknown_positions_do_not_match_valid_suffixes(self):
         row = dict(position="", historicalPosition="DC", observations2025="",
                    observations2026="X" * 100000 + "DC:999, DG:3 DD:1")

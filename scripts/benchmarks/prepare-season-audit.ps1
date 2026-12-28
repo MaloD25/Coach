@@ -58,9 +58,9 @@ class ImportCatalog {
     if ($LASTEXITCODE) { throw 'Compilation du lanceur impossible.' }
     $common = @('--server.address=127.0.0.1','--server.port=0','--spring.flyway.clean-disabled=true')
     java -cp $cp ImportCatalog @common '--coach.catalog.organizations-import.enabled=true' '--coach.catalog.import.enabled=false' > org.log 2>&1
-    if ($LASTEXITCODE) { throw 'Échec de l’import des organisations. Voir org.log.' }
+    if ($LASTEXITCODE) { throw "Échec de l’import des organisations. Voir org.log." }
     java -cp $cp ImportCatalog @common '--coach.catalog.organizations-import.enabled=false' '--coach.catalog.import.enabled=true' > players.log 2>&1
-    if ($LASTEXITCODE) { throw 'Échec de l’import des joueurs. Voir players.log.' }
+    if ($LASTEXITCODE) { throw "Échec de l’import des joueurs. Voir players.log." }
     'CREATE EXTENSION pg_stat_statements;' | docker exec -i $name psql -v ON_ERROR_STOP=1 -U season09a -d season09a
     if ($LASTEXITCODE) { throw 'Initialisation de pg_stat_statements impossible.' }
 } finally {

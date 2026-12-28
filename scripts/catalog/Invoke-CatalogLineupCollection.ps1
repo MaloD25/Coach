@@ -21,7 +21,7 @@ function Test-FixturePayload($Payload, $Endpoint, $Parameters) {
 
 function Show-LineupProgress {
     if (!$Preview) {
-        Write-Progress -Activity 'Collecte des compositions' -Status (
+        & $ReportLineupProgress (
             '{0} requêtes traitées | {1} réussies | {2} échouées' -f
                 $state.attempts, $state.successes, ($state.attempts - $state.successes))
     }
