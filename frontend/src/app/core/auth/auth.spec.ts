@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import {
@@ -11,6 +12,36 @@ import { CurrentClub } from '../club/current-club';
 describe('Auth', () => {
   let service: Auth;
   let httpMock: HttpTestingController;
+  it('efface le club en mémoire à expiration de session', () => {
+    const club = TestBed.inject(CurrentClub);
+    club.load().subscribe();
+    httpMock.expectOne('/api/clubs/me').flush({ balance: 240 });
+    expect(club.club()?.balance).toBe(240);
+    const error = vi.fn();
+    service.getCurrentUser().subscribe({ error });
+    httpMock.expectOne('/api/auth/me').flush('Expired', { status: 401, statusText: 'Unauthorized' });
+    expect(error).toHaveBeenCalledWith(expect.objectContaining({ status: 401 }));
+    expect(club.club()).toBeUndefined();
+  });
+
+  it('transmet le jeton XSRF actualisé uniquement pour la mutation', () => {
+    try {
+      for (const token of ['initial', 'renewed']) {
+        document.cookie = `XSRF-TOKEN=${token}; path=/`;
+        service.initializeCsrf().subscribe();
+        const get = httpMock.expectOne('/api/auth/csrf');
+        expect(get.request.headers.has('X-XSRF-TOKEN')).toBe(false);
+        get.flush(null);
+        service.logout().subscribe();
+        const post = httpMock.expectOne('/api/auth/logout');
+        expect(post.request.headers.get('X-XSRF-TOKEN')).toBe(token);
+        post.flush(null);
+      }
+    } finally {
+      document.cookie = 'XSRF-TOKEN=; Max-Age=0; path=/';
+    }
+  });
+
   it('should login a user', () => {
     const credentials = {
       email: 'coachtest@example.com',

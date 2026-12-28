@@ -3,8 +3,7 @@ package com.malo.coach.calendar;
 import com.malo.coach.catalog.organization.ClubLogoReference;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
-import java.util.ArrayList;
-import java.util.Collections;
+import org.springframework.jdbc.support.SqlArrayValue;
 import java.util.List;
 import java.util.Optional;
 import com.malo.coach.catalog.player.CardTier;
@@ -61,11 +60,6 @@ public class ClubHistoryRepository {
     }
 
     private List<TopScorer> queryScorers(long clubId, boolean onlyFirst, List<Long> playerIds) {
-        String playerFilter = playerIds.isEmpty() ? ""
-                : " AND p.id IN (" + String.join(", ", Collections.nCopies(playerIds.size(), "?")) + ") ";
-        var parameters = new ArrayList<Object>(playerIds.size() + 1);
-        parameters.add(clubId);
-        parameters.addAll(playerIds);
         String sql = """
                 SELECT
                     p.id AS player_id,
@@ -98,7 +92,7 @@ public class ClubHistoryRepository {
                 WHERE s.club_id = ?
                   AND f.home_goals IS NOT NULL
                   AND f.away_goals IS NOT NULL
-                """ + playerFilter + """
+                  AND (? OR p.id = ANY (?))
                 GROUP BY
                     p.id,
                     p.name,
@@ -111,11 +105,8 @@ public class ClubHistoryRepository {
                     total_goals DESC,
                     p.name ASC,
                     p.id ASC
+                LIMIT ?
                 """;
-
-        if (onlyFirst) {
-            sql += " LIMIT 1";
-        }
 
         return jdbc.query(
                 sql,
@@ -129,7 +120,7 @@ public class ClubHistoryRepository {
                                         row.getInt("overall_rating")),
                                 ClubLogoReference.from(row.getString("source"), row.getString("source_club_id"))),
                         row.getLong("total_goals")),
-                parameters.toArray());
+                clubId, playerIds.isEmpty(), new SqlArrayValue("bigint", playerIds.toArray()), onlyFirst ? 1 : null);
     }
 
     public record SeasonTeam(

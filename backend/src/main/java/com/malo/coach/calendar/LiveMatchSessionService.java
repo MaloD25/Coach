@@ -4,7 +4,6 @@ import java.security.SecureRandom;
 import java.util.List;
 import java.util.Optional;
 import java.util.SplittableRandom;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.random.RandomGenerator;
@@ -24,6 +23,7 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class LiveMatchSessionService {
 
+        private static final SecureRandom MATCH_RANDOM = new SecureRandom();
         private static final int REGULATION_END = 90;
         private static final int MIN_MATCH_END = 93;
         private static final int MAX_MATCH_END = 99;
@@ -304,7 +304,7 @@ public class LiveMatchSessionService {
                                         toLineup(kickoff.away()),
                                         kickoff.endMinute());
 
-                        return new Progress(ThreadLocalRandom.current().nextLong(), state, null);
+                        return new Progress(MATCH_RANDOM.nextLong(), state, null);
                 }, matchId).stream().findFirst();
         }
 
@@ -638,7 +638,7 @@ public class LiveMatchSessionService {
 
                         // Entre 3 et 9 minutes additionnelles incluses.
                         int endMinute = REGULATION_END
-                                        + ThreadLocalRandom.current().nextInt(3, 10);
+                                        + MATCH_RANDOM.nextInt(3, 10);
 
                         return new Kickoff(
                                         ready.fixture(),

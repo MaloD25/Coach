@@ -61,6 +61,14 @@ describe('KitPreview', () => {
   it('crée le composant', () => {
 
     expect(component).toBeTruthy();
+    const preview = fixture.nativeElement.querySelector('[role="img"]');
+    expect(preview.getAttribute('aria-label')).toBe('Aperçu du maillot personnalisé');
+    expect(fixture.nativeElement.querySelectorAll('[role="img"]')).toHaveLength(1);
+    const canvas = preview.querySelector('canvas');
+    expect(canvas.hasAttribute('aria-hidden')).toBe(false);
+    expect(canvas.tabIndex).toBe(-1);
+    canvas.focus();
+    expect(document.activeElement).not.toBe(canvas);
   });
 
   it('utilise le modèle classique par défaut', async () => {

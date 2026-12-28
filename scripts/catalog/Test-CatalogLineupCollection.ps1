@@ -8,10 +8,7 @@ $progressMessages = [Collections.Generic.List[string]]::new()
 
 function Assert($Condition, $Message) { if (!$Condition) { throw $Message } }
 $PSDefaultParameterValues = @{ 'Invoke-CatalogCollection.ps1:WaitForRateLimit' = { {} } }
-function Write-Progress {
-    param($Activity, $Status, [switch]$Completed)
-    if (!$Completed) { $progressMessages.Add($Status) }
-}
+$recordProgress = { param($Status) $progressMessages.Add($Status) }
 
 function New-Fixture($Id) {
     @{
@@ -75,7 +72,9 @@ function Invoke-SimulatedCatalogRequest {
 $simulated = { param($Options) Invoke-SimulatedCatalogRequest @Options }
 
 try {
-    $parameters = @{ Season = 2026; League = 39; Mode = 'MatchLineups'; Plan = 'Pro'; LineupThrough = '2026-12-02'
+    $parameters = @{
+        ReportLineupProgress = $recordProgress
+        Season = 2026; League = 39; Mode = 'MatchLineups'; Plan = 'Pro'; LineupThrough = '2026-12-02'
         CacheRoot = (Join-Path $testRoot 'grouped') }
     $preview = & $collector -WebRequest $simulated @parameters -Preview
     Assert ($preview.attempts -eq 0 -and $fake.requests.Count -eq 0 -and $preview.lineups.unresolvedLeagues -contains '39' -and

@@ -115,7 +115,11 @@ describe('Home', () => {
     await pack.render(DeferBlockState.Complete);
 
     const element: HTMLElement = fixture.nativeElement;
-    const cards = [...element.querySelectorAll<HTMLImageElement>('.pack-fan img[tabindex="0"]')];
+    const cards = [...element.querySelectorAll<HTMLImageElement>('.pack-fan button[type="button"] img')];
+    const preview = cards[0].closest('button')!;
+    preview.click();
+    expect(document.activeElement).toBe(preview);
+    expect(preview.tabIndex).toBe(0);
     expect(cards.map(card => [card.alt, card.getAttribute('src')])).toEqual([
       ['Sacha Boey · DD · 77 · ROOKIE', '/images/public-auth/boey.png'],
       ['Ferran Torres · BU · 86 · STAR', '/images/public-auth/torres.png'],

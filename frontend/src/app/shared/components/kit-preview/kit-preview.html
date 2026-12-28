@@ -1,11 +1,11 @@
 
-<canvas
-  #kitCanvas
-  [attr.width]="resolution"
-  [attr.height]="resolution"
-  role="img"
-  aria-label="Aperçu du maillot personnalisé"
-></canvas>
+<div role="img" aria-label="Aperçu du maillot personnalisé">
+  <canvas
+    #kitCanvas
+    [attr.width]="resolution"
+    [attr.height]="resolution"
+  ></canvas>
+</div>
 
 @if (error()) {
   <p class="kit-error" role="alert">

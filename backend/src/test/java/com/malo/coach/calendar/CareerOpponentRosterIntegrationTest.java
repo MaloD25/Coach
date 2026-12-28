@@ -169,7 +169,14 @@ class CareerOpponentRosterIntegrationTest {
         assertTrue(calendar.isSeasonCompleted(seasonId));
         assertTrue(seasons.findNextMatch(email).isEmpty());
         var firstOfficialRanking = calendar.findRankedRealLeagueClubs(seasonId);
-        assertNotEquals(rankings.get(domesticLeague), firstOfficialRanking);
+        List<Long> initialRanking = rankings.get(domesticLeague);
+        assertEquals(7, Set.copyOf(initialRanking).size());
+        assertEquals(Set.copyOf(initialRanking), Set.copyOf(firstOfficialRanking));
+        assertEquals(initialRanking.reversed(), firstOfficialRanking);
+        assertNotEquals(initialRanking.getFirst(), firstOfficialRanking.getFirst());
+        var rankedIdentities = calendar.findRankedLeagueIdentities(seasonId);
+        assertEquals(0L, rankedIdentities.getFirst());
+        assertEquals(firstOfficialRanking, rankedIdentities.subList(1, rankedIdentities.size()));
         long secondSeason = seasons.startNextSeason(email).seasonId();
         assertEquals(domesticClubs, calendar.findRealOpponentIds(secondSeason));
         assertTrue(europeanCalendar.find(secondSeason).isEmpty());

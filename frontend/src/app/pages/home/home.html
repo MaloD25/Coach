@@ -70,8 +70,10 @@
         <ul class="pack-fan reveal" aria-label="Exemple de cinq cartes dans un pack">
           @for (player of pack; track player.name) {
           <li>
-            <img tabindex="0" [src]="'/images/public-auth/' + player.image + '.png'"
-              [alt]="player.name + ' · ' + player.position + ' · ' + player.overallRating + ' · ' + player.cardTier" />
+            <button type="button" #preview (click)="preview.focus({ preventScroll: true })">
+              <img [src]="'/images/public-auth/' + player.image + '.png'"
+                [alt]="player.name + ' · ' + player.position + ' · ' + player.overallRating + ' · ' + player.cardTier" />
+            </button>
           </li>
           }
         </ul>

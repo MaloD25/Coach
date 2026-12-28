@@ -60,7 +60,7 @@ class ChampionsLeagueCalendarRepository {
                 """, Long.class, seasonId, code).stream().findFirst();
     }
 
-    boolean europa(long competitionId) {
+    boolean isEuropaLeague(long competitionId) {
         return EUROPA.equals(jdbc.queryForObject("SELECT code FROM career_competitions WHERE id = ?",
                 String.class, competitionId));
     }

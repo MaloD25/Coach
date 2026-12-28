@@ -45,7 +45,7 @@ function alphaOf(img: HTMLImageElement, size: KitResolution): Uint8ClampedArray 
 
 function hexRGB(value: string): [number, number, number] {
   if (!isClubColor(value)) throw new Error('Couleur de maillot invalide.');
-  return [1, 3, 5].map(n => parseInt(value.slice(n, n + 2), 16)) as [number, number, number];
+  return [1, 3, 5].map(n => Number.parseInt(value.slice(n, n + 2), 16)) as [number, number, number];
 }
 
 interface ImageBounds { x: number; y: number; w: number; h: number; }
