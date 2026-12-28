@@ -6,6 +6,12 @@ from build_final_catalog import (
 
 
 class FinalCatalogTest(unittest.TestCase):
+    def test_incomplete_current_observations_fall_back_to_previous_season(self):
+        row = dict(position="", historicalPosition="DC", observations2026="DG: DD",
+                   observations2025="DG:4 DD:2")
+        self.assertEqual(("DG", "observe-cible", "poste-historique/Defender/compositions-2025"),
+                         resolve_position("42", row, {}, {}))
+
     def test_observation_pairs_preserve_ascii_boundaries_and_duplicates(self):
         self.assertEqual([("DD", "03"), ("DC", "5"), ("DD", "2"), ("G", "0")],
                          list(observation_pairs("éDD:03DC:5;DG:-1 DD:2G:0.1 AG:４")))

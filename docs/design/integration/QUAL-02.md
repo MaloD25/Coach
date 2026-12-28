@@ -1,6 +1,163 @@
 # QUAL-02 — Sécurité, fiabilité et couverture
 
-## Décision de validation
+## Complément du 29 décembre 2026 — PR nº 73
+
+Cette section actualise le bilan initial ci-dessous. Les cinq commits sont déjà publiés dans la [PR 73](https://github.com/MaloD25/Coach/pull/73) sur `feature/qual-02-sonarcloud`, tête `a145fdb`, base `beef83c`. Ne pas rejouer les commandes des cinq commits initiaux. Les suites complètes locales ont réussi selon le responsable. Au [workflow 264](https://github.com/MaloD25/Coach/actions/runs/52401593602), les trois jobs historiques passent. Le [scanner](https://github.com/MaloD25/Coach/actions/runs/52401593602/job/162093997537) échoue au Gate. Selon les mesures privées communiquées, fiabilité D et couverture 40 % sur la PR, sécurité hors des conditions en échec. La validation distante du complément reste attendue.
+
+### Fiabilité
+
+- **CareerOpponentRosterIntegrationTest.java, ancienne ligne 175.** La fixture crée sept clubs par pays. Le classement initial est une vue inversée d’une ArrayList de Long, le classement officiel une List<Long> renvoyée par JdbcTemplate.queryForList. Le contrat List compare les éléments dans l’ordre. Le bytecode javap confirme que JUnit sélectionnait assertNotEquals(Object,Object). Les déclarations étaient compatibles. La cause interne de l’inférence Sonar reste inconnue. Vérifier sept identifiants distincts, le même ensemble puis la permutation inverse exacte rend impossible un ordre inchangé pour cette fixture de sept éléments. La vérification finale porte désormais sur le changement de leader des clubs réels, surcharge assertNotEquals(Long,Long) confirmée par javap. L’identité 0 du joueur et la suite ordonnée restent contrôlées.
+- **kit-preview.html, ancienne ligne 8.** L’élément canvas natif était signalé comme potentiellement focalisable avec aria-hidden. Edge ne lui donnait déjà pas le focus dans cette configuration. Le retrait de cet attribut suffit. Le conteneur conserve le rôle img et son libellé, le message d’erreur est un frère distinct. Aucun changement de style ou de rendu. Test du nom, de l’unicité, de l’absence de masquage et du focus dans kit-preview.spec.ts.
+- **Recette réelle avant et après.** Serveur Angular local temporaire sur 127.0.0.1:4397, profil Edge isolé, route publique et chargement différé attendu. À 1440 × 810, 768 × 1024 et 390 × 844, une seule image « Aperçu du maillot personnalisé » dans l’arbre d’accessibilité. Aucun second canvas exposé. tabIndex natif −1, focus() sans prise de focus, Maj+Tab puis Tab depuis le premier modèle le retrouve sans passer par l’aperçu. Carré CSS de 268,328125 px puis 245 px et 245 px, tampon 1024 × 1024, même empreinte du PNG produit aux six lectures (préfixe SHA-256 c3d4e1c54a8882). Aucun débordement horizontal. Aucun lecteur d’écran physique testé.
+
+### Couverture de la PR
+
+Le journal importe un XML JaCoCo et analyse frontend/coverage/lcov.info. Le capteur Cobertura Python tourne sans rapport produit. Aucun rapport PowerShell. Comparaison des lignes ajoutées de `git diff -U0 main HEAD` avec les artefacts 18095370641 et 18093917598 et les neuf fichiers de Measures fournis par le responsable. Les 51 lignes de nouveau code ne constituent pas le dénominateur.
+
+| Fichier | Avant, PR 73 | Preuve disponible pour le complément |
+|---|---|---|
+| CareerCalendarRepository.java | 100 % | JaCoCo 663, 674, 711 et 720 exécutées |
+| ChampionsLeaguePlayService.java | 100 % | 158 exécutée, 2/2 branches |
+| ClubHistoryRepository.java | 100 % | 123 exécutée, 2/2 branches |
+| LiveMatchSessionService.java | 100 % | 26, 307 et 641 exécutées |
+| kit-renderer.ts | 100 % | LCOV 48 exécutée |
+| build_final_catalog.py | 0 %, 16 lignes manquantes | XML local 140 et 142–156, 16/16 lignes et 10/10 branches |
+| Invoke-CatalogCollection.ps1 | 0 %, 2 lignes | aucune couverture instrumentée créditée |
+| Invoke-CatalogLineupCollection.ps1 | 0 %, 1 ligne | idem malgré le test fonctionnel |
+| prepare-season-audit.ps1 | 0 %, 2 lignes | chemins d’erreur 61 et 63, benchmark non lancé |
+
+La somme reconstituée est de 31 lignes et 4 conditions, dont 10 lignes et 4 conditions couvertes, soit 14/35 = 40 %. Le LCOV contient aussi des lignes HTML des deux templates absentes des neuf fichiers Measures. Aucun crédit ajouté pour ces lignes. Les cinq fichiers à 100 % sont inchangés. Pour la ligne Python 181, la compréhension est attribuée à sa ligne de début par coverage.py, sans point de mesure séparé.
+
+**Projection à périmètre stable**, sur les mesures réelles ci-dessus, sans crédit PowerShell. Les 16 lignes donnent 30/35 (85,71 %) à dénominateur initial. Avec les 10 nouvelles branches Python mesurées, 40/45 (88,89 %). Aucun de ces pourcentages ne constitue un résultat Sonar publié. Seul le prochain scan confirmera le dénominateur, le rattachement des fichiers et la note.
+
+### CI et reste du projet
+
+Le job catalogue lance la même découverte unittest sous coverage.py, branches activées et chemins relatifs depuis la racine. Dépendance de test verrouillée avec empreintes PyPI. Le rapport XML Cobertura voyage un jour dans l’artefact python-coverage. Le scanner vérifie sa présence et utilise [sonar.python.coverage.reportPaths](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/test-coverage/python-test-coverage). La source XML scripts/catalog et les chemins des huit scripts applicatifs ont été vérifiés. Les autres scripts du dépôt conservent leur périmètre d’analyse. Aucun filtre de couverture ajouté.
+
+Les [paramètres SonarCloud](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/test-coverage/test-coverage-parameters) ne documentent pas d’import PowerShell dédié. Le [format générique](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/test-coverage/generic-test-data) requiert sonar.coverageReportPaths, des fichiers et des lineToCover avec mesures réelles. [Pester](https://pester.dev/docs/usage/code-coverage) produit par défaut du JaCoCo, et sa version 6 propose Cobertura. Les scripts actuels sont autonomes, sans instrumentation Pester. Une intégration exigerait un harnais conservant les simulations, une conversion vérifiée des points exécutables et un essai d’import sur les .ps1. L’import Java existant et le rapport Python ne démontrent rien sur ces fichiers. Aucun convertisseur ni nouveau framework PowerShell ajouté pour cette correction. Conserver les cinq lignes à zéro dans la projection.
+
+| Mesure complète disponible | Lignes | Branches |
+|---|---:|---:|
+| Angular CI 264 | 5 572 / 6 204 | 3 567 / 4 265 |
+| Java CI 264 | 7 080 / 7 453 | 3 494 / 4 134 |
+| Python catalogue local, hors tests | 722 / 1 355 | 222 / 456 |
+
+Les mesures couvrent des langages et des révisions différents. Sur main, la dernière référence communiquée reste 73,6 % global et 73,56 % sur le nouveau code, soit un déficit de 6,44 points pour atteindre 80 % sur ce dernier. Impossible de déduire le futur total des seules mesures PR. Les huit scripts Python comprennent notamment export_european_rankings.py et prepare_club_logo_thumbnails.py sans exécution dans la découverte actuelle. Après intégration, relever sur main les lignes et conditions à couvrir et non couvertes, la période et le SHA. Pour un dénominateur D et U points manquants, le déficit entier est max(0, U − floor(D / 5)). Prioriser les chemins non couverts de cette période avant de généraliser les tests.
+
+### Encodage et capteur Azure
+
+Les 168 messages « Invalid character » sont émis entre 22:49:48 et 22:49:52 UTC pendant le capteur IaC Azure Resource Manager. Il termine sans fichier ARM à analyser. Les 168 fichiers sont des ressources binaires dont les octets ne constituent pas du texte UTF-8. 164 messages ligne 1 et 4 ligne 2. Aucune source PowerShell ou autre source textuelle concernée. Les lignes du journal proviennent du décodage de données binaires, indépendamment de la convention LF/CRLF des sources. Conformément à la décision du responsable, conserver l’avertissement et les fichiers, sans exclusion, changement d’encodage global ni désactivation du capteur. Conserver également l’avertissement PL/SQL justifié plus bas.
+
+<details>
+<summary>Inventaire complet des 168 chemins, ligne du scanner, premier décalage UTF-8 invalide (base zéro) et octets hexadécimaux</summary>
+
+Les 119 vrais PNG du dépôt à cette révision sont tous signalés ligne 1, décalage 0, octet 89 (signature 89 50 4E 47). Leur liste exacte est donnée par `git ls-tree -r --name-only a145fdb | Where-Object { $_ -like '*.png' -and $_ -ne 'frontend/public/images/club-creation/master/stadium.png' }`. Le fichier stadium.png porte une signature JPEG, comme background-match.jpg. Ce point de nommage préexistant est hors périmètre.
+
+| Autres fichiers | Ligne | Décalage | Octets |
+|---|---:|---:|---|
+| frontend/public/favicon.ico | 1 | 30 | F0 |
+| frontend/public/fonts/barlow-condensed/barlow-condensed-latin-600-normal.woff2 | 1 | 18 | D2 |
+| frontend/public/fonts/barlow-condensed/barlow-condensed-latin-700-italic.woff2 | 1 | 11 | F4 |
+| frontend/public/fonts/barlow-condensed/barlow-condensed-latin-700-normal.woff2 | 1 | 11 | AC |
+| frontend/public/fonts/barlow-condensed/barlow-condensed-latin-800-italic.woff2 | 1 | 11 | E4 |
+| frontend/public/fonts/barlow-condensed/barlow-condensed-latin-800-normal.woff2 | 1 | 11 | C0 |
+| frontend/public/fonts/barlow-condensed/barlow-condensed-latin-900-italic.woff2 | 1 | 11 | AC |
+| frontend/public/fonts/barlow-condensed/barlow-condensed-latin-900-normal.woff2 | 1 | 11 | D0 |
+| frontend/public/fonts/barlow/barlow-latin-400-normal.woff2 | 1 | 11 | B4 |
+| frontend/public/fonts/barlow/barlow-latin-500-normal.woff2 | 1 | 11 | F8 |
+| frontend/public/fonts/barlow/barlow-latin-600-normal.woff2 | 1 | 11 | F4 |
+| frontend/public/fonts/barlow/barlow-latin-700-normal.woff2 | 1 | 18 | CF |
+| frontend/public/fonts/barlow/barlow-latin-800-italic.woff2 | 1 | 11 | C8 |
+| frontend/public/fonts/caveat/caveat-latin-400-normal.woff2 | 1 | 10 | BE |
+| frontend/public/fonts/caveat/caveat-latin-500-normal.woff2 | 1 | 10 | C6 |
+| frontend/public/fonts/caveat/caveat-latin-600-normal.woff2 | 1 | 10 | C8 |
+| frontend/public/fonts/caveat/caveat-latin-700-normal.woff2 | 1 | 10 | C7 |
+| frontend/public/fonts/inter/inter-latin-400-normal.woff2 | 2 | 49 | 81 |
+| frontend/public/fonts/inter/inter-latin-500-normal.woff2 | 1 | 11 | D0 |
+| frontend/public/fonts/inter/inter-latin-600-normal.woff2 | 1 | 11 | 84 |
+| frontend/public/fonts/inter/inter-latin-700-normal.woff2 | 1 | 23 | C1 |
+| frontend/public/fonts/inter/inter-latin-800-normal.woff2 | 1 | 23 | EC |
+| frontend/public/fonts/inter/inter-latin-900-normal.woff2 | 1 | 23 | F7 |
+| frontend/public/fonts/libre-baskerville/libre-baskerville-latin-700-normal.woff2 | 1 | 11 | D4 |
+| frontend/public/images/background-match.jpg | 1 | 0 | FF |
+| frontend/public/images/club-creation/master/stadium.png | 1 | 0 | FF |
+| frontend/public/images/club-life/background-club-life.webp | 1 | 5 | F0 |
+| frontend/public/images/club-life/stadium-shop-preview.webp | 1 | 5 | 9F |
+| frontend/public/images/club-life/stadiums/stadium-level-1.webp | 1 | 23 | 9D |
+| frontend/public/images/club-life/stadiums/stadium-level-2.webp | 1 | 4 | FE |
+| frontend/public/images/club-life/stadiums/stadium-level-3.webp | 1 | 20 | 90 |
+| frontend/public/images/club-life/stadiums/stadium-level-4.webp | 1 | 20 | 90 |
+| frontend/public/images/club-life/stadiums/stadium-level-5.webp | 1 | 4 | AE |
+| frontend/public/images/club-life/trophy-champions-league.webp | 2 | 24 | AE |
+| frontend/public/images/club-life/trophy-england.webp | 2 | 24 | FF |
+| frontend/public/images/club-life/trophy-europa-league.webp | 1 | 5 | D5 |
+| frontend/public/images/club-life/trophy-france.webp | 1 | 4 | F0 |
+| frontend/public/images/club-life/trophy-germany.webp | 1 | 5 | F2 |
+| frontend/public/images/club-life/trophy-italy.webp | 1 | 4 | D6 |
+| frontend/public/images/club-life/trophy-national-cup.webp | 1 | 4 | 92 |
+| frontend/public/images/club-life/trophy-spain.webp | 1 | 4 | B2 |
+| frontend/public/images/home/clubs/bayern-munich.webp | 1 | 22 | C0 |
+| frontend/public/images/home/clubs/liverpool.webp | 1 | 4 | E8 |
+| frontend/public/images/home/clubs/paris-saint-germain.webp | 1 | 4 | E6 |
+| frontend/public/images/home/clubs/real-madrid.webp | 1 | 4 | A4 |
+| frontend/public/images/home/home-club-bg.webp | 1 | 4 | F4 |
+| frontend/public/images/home/home-packs-bg.webp | 1 | 4 | 96 |
+| frontend/public/images/home/home-squad-bg.webp | 1 | 20 | 90 |
+| frontend/public/images/home/maillot-noir.webp | 2 | 24 | B3 |
+
+</details>
+
+### Vérifications et commandes du complément
+
+- Java 25, CareerOpponentRosterIntegrationTest sur PostgreSQL 17 jetable, 13/13. Angular Home et KitPreview, 27/27. Test PowerShell des compositions avec requêtes simulées réussi.
+- Python 3.15 local, 45 tests découverts, 43 réussis, deux tests de liens symboliques ignorés sous Windows. Cas ajouté de repli sur 2025 si les observations 2026 sont incomplètes. XML réellement généré et lu. Téléchargement et validation des empreintes des roues CPython 3.13 Linux x64 sans exécution Linux.
+- YAML relu avec SnakeYAML 2.6 après correction de la commande pip, quatre jobs présents. git diff --check sans erreur. Aucune suite complète Maven ou Angular ni build de production répété.
+- Pour rejouer sous PowerShell 7 avec Java 25, Docker, Node 24, dépendances Angular installées et Python 3.13 ou 3.15 x64, partir de la racine sans configuration Spring pointant sur une base réelle. Arrêter à la première erreur.
+
+```powershell
+Set-Location C:\Users\malod\Projets\football-manager
+Push-Location backend
+.\mvnw.cmd --batch-mode "-Dtest=CareerOpponentRosterIntegrationTest" test
+Pop-Location
+Push-Location frontend
+npm test -- --watch=false --include=**/kit-preview.spec.ts --include=**/home.spec.ts
+Pop-Location
+pwsh -NoProfile -File ./scripts/catalog/Test-CatalogLineupCollection.ps1
+$work = Join-Path $env:TEMP ("coach73-" + [guid]::NewGuid())
+python -m venv $work
+$python = Join-Path $work 'Scripts/python.exe'
+& $python -m pip install --only-binary=:all: --require-hashes -r scripts/catalog/requirements-logos.txt -r scripts/catalog/requirements-coverage.txt
+$env:COVERAGE_RCFILE = 'scripts/catalog/.coveragerc'
+$env:COVERAGE_FILE = Join-Path $work '.coverage'
+& $python -B -m coverage run -m unittest discover -s scripts/catalog -p 'test_*.py'
+& $python -B -m coverage xml -o "$work/coverage-python.xml"
+git diff --check
+git status --short --branch
+```
+
+Les huit fichiers du complément figurent ci-dessous. Nouveaux fichiers uniquement .coveragerc et requirements-coverage.txt dans scripts/catalog. Après validation explicite, partir d’un index vide et vérifier chaque diff avant commit.
+
+```powershell
+git add -- backend/src/test/java/com/malo/coach/calendar/CareerOpponentRosterIntegrationTest.java
+git add -- frontend/src/app/shared/components/kit-preview/kit-preview.html frontend/src/app/shared/components/kit-preview/kit-preview.spec.ts
+git diff --cached --check
+git diff --cached
+git commit -m "fix(quality): verify the league leader and preserve accessible kit previews"
+
+git add -- .github/workflows/ci.yml scripts/catalog/.coveragerc scripts/catalog/requirements-coverage.txt scripts/catalog/test_build_final_catalog.py docs/design/integration/QUAL-02.md
+git diff --cached --check
+git diff --cached
+git commit -m "ci(quality): measure catalog Python coverage and import it into SonarCloud"
+git status --short --branch
+```
+
+Après accord de publication, `git push origin feature/qual-02-sonarcloud` actualisera la PR existante. Contrôler le nouveau SHA, la réussite des jobs, la production de python-coverage, la lecture des trois rapports sans erreur de résolution, les neuf fichiers dans Measures, le maintien des contrôles de sécurité et les conditions du Gate. Communiquer les résultats et les éventuels messages anonymisés, sans secret.
+
+---
+
+## Historique de la première publication
+
+### Décision de validation initiale
 
 Branche `feature/qual-02-sonarcloud`, départ propre sur `beef83c`. Le [workflow 262](https://github.com/MaloD25/Coach/actions/runs/52391673394) de main a réussi les tests Angular, Maven et catalogue. Le scanner a importé les rapports puis annoncé `QUALITY GATE FAILED`. Aucun résultat distant sur ces corrections. Attendre la nouvelle analyse avant toute recommandation de fusion.
 

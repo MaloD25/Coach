@@ -1,0 +1,6 @@
+# Official PyPI wheels for CI (Linux x64 3.13), Windows x64 3.13/3.15 and pure Python.
+coverage==7.18.1 \
+    --hash=sha256:bc797797d9b49b89fe0bfa9dc6bf4b4cfdcb4744c65745d8dfdd3a22c139c367 \
+    --hash=sha256:b88ffa985d90d00818293fe5cb71905dffc5b75c4ed3cfcaff66d0b7c534c5d4 \
+    --hash=sha256:acc2837cd6037b0b47d66090a8800ebd91be92ca3c1a86b131fe9b094a6b64bf \
+    --hash=sha256:486a562b751ef2c6126841d18bfdea0b74ad499ddebf2ed9b0ed229102f85610
