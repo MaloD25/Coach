@@ -5209,6 +5209,7 @@ class CareerCalendarSchemaTest {
 
                 // La saison n'est pas encore terminée.
 
+                assertTrue(calendar.findLatestLeagueTitleBefore(clubId, SEASON_START.plusYears(1)).isEmpty());
                 assertEquals(
                                 0L,
                                 clubHistoryService.findTrophyCounts(clubId).league());
@@ -5219,6 +5220,9 @@ class CareerCalendarSchemaTest {
                                 cupId, 3, playerTeam, 0, 1);
 
                 assertTrue(calendar.isSeasonCompleted(seasonId));
+                assertTrue(calendar.findLatestLeagueTitleBefore(clubId, SEASON_START).isEmpty());
+                assertEquals(SEASON_START,
+                                calendar.findLatestLeagueTitleBefore(clubId, SEASON_START.plusYears(1)).orElseThrow());
 
                 var trophies = clubHistoryService.findTrophyCounts(clubId);
 
@@ -5795,6 +5799,9 @@ class CareerCalendarSchemaTest {
                                 ranking.get(1).player().id());
 
                 assertEquals(2L, ranking.get(1).goals());
+                assertEquals(List.of(ranking.get(1)), clubHistory.findHistoricalScorers(clubId,
+                                List.of(secondPlayer.getId(), secondPlayer.getId())));
+                assertTrue(clubHistory.findHistoricalScorers(clubId, List.of()).isEmpty());
 
                 // Le premier du classement est bien
                 // le meilleur buteur historique.

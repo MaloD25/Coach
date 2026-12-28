@@ -155,7 +155,7 @@ class ChampionsLeaguePlayService {
     }
 
     private void materialize(long seasonId, long competitionId) {
-        var bracket = store.europa(competitionId) ? Optional.of(europaView(competitionId).knockout())
+        var bracket = store.isEuropaLeague(competitionId) ? Optional.of(europaView(competitionId).knockout())
                 : view(competitionId).knockout();
         bracket.ifPresent(tree -> tree.ties().forEach(tie -> tie.matches().forEach(match ->
                 store.insertKnockoutFixture(seasonId, competitionId, roundNumber(match.key()), match))));

@@ -597,14 +597,14 @@ public class CareerCalendarRepository {
         .findFirst();
   }
 
-  private static String leagueStandingsSql(String seasonFilter) {
-    return """
+  private static final String LEAGUE_START = """
         WITH league AS (
             SELECT c.id, c.season_id
             FROM career_competitions c
             JOIN career_seasons season ON season.id = c.season_id
             WHERE c.code = 'PILOT_LEAGUE' AND
-        """ + seasonFilter + """
+        """;
+  private static final String LEAGUE_TOTALS = """
         ),
         played AS (
             SELECT score.team_id, score.goals_for, score.goals_against
@@ -657,12 +657,12 @@ public class CareerCalendarRepository {
             FROM totals
         )
         """;
-  }
+  private static final String SEASON_STANDINGS = LEAGUE_START + "season.id = ?" + LEAGUE_TOTALS;
 
   Optional<LocalDate> findLatestLeagueTitleBefore(long clubId, LocalDate startsOn) {
-    return Optional.ofNullable(jdbc.queryForObject(leagueStandingsSql("""
+    return Optional.ofNullable(jdbc.queryForObject(LEAGUE_START + """
         season.club_id = ? AND season.starts_on < ? AND
-        """ + SEASON_COMPLETED) + """
+        """ + SEASON_COMPLETED + LEAGUE_TOTALS + """
         SELECT MAX(s.starts_on)
         FROM standings
         JOIN career_seasons s ON s.id = standings.season_id
@@ -671,7 +671,7 @@ public class CareerCalendarRepository {
   }
 
   List<CareerLeagueStanding> findPilotLeagueStandings(long seasonId) {
-    return jdbc.query(leagueStandingsSql("season.id = ?") + """
+    return jdbc.query(SEASON_STANDINGS + """
         SELECT standings.*, real.source, real.source_club_id
         FROM standings LEFT JOIN real_clubs real ON real.id = standings.real_club_id
         ORDER BY rank_no
@@ -708,7 +708,7 @@ public class CareerCalendarRepository {
   }
 
   List<Long> findRankedLeagueIdentities(long seasonId) {
-    return jdbc.queryForList(leagueStandingsSql("season.id = ?") + """
+    return jdbc.queryForList(SEASON_STANDINGS + """
         SELECT CASE WHEN player_controlled THEN 0 ELSE real_club_id END
         FROM standings
         WHERE player_controlled OR real_club_id IS NOT NULL
@@ -717,7 +717,7 @@ public class CareerCalendarRepository {
   }
 
   List<Long> findRankedRealLeagueClubs(long seasonId) {
-    return jdbc.queryForList(leagueStandingsSql("season.id = ?") + """
+    return jdbc.queryForList(SEASON_STANDINGS + """
         SELECT real_club_id
         FROM standings
         WHERE real_club_id IS NOT NULL AND NOT player_controlled
