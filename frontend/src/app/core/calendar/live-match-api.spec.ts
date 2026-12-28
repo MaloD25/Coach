@@ -31,6 +31,28 @@ describe('LiveMatchApi', () => {
         expect(received).toHaveBeenCalledWith(progress);
     });
 
+    it('permet de relire le tour serveur sans rejouer un tir dont la réponse est perdue', () => {
+        const error = vi.fn();
+        api.playKick(42, 3, 'TOP_RIGHT').subscribe({ error });
+        http.expectOne(url + '/shootout/kicks').error(new ProgressEvent('error'));
+        expect(error).toHaveBeenCalledWith(expect.objectContaining({ status: 0 }));
+
+        const received = vi.fn();
+        api.getProgress(42).subscribe(received);
+        const progress = { phase: 'SHOOTOUT', shootout: { home: 2, away: 1 } };
+        http.expectOne({ method: 'GET', url: url + '/progress' }).flush(progress);
+        expect(received).toHaveBeenCalledWith(progress);
+        http.expectNone(request => request.method === 'POST');
+    });
+
+    it('bloque le coup d’envoi si le jeton est indisponible', () => {
+        const error = vi.fn();
+        api.start(42).subscribe({ error });
+        http.expectOne('/api/auth/csrf').error(new ProgressEvent('error'));
+        expect(error).toHaveBeenCalledWith(expect.objectContaining({ status: 0 }));
+        http.expectNone(request => request.method === 'POST');
+    });
+
     it('prépare le CSRF avant le coup d’envoi', () => {
         const kickoff: LiveMatchKickoff = {
             fixture: {

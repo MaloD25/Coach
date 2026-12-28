@@ -216,7 +216,7 @@ describe('Register', () => {
     httpMock.expectOne('/api/auth/csrf').flush(null);
     const pending = httpMock.expectOne('/api/auth/register');
     fixture.destroy();
-    if (!pending.cancelled) pending.flush({ email: 'coach@example.com' });
+    expect(pending.cancelled).toBe(true);
     httpMock.expectNone('/api/auth/login');
   });
 });

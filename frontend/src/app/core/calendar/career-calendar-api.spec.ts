@@ -3,6 +3,8 @@ import {
     HttpTestingController,
     provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import type { Observable } from 'rxjs';
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 
 import {
@@ -36,6 +38,26 @@ describe('CareerCalendarApi', () => {
     afterEach(() => {
         httpMock.verify();
     });
+
+    for (const competition of ['champions-league', 'europa-league']) {
+        for (const season of [undefined, 42]) {
+            it(`distingue l’absence de ${competition} d’une panne (saison ${season ?? 'actuelle'})`, () => {
+                const load = (): Observable<unknown> => competition === 'champions-league'
+                    ? api.getChampionsLeague(season) : api.getEuropaLeague(season);
+                const url = `${baseUrl}/${competition}${season ? '?seasonId=42' : ''}`;
+                const next = vi.fn();
+                const error = vi.fn();
+                load().subscribe({ next, error });
+                httpMock.expectOne(url).flush(null, { status: 404, statusText: 'Not Found' });
+                expect(next).toHaveBeenCalledWith(null);
+                expect(error).not.toHaveBeenCalled();
+                load().subscribe({ next, error });
+                httpMock.expectOne(url).flush(null, { status: 503, statusText: 'Unavailable' });
+                expect(error).toHaveBeenCalledWith(expect.objectContaining({ status: 503 }));
+                expect(next).toHaveBeenCalledTimes(1);
+            });
+        }
+    }
 
     it('adresse chaque commande au tour et à la compétition de la saison lue', () => {
         const boundary: NeutralRound = {
@@ -171,7 +193,8 @@ describe('CareerCalendarApi', () => {
     });
 
     it('permet de consulter le bilan d’une ancienne saison', () => {
-        api.getSeasonReport(42).subscribe();
+        let received: CareerSeasonReport | undefined;
+        api.getSeasonReport(42).subscribe(report => received = report);
 
         httpMock.expectOne({
             method: 'GET',
@@ -180,6 +203,7 @@ describe('CareerCalendarApi', () => {
             seasonId: 42,
             startsOn: '2026-08-15',
         });
+        expect(received).toMatchObject({ seasonId: 42, startsOn: '2026-08-15' });
     });
 
     it('prépare le CSRF avant de demander le résultat officiel du Ballon d’Or pour la saison choisie', () => {
@@ -253,11 +277,17 @@ describe('CareerCalendarApi', () => {
     });
 
     it('ne recharge pas le solde lorsque la simulation rapide échoue', () => {
-        api.playMatch(42).subscribe({ error: () => {} });
+        const club = TestBed.inject(CurrentClub);
+        club.load().subscribe();
+        httpMock.expectOne('/api/clubs/me').flush({ balance: 100 });
+        const failure = vi.fn();
+        api.playMatch(42).subscribe({ error: failure });
         httpMock.expectOne('/api/auth/csrf').flush(null);
         httpMock.expectOne({ method: 'POST', url: `${baseUrl}/matches/42/play` })
             .flush(null, { status: 409, statusText: 'Conflict' });
         httpMock.expectNone('/api/clubs/me');
+        expect(failure).toHaveBeenCalledWith(expect.objectContaining({ status: 409 }));
+        expect(club.club()?.balance).toBe(100);
     });
 
     it('récupère les meilleurs buteurs de la saison actuelle', () => {
