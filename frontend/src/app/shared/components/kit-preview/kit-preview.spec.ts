@@ -61,6 +61,9 @@ describe('KitPreview', () => {
   it('crée le composant', () => {
 
     expect(component).toBeTruthy();
+    const preview = fixture.nativeElement.querySelector('[role="img"]');
+    expect(preview.getAttribute('aria-label')).toBe('Aperçu du maillot personnalisé');
+    expect(preview.querySelector('canvas').getAttribute('aria-hidden')).toBe('true');
   });
 
   it('utilise le modèle classique par défaut', async () => {

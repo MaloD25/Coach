@@ -8,7 +8,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 h1,h2,p,figure,ul { margin: 0; }
 a { color: inherit; text-decoration: none; }
-a:focus-visible, button:focus-visible, img:focus-visible { outline: 3px solid #b94a16; outline-offset: 3px; }
+a:focus-visible, button:focus-visible { outline: 3px solid #b94a16; outline-offset: 3px; }
 .navbar, #public-menu, .nav-links, .hero-actions, .footer { display: flex; align-items: center; }
 .navbar {
   position: absolute;
@@ -84,9 +84,10 @@ ul { padding: 0; list-style: none; }
 .pack-fan li:nth-child(2) { left: 20.08%; z-index: 1; }
 .pack-fan li:nth-child(4) { right: 20.08%; z-index: 1; }
 .pack-fan li:nth-child(3) { left: 38.93%; width: 22.14%; z-index: 2; }
+.pack-fan button { display: block; width: 100%; padding: 0; border: 0; background: transparent; }
 .pack-fan img { display: block; width: 100%; }
 .pack-fan li:is(:hover,:focus-within) { z-index: 3; }
-.pack-fan img:is(:hover,:focus) { transform: translateY(-7%) scale(1.07); }
+.pack-fan button:is(:hover,:focus) img { transform: translateY(-7%) scale(1.07); }
 .story-squad { background: var(--coach-public-ink) url('/images/public-auth/pitch.svg') top right / 70% auto no-repeat; color: var(--coach-public-paper); }
 .squad-demo { grid-area: 1 / 1; }
 .demo-pitch {
