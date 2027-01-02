@@ -28,3 +28,7 @@ coverage/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Archives PostgreSQL privées et sauvegardes API-01
+*.dump
+api01-*/
