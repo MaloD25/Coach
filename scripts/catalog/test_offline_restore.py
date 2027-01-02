@@ -1,6 +1,8 @@
 """Exercise the disposable restore and HTTP scenario without Docker or network access."""
 from contextlib import redirect_stdout
+from email.message import Message
 from io import BytesIO, StringIO
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -9,9 +11,12 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from urllib.request import Request
+from urllib.error import HTTPError
+from urllib.request import HTTPHandler, Request
+from urllib.response import addinfourl
 
 import offline_catalog as catalog
+import offline_smoke as smoke
 
 
 class RestoreTest(unittest.TestCase):
@@ -102,6 +107,8 @@ class RestoreTest(unittest.TestCase):
 
 class SmokeTest(unittest.TestCase):
     def setUp(self):
+        self.requests = []
+        self.season_id = 42
         self.posts = []
         self.steps = iter([dict(state="FINISHED")])
         self.result = "AVAILABLE"
@@ -115,6 +122,7 @@ class SmokeTest(unittest.TestCase):
         post = isinstance(request, Request)
         url = request.full_url if post else request
         base = "http://127.0.0.1:8080/api/"
+        self.requests.append(url)
         self.assertTrue(url.startswith(base))
         path = url.removeprefix(base)
         progress = "clubs/me/calendar/seasons/42/progress"
@@ -124,7 +132,7 @@ class SmokeTest(unittest.TestCase):
             self.assertEqual(request.get_header("X-xsrf-token"), str(len(self.posts)))
             self.posts.append(path)
             if path == "clubs/me/calendar/season":
-                body = dict(seasonId=42)
+                body = dict(seasonId=self.season_id)
             elif path == "clubs/me/calendar/seasons/42/report/ballon-or":
                 body = dict(status=self.result)
             elif path == "clubs/me/calendar/season/next":
@@ -164,10 +172,10 @@ class SmokeTest(unittest.TestCase):
         self.assertEqual(self.posts[-1], "clubs/me/packs/1/open")
 
     def test_progress_has_a_finite_limit(self):
-        self.steps = iter([dict(state="PLAYER_MATCH_READY", matchId=i) for i in range(65)])
+        self.steps = iter([dict(state="PLAYER_MATCH_READY", matchId=i) for i in range(1, 66)])
         with self.assertRaisesRegex(RuntimeError, "Season did not finish"):
             self.scenario()
-        self.assertEqual(self.posts[-1], "clubs/me/calendar/matches/64/play")
+        self.assertEqual(self.posts[-1], "clubs/me/calendar/matches/65/play")
 
     def test_unavailable_award_prevents_transition(self):
         self.result = "UNAVAILABLE"
@@ -179,3 +187,63 @@ class SmokeTest(unittest.TestCase):
         self.next_id = 42
         with self.assertRaisesRegex(RuntimeError, "did not change"):
             self.scenario()
+
+    def test_bad_season_stops_before_pack_or_progress(self):
+        for value in (0, -1, True, 1.5, None, "42", "42/other", 2**63, [], {}):
+            with self.subTest(value=value):
+                self.season_id = value
+                self.requests.clear()
+                with self.assertRaises(ValueError):
+                    self.scenario()
+                self.assertEqual(len(self.requests), 8)
+                self.assertTrue(self.requests[-1].endswith("/calendar/season"))
+
+    def test_bad_round_or_match_stops_before_even_requesting_csrf(self):
+        for step in (dict(state="PLAYER_MATCH_READY", matchId="1/other"),
+                     dict(state="PLAYER_MATCH_READY", matchId=False),
+                     dict(state="NEUTRAL_ROUND_READY", competitionId="1&round=3", round=1),
+                     dict(state="NEUTRAL_ROUND_READY", competitionId=2**63, round=1),
+                     dict(state="NEUTRAL_ROUND_READY", competitionId=1, round=2**31),
+                     dict(state="NEUTRAL_ROUND_READY", competitionId=1, round=0)):
+            with self.subTest(step=step):
+                self.requests.clear()
+                self.steps = iter([step])
+                with self.assertRaises(ValueError):
+                    self.scenario()
+                self.assertEqual(len(self.requests), 11)
+                self.assertTrue(self.requests[-1].endswith("/seasons/42/progress"))
+
+
+class RouteTest(unittest.TestCase):
+    def test_rejects_free_paths_and_unexpected_arguments_before_io(self):
+        with patch.object(smoke.client, "open") as send:
+            for args in [("auth/login",), ("clubs/other",), ("https://example.invalid/",),
+                         (smoke.Route.PLAY,), (smoke.Route.CLUB, 1), (smoke.Route.ROUND, 1, 2)]:
+                with self.subTest(args=args), self.assertRaises(ValueError):
+                    smoke.post(*args)
+            send.assert_not_called()
+
+    def test_accepts_java_upper_bounds(self):
+        self.assertEqual(smoke.post_url(smoke.Route.ROUND, (2**63 - 1, 1, 2**31 - 1)),
+                         "http://127.0.0.1:8080/api/clubs/me/calendar/seasons/9223372036854775807/"
+                         "progress?competitionId=1&round=2147483647")
+
+    def test_redirects_never_reach_a_second_transport(self):
+        requests = [smoke.BASE + "auth/csrf", Request(smoke.BASE + "clubs", data=b"{}", method="POST")]
+        targets = ("/api/other", "http://127.0.0.1:9090/", "https://example.invalid/")
+        for request, code, target in product(requests, (301, 302, 303, 307, 308), targets):
+            with self.subTest(request=request, code=code, target=target):
+                url = request.full_url if isinstance(request, Request) else request
+                headers = Message()
+                headers["Location"] = target
+                response = addinfourl(BytesIO(), headers, url, code)
+                response.msg = "Redirect"
+                with (patch.object(HTTPHandler, "http_open", return_value=response) as http,
+                      patch("urllib.request.HTTPSHandler.https_open") as https,
+                      patch("socket.create_connection", side_effect=AssertionError("Unexpected network"))):
+                    with self.assertRaises(HTTPError) as error:
+                        smoke.client.open(request, timeout=15)
+                    error.exception.close()
+                    self.assertEqual(error.exception.code, code)
+                    http.assert_called_once()
+                    https.assert_not_called()
