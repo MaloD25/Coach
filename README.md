@@ -64,9 +64,13 @@ npm ci
 npm start
 ```
 
+### Catalogue hors ligne
+
+Le jeu fonctionne sans clé API-Football. Les trois TSV pilotes du dépôt ne suffisent pas à recréer les cinq divisions. Consulter [API-01](docs/API-01.md) pour sauvegarder le catalogue local, tester sa restauration sur une base vierge et vérifier les droits avant diffusion.
+
 ### Disponibilité de la Ligue des champions
 
-La Ligue des champions est activée par défaut. Elle utilise le catalogue complet des cinq premières divisions. La Ligue Europa reste indisponible.
+La Ligue des champions est activée par défaut. Elle utilise le catalogue complet des cinq premières divisions. La Ligue Europa est également activée par défaut (`COACH_EUROPA_LEAGUE_ENABLED`).
 
 Pour désactiver la Ligue des champions, définir la variable dans la session PowerShell qui lance le backend, puis démarrer le serveur depuis la racine.
 
